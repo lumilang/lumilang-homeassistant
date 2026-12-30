@@ -802,10 +802,20 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = artFitted(b, tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate }));
+  const t = artFitted(b, tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
-  const picture = { type: "image", src: read(key(b, "big")), alt: b.name, fit: "contain", width: "fill", height: "fill" };
-  return add(t, sheet(b, b.name, [picture], "fill"), full);
+  const link = key(b, "big"), since = key(b, "big_since");
+  const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
+  const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
+  const said = [ // full screen never shows an old picture as if it were of now (tiles.py, HA-170)
+    { ...line, text: read(since), hidden: check(since, "==", "") },
+    { ...line, text: read(key(b, "why")), hidden: check(since, "!=", "") },
+  ];
+  const missing = { type: "col", width: "fill", height: "fill", align: "center", justify: "center", gap: "2mm",
+    children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: check(link, "!=", "") };
+  const big = sheet(b, b.name, [picture, missing], "fill");
+  Object.assign(big.state, { [since]: "" });
+  return add(t, big, full);
 }
 
 function media(b: Build): Tile {

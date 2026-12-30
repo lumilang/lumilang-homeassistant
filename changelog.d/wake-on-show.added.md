@@ -1,0 +1,1 @@
+- A screen you send to a dimmed or dark panel now lights it: from the editor, `lumilang.show` or a select. Value updates do not. A new *Presence wakes a panel* blueprint lights and darkens a panel from a presence sensor. Both need a panel with the *Screen on* switch; the released firmware of 2026-12-28 has none.

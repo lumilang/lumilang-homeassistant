@@ -71,12 +71,19 @@ async def async_display(panel: DisplayPanel, args: str) -> str:
 def async_light(hass: HomeAssistant, panel: DisplayPanel, seconds: int) -> None:
     """Light the screen and hold it lit `seconds` (0: no hold, the panel's own timers count from now). Nothing for a
     panel that takes no DISPLAY or is offline; no answer is only logged."""
-    # Each ON replaces the hold before it, so none is shorter than what an alert that is up has left.
-    if seconds and panel.overlay is not None and panel.overlay.up:
-        seconds = max(seconds, panel.overlay.left())
-    seconds = min(seconds, HOLD_MAX_S)
     if supported(panel) and panel.data.online is not False:
-        hass.async_create_task(_async_light(panel, seconds), eager_start=True)
+        hass.async_create_task(_async_light(panel, hold(panel, seconds)), eager_start=True)
+
+
+def hold(panel: DisplayPanel, seconds: int) -> int:
+    """The seconds for an `ON` that wants `seconds`. Each ON replaces the panel's hold, so it is never shorter than
+    what an alert that is up has left, or a presence hold while someone is there. @req HA-283"""
+    if panel.overlay is not None and panel.overlay.up:
+        seconds = max(seconds, panel.overlay.left())
+    presence = panel.presence
+    if presence and presence.enabled and presence.someone:
+        seconds = max(seconds, HOLD)
+    return min(seconds, HOLD_MAX_S)
 
 
 async def _async_light(panel: DisplayPanel, seconds: int) -> None:
@@ -84,6 +91,12 @@ async def _async_light(panel: DisplayPanel, seconds: int) -> None:
         await async_display(panel, f"ON {seconds}")
     except HomeAssistantError as err:  # offline, refused, unanswered
         _LOGGER.debug("%s: the screen was not lit: %s", panel.panel_id, err)
+
+
+@callback
+def async_shown(hass: HomeAssistant, panel: DisplayPanel) -> None:
+    """Somebody asked for what now is on the glass: light it, then the panel's own timers count. @req HA-283"""
+    async_light(hass, panel, 0)
 
 
 class PresenceWake:

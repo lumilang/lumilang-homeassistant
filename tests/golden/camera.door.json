@@ -213,6 +213,15 @@
           },
           {
            "class": "state",
+           "hidden": "{pic_since == ''}",
+           "text": "{pic_since}",
+           "text-align": "center",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "hidden": "{pic_since != ''}",
            "text": "{why}",
            "text-align": "center",
            "type": "label",
@@ -320,8 +329,41 @@
        "alt": "Door camera",
        "fit": "contain",
        "height": "fill",
+       "hidden": "{t0.big == ''}",
        "src": "{t0.big}",
        "type": "image",
+       "width": "fill"
+      },
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "glyph",
+         "text": "",
+         "type": "label"
+        },
+        {
+         "class": "name",
+         "hidden": "{t0.big_since == ''}",
+         "text": "{t0.big_since}",
+         "text-align": "center",
+         "type": "label",
+         "width": "fill"
+        },
+        {
+         "class": "name",
+         "hidden": "{t0.big_since != ''}",
+         "text": "{t0.why}",
+         "text-align": "center",
+         "type": "label",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "height": "fill",
+       "hidden": "{t0.big != ''}",
+       "justify": "center",
+       "type": "col",
        "width": "fill"
       }
      ],
@@ -421,6 +463,8 @@
   }
  },
  "state": {
+  "t0.big_since": "",
+  "t0.pic_since": "",
   "t0.sheet": 0
  }
 }

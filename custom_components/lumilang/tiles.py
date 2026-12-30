@@ -1567,6 +1567,15 @@ def _art(src: str = "art", on: str = "art_on", toned: bool = True, blank: bool =
 
 # A camera (HA-170): its picture in a frame over the name and the state, or, where there is no room for a frame, in the
 # chip's place; a tap opens it full screen. The frame shows the reason (`why`) while there is no picture (`pic_on` 0).
+def _why(since: str) -> list[dict[str, Any]]:
+    """Why there is no picture: when the last new one came (`since`, camera_feed.async_bind), else `why`."""
+    line = {"type": "label", "class": "state", "width": "fill", "text-align": "center"}
+    return [
+        line | {"text": f"{{{since}}}", "hidden": f"{{{since} == ''}}"},
+        line | {"text": "{why}", "hidden": f"{{{since} != ''}}"},
+    ]
+
+
 def _camera_frame() -> dict[str, Any]:
     picture = {
         "type": "image",
@@ -1587,10 +1596,7 @@ def _camera_frame() -> dict[str, Any]:
         "gap": "1mm",
         "hidden": "{pic_on == 1 && pic != ''}",
         "style": {"background-color": "surface-2", "border-radius": RADIUS},
-        "children": [
-            {"type": "label", "class": "glyph", "text": icons.glyph("camera")},
-            {"type": "label", "class": "state", "width": "fill", "text": "{why}", "text-align": "center"},
-        ],
+        "children": [{"type": "label", "class": "glyph", "text": icons.glyph("camera")}, *_why("pic_since")],
     }
     return {"type": "col", "width": "fill", "height": "fill", "children": [picture, reason]}
 
@@ -3024,13 +3030,23 @@ def camera(b: Build, span: int) -> Tile:
         },
     }
     component = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}[b.size]
-    tile = _fitted(b, Tile(_instance(b, component), bindings, rows=rows))
+    tile = _fitted(b, Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): ""}))
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         return tile
     full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
-    picture = {"type": "image", "src": read(b.key("big")), "alt": b.name, "fit": "contain", "width": "fill"}
-    sheet = _sheet(b, b.name, {**picture, "height": "fill"}, anchor="fill")
-    sheet.bindings[b.key("big")] = full
+    link, since = b.key("big"), b.key("big_since")
+    picture = {"type": "image", "src": read(link), "alt": b.name, "fit": "contain", "width": "fill", "height": "fill"}
+    line = {"type": "label", "class": "name", "width": "fill", "text-align": "center"}
+    said = [  # as the tile's `_why`: full screen never shows an old picture as if it were of now (HA-170)
+        line | {"text": read(since), "hidden": check(since, "==", "")},
+        line | {"text": read(b.key("why")), "hidden": check(since, "!=", "")},
+    ]
+    gone_col = {"type": "col", "width": "fill", "height": "fill", "align": "center", "justify": "center", "gap": "2mm"}
+    glyph = {"type": "label", "class": "glyph", "text": icons.glyph("camera")}
+    missing = gone_col | {"children": [glyph, *said], "hidden": check(link, "!=", "")}
+    sheet = _sheet(b, b.name, picture | {"hidden": check(link, "==", "")}, missing, anchor="fill")
+    sheet.bindings[link] = full
+    sheet.state[since] = ""
     return _add(tile, sheet)
 
 

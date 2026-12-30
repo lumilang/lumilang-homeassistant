@@ -42,7 +42,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
 
-from . import icons, messages
+from . import icons, messages, wake as screen_wake
 from .const import CONF_ASK, DN_DOC, DOMAIN
 from .display import Display
 from .values import literal
@@ -547,6 +547,7 @@ class Asks:
             if panel.design_too_large(shown):  # a question too long for the link is never shown: it asks nothing
                 return False
             await panel.transport.async_publish(panel.topic(DN_DOC), shown, retain=False)
+            screen_wake.async_light(self._real, panel, int(ASK_FOR))  # lit while it can be answered (HA-283)
             return await question.answer
         finally:  # Home Assistant's stop ends here too: it cancels every script that runs
             cancel()

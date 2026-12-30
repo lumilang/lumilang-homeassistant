@@ -35,6 +35,7 @@ from . import (
     screen_read,
     stamps,
     theme as looks,
+    wake as screen_wake,
 )
 from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
@@ -487,6 +488,7 @@ async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_result(msg["id"])
     try:
         await session.async_show()
+        screen_wake.async_shown(hass, panel)  # HA-283; not in async_show, which a changed value calls too
     except LumiLangError as err:
         notify({"error": str(err)})
         session.async_end("refused")  # there is nothing to edit here: the panel gets its own screen back

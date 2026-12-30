@@ -15,6 +15,7 @@ const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/pub
     mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend", size: "lumilang/virtual/size" };
 const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no frame by then says why it may be
 const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
+const LOST_MS = 30000;   // without Home Assistant this long, the glass is taken away
 const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
 const beside = (name) => Object.assign(new URL(name, import.meta.url), { search: new URL(import.meta.url).search }).href;
 let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
@@ -573,9 +574,15 @@ class Screen extends HTMLElement {
         document.removeEventListener("visibilitychange", this._onVisible);
         this._resized.disconnect();
         this._toggleMenu(false);
-        this._conn?.removeEventListener("ready", this._onReady);
+        this._unlisten();
         this._conn = null;
         this._stop(!document.hidden);
+    }
+
+    _unlisten() {
+        clearTimeout(this._lostTimer);
+        this._conn?.removeEventListener("ready", this._onReady);
+        this._conn?.removeEventListener("disconnected", this._onLost);
     }
 
     _str(key, vars = {}) {
@@ -627,7 +634,7 @@ class Screen extends HTMLElement {
     /* A live view's state: why there is no glass yet, and notes over the glass once there is. */
     /* The camera feed's own words (camera_feed.py), in the person's. */
     _reason(text) {
-        const key = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated" }[text];
+        const key = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated", "no new picture": "stale" }[text];
         return key ? this._str(`note_picture_reason_${key}`) : text;
     }
 
@@ -749,10 +756,21 @@ class Screen extends HTMLElement {
         this._chrome();
         if (!id) return this.noPanel();
         if (this._conn !== hass.connection) {
-            this._conn?.removeEventListener("ready", this._onReady);
+            this._unlisten();
             this._conn = hass.connection;
             this._conn.addEventListener("ready", this._onReady);
+            this._conn.addEventListener("disconnected", this._onLost ??= () => {
+                clearTimeout(this._lostTimer);
+                this._lostTimer = setTimeout(() => {   // a screen that hears nothing shows no camera's picture as of now (HA-170)
+                    this._lost = true;
+                    this._canvas.hidden = true;
+                    this._stage.style.background = "";   // the glass's black would swallow the words
+                    this._text("card_reconnecting");
+                }, LOST_MS);
+            });
         }
+        clearTimeout(this._lostTimer);
+        this._lost = false;
         this._canvas.hidden = true;
         this._text("waiting");
         try {
@@ -840,6 +858,7 @@ class Screen extends HTMLElement {
     }
 
     _reveal(w, h) {
+        if (this._lost) return;
         [this._canvas.width, this._canvas.height] = [w, h];
         this._canvas.hidden = false;
         this._say.textContent = "";

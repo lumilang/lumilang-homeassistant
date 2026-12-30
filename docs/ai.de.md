@@ -78,7 +78,10 @@ das ist eine Einstellung für alle Panels.
 ## 4. Einen Tarif nutzen, den du schon zahlst
 
 Mit einem Claude-Tarif kann ein Assistent, der einen MCP-Server (einen Konnektor) hinzufügen kann, über den MCP-Server
-von LumiLang Designs machen; ein API-Schlüssel ist dann nicht nötig. So fängst du an:
+von LumiLang Designs machen; ein API-Schlüssel ist dann nicht nötig. Öffne in Home Assistant *Designs → Mit KI gestalten (MCP)*, melde dich mit
+einem LumiLang-Konto an (oder erstelle zum Ausprobieren ohne Konto einen Probelink unter *Weitere Optionen*) und
+trage die dort gezeigte Adresse bei deinem Assistenten ein. ChatGPT bietet eigene MCP-Server im Entwicklermodus an;
+dort haben wir es nicht ausprobiert. So fängst du an:
 [Deine KI mit Home Assistant verbinden](https://lumilang.ai/de/home-assistant/ai/). *KI fragen* im Editor führt ein
 Tarif nicht aus; das nutzt den Schlüssel.
 

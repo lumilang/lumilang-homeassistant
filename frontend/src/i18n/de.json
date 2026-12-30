@@ -519,6 +519,7 @@
   "picture.reason.truncated": "ihr Bild war abgeschnitten",
   "picture.reason.no_address": "es hat keine eigene Adresse: unter Einstellungen, System, Netzwerk eine eintragen",
   "picture.reason.too_many_links": "zu viele Kamerabilder sind offen",
+  "picture.reason.stale": "sie hat seit einer Weile kein neues Bild geliefert",
   "finding.binding_override": "{name} ist von Hand verknüpft, daher wird es nur teilweise geprüft.",
   "finding.narrowed": "{name} wird auf diesem Panel als {size} gezeigt; seine weiteren Bedienelemente wandern in sein Blatt.",
   "finding.focus": "{name} wird auf diesem Panel als eine Kachel pro Bildschirm gezeigt.",

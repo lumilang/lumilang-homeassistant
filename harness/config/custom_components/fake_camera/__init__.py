@@ -9,7 +9,7 @@ from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
 DOMAIN = "fake_camera"
-SCENARIOS = ("still", "changing", "slow", "flaky", "unavailable")
+SCENARIOS = ("still", "changing", "slow", "flaky", "unavailable", "frozen")
 PARAMS = {
     vol.Optional("scenario"): vol.In(SCENARIOS),
     vol.Optional("scene"): vol.Any(None, vol.Match(r"^\w+$")),  # scenes/<scene>.png (draw_scenes.py), not the counter
