@@ -72,6 +72,18 @@ def read(key: str, step: Any = None, digits: Any = None) -> str:
     return "{" + _shown(_key(key), step, digits) + "}"
 
 
+def tenths(key: str, mark: str, step: Any = None) -> str:
+    """`read` of a number the panel itself changes, with the language's decimal mark: its whole part, `mark`, its
+    decimals. The panel writes a point, and no text from Home Assistant follows a tap at once.  @req HA-310"""
+    if mark == "." or not (n := _decimals(step)):
+        return read(key, step)
+    ten = 10**n
+    size = f"round(abs({_key(key)}) * {ten})"  # rounded before it is split: 20.9999 is 21,0
+    part = f"{size} % {ten}"
+    sign = f"{{{key} < 0 ? '-' : ''}}"
+    return f"{sign}{{floor({size} / {ten})}}{literal(mark)}{{{f'pad({part}, {n})' if n > 1 else part}}}"
+
+
 def calc(expression: str, step: Any = None, digits: Any = None) -> str:
     """The value that is an expression."""
     if any(c in expression for c in "{}'"):
