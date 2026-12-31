@@ -1040,7 +1040,7 @@ async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(
 ):
     _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("light.sofa.toggle"))))["entry_id"])
     assert await ok(ws, type=f"{DOMAIN}/screens/list") == {
-        "screens": [{"file": file, "origin": "assistant", "board": "dlc35010r"}]
+        "screens": [{"file": file, "origin": "assistant", "board": "dlc35010r", "code": False}]
     }
     shown = await ok(ws, type=f"{DOMAIN}/screens/assign", file=file, panel_ids=["disp-b2"])
     assert shown["panels"][0]["file"] == file and shown["reports"] == {"disp-b2": None}

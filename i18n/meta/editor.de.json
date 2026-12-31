@@ -9470,5 +9470,15 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "8dfe47439614"
+  },
+  "store.err.script": {
+    "sha": "3329b8adcc0f",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "screen.has_code": {
+    "sha": "f30b89c683f9",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   }
 }
