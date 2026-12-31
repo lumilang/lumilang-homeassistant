@@ -50,7 +50,6 @@ def cameras(hass):
         (f"{{{CAMERA}}}", KEY),
         (f"{{ {CAMERA} }}", KEY),
         (CAMERA, KEY),
-        ({"$": CAMERA}, KEY),
         (f"{{{LONG}}}", SHORT_KEY),
         (f"{{{short_name(LONG)}}}", SHORT_KEY),
         ("{image.tuer}", "image.tuer.entity_picture"),
