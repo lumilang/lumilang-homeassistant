@@ -83,6 +83,7 @@
   "board.focus": "Eine Kachel pro Bildschirm",
   "board.price": "etwa {price} $",
   "setup.title": "Richte dein Design ein",
+  "setup.title_panel": "Geräte für {panel}",
   "setup.step": "Schritt {n} von {of}: {name}",
   "setup.step.board": "Panel",
   "setup.step.look": "Anordnung und Stil",

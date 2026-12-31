@@ -450,6 +450,12 @@
     "review": "machine",
     "by": "claude"
   },
+  "setup.title_panel": {
+    "sha": "818023f5687a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "setup.step": {
     "sha": "59124cb2aaaa",
     "review": "machine",
