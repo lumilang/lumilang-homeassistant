@@ -1,0 +1,1 @@
+- Displays → Panels has a button *Add a panel*. It leads from the installation to the code on the panel, finds the panel while the dialog is open, and names the address to type on a panel that does not find Home Assistant.

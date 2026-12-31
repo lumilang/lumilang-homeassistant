@@ -61,6 +61,7 @@ _ACROSS = {"left": 0.0, "right": 1.0}
 _DOWN = {"top": 0.0, "bottom": 1.0}
 _PERCENT = re.compile(r"(-?\d+(?:\.\d+)?)%")
 _KEY = re.compile(r"\{\s*([\w./]+)\s*\}")
+_KEY_UNLESS = re.compile(r"\{[^{}?:']+\? '' : ([\w./]+)\}")  # no link while something covers the image (tiles.py)
 MAX_SIDE = 2048
 MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
@@ -148,7 +149,7 @@ def picture_styles(doc: Any) -> dict[str, tuple[str | None, str | None]]:
         if kind == "image":
             src = given(v.get("src"))
             name = src.get("$") if isinstance(src, dict) else None
-            if isinstance(src, str) and (match := _KEY.fullmatch(src)):
+            if isinstance(src, str) and (match := _KEY.fullmatch(src) or _KEY_UNLESS.fullmatch(src)):
                 name = match[1]
             if isinstance(name, str):
                 said = (given(v.get("fit")), given(v.get("object-position")))

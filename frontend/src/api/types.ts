@@ -385,6 +385,9 @@ export interface FoundPanel {
   last_seen?: string | null;
 }
 
+/** `forwarded`: the page is open at an address Home Assistant does not have itself, as with a container network. */
+export interface Reach { address: string | null; problem: "off" | "no_address" | "forwarded" | "silent" | null; others: string[] }
+
 export interface Fleet {
   panels: Panel[];
   found: FoundPanel[];
@@ -908,6 +911,8 @@ export interface Api {
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */
   subscribeFleet(cb: (fleet: Fleet) => void): Promise<() => void>;
+  /** What a person types on a panel that finds nothing, and what keeps it from finding this Home Assistant. */
+  panelReach?(): Promise<Reach>;
   /** Adds a waiting panel; its config entry id. */
   addPanel(input: { panel_id: string; name?: string | null; area_id?: string | null; code?: string; connection?: "https" | "http" }): Promise<string>;
   about(): Promise<About>;

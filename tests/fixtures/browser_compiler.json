@@ -3600,6 +3600,84 @@
     }
    ]
   },
+  "camera_pages": {
+   "name": "Camera pages",
+   "title": "Camera pages",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      }
+     ]
+    },
+    {
+     "layout": "focus",
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      },
+      {
+       "entity": "camera.front_door",
+       "fit": "contain"
+      },
+      {
+       "entity": "camera.yard",
+       "fit": "fill"
+      }
+     ]
+    },
+    {
+     "layout": "hero",
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      },
+      {
+       "entity": "camera.yard",
+       "size": "1x1"
+      }
+     ]
+    },
+    {
+     "layout": "split",
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      },
+      {
+       "entity": "camera.yard",
+       "size": "2x1"
+      }
+     ]
+    },
+    {
+     "layout": "carousel",
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      },
+      {
+       "entity": "camera.yard"
+      }
+     ]
+    },
+    {
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      },
+      {
+       "entity": "camera.yard",
+       "size": "1x1"
+      }
+     ]
+    }
+   ]
+  },
   "drawn_ground": {
    "name": "Drawn ground",
    "title": "Sky",
@@ -3940,6 +4018,9 @@
    "dark"
   ],
   "camera_tiles": [
+   "dark"
+  ],
+  "camera_pages": [
    "dark"
   ],
   "device_names": [

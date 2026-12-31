@@ -47,7 +47,7 @@ name, panels can use that too: you pick HTTPS or HTTP when you add the panel, an
 
 ## 3. Install a panel
 
-1. Open **Displays** in the sidebar → **Install a panel** → **Open lumilang.ai**, on a computer with Chrome or Edge.
+1. Open **Displays** in the sidebar → **Add a panel** → **No, install it** → **Open lumilang.ai**, on a computer with Chrome or Edge.
 2. Plug the panel in with a USB data cable. The page installs it and puts it on your Wi-Fi.
 3. On your Wi-Fi the panel looks for every Home Assistant and shows six digits.
 4. In the Home Assistant that should own it, open the panel's card under Settings → Devices & services (or its row under
@@ -55,7 +55,7 @@ name, panels can use that too: you pick HTTPS or HTTP when you add the panel, an
    own, and your other Home Assistants stop showing it. It then appears as **Online**; choose its design there.
 
 A panel that is flashed already starts at step 3. After three wrong codes the panel shows a new one. If it finds no
-Home Assistant, type the address in its settings.
+Home Assistant, tap *Type the address* on it and enter the one that **Add a panel** names.
 
 A panel on your own MQTT server: make a login for it there, enter the server and the login on the panel, and press *Add*
 on its card in Home Assistant. Home Assistant's MQTT integration must be set up. Give that login only the panel's own

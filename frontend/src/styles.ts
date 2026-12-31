@@ -458,6 +458,14 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .tile .art { border-radius: 6%; background: linear-gradient(135deg, var(--indigo-color, var(--blue-color)), var(--pink-color, var(--red-color)) 60%, var(--orange-color)); flex: none; }
 .tile.missing { opacity: .5; }
 .tile.missing .nm { text-decoration: line-through; }
+.wait { width: 16px; height: 16px; flex: none; box-sizing: border-box; border: 2px solid var(--divider-color); border-top-color: var(--primary-color); border-radius: 50%; animation: spin 1s linear infinite; }
+.dlg .seek { gap: 10px; margin: 16px 0 0; color: var(--secondary-text-color); }
+.dlg .seek svg { width: 20px; height: 20px; color: var(--success-color); }
+.dlg .todo { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.nofind { margin-top: 16px; }
+.nofind h3 { margin: 16px 0 4px; font-size: 14px; font-weight: 500; }
+.nofind .address .row { gap: 8px; flex-wrap: wrap; }
+.nofind .address input:not([type="radio"]):not([type="checkbox"]) { flex: 1 1 200px; height: 52px; font-size: 22px; font-weight: 500; }
 .spin svg, .spin ha-icon, .spin ha-state-icon { animation: spin 1s linear infinite; }
 .pulse { animation: pulse 1.2s ease-in-out infinite alternate; }
 @keyframes spin { to { transform: rotate(360deg) } }

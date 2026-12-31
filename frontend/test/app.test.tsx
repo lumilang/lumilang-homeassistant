@@ -186,10 +186,10 @@ describe("Displays home", () => {
     expect(within(await open()).queryByRole("note")).toBeNull();
   });
 
-  it("I already have a panel opens the install dialog", async () => {
+  it("I already have a panel opens the steps that add it", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: /I already have a panel/ }));
-    expect(await screen.findByRole("dialog", { name: "Panels are installed on lumilang.ai" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Is LumiLang on the panel already?" })).toBeTruthy();
   });
 
   it("says in words that a tile's tap does nothing or its value never comes (HA-12)", async () => {
