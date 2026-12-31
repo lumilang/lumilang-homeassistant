@@ -174,7 +174,7 @@ export function defineEditor(fit, Card) {
                 setTimeout(() => go.focus());
             }
             if (!limit?.small && this.cut) body.append(this.limitDocs());
-            if (/haiku/i.test(limit?.model ?? "")) body.append(el("p", { className: "lead" }, this.say("ed_haiku"), " ", this.limitDocs("ed_haiku_how", "")));
+            if (/haiku/i.test(limit?.model ?? "")) body.append(el("p", { className: "lead" }, this.say("ed_haiku"), el("br"), this.limitDocs("ed_haiku_how", "")));
             if (this.ai.agents.length > 1) {
                 const pick = el("select", {}, ...this.ai.agents.map((a) => el("option", { value: a.id, textContent: a.name, selected: a.id === agent })));
                 pick.setAttribute("aria-label", this.say("ed_which_ai"));
