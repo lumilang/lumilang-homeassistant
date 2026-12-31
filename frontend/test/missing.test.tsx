@@ -97,7 +97,7 @@ describe("what the home has beside the answer", () => {
   it("puts the one camera there is on a page when the AI refused or left it out", () => {
     for (const pages of [null, sensors]) {
       const last = made(pages, { camera: ["camera.printer"] }, cam, t)!.at(-1)!;
-      expect(last.tiles.map((x) => x.entity)).toEqual(["camera.printer"]);
+      expect(last.tiles.at(-1)!.entity).toBe("camera.printer");
     }
   });
 

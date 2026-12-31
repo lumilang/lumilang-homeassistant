@@ -60,7 +60,7 @@ describe("the AI line", () => {
     expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
   });
 
-  it("answers as a draft in the design, not saved, to keep or to undo, and adds pages after the person's own", async () => {
+  it("answers as a draft in the design, not saved, to keep or to undo, beside what the page has", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const asked: any[] = [];
     render(<Harness api={api} hass={home(claude, () => '{"tiles": ["switch.coffee"]}', asked)} start="/design/k1" />);
@@ -77,16 +77,16 @@ describe("the AI line", () => {
     fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
-    // The editor is back on the page the person was on, not on the page the draft had added.
+    // The editor is back on the page the person was on.
     expect(document.querySelector(".pg-at")?.textContent).toBe(pageBefore);
     expect(screen.queryByText(/drop a device here/i)).toBeNull();
-    // Keep saves nothing by itself; Save then keeps the added page after the first.
+    // Keep saves nothing by itself; Save then keeps the tile beside the first.
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
+    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling", "switch.coffee"]]));
   });
 
   it("shows why the second wish brought nothing, over the first draft that still waits, and keeps the wish", async () => {
@@ -165,9 +165,9 @@ describe("the AI line", () => {
     await screen.findByText("Can open or unlock: Front door. Allow this in the design?");
     fireEvent.click(screen.getByRole("button", { name: "Allow all and continue" }));   // @req HA-294
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
+    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling", "lock.front_door"]]));
     const saved = await api.getDesign("k1");
-    expect(saved.pages[1].tiles[0].tap).toEqual([{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }]);
+    expect(saved.pages[0].tiles[1].tap).toEqual([{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }]);
   });
 
   it("stays with no AI set up, says how to get one in one step, and sends nothing", async () => {

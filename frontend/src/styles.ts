@@ -551,7 +551,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
-.addslot .alert.warn { position: absolute; inset: auto 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+.addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
 .addslot .alert.draft { background: var(--df-sel); }
 .addslot .alert.draft.opens { align-self: end; height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; padding: 8px; background: color-mix(in srgb, var(--warning-color) 16%, var(--card-background-color)); color: var(--primary-text-color); z-index: 1; overflow: visible; }
 .addslot .alert.draft.opens .grow { flex: 1 1 260px; max-height: none; overflow: visible; }

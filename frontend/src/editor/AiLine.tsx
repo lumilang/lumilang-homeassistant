@@ -1,5 +1,5 @@
 /* The AI's own line under the design: always there, with a send button; the answer comes back as a draft to keep or
- * undo. It adds pages and never replaces; the sheet behind "Ask AI" is where replacing is chosen. Without an AI set up
+ * undo. It adds and never replaces; the sheet behind "Ask AI" is where replacing is chosen. Without an AI set up
  * it stays and says how to get one. Room is left for handing the design to the person's own assistant (a notice that
  * names it beside the line), which is not built here.  @req HA-185 */
 import type { ComponentChildren } from "preact";
@@ -26,7 +26,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
   drafted: boolean;
   /** Which devices an answer brought that can open, unlock or disarm, as a sentence: they wait for a yes. Empty for none. */
   opens?: string;
-  onDraft: (pages: Page[]) => void;
+  onDraft: (pages: Page[], wish: string) => void;
   onKeep: () => void;
   onUndo: () => void;
   /** Where a person sets up their own assistant (MCP); absent where the integration has no such page. */
@@ -43,7 +43,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
     e?.preventDefault();
     if (!text.trim() || busy || none || !agent) return;
     const pages = await ask(text);
-    if (pages) { setText(""); onDraft(pages); }
+    if (pages) { setText(""); onDraft(pages, text); }
   };
   // The newest word first: the wait, then why the last question brought nothing, then the draft that waits to be kept. It
   // stood before the answer once, and a second wish seemed to do nothing.  @req HA-185

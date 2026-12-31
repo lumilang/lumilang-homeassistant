@@ -19,7 +19,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn } from "./AiSheet";
+import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn, besides } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
@@ -1194,15 +1194,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
           <AiLine unseen={mode !== "edit"} name={design.name} board={board} placed={placedOn(design.pages, page)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
-              onDraft={(pages) => {
-                const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false) }) });
+              onDraft={(pages, wish) => {
+                const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: besides(d, pages, page, board, hass, wish) ?? withDraft(d.pages, pages, false) }) });
                 endName.current?.();
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
-                const added = now.pages.some((p) => p.tiles.length);
+                const next = fn(now), added = now.pages.some((p) => p.tiles.length), beside = added && next.pages.length === now.pages.length;
                 beforeDraft.current = { page, pages: now.pages.length };
-                edit(fn, t(added ? "ai.added" : "ai.drafted"));
-                setDrafted(ops.serialize(fn(now))); askFor(now, pages);
-                setPage(added ? now.pages.length : 0); setSub(0); setSel(null);
+                edit(fn, t(beside ? "ai.beside" : added ? "ai.added" : "ai.drafted"));
+                setDrafted(ops.serialize(next)); askFor(now, pages);
+                if (!beside) { setPage(added ? now.pages.length : 0); setSub(0); }
+                setSel(null);
               }}
               onKeep={() => { setDrafted(null); setAsks([]); }}
               onUndo={() => { setDrafted(null); undo(); setPage(Math.max(0, Math.min(beforeDraft.current.page, beforeDraft.current.pages - 1))); setSub(0); setSel(null); }}

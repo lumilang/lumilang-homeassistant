@@ -917,6 +917,7 @@
   "ai.replace": "Die Seiten des Designs ersetzen",
   "ai.add": "Als neue Seiten hinzufügen",
   "ai.into": "Wohin damit?",
+  "ai.beside": "Der Vorschlag des Assistenten ist auf dieser Seite. Rückgängig nimmt ihn zurück.",
   "ai.added": "Die Seiten des Assistenten stehen hinter deinen. Rückgängig nimmt sie zurück.",
   "ai.prompt": "Entwirf einen Bildschirm für das LumiLang-Design „{name}“ ({w}×{h} px). Er soll zeigen: {what}. Benutze nur die unten aufgeführten Geräte, jedes mit genau seiner entity-ID. Give each tile a short \"name\" (1 to 3 words). A good name tells this tile from every other tile on the page (several devices of one kind: add the word that sets them apart, such as the room), says what the value is, and repeats neither the page title nor the device's name. Never a state (\"On\"), and no unit, room or state the devices do not carry. Ein Gerät oder eine Aktion, die öffnet, aufschließt oder unscharf schaltet, kommt nur hinein, wo der Wunsch sie nennt. Antworte nur mit einer JSON-Spezifikation wie dieser:",
   "layout.focus_kept": "Eine Kachel pro Bildschirm (nicht mehr angeboten)",

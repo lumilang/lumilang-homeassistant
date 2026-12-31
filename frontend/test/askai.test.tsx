@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { openIds, cutOff, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { openIds, cutOff, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -68,6 +68,28 @@ describe("an answer may open the home where the person asks for it (HA-172)", ()
     expect(openIds([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual(["lock.door", "alarm_control_panel.a"]);
     expect(openIds([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home)).toEqual(["lock.door"]);
     expect(openIds([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual([]);
+  });
+});
+
+describe("a draft beside what the page has", () => {
+  const board = { w: 800, h: 480, dpi: 133, touch: true, shape: "rect" } as any;
+  const states: any = Object.fromEntries(["sensor.a", "sensor.b", "camera.c"].map((id) => [id, { entity_id: id, state: "1", attributes: { friendly_name: id } }]));
+  const hass = { states, entities: {}, devices: {}, areas: {} } as any;
+  const d = (tiles: any[]) => ({ id: "d", name: "D", board: "b", layout: "grid", pages: [{ title: "Mine", tiles }] }) as any;
+  const camera = [{ tiles: [{ entity: "sensor.a" }, { entity: "camera.c", size: "2x2" }] }] as Page[];
+  const at = (x: any, wish = "I also want a card for the camera", draft = camera) => besides(x, draft, 0, board, hass, wish);
+
+  it("takes the free places of the page shown, and does not repeat what it has", () => {
+    expect(at(d([{ entity: "sensor.a" }, { entity: "sensor.b" }]))!.map((p) => p.tiles.map((x) => x.entity))).toEqual([["sensor.a", "sensor.b", "camera.c"]]);
+  });
+
+  it("needs a page of its own where it does not fit, brings nothing new, or the wish asks for one", () => {
+    const one = [{ entity: "sensor.a" }];
+    expect(at(d(Array.from({ length: 24 }, () => ({ entity: "sensor.b" }))))).toBeNull();
+    expect(at(d(one), "bigger", [{ tiles: [{ entity: "sensor.a", size: "2x1" }] }] as Page[])).toBeNull();
+    expect(at(d(one), "a new page with the camera")).toBeNull();
+    expect(at(d(one), "Die Kamera auf einer zweiten Seite")).toBeNull();
+    expect(at(d(one), "camera", [...camera, ...camera])).toBeNull();
   });
 });
 

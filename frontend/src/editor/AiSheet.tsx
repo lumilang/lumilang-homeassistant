@@ -3,12 +3,13 @@
  * edit of the design's pages, added after the person's own unless they say replace, and made only of entities Home
  * Assistant has.  @req HA-58 HA-80 HA-172 HA-185 HA-210 */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ActionSeq, Board, Page, Tile } from "../api/types";
+import type { ActionSeq, Board, Design, LaidPage, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
 import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
+import { localCompile, pagesOf } from "../model/layout";
 import { kindOf, placeholder, waitsFor } from "../model/placeholder";
 import { newTile } from "../model/tiles";
 import type { Hass } from "../hass";
@@ -110,6 +111,24 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
   const { hold: _, ...rest } = t;
   const at = to(n);
   return at === undefined ? rest : { ...rest, hold: { page: at } };
+}
+
+/** A wish that asks for a page of its own: "a new page with ...", "auf einer zweiten Seite". */
+const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})/iu;
+
+/** The design's pages with a draft beside what page `at` shows, in its first free places: "a card for the camera too"
+ * means next to the others. What the page has already is not put there twice. Null where the draft needs pages of its own:
+ * it has several, it does not fit without one more screen, it brings nothing new, or the wish asks for one.  @req HA-294 */
+export function besides(d: Design, draft: Page[], at: number, board: Board, hass: Hass, wish: string): Page[] | null {
+  const here = d.pages[at];
+  if (draft.length !== 1 || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
+  const has = new Set(here.tiles.flatMap((x) => x.entity ?? []));
+  const fresh = draft[0].tiles.filter((x) => !x.entity || !has.has(x.entity)).map((x) => movedHold(x, (n) => n + at));
+  if (!fresh.length) return null;
+  const screens = (x: Design) => pagesOf(localCompile(x, board, hass), x, at);
+  const pages = d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...fresh] } : p));
+  const before = screens(d), after = screens({ ...d, pages }), cut = (l: LaidPage[]) => l.flatMap((p) => p.tiles).filter((x) => x.short).length;
+  return after.length <= before.length && cut(after) <= cut(before) ? pages : null;
 }
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a
@@ -294,7 +313,7 @@ export const placedOn = (pages: Page[], at?: number): string[] => {
 export type Fits = Record<string, string[]>;
 
 /** An answer made whole by what the home has, which the assistant may have missed: the one device there is stands where it
- * left a gap, a camera left out gets its page, and an answer in words (null) becomes a page of the kinds the wish names.
+ * left a gap, a camera left out is put on its last page, and an answer in words (null) becomes a page of the kinds the wish names.
  * Where several fit, or none, a placeholder stands and the person chooses. Null: the wish names no kind.  @req HA-294 */
 export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Page[] | null {
   const one = (kind: string) => (fits[kind]?.length === 1 && fits[kind][0] in states ? newTile(fits[kind][0], states[fits[kind][0]] as any) : null);
@@ -307,7 +326,8 @@ export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Pa
     return own ? { ...own, ...(kind === "camera" ? {} : { size: x.size }), ...(x.name ? { name: x.name } : {}) } : x;
   }) }));
   const seen = out.some((p) => p.tiles.some((x) => waitsFor(x) === "camera" || x.entity?.startsWith("camera.")));
-  return "camera" in fits && !seen ? [...out, { tiles: [tileOf("camera")] }] : out;
+  const last = out.at(-1);
+  return "camera" in fits && !seen && last ? [...out.slice(0, -1), { ...last, tiles: [...last.tiles, tileOf("camera")] }] : out;
 }
 
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */

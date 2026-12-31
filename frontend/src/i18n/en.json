@@ -917,6 +917,7 @@
   "ai.replace": "Replace the design's pages",
   "ai.add": "Add as new pages",
   "ai.into": "Where do they go?",
+  "ai.beside": "The assistant's draft is on this page. Undo takes it back.",
   "ai.added": "The assistant's pages were added after yours. Undo takes them back.",
   "ai.prompt": "Design a screen for the LumiLang design “{name}” ({w}×{h} px). It should show: {what}. Use only the devices listed below, each by its entity id exactly as listed. Give each tile a short \"name\" (1 to 3 words). A good name tells this tile from every other tile on the page (several devices of one kind: add the word that sets them apart, such as the room), says what the value is, and repeats neither the page title nor the device's name. Never a state (\"On\"), and no unit, room or state the devices do not carry. A device or an action that opens, unlocks or disarms goes in only where the wish names it. Answer with only a JSON spec like this one:",
   "layout.focus_kept": "One tile at a time (no longer offered)",

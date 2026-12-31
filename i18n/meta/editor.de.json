@@ -3873,6 +3873,11 @@
     "review": "machine",
     "sha": "0725d8228689"
   },
+  "ai.beside": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "48384858abfc"
+  },
   "ai.added": {
     "by": "claude-sonnet-5-6",
     "review": "machine",
