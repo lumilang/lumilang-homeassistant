@@ -55,7 +55,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .btn { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: var(--primary-color); color: var(--text-primary-color); font-weight: 500;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; letter-spacing: .1px; white-space: nowrap; text-decoration: none; }
 .btn svg { width: 18px; height: 18px; }
-.btn:disabled { opacity: .5; cursor: default; }
+.btn:disabled, .btn[aria-disabled="true"], .menu-pop button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .btn.text { background: none; color: var(--primary-color); padding: 0 12px; }
 .btn.text:hover { background: var(--df-sel); }
 .btn.out { background: none; color: var(--primary-color); border: 1px solid var(--divider-color); }
