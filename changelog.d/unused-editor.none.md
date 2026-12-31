@@ -1,0 +1,1 @@
+- Editor code that nothing used is gone; nothing changes for a person.

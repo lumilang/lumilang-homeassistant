@@ -144,14 +144,6 @@ export function dropEmptyPages(d: Design): { design: Design; removed: number[] }
   return { design: next, removed };
 }
 
-export const duplicatePage = (d: Design, page: number, title: string): Design =>
-  withPages(d, (p) => p.splice(page + 1, 0, { ...clone(p[page]), title }));
-export const movePage = (d: Design, from: number, to: number): Design =>
-  withPages(d, (p) => {
-    const [x] = p.splice(from, 1);
-    p.splice(to, 0, x);
-  });
-
 /** The one way to change a design's own fields (name, board, theme, room); `undefined` removes one. */
 export function patchDesign(d: Design, patch: Partial<Content>): Design {
   const next = clone(d) as unknown as Record<string, unknown>;

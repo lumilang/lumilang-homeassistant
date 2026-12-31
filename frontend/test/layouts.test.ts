@@ -12,7 +12,7 @@ import { poolOf } from "../src/compile/spec";
 import { marked, type MarkSpec } from "../src/editor/marks";
 import { FALLBACK_BOARDS, boardById } from "../src/model/boards";
 import * as ops from "../src/model/design";
-import { gridFor, kindsOf, lastScreenFull, localCompile, pagesOf, pickLayout, trailingCell } from "../src/model/layout";
+import { gridFor, kindsOf, localCompile, pagesOf, pickLayout, trailingCell } from "../src/model/layout";
 import { fakeHass } from "./fixtures";
 
 const B = (id: string) => boardById(FALLBACK_BOARDS, id);
@@ -55,7 +55,6 @@ describe("a design's layout, compiled here", () => {
       expect(c.layout[0].layout).toBe(kind);
       expect(c.layout[0].tiles).toHaveLength(ENTITIES.length);
       expect(c.verdict).toBe("scrolls");
-      expect(lastScreenFull(c, B("dlc35010r"))).toBe(false);
     });
   }
   it("lays a carousel out in one line, at any width", () => {
