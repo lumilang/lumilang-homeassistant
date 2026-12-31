@@ -61,6 +61,18 @@ const finish = async (api: Api) => {
 };
 
 describe("a new design for a panel starts from what is on it (HA-299)", () => {
+  it.each([[1280, 1.5, 480, 320], [1440, 1, 800, 480], [1024, 1, 1280, 800]])("keeps the search and the devices beside the panel's picture, however wide the panel is (%i px, x%f, %i x %i)", async (width, dpr, w, h) => {
+    vi.stubGlobal("innerWidth", width);
+    vi.stubGlobal("devicePixelRatio", dpr);
+    await change(ROOM, { ...PANEL, display: { ...PANEL.display, w, h } as any });
+    await screen.findByRole("dialog", { name: "Devices for Wall" });
+    const step = document.querySelector<HTMLElement>(".setup-dev")!;
+    expect(step.className).toBe("setup-dev"); // no class puts the picture above them
+    const room = Math.min(1120, width - 32) - 48, beside = parseFloat(step.style.getPropertyValue("--pvw"));
+    expect(beside).toBeLessThan(room / 2);
+    expect(parseFloat(step.querySelector<HTMLElement>(".pvglass > *")!.style.width)).toBeLessThanOrEqual(beside);
+  });
+
   it("opens the devices with the room's ticked and the panel's colours, asking for nothing before", async () => {
     const { api, assign } = await change(ROOM);
     expect(await screen.findByRole("dialog", { name: "Devices for Wall" })).toBeTruthy();

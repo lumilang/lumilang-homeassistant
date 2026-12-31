@@ -250,9 +250,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .setup-dev .dcard .t small { color: var(--secondary-text-color); font-size: 11px; -webkit-line-clamp: 3; }
 .setup-dev .pv { position: sticky; top: 0; display: grid; gap: 10px; }
 .setup-dev .pvglass { display: grid; place-items: safe center; min-height: 200px; max-width: 100%; overflow: auto; }
-.setup-dev.stack { grid-template-columns: minmax(0, 1fr); }
-.setup-dev.stack .pv { position: static; order: -1; }
-@media (max-width: 1180px) { .setup-dev.big { grid-template-columns: minmax(0, 1fr); } .setup-dev.big .pv { position: static; order: -1; } }
 .setup-dev .fill p { margin: 0 0 6px; font-size: 13px; }
 .setup-dev .fill .chip { height: auto; padding: 4px 10px; white-space: normal; }
 .setup-dev .picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 220px; overflow: auto; }
@@ -274,7 +271,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .setup-dev .th-sheet .th-body { grid-template-columns: minmax(0, 1fr); }
 .setup-dev .th-sheet .th-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .setup-dev .th-sheet .seg { flex-wrap: wrap; }
-@media (max-width: 870px) { .setup-dev { grid-template-columns: minmax(0, 1fr); } .setup-dev .pv { position: static; }
+@media (max-width: 870px) { .setup-dev { grid-template-columns: minmax(0, 1fr); } .setup-dev .pv { position: static; order: -1; }
   .setup-dev .th-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45dvh; z-index: 10; padding: 12px 16px; background: var(--card-background-color); box-shadow: var(--df-shadow); border-radius: 16px 16px 0 0; } }
 
 /* editor */

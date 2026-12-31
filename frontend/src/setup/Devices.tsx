@@ -94,7 +94,7 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   const tileK = naturalScale();
   const g = gridFor(board, undefined, undefined, false);
   const cell = Math.max(104, Math.ceil(((g.columnMm * board.w) / g.wMm) * tileK));
-  const pvw = frameSize(board, naturalScale())[0];
+  const pvw = frameSize(board, previewScale(board))[0];
   // The page beside the catalogue is drawn light where the design wears a light look: an empty page is not black.
   const glassLight = choice.remix ? (choice.remix.kind === "light" || (choice.remix.kind !== "dark" && !(more ? at === "dark" : hassDark))) : isDark(look, hassDark) === false;
   const energy = useEnergyReady(hass);
@@ -103,14 +103,12 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   const roomName = choice.area_id ? areas[choice.area_id]?.name : null;
   // The room picked for the display, whole, as its "Add all" adds it: offered again under an empty glass.
   const roomIds = choice.area_id ? KINDS.flatMap((k) => all.filter((i) => i.area === choice.area_id && kindOf(i.entityId) === k).map((i) => i.entityId)) : [];
-  // A glass too wide for a column beside the catalogue goes above it, whole (a narrower dialog does so for a wide one).
-  const stack = pvw > 560 ? " stack" : pvw > 420 ? " big" : "";
 
   return (
     <>
     {/* Above both columns: on a phone the glass stacks over the catalogue, and the step still says first what it is for. */}
     {!choice.from && <p class="muted" style={{ margin: "0 0 12px" }}>{t("setup.devices.body")}</p>}
-    <div class={`setup-dev${stack}`} style={{ ["--cell" as string]: `${cell}px`, ["--pvw" as string]: `${Math.max(380, Math.ceil(pvw) + 8)}px` }}>
+    <div class="setup-dev" style={{ ["--cell" as string]: `${cell}px`, ["--pvw" as string]: `${Math.max(BESIDE, Math.ceil(pvw))}px` }}>
       <div class="cat">
         <label class="search">
           <Icon name="magnify" />
@@ -364,10 +362,15 @@ function MoreColours({ choice, at, onAt, hassDark, onChoice, onDone, onCancel }:
   );
 }
 
-/** CSS px per panel pixel for the page beside the catalogue: whole device pixels, at least 340 px wide where there is room,
- * never wider than a phone's dialog (it is above the catalogue there, and a cropped page hides its tiles). */
+/** The narrowest column the page beside the catalogue has: its colours fit in it. */
+const BESIDE = 380;
+
+/** CSS px per panel pixel for the page beside the catalogue: whole device pixels, at least 340 px wide where there is room.
+ * A wide panel is drawn smaller: the devices to choose stay in view beside it, and a cropped page would hide its tiles. On a
+ * phone, where it is above them, it is as wide as the dialog. */
 function previewScale(board: Board): number {
-  const room = (globalThis.innerWidth || 1024) < 870 ? (globalThis.innerWidth || 390) - 32 : Infinity;
+  const vw = globalThis.innerWidth || 1024;
+  const room = vw <= 870 ? vw - 32 : Math.max(BESIDE, (Math.min(1120, vw - 32) - 48) * 0.42);
   const px = wholeScale(board.w, board.h, Math.max(340, frameSize(board, naturalScale())[0]));
   return Math.min(px, room / frameSize(board, 1)[0]);
 }
