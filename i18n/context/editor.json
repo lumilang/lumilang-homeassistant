@@ -237,7 +237,21 @@
     "ai.guarded": "A fine line under the box for a wish to the AI.",
     "assist.real.open": "Body of that dialog where the tap opens a door. The device's name has no known gender in German.",
     "assist.real.unlock": "Body of that dialog where the tap unlocks a lock. The device's name has no known gender in German.",
-    "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German."
+    "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German.",
+    "dash.menu": "Menu item of a design on the Displays page; opens a dialog.",
+    "dash.title": "Title of the dialog that adds a design to a Home Assistant dashboard. {name} is the design's name.",
+    "dash.where": "Label of the list of dashboards and their views.",
+    "dash.view": "A dashboard's view that has no title; Home Assistant's own word for a dashboard's tab. {n} is its place.",
+    "dash.new": "Last entry of the list of dashboards: makes one.",
+    "dash.add": "Button that adds the design to the chosen dashboard.",
+    "dash.done": "After a design was added to a dashboard. {dashboard} is the dashboard's title.",
+    "dash.open": "Link to the dashboard the design was just added to.",
+    "dash.changed": "Reason inside \"Something went wrong: {reason}\".",
+    "dash.self": "Heading of a fold with three steps, for dashboards written in YAML or when adding failed.",
+    "dash.self_1": "Step 1; use Home Assistant's own word for Edit dashboard.",
+    "dash.self_2": "Step 2; use Home Assistant's own words.",
+    "dash.self_3": "Step 3; the card's YAML follows.",
+    "dash.copy": "Button that copies the card's YAML."
   },
   "placeholders": {
     "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",
@@ -367,7 +381,8 @@
     "agents": "Names of conversation agents.",
     "said": "what the assistant says it cannot do, in its own words",
     "tile": "a JSON example of a tile, kept as it is",
-    "kind": "which kind of device: picks the wording"
+    "kind": "which kind of device: picks the wording",
+    "dashboard": "A Home Assistant dashboard's title"
   },
   "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a link to the steps follows it.",
   "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a link to the steps follows it.",
