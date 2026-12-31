@@ -8348,40 +8348,40 @@
     "date": "2026-12-29"
   },
   "handoff.reconnect": {
-    "sha": "8eabc194f187",
+    "sha": "bcd85ea5222e",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "handoff.reconnect_do": {
-    "sha": "7da41f1987b1",
+    "sha": "6381f9fbf5e2",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "handoff.reconnect_do_for": {
+    "sha": "2f0f8cfd93ff",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "handoff.reconnect_keep": {
-    "sha": "f9716d58cdf7",
+    "sha": "3ce43173b3cd",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "handoff.reconnect_left": {
-    "sha": "1b609818e658",
+    "sha": "ad552a3fdb08",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "handoff.reconnect_failed": {
-    "sha": "52281652dc84",
+    "sha": "a969cb5b7ef5",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
-  },
-  "handoff.reconnect_old": {
-    "sha": "f6f5080b6f7f",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "handoff.copy": {
     "sha": "ffc64b8bb8c4",

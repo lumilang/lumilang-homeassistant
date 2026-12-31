@@ -71,6 +71,7 @@ function mount(first: LinkStatus, opts: { panels?: string[]; designs?: Partial<D
     linkPreview: vi.fn(async () => ({ consent: { all: true, domains: [], names: true, areas: true, safety: [], exclude: [] }, domains: [], safety: [], catalog: {}, pad: null, sha: "s" })),
     linkCreate: vi.fn(async () => ({ link_id: "l2", kind: "account", url: "u", expires_at: null })),
     linkRevoke: vi.fn(async () => {}),
+    linkWiden: vi.fn(async () => {}),
     claimReview: vi.fn(async () => new Promise(() => {})),
     ...opts.extra,
   };
@@ -226,33 +227,36 @@ describe("the card", () => {
     expect(buttons.slice(0, 2)).toEqual(["Keep mine", "Keep the AI’s version anyway"]);
   });
 
-  it("asks before it widens a connection made with a picked list, makes the new one first and then ends the old one", async () => {
+  it("asks before it widens a connection made with a picked list, and widens that one: none is made and none is ended", async () => {
     const { api } = mount(status({ assistants: [reader({ all: false })] }));
-    const order: string[] = [];
-    api.linkCreate.mockImplementation(async () => { order.push("create"); return { link_id: "l2", kind: "account", url: "u", expires_at: null }; });
-    api.linkRevoke.mockImplementation(async () => { order.push("revoke"); });
-    await screen.findByText(/a picked list cannot open designs/);
-    expect(api.linkCreate).not.toHaveBeenCalled(); // nothing is widened until the person says so
-    fireEvent.click(screen.getByText("Connect again"));
-    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l1"));
-    expect(order).toEqual(["create", "revoke"]);
-    expect(api.linkCreate.mock.calls[0][0]).toBeNull();
+    await screen.findByText(/cannot open this design yet/);
+    expect(api.linkWiden).not.toHaveBeenCalled(); // nothing is widened until the person says so
+    fireEvent.click(screen.getByText("Extend access"));
+    await waitFor(() => expect(api.linkWiden).toHaveBeenCalledWith("l1", "s"));
+    expect(api.linkPreview).toHaveBeenCalledWith(null, { all: true });
+    expect(api.linkCreate).not.toHaveBeenCalled();
+    expect(api.linkRevoke).not.toHaveBeenCalled();
   });
 
-  it("says so when connecting again fails, and leaves the old connection as it was", async () => {
+  it("widens one assistant of several, the one whose button is pressed", async () => {
+    const { api } = mount(status({ assistants: [reader({ all: false }), reader({ id: "l2", name: "ChatGPT", all: false })] }));
+    fireEvent.click(await screen.findByText("Extend access for ChatGPT"));
+    await waitFor(() => expect(api.linkWiden).toHaveBeenCalledWith("l2", "s"));
+    expect(api.linkWiden).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when it could not widen, and that the connection is as it was", async () => {
     const { api } = mount(status({ assistants: [reader({ all: false })] }));
-    api.linkCreate.mockRejectedValue(new Error("hub down"));
-    fireEvent.click(await screen.findByText("Connect again"));
-    expect(await screen.findByText("Could not connect again: hub down. Your connection is as it was.")).toBeTruthy();
-    expect(api.linkRevoke).not.toHaveBeenCalled();
+    api.linkWiden.mockRejectedValue(new Error("not now"));
+    fireEvent.click(await screen.findByText("Extend access"));
+    expect(await screen.findByText("That did not work: not now. Your AI still reads only the devices you chose.")).toBeTruthy();
   });
 
   it("keeps a picked list picked when the person says so", async () => {
     const { api } = mount(status({ assistants: [reader({ all: false })] }));
-    fireEvent.click(await screen.findByText("Keep my picked list"));
-    expect(screen.getByText(/Left as it is/)).toBeTruthy();
-    expect(api.linkCreate).not.toHaveBeenCalled();
-    expect(api.linkRevoke).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Share only my devices"));
+    expect(screen.getByText(/still reads only the devices you chose/)).toBeTruthy();
+    expect(api.linkWiden).not.toHaveBeenCalled();
   });
 
   it("reads the status once where the integration has no subscription", async () => {

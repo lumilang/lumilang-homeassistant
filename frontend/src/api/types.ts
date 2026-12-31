@@ -923,6 +923,8 @@ export interface Api {
    * `mode`: HA's light or dark as the person sees it, the look the assistant draws in. */
   linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial" }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
   linkRevoke?(linkId: string): Promise<void>;
+  /** Lets a connection made with a picked list read everything (`accepted`: that preview's hash); it stays the same connection. */
+  linkWiden?(linkId: string, accepted: string): Promise<void>;
   /** Takes the assistant that wants a waiting connection from its other Home Assistant. */
   linkMove?(linkId: string): Promise<void>;
   /** Revoke every open link, tell the hub, and make a new installation identity (lumilang-ha issue 247). */
