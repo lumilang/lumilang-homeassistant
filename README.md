@@ -76,7 +76,7 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/screens/README.md#energy"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/energy-night-1.webp">
     <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/energy-day-1.webp" width="412" alt="Where your power goes. The sun gives 900 W and the grid 500 W; the home uses 1.4 kW, of which 760 W go to the heat pump and 480 W to the washer."></picture></a>
-  <a href="https://lumilang.ai/home-assistant/#ha-cards-title"><picture>
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.md"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/dashboard-night-1.webp">
     <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/dashboard-day-1.webp" width="412" alt="On your dashboard too. A dashboard card in Home Assistant with the ceiling light at 71 % and the heating set to 21.5 degrees; beside it a round panel with the same light."></picture></a>
   <a href="#add-a-panel"><picture>
@@ -89,7 +89,7 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
 A panel is a board with a screen and a microcontroller like the ESP32, usually with touch, or a browser tab. Some e-paper
 panels only show. Automations can change what a panel shows or bring the doorbell's camera to it
 ([steps, and what does not work yet](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md#doorbell)). Dashboard cards need no
-panel.
+panel ([how to add one](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.md)).
 
 **This is an early preview.** Installing it and adding a panel is tested on every change with a simulated panel; it has
 hardly been tried on real boards yet. The photo shows one of them, a 7.5 inch e-paper panel with a weather screen. The
@@ -207,6 +207,7 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - [See what each kind of device does on a tile](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md)
 - [Make your own designs and themes](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md)
 - [Send screens and alerts from automations](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md)
+- [Put a design on your dashboard](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.de.md))
 - [Let your own AI make a design](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md))
 - [Link a LumiLang account](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/account.md)
 - [Build a panel of your own](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/protocol.md): topics, and [virtual panels](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/api.md)
