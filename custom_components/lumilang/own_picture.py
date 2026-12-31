@@ -24,9 +24,7 @@ def is_pictured(name: str) -> bool:
 
 
 def _named(src: Any) -> str | None:
-    """The one entity `src` is, by its id or short name: `{camera.door}`, `camera.door` or `{"$": "camera.door"}`."""
-    if isinstance(src, dict) and set(src) == {"$"}:
-        src = src["$"]
+    """The one entity `src` is, by its id or short name: `{camera.door}` or `camera.door`."""
     if not isinstance(src, str):
         return None
     text = src.strip()
