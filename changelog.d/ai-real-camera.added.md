@@ -1,2 +1,2 @@
-- *Change with AI* and the AI card can now show a camera: name it in your wish and its live picture stands in the
-  design. It must be exposed to your assistant. The AI never gets to see the picture.
+- The AI can now show a live camera in a design: just name the camera in your request. The camera must be exposed to your
+  assistant. The AI never sees its picture.

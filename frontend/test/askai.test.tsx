@@ -346,7 +346,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("sends nothing when no device is shared or named, and says to name them", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => agent(m, [], [], asked));
-    expect(await within(sheet).findByText(/Name in your wish the devices/)).toBeTruthy();
+    expect(await within(sheet).findByText(/Name the devices the screen should show in your request/)).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
 
