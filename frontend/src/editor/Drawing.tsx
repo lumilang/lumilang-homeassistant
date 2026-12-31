@@ -4,12 +4,13 @@ import type { Compiled, Finding, Tile } from "../api/types";
 import { useApp } from "../context";
 import { friendlyName } from "../hass";
 import { devicesOf } from "../model/drawing";
+import { waitsFor } from "../model/placeholder";
 import { SCROLLING } from "../api/types";
 import type { Grid } from "../model/layout";
 import { EntityIcon, Icon } from "../ui/Icon";
 
-export function DrawingInspector({ tile, index, finding, compiled, grid, onTile, onRemove, onChangeAi }: {
-  tile: Tile; index: number; finding?: Finding; compiled: Compiled | null; grid: Grid; onTile: (patch: Partial<Tile>) => void; onRemove: () => void; onChangeAi?: () => void;
+export function DrawingInspector({ tile, index, finding, compiled, grid, onTile, onRemove, onChangeAi, onChoose }: {
+  tile: Tile; index: number; finding?: Finding; compiled: Compiled | null; grid: Grid; onTile: (patch: Partial<Tile>) => void; onRemove: () => void; onChangeAi?: () => void; onChoose?: (anchor: DOMRect) => void;
 }) {
   const { t, hass } = useApp();
   const page = compiled?.layout.find((l) => l.tiles.some((x) => x.index === index));
@@ -22,11 +23,13 @@ export function DrawingInspector({ tile, index, finding, compiled, grid, onTile,
   const most = scrolls ? Math.max(grid.rows, rows) : grid.rows;
   const needs = Math.min(least?.rows ?? 1, most);
   const narrow = (least?.span ?? 1) > 1 && grid.columns > 1;
+  const waits = waitsFor(tile);  // a placeholder: the first thing to do is to choose its device
   const devices = devicesOf(tile, hass.states);
   return (
     <div>
       <h3>{t("drawing.name")}</h3>
-      <p class="fine">{t("drawing.hint")}</p>
+      <p class="fine">{t(waits ? "missing.hint" : "drawing.hint")}</p>
+      {waits && onChoose && <button class="btn" onClick={(e) => onChoose((e.currentTarget as HTMLElement).getBoundingClientRect())}><Icon name="plus" />{t("missing.pick", { kind: waits })}</button>}
       {finding && (
         <div class={`alert ${finding.severity === "error" ? "err" : finding.severity === "warning" ? "warn" : ""}`} style={{ marginTop: 12 }}>
           <Icon name={finding.severity === "info" ? "information-outline" : "alert-circle-outline"} />

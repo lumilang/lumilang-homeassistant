@@ -38,6 +38,7 @@ import { pictureGate } from "../../../custom_components/lumilang/frontend/pictur
 import { missingWords, pictureWords, unnamed, type PictureState } from "./pictures";
 import type { MarkSpec } from "./marks";
 import { isDrawing } from "../model/drawing";
+import { waitsFor } from "../model/placeholder";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
 import { dropInCell, landingOf, type Landing } from "../model/drop";
 import { holdMargin, Steady } from "../model/steady";
@@ -1313,7 +1314,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
             onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}
-            onChangeEntity={(anchor) => { if (sel == null) return; askWiring(); setPick({ anchor, replace: sel, domainFirst: selTile?.entity ? domainOf(selTile.entity) : undefined }); }}
+            onChangeEntity={(anchor) => { if (sel == null) return; askWiring(); setPick({ anchor, replace: sel, domainFirst: selTile?.entity ? domainOf(selTile.entity) : waitsFor(selTile) ?? undefined }); }}
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
@@ -1414,7 +1415,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             if (pick.replace != null) {
               if (tileKind(entityId)) return; // a widget never replaces a device tile's entity
               const at = fromFlat(cur.current!, pick.replace)!;
-              edit((d) => ops.replaceEntity(d, at, entityId), t("editor.added", { name: friendlyName(hass, entityId) }));
+              edit((d) => (waitsFor(flat[pick.replace!]) ? ops.fillPlaceholder(d, at, newTile(entityId, hass.states[entityId])) : ops.replaceEntity(d, at, entityId)), t("editor.added", { name: friendlyName(hass, entityId) }));
             } else if (pick.at) addAt(entityId, pick.at);
             setPick(null);
           }}

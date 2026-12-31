@@ -9,7 +9,9 @@ import { useApp } from "../context";
 import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
+import { kindOf, placeholder, waitsFor } from "../model/placeholder";
 import { newTile } from "../model/tiles";
+import { MissingSheet, expose, type Found } from "./MissingSheet";
 import type { Hass } from "../hass";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
@@ -18,6 +20,9 @@ import { Icon } from "../ui/Icon";
 interface Agent { id: string; name: string }
 /** The answer's shape, as ai.py's prompt describes a spec. */
 const EXAMPLE = '{"pages": [{"title": "Living room", "tiles": [{"entity": "light.living_room", "size": "1x1"}]}]}';
+/** What stands for a device that is not there, in an answer and in the pages sent along.  @req HA-291 */
+const MISSING = '{"missing": "camera", "name": "Camera"}';
+const asSaid = (pages: Page[]) => pages.map((p) => ({ ...p, tiles: p.tiles.map((x) => (waitsFor(x) ? { missing: waitsFor(x), ...(x.name ? { name: x.name } : {}) } : x)) }));
 
 type States = Record<string, unknown>;
 const ICON = /^mdi:[a-z0-9-]+$/;
@@ -152,7 +157,7 @@ export function withDraft(pages: Page[], draft: Page[], replace: boolean): Page[
  * can drop the device's name from theirs (compile/spec.ts `ownNames`, HA-211). Never an existing design's. */
 export function headerForOneDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
   if (design.header || design.pages.some((p) => p.tiles.length) || draft.length !== 1) return null;
-  const tiles = draft[0].tiles, ids = new Set<string | null>(), names = new Set<string | null>();
+  const tiles = draft[0].tiles.filter((x) => !waitsFor(x)), ids = new Set<string | null>(), names = new Set<string | null>();
   for (const t of tiles) {
     if (!t.entity) return null;
     const a = (hass.states[t.entity]?.attributes ?? {}) as { friendly_name?: string };
@@ -209,7 +214,7 @@ export function wasWords(answer: string): boolean {
   return !!a && !a.includes("{") && !/```|^\s*[[-]|"?(pages|tiles|entity|root)"?\s*:/m.test(a);
 }
 
-export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[]): { pages: Page[] | null; faults: string[]; empty?: boolean } {
+export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[], t?: T): { pages: Page[] | null; faults: string[]; empty?: boolean } {
   const faults: string[] = [];
   let empty = false;  // a spec that holds no tile at all: the assistant drew nothing
   for (let i = answer.indexOf("{"); i >= 0; i = answer.indexOf("{", i + 1)) {
@@ -220,6 +225,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
       const made: Page[] = pages.map((p) => ({
         ...(typeof p?.title === "string" ? { title: p.title } : {}),
         tiles: (Array.isArray(p?.tiles) ? p.tiles : []).flatMap((x: any): Tile[] => {
+          if (t && typeof x?.missing === "string") return [placeholder(kindOf(x.missing), typeof x.name === "string" ? x.name.trim().slice(0, 40) : "", t)];
           const { id, fault } = resolve(x, states, devices);
           if (fault && faults.length < 8 && !faults.includes(fault)) faults.push(fault);
           if (!id) return [];
@@ -289,8 +295,11 @@ export function useAsk(name: string, board: Board, agent: string) {
     const at = Date.now(), tick = setInterval(() => setWaited(Math.floor((Date.now() - at) / 1000)), 1000);
     return () => clearInterval(tick);
   }, [busy]);
+  const [gap, setGap] = useState<{ found: Found; drawn: boolean; done: (ids: string[] | null) => void } | null>(null);
   const run = useRef(0);  // each question has a number; Cancel moves on, and the answer of an earlier number is thrown away
-  const ask = async (what: string, present?: Page[]): Promise<Page[] | null> => {
+  const lacks = useRef(false);  // the last question ended without a design for want of a device, as far as can be told
+  const once = async (what: string, present?: Page[]): Promise<Page[] | null> => {
+    lacks.current = false;
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
     setCut(false);
@@ -299,26 +308,26 @@ export function useAsk(name: string, board: Board, agent: string) {
     if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { setSaid(t("ai.too_big")); return null; }
     setBusy(true);
     // "Replace": the design's own pages go along, so "make the thermostat bigger" changes what is there instead of drawing anew.
-    const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(present) })}` : "";
-    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline")}`;
+    const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(asSaid(present!)) })}` : "";
+    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING })}`;
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
       const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
       if (r?.response?.response_type === "error") return { answer, failed: true, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };
-      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, devices) };
+      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, devices, t) };
     };
     try {
       const { devices } = await hass.callWS<{ devices: Device[] }>({ type: "lumilang/draft/devices", wish: what.trim() });
-      if (!devices.length) { setSaid(t("ai.nothing_shared")); return null; }
+      if (!devices.length) { lacks.current = true; setSaid(t("ai.nothing_shared")); return null; }
       const first = await talk(devices);
       if (!alive()) return null;
-      // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), shown as it is;
+      // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), never quoted;
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
-      if (!first.failed && wasWords(first.answer)) { setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) })); return null; }
-      // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is its words.
+      if (!first.failed && wasWords(first.answer)) { lacks.current = true; setSaid(t("ai.declined")); return null; }
+      // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is no design.
       if (first.failed) {
-        if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) }));
+        if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined"));
         else if (cutOff(first.answer)) short("ai.cut_off");
         else setSaid(t("ai.refused"));
         return null;
@@ -342,9 +351,30 @@ export function useAsk(name: string, board: Board, agent: string) {
       if (alive()) setBusy(false);
     }
   };
+  /** One wish to its pages. Where the home has more than the assistant may see, the person is asked first: what they tick
+   * is exposed by Home Assistant's own command and the wish asked once more. A design once drawn is never lost to it. */
+  const ask = async (what: string, present?: Page[]): Promise<Page[] | null> => {
+    const pages = await once(what, present), me = run.current, tiles = (pages ?? []).flatMap((p) => p.tiles);
+    const kinds = [...new Set(tiles.flatMap((x) => waitsFor(x) ?? []))];
+    if (!live.current || (!kinds.length && !lacks.current)) return pages;
+    const used = [...new Set(tiles.flatMap((x) => x.entity ?? []))];
+    const found = await hass.callWS<Found>({ type: "lumilang/draft/missing", wish: what.trim().slice(0, 1000), kinds, used: used.slice(0, 300) }).catch(() => null);
+    if (!live.current || run.current !== me) return null;
+    if (!found?.matches.length && !(pages && found?.absent.length)) return pages;
+    const choose = (f: Found) => new Promise<string[] | null>((done) => setGap({ found: f, drawn: !!pages, done: (ids) => { setGap(null); done(ids); } }));
+    setSaid(null);
+    for (let ids = await choose(found!); ids; ids = await choose(found!)) {
+      try { await expose(hass, ids); } catch { setSaid(t("missing.failed")); continue; }
+      const again = await once(what, present);
+      if (again || !pages || !live.current) return again;
+      await choose({ matches: [], absent: [] });  // why there is no second one is said there; the first stands
+      break;
+    }
+    return pages;
+  };
   /** Stop waiting: the answer that comes later is thrown away (the provider may still finish it). */
   const cancel = () => { run.current++; setBusy(false); };
-  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null) };
+  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null), missing: gap && <MissingSheet key={String(gap.found.matches.length)} found={gap.found} drawn={gap.drawn} said={said} onDone={gap.done} /> };
 }
 
 /** One quiet line: the person's own assistant (Claude Code, ChatGPT) through MCP, offered whether or not Home Assistant
@@ -359,13 +389,14 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const [replace, setReplace] = useState(false);
-  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent);
+  const { ask: wish, busy, said, cut, waited, missing } = useAsk(name, board, agent);
   const limit = useLimit(agent);
   const ask = async () => {
     const pages = await wish(text, replace ? present : undefined);
     if (pages) { onDraft(pages, replace); onClose(); }
   };
   const none = agents !== null && agents.length === 0;
+  if (missing) return missing;
   return (
     <Dialog title={t("ai.title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t(busy ? "ai.cancel" : "ai.later")}</button>

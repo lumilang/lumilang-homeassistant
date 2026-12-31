@@ -34,7 +34,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import ai_limits, assistant_document, draft_icons, draft_look, draft_read, pictures, vector_icons
+from . import ai_limits, assistant_document, draft_icons, draft_look, draft_missing, draft_read, pictures, vector_icons
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
@@ -413,7 +413,7 @@ def prompt(
         if glass
         else f"The card is {width} px wide. Words on it are in the language `{language}`."
     )
-    parts = [guide, f"# This request\n{size}"]
+    parts = [guide, draft_missing.RULE, f"# This request\n{size}"]
     parts.append(_data("home", home(hass, wish, used)))
     if card:
         if devices(card):
@@ -1573,17 +1573,7 @@ def uses(hass: HomeAssistant, answer: dict[str, Any]) -> list[dict[str, Any]]:
 
 def unshared(hass: HomeAssistant, wish: str) -> list[str]:
     """Devices the wish names that Assist may not see: the person is told, the AI is not."""
-    low = wish.lower()
-
-    def named(name: str) -> bool:
-        # One word is a name only as it is written: "volume" is not the device "Volume".
-        return name.lower() in low if " " in name else len(name) > 3 and name[0].isupper() and name in wish
-
-    return sorted(
-        s.name
-        for s in hass.states.async_all()
-        if named(s.name) and not async_should_expose(hass, ASSISTANT, s.entity_id)
-    )[:5]
+    return sorted(s.name for s in draft_missing.hidden_named(hass, wish))[:5]
 
 
 # --- a device in another's place, and what the AI is not told ---------------------------------
@@ -1828,6 +1818,7 @@ async def async_make(
         return value
 
     first: tuple[dict[str, Any], dict[str, Any], int | None, int] | None = None  # a valid drawing that scrolls
+    kinds: list[str] = []  # what the answer says is missing
     for turn in ("drawing", "correcting"):
         said({"step": "correcting" if faults else turn})
         # What is shared is read at each turn: it is what the AI is sent, and the only thing it may use.
@@ -1839,7 +1830,8 @@ async def async_make(
             asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass, start)
             answer = await _ask(hass, agent, asked, context)
             if "cannot" in answer:
-                raise Failed("ai_cannot", said=str(answer["cannot"])[:300])
+                raise Failed("ai_cannot", missing=draft_missing.find(hass, wish, [], set()))
+            kinds = draft_missing.kinds_of(answer.pop("missing", None)) or kinds  # a mended answer may leave it out
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             # Kept with the names and inputs its drawing has, for the next change.
@@ -1875,6 +1867,12 @@ async def async_make(
     scrolls = spec_overflow(spec, glass) if glass else 0
     draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass)
     shown_as = made(hass, draft_id, answer, wish, rows)
+    # For the person's page alone: the AI is not told of what is not shared.
+    lacks = draft_missing.find(hass, wish, kinds, _entities(answer))
+    shown_as |= {
+        "missing": lacks | {"kinds": kinds},
+        "unshared": sorted({*shown_as["unshared"], *(m["name"] for m in lacks["matches"])}),
+    }
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
     # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
     skipped = None
@@ -2126,7 +2124,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
     draft_look.async_setup(hass)
-    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
+    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect, draft_missing.ws_missing):
         websocket_api.async_register_command(hass, command)
 
     @callback
