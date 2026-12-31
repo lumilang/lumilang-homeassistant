@@ -75,6 +75,24 @@ describe("a device the assistant may not see", () => {
     expect(drafts[0][0].tiles).toHaveLength(1);
   });
 
+  it("shares no ticked device before the person confirms, whichever other way the dialog is left", async () => {
+    for (const leave of ["Use it as it is", "Close"]) {
+      const { of, drafts, wish } = open([DRAWN]);
+      await wish();
+      const box = await screen.findByRole("dialog", { name: "Something is missing" });
+      const tick = within(box).getByRole("checkbox", { name: /Printer camera/ }) as HTMLInputElement;
+      expect(tick.checked).toBe(true);
+      fireEvent.click(tick);
+      fireEvent.click(tick);
+      expect(tick.checked).toBe(true);
+      expect(of("homeassistant/expose_entity")).toEqual([]);
+      fireEvent.click(within(box).getByRole("button", { name: leave }));
+      await waitFor(() => expect(drafts).toHaveLength(1));
+      expect(of("homeassistant/expose_entity")).toEqual([]);
+      cleanup();
+    }
+  });
+
   it("only says what is missing where nothing fits: no list and no button to expose", async () => {
     const { drafts, wish } = open([DRAWN], { matches: [], absent: FOUND.absent });
     await wish();

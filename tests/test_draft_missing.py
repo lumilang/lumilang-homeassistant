@@ -143,7 +143,7 @@ async def test_only_an_administrator_gets_the_list_or_exposes(home, printer, ws,
     assert not async_should_expose(home, "conversation", "camera.printer_camera")
     client = await ws()
     await client.send_json_auto_id(asked)
-    assert set(by_id((await client.receive_json())["result"])) == {"camera.printer_camera"}
+    assert by_id((await client.receive_json())["result"])["camera.printer_camera"]["tick"]
     assert not async_should_expose(home, "conversation", "camera.printer_camera")  # to list is not to expose
 
 
