@@ -2,6 +2,74 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## 0.4.12 — 2026-12-31
+
+### Changed
+- **Longer answers from your AI:** where Home Assistant lets your AI give only short answers, which is how it starts, the
+  editor now says so before you ask, shows the steps to set 15,000 to 30,000 tokens and opens the right page. The note goes by
+  itself once that is done. If an answer breaks off, it says why and offers the same steps.
+- *Ask AI* in the editor now uses the devices that match your request: those you name, those on the page and others of a kind
+  you mention, even if you have not exposed them to your voice assistant. It no longer stops to ask you to expose them.
+  Your AI gets their name and room for that one request, never their values; *Which?* under the text field lists them.
+  What it does not find stays an empty tile; tap it to search all your devices. If the draft can open or unlock
+  something, you allow it once before you can save.
+- **No request that would break off:** below 15,000 tokens your AI's answer would mostly be cut off and still be billed, so
+  *Send* does not send it. It shows the steps to allow longer answers instead, keeps what you wrote, and offers *Send now*
+  once the limit is raised.
+- **A browser as a panel holds more on one page:** it was taken for the smallest board and split a page after about 15 tiles. It now says itself that it takes as much as the larger boards, so tiles that were moved to an extra page come back to the page you put them on.
+- **Connect a design** shows where each value and button is: point at a line and the part lights up on the screen, or tap the screen and its line opens. A part on another page, further down or hidden for now says so, and its line brings it into view.
+  The lines carry the words from the screen instead of internal names, and a design of several pages is grouped by page with the number still open.
+  Home Assistant fills more by itself and leaves a line empty rather than guess: a target temperature no longer gets the measured one, a name never a number or a time. For a button such as Pause it suggests the device that fits; you decide. A camera shows its picture in the preview.
+  If your home has only one lamp and a design has two lines for a lamp, the first is filled in and the second offers the lamp for you to pick.
+- A panel that was disconnected with *Forget server* is asked for in plainer words: that it was disconnected, that its code connects it again, and that its design, name and room stay.
+- Design with AI: while a panel shows a version of your AI, a newer one no longer goes to that panel by itself. It
+  appears on the page, and the panel changes when you press "Show on a panel".
+- **The text you copy for your AI now tells it to open your design first.** ChatGPT could answer such a prompt by asking you to send the design. The text now names the design with its id, asks the AI to open and show it, and to ask you if you have not said what to change. Below the button it says what ChatGPT needs: type @ and choose LumiLang for every message, and press *Refresh* after an update of LumiLang.
+- A design you send from the LumiLang studio now waits for your yes in Home Assistant before a panel shows it. A
+  notification and a line under *Displays* lead to its picture, the values it shows and the devices its buttons want to
+  operate; you answer yes or no there. If a panel follows a design, each version you save waits the same way, and the
+  panel keeps what it shows until your yes. The *follow* switch stays on;
+  allowing the design's buttons with *Connect* ends following, and both dialogs say so. Only the newest version waits for
+  each panel, for up to seven days.
+- *Try it* on a version your AI assistant made asks once before its first tap controls real devices, as in the editor. Until your yes, a tap only says what it would do; *Look only* and *Control* under the picture change it at any time.
+
+### Added
+- With *Connect* you choose how long your AI may read your home: 1 hour, 1, 3, 7 or 14 days. The time starts when the AI connects, and it has up to a day to do so instead of 10 minutes. The page *Design with AI (MCP)* shows which AI has access and until when, with *Extend* and *End access*, and Home Assistant tells you when one connects. An AI you just ended gets back in only after *Allow again*. Connections you already have stay until you end them.
+- The AI can now show a live camera in a design: just name the camera in your request. The camera must be exposed to your
+  assistant. The AI never sees its picture.
+- **3D printer card:** a home with a 3D printer now finds a ready card for it under *Edit dashboard → Add card → LumiLang*: the camera's picture, state, progress and time left, temperatures, pause, stop and light. Stopping asks first. It works with Creality K1/K2, Bambu Lab, Moonraker (Klipper), OctoPrint and PrusaLink; what a printer does not offer is left out
+- Design with AI: when a try of your AI has errors and could not be drawn, the card now lists them. Before, nothing
+  appeared and it looked as if your AI had stopped. This needs an updated LumiLang service.
+
+### Fixed
+- If you ask for a camera and the AI finds none, LumiLang puts in the one that fits, or lets you choose.
+- With a request, your AI now also gets the names of the other entities of the devices on the page. *Which?* under the text field
+  shows the exact list and has a switch to always give it all your devices.
+- What the AI adds now goes into the free places of the page, and onto a new page only where it does not
+  fit or you ask for one.
+- Ask the AI for the time and the screen gets a clock, not an empty tile that waits for a device.
+- Designs drawn by the AI: values no longer lie on top of each other, and a design that is a little too tall gets a
+  smaller picture instead of being cut off at the bottom. Neither needs another request to your AI.
+- **A browser as a panel:** a doorbell's picture shows on a phone held upright, and on other tall narrow screens. Full screen is in the panel's menu at any time, and keeps the device's screen on where the browser can (over https). Someone who is not an administrator reads that only an administrator can add a panel, instead of *[object Object]*. The Displays page and a new design use the panel's name, not its id or a wrong size in inches.
+- **Buttons that did nothing:** a design with real actions in it, such as one from an AI saved in the code tab, now lists its buttons under Connect, so you can allow them. Until then a button on the panel is clearly off but readable, a tap says where to allow it, and the editor says after saving how many still need your OK.
+- A design that names a camera as its picture (`{camera.front_door}`) now shows the camera's picture. Before, Home Assistant refused it. A picture that can't be shown is now named, with what to use instead.
+- A screen with a camera nobody has connected yet shows its own hint in the camera's place, no longer an empty grey box.
+- **Connect a design** again: values with a source of their own, such as a template or a forecast, are no longer lost.
+  Their line says *Own source*; pick a device to use that instead.
+- **A thermostat's target reads 21,5 on a German panel.** It read 21.5 beside a room temperature of 21,5. The target now has the decimal mark of Home Assistant's language, also while you tap + and -, on panels and on dashboard cards.
+- In the editor, a design that fills the whole screen no longer has a frame around it, and its warning icon sits in the
+  corner instead of covering a value.
+- Turning the page of a design is easier: large arrows stand right beside the panel, in *Edit layout* and in *Try it*, on a
+  computer and a phone. The page dots answer a tap in *Edit layout* too; before, a tap on them did nothing. A selected tile that
+  opens a page offers *Go to page n*.
+- The page dots stay at the bottom of a panel when a page is empty, such as right after *Add page*. They stood among the tiles.
+- Design with AI: when an assistant goes back to an earlier version of a design, the list shows it as the newest version. It was left out before.
+- Design with AI: a version your AI draws now goes to the design it was made from, also with several designs open,
+  with designs that have no title, and after a restart of Home Assistant. A version that does not say which design it
+  belongs to is no longer guessed: you choose it yourself.
+- **A list drawn by the AI shows no empty rows.** Where a list had fewer entries than the drawing has rows, a row could stand there with its number or symbol and no text. A row without an entry is now hidden also beside a rule the AI wrote for its rows.
+- An automation can set *Dim after* and *Off after* one right after the other. The second was refused or put the first back to its old time.
+
 ## 0.4.11 — 2026-12-31
 
 ### Changed
