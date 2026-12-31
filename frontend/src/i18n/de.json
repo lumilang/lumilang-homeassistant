@@ -1481,6 +1481,8 @@
   "connect.waiting": "{n, plural, one {# Knopf wartet auf dein OK: tippe auf Verbinden.} other {# Knöpfe warten auf dein OK: tippe auf Verbinden.}}",
   "connect.idle": "{n, plural, one {# Knopf ist noch nicht erlaubt und tut nichts.} other {# Knöpfe sind noch nicht erlaubt und tun nichts.}}",
   "connect.allow_open": "Knöpfe erlauben",
+  "connect.take_all": "Alle Vorschläge übernehmen ({n})",
+  "connect.careful": "{n, plural, one {# Knopf kann etwas stoppen, öffnen oder zurücksetzen. Er bleibt auf „Nicht erlaubt“, bis du ihn selbst auswählst.} other {# Knöpfe können etwas stoppen, öffnen oder zurücksetzen. Sie bleiben auf „Nicht erlaubt“, bis du sie selbst auswählst.}}",
   "connect.take_offer": "Vorschlag übernehmen: {name}",
   "connect.needs": "Was das Design braucht",
   "connect.buttons": "Knöpfe, die dieses Design nutzen darf",

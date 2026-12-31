@@ -12,9 +12,11 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+import re
 from typing import Any
 
 from homeassistant.components import websocket_api
+from homeassistant.const import ATTR_DEVICE_CLASS
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
@@ -22,7 +24,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, controls, messages, picture_sources, screen_edit, screen_samples
+from . import asking, connect_hints, controls, messages, picture_sources, screen_edit, screen_samples
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -113,6 +115,18 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
     return document, [*ports, *_named(document, ports)], "document"
 
 
+# What "take all suggestions" may fill in, and the words that keep a button out of it.
+EVERYDAY = ("button", "climate", "fan", "humidifier", "input_boolean", "input_button", "input_number", "input_select",
+            "light", "media_player", "number", "scene", "select", "switch")  # fmt: skip
+HARM = re.compile(
+    r"(?<!\w)(stopp?|abort|cancel|abbrechen|abbruch|halt|emergency|notaus|not aus|kill|delete|erase|remove|clear"
+    r"|format|l(?:ö|oe)sch\w*|entfernen|reset|zur(?:ü|ue)cksetzen|factory|werkseinstellung\w*|reboot|restart"
+    r"|neustart\w*|shut ?down|herunterfahren|power off|ausschalten|firmware|update|unlock|entsperren|aufschlie\w*"
+    r"|open|(?:ö|oe)ffnen|disarm|unscharf)(?!\w)",
+    re.IGNORECASE,
+)
+
+
 def _named(document: dict[str, Any], ports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The buttons that name the control they are for (`button.printer_pause.press`): each waits for the person like any
     other; what it names is a suggestion (`_named_control`)."""  # @req HA-144
@@ -134,6 +148,20 @@ def _named_control(hass: HomeAssistant, verb: str) -> str | None:
     except controls.NoControl:
         return None
     return f"{found.state.entity_id}.{verb.split('.', 2)[2]}"
+
+
+def _careful(hass: HomeAssistant, control: str, *said: str) -> bool:
+    """Whether a suggestion is taken only one by one: anything but a device used every day, what reaches a lock, an alarm
+    or an opener, and a button whose words say that it ends or resets something."""  # @req HA-144
+    entity_id = _entity_of(control) or ""
+    state = hass.states.get(entity_id)
+    words = " ".join((control, state.name if state else "", *said)).replace("_", " ").replace(".", " ")
+    return (
+        entity_id.partition(".")[0] not in EVERYDAY
+        or (state is not None and state.attributes.get(ATTR_DEVICE_CLASS) in ("restart", "update"))
+        or bool(asking.touched(hass, entity_id))
+        or HARM.search(words) is not None
+    )
 
 
 def _button_candidates(
@@ -346,7 +374,7 @@ def check(
             buttons[port["key"]] = _control_shape(hass, port, auto)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
         if port["key"] not in buttons and (offer := _named_control(hass, port["key"])):
-            words["suggested"] = offer
+            words |= {"suggested": offer, "careful": _careful(hass, offer, port["key"], hint.get("text") or "")}
         found_buttons.append({**port, "candidates": found, **words})
     listed = {p["key"] for p in ports if p["direction"] == "out"}
     findings = [

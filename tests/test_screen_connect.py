@@ -821,6 +821,10 @@ async def test_a_button_that_names_its_control_waits_for_the_person(  # @req HA-
     offered = {b["key"]: b.get("suggested") for b in sheet["buttons"]}
     assert offered["button.k2_pause.press"] == "button.k2_pause.press"
     assert offered["lock.k2_door.unlock"] == "lock.k2_door.unlock"
+    assert {b["key"]: b.get("careful") for b in sheet["buttons"] if b.get("suggested")} == {
+        "button.k2_pause.press": False,
+        "lock.k2_door.unlock": True,
+    }
     assert sheet["mapping"]["controls"] == {}
     allow = {"button.k2_pause.press": "button.k2_pause.press"}
     sent = await ws(
@@ -831,6 +835,27 @@ async def test_a_button_that_names_its_control_waits_for_the_person(  # @req HA-
     await tap(hass, "button.k2_pause.press", doc="printer")
     assert [c.data["entity_id"] for c in presses] in (["button.k2_pause"], [["button.k2_pause"]])
     assert panel.idle == {"lock.k2_door.unlock", "ring"}
+
+
+@pytest.mark.parametrize(
+    ("control", "said", "careful"),
+    [
+        ("button.k2_pause.press", "Pause", False),
+        ("light.k2.toggle", "Licht", False),
+        ("fan.k2.toggle", "Fan", False),
+        ("button.k2_stop_print.press", "Print", True),
+        ("button.k2_x.press", "Druck abbrechen", True),
+        ("button.k2_x.press", "Zurücksetzen", True),
+        ("button.k2_boot.press", "K2", True),  # its device class is `restart`
+        ("lock.k2_door.unlock", "Door", True),
+        ("cover.blind.open", "Blind", True),
+        ("script.night.run", "Night", True),
+        ("alarm_control_panel.home.arm_away", "Away", True),
+    ],
+)
+def test_what_can_do_harm_is_not_among_all_suggestions(hass, control, said, careful):  # @req HA-144
+    hass.states.async_set("button.k2_boot", "unknown", {"device_class": "restart"})
+    assert screen_connect._careful(hass, control, said) is careful
 
 
 async def test_what_was_agreed_on_keeping_is_listed_and_can_be_taken_back(hass, full_home, client, mqtt_mock):

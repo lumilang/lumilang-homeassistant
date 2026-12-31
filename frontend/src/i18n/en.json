@@ -1481,6 +1481,8 @@
   "connect.waiting": "{n, plural, one {# button waits for your OK: tap Connect.} other {# buttons wait for your OK: tap Connect.}}",
   "connect.idle": "{n, plural, one {# button is not allowed yet and does nothing.} other {# buttons are not allowed yet and do nothing.}}",
   "connect.allow_open": "Allow buttons",
+  "connect.take_all": "Take all suggestions ({n})",
+  "connect.careful": "{n, plural, one {# button can stop, open or reset something. It stays on “Not allowed” until you choose it yourself.} other {# buttons can stop, open or reset something. They stay on “Not allowed” until you choose them yourself.}}",
   "connect.take_offer": "Suggestion: use {name}",
   "connect.needs": "What the design needs",
   "connect.buttons": "Buttons this design may use",

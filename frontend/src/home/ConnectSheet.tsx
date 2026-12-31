@@ -236,6 +236,15 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
             {check.needs.map(needRow)}
             <h3 class="sect">{t("connect.buttons")}</h3>
             {!check.buttons.length ? <p class="muted">{t("connect.no_buttons")}</p> : <>
+              {(() => {
+                // Fills in the ordinary ones; "Allow and show" stays the only press that allows.
+                const left = check.buttons.filter((b) => b.suggested && !controlOf(mapping?.controls[b.key]));
+                const plain = left.filter((b) => !b.careful), careful = left.length - plain.length;
+                return <>
+                  {!!plain.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, controls: { ...m.controls, ...Object.fromEntries(plain.map((b) => [b.key, b.suggested!])) } }))}>{t("connect.take_all", { n: plain.length })}</button>}
+                  {!!careful && <p class="muted" role="note">{t("connect.careful", { n: careful })}</p>}
+                </>;
+              })()}
               {check.buttons.map(buttonRow)}
               <p class="muted" role="note">{t("connect.only_these")}</p>
             </>}

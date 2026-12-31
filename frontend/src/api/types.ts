@@ -751,7 +751,7 @@ export type ConnectControl = string | { control: string; scale?: number[]; step?
 export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
 export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
-export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** The control its own name is: offered, never filled in. */ suggested?: string }
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** The control its own name is: offered, never filled in. */ suggested?: string; /** It can do harm: taken only by itself. */ careful?: boolean }
 export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;

@@ -195,6 +195,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: color-mix(in srgb, var(--primary-text-color) 88%, var(--primary-background-color));
   color: var(--primary-background-color); border-radius: 6px; padding: 12px 16px; display: flex; align-items: center; gap: 16px; z-index: 60; box-shadow: var(--df-shadow); max-width: calc(100% - 32px); animation: rise .18s ease-out; }
+@media (max-width: 760px) { .toast { bottom: 96px; } } /* over a dialog's buttons, never on them */
 .toast button { background: none; border: 0; color: color-mix(in srgb, var(--primary-color) 60%, var(--primary-background-color)); font-weight: 500; cursor: pointer; text-transform: uppercase; letter-spacing: .3px; }
 
 /* board picker */
