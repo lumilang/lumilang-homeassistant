@@ -683,9 +683,14 @@ class BindingSet:
         if not self._cameras:
             return
         self._stop_cameras()
-        for b in (cameras := [b for b in self.bindings if b.camera]):
-            self._start_camera(b)
-        self.on_change({b.key: self.values[b.key] for b in cameras})
+        told: dict[str, Any] = {}
+        for b in self.bindings:
+            if b.camera:
+                self._start_camera(b)
+                told[b.key] = self.values[b.key]
+                if self.values.get(f"{b.key}_since"):  # it had no picture: with the new link it is tried afresh
+                    told[f"{b.key}_since"] = self.values[f"{b.key}_since"] = ""
+        self.on_change(told)
 
     def _stop_cameras(self) -> None:
         while self._cameras:

@@ -171,7 +171,7 @@ def digest(text: str) -> str:
 
 
 NO_PSRAM = 512 * 1024  # bytes: a chip with less free than this has only its own memory
-LITTLE_HEAP = 24_000  # bytes: the firmware leaves its plugins none below 23,384
+LITTLE_HEAP = 24_000  # bytes: below 23,384 the firmware refuses its plugins more
 RESTART_SLACK = 5.0  # s: how late a health message may arrive and still not look like a restart (HA-302)
 CLOCK_EVERY = timedelta(hours=1)  # the time goes out this often while a panel is online; never per minute (HA-40)
 
@@ -884,7 +884,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._refusal_over()
             if self._slow_since is not None and started > self._slow_since + RESTART_SLACK:
                 self._slow(None)
-            if self._small() and isinstance(least := health.get("heap_min"), int) and least < LITTLE_HEAP:
+            # What is free now, not the least since the start: a secure connection takes that much for a moment.
+            if self._small() and health["heap"] < LITTLE_HEAP:
                 self._slow("little memory free")
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
@@ -903,7 +904,14 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             _LOGGER.info("%s: its camera pictures come every few seconds until it restarts: %s", self.panel_id, why)
         self._slow_since = time.monotonic() if why else None
         if self._bindings:
-            self._bindings.async_slow(self.display.paper or why is not None)
+            self._bindings.async_slow(self.slow_pictures)
+        if self.preview is not None:
+            self.preview.pace()
+
+    @property
+    def slow_pictures(self) -> bool:
+        """Whether the glass bears a camera's picture only every few seconds: e-paper, or short of memory (HA-303)."""
+        return self.display.paper or self._slow_since is not None
 
     async def _async_send_managed(self) -> None:
         """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).
@@ -2272,8 +2280,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.idle = idle - set(self._controls) - set(self._actions)
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
-        size, slow = (self.display.w, self.display.h), self.display.paper or self._slow_since is not None
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=doc, slow=slow)
+        size = (self.display.w, self.display.h)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=doc, slow=self.slow_pictures)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
         self._state = {**(state or {}), **self._bindings.async_start(), **self._overlay_state(sends)}
         self._gone_drawn = gone

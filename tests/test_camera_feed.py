@@ -1079,7 +1079,7 @@ def paces(hass) -> set[float]:
 @pytest.mark.parametrize(
     ("topic", "said"),
     [
-        ("up/health", {"up_ms": 60_000, "heap": 60_000, "heap_min": 21_000}),
+        ("up/health", {"up_ms": 60_000, "heap": 21_000, "heap_min": 21_000}),
         ("up/lumilang/report", {"t": "refused", "what": "image", "why": "no_room"}),
         ("up/lumilang/report", {"t": "refused", "what": "patch", "why": "no_memory"}),
     ],
@@ -1089,17 +1089,28 @@ async def test_a_panel_short_of_memory_gets_few_pictures_until_it_restarts(  # @
     hass, mqtt_mock, panel_entry, freezer, topic, said
 ):
     await urls(hass)
-    fire(hass, "up/health", {"up_ms": 50_000, "heap": 90_000, "heap_min": 60_000})
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 90_000, "heap_min": 12_000})
     first = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
     assert paces(hass) == {0.0}
+    links = hass.data[DOMAIN]["camera"].links
+    links.clear()  # the ones before a rotation live on for a while: only new ones are looked at
+    fire(hass, topic, said, retain=True)  # an old one the broker kept says nothing of now
+    await rotate(hass)
+    assert paces(hass) == {0.0}
+    links.clear()
     fire(hass, topic, said)
     await rotate(hass)
     assert paces(hass) == {5.0}
     link = json.loads(published(mqtt_mock, "dn/lumilang/patch")[-1][0])["cam"]
     assert link != first
     await show_camera(hass, mqtt_mock, {"camera": "camera.door"})  # another design: still
-    assert paces(hass) == {5.0}
+    alert = {"device_id": device_id(hass), "title": "Door", "camera": "camera.door"}
+    await hass.services.async_call(DOMAIN, "alert", alert, blocking=True)
+    assert paces(hass) == {5.0} and len(hass.data[DOMAIN]["camera"].links) >= 2
+    fire(hass, "up/lumilang/emit", {"v": "alert.dismissed"})
+    await hass.async_block_till_done()
     freezer.tick(120)
+    links.clear()
     fire(hass, "up/health", {"up_ms": 10_000, "heap": 90_000, "heap_min": 60_000})
     await rotate(hass)
     assert paces(hass) == {0.0}
@@ -1114,3 +1125,19 @@ async def test_a_panel_with_much_memory_keeps_its_pictures_whatever_it_refuses( 
     fire(hass, "up/lumilang/report", {"t": "refused", "what": "image", "why": "no_room"})
     await hass.async_block_till_done()
     assert paces(hass) == {0.0}
+
+
+async def test_a_camera_without_a_picture_is_tried_afresh_at_the_new_pace(hass):  # @req HA-303
+    from custom_components.lumilang import bindings
+
+    await urls(hass)
+    said: list[dict] = []
+    bound = bindings.BindingSet(hass, bindings.parse_bindings(hass, {"cam": {"camera": "camera.door"}}), said.append)
+    bound.async_start()
+    bound.values |= {"cam": "", "cam_since": "No new picture since 10:00"}
+    bound.async_slow(True)
+    assert said[-1]["cam"] and said[-1]["cam_since"] == "" and paces(hass) == {5.0}
+    bound.async_slow(True)
+    assert len(said) == 1
+    bound.async_stop()
+    assert paces(hass) == set()

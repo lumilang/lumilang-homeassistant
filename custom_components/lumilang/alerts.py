@@ -28,6 +28,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import camera_feed, icons, styles, wake
+from .bindings import SLOW_PACE
 from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_ENDED as EVENT_ENDED
 from .display import Display
 from .lumilang import check_document
@@ -344,8 +345,9 @@ class Alert:
             self.state[FLASH] = 1
         if box := picture_box(self.panel.display, data):
             fit, position = camera_feed.picture_styles(layer(data, self.panel.display, self._ok))[PICTURE]
+            pace = SLOW_PACE if self.panel.slow_pictures else 0.0  # of an alert up already it stays as it began
             link, self._camera = camera_feed.async_bind(
-                self.hass, PICTURE, data["camera"], box, fit or "cover", 0.0, self._set, position=position, fault=True
+                self.hass, PICTURE, data["camera"], box, fit or "cover", pace, self._set, position=position, fault=True
             )
             self.state[PICTURE] = link or ""
             self.state[SINCE] = ""
