@@ -876,9 +876,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._update(**changes)
         up_ms = health.get("up_ms") if isinstance(health, dict) else None
         # A retained health is as old as the panel left it: its uptime names no start.
-        if self._short_of and not _retained and isinstance(up_ms, int | float):
-            if time.monotonic() - up_ms / 1000 > self._short_of[1] + RESTART_SLACK:
-                self._refusal_over()
+        fresh = self._short_of and not _retained and isinstance(up_ms, int | float)
+        if fresh and time.monotonic() - up_ms / 1000 > self._short_of[1] + RESTART_SLACK:
+            self._refusal_over()
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
 
@@ -1181,8 +1181,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     @callback
     def _refusal_over(self) -> None:  # @req HA-302
-        """What the panel had no memory for opened, or the panel restarted: the repair goes, and the last render is again
-        that of what Home Assistant sent."""
+        """What the panel had no memory for opened, or the panel restarted: the repair goes, and the last render is
+        again that of what Home Assistant sent."""
         self._short_of = None
         ir.async_delete_issue(self.hass, DOMAIN, f"{repairs.SCREEN_REFUSED}.{self.config_entry.entry_id}")
         if self.data.report and repairs.own_screen(self.data.report):
