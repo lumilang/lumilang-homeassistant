@@ -585,7 +585,7 @@ const shown = (hass, id) => { const e = hass.entities?.[id]; return !e?.hidden &
 // The integrations whose devices are 3D printers (printer.py's BRANDS): the server finds the printer's parts.
 const PRINTERS = ["ha_creality_ws", "creality", "bambu_lab", "moonraker", "octoprint", "prusalink"];
 
-/* The home's 3D printers as cards; one without a camera is lower (HA-303). */
+/* The home's 3D printers as cards; one without a camera is lower (HA-304). */
 export async function printersOf(hass) {
     if (!Object.values(hass.entities ?? {}).some((e) => PRINTERS.includes(e.platform))) return [];
     const { printers } = await hass.callWS({ type: "lumilang/card/printers" });

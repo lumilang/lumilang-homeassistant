@@ -1,9 +1,9 @@
-"""A 3D printer as a ready card (HA-303): its device's parts, found by what its integration calls them, laid out for
+"""A 3D printer as a ready card (HA-304): its device's parts, found by what its integration calls them, laid out for
 the card's size.
 
 An entity's unique id carries the integration's own name for the part, the same in every language and after a rename;
 a name or an entity id is never read. A part the printer has no entity for is left out.
-"""  # @req HA-303
+"""  # @req HA-304
 
 from __future__ import annotations
 
