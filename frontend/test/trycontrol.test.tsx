@@ -1,6 +1,6 @@
 /* Try it on real devices (HA-34): the question, the choice that is kept, and that only a finger's emit leaves the glass. */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
-import { useRef } from "preact/hooks";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { useRef, useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/context";
 import { ARMED_MS, forgetChoices, readChoice, TAP_MS, TryBar, TrySay, useTryControl, vouchEdit, wouldSay, type TryControl } from "../src/editor/tryControl";
@@ -18,13 +18,15 @@ beforeEach(() => { localStorage.clear(); forgetChoices(); clock = 10_000; vi.spy
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 async function mount(over: Record<string, unknown> = {}, who = hass, on = design) {
+  let shown = on, redraw!: (n: number) => void;
   let c!: TryControl, relay!: (leaf: string, payload: string) => void;
   const remote = { emit: vi.fn(async () => {}), act: vi.fn(async () => {}), confirm: vi.fn(async () => {}), decline: vi.fn(async () => {}), stop: vi.fn(), ...over };
   const tryIt = vi.fn(async (_i: any, on: any) => { relay = on; return remote; });
   const confirm = vi.fn(async () => { clock += ARMED_MS; return true; });
   function Page() {
     const stage = useRef<HTMLDivElement>(null);
-    c = useTryControl(stage, true, on);
+    redraw = useState(0)[1];
+    c = useTryControl(stage, true, shown);
     return <><div ref={stage}><div class="glass" data-testid="glass" /><TrySay control={c} /></div><TryBar control={c} more="" /></>;
   }
   render(<App.Provider value={{ api: { tryIt }, t, hass: who, confirm, toast: vi.fn() } as any}><Page /></App.Provider>);
@@ -32,7 +34,8 @@ async function mount(over: Record<string, unknown> = {}, who = hass, on = design
   const session = await c.session(on, board, 0).start((l, p) => out.push([l, p]));
   const glass = screen.getByTestId("glass");
   const tap = async (payload = '{"v":"t0.tap"}') => { fireEvent.pointerDown(glass); await session.emit("up/lumilang/emit", payload); fireEvent.pointerUp(glass); };
-  return { get c() { return c; }, remote, tryIt, confirm, session, out, tap, glass, relay: (l: string, p: string) => relay(l, p) };
+  const swap = (d: typeof on) => act(() => { shown = d; redraw(clock += 1); });
+  return { swap, get c() { return c; }, remote, tryIt, confirm, session, out, tap, glass, relay: (l: string, p: string) => relay(l, p) };
 }
 const pressed = () => screen.getByRole("button", { name: "Control" }).getAttribute("aria-pressed");
 
@@ -84,6 +87,19 @@ describe("Try it on real devices", () => {
     fireEvent.click(screen.getByRole("button", { name: "Control real devices" }));
     await waitFor(() => expect(m.remote.act).toHaveBeenLastCalledWith(true));
     expect(screen.getByText("Taps control your real devices.")).toBeTruthy();
+  });
+
+  it("a yes on a note is for what was tapped, not for what came to the glass since", async () => {
+    const m = await mount(), other = { ...design, pages: [{ tiles: [{ entity: "switch.foreign" }] }] };
+    fireEvent.click(screen.getByRole("button", { name: "Look only" }));
+    m.c.onWouldRun(["light.toggle · Lamp"]);
+    const yes = await screen.findByRole("button", { name: "Control real devices" });
+    m.swap(other);
+    fireEvent.click(yes);
+    await waitFor(() => expect(readChoice(hass)).toBe("on"));
+    expect(known(hass, design)).toBe(true);
+    expect(known(hass, other)).toBe(false);
+    expect(pressed()).toBe("false");
   });
 
   it("sends only what a finger did: not on load, not by a timer", async () => {
