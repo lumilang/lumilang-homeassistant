@@ -1665,6 +1665,12 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
   },
+  "exceptions.claim_changed.message": {
+    "sha": "153aca1b7bb8",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "exceptions.claim_name.message": {
     "sha": "439b04be584e",
     "review": "machine",

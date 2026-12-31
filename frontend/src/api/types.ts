@@ -493,6 +493,8 @@ export interface ClaimReview {
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];
+  /** The first of them is the screen this began from, not only one of the same name. */
+  same?: boolean;
   blocked: boolean;
   keep_seconds: number;
 }

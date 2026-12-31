@@ -106,14 +106,14 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ClaimResult | null>(null);
   useEffect(() => {
-    api.claimReview!(source).then((r) => { setReview(r); setName(r.name); setMode(r.existing.length ? "replace" : "new"); }).catch((e) => setError(e.message));
+    api.claimReview!(source).then((r) => { setReview(r); setName(r.name); setMode(r.same ? "replace" : "new"); }).catch((e) => setError(e.message));
   }, []);
   const apply = async () => {
     if (!review) return;
     setBusy(true);
     setError(null);
     try {
-      setDone(await api.claimApply!({ claim_id: review.claim_id, mode, ...(mode === "new" ? { name } : {}) }));
+      setDone(await api.claimApply!({ claim_id: review.claim_id, mode, name: mode === "new" ? name : review.name }));
       onDone?.();
     } catch (e: any) {
       setError(e.message);
