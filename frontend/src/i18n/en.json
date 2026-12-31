@@ -1432,6 +1432,7 @@
   "connect.open_values": "{n, plural, one {# value open} other {# values open}}",
   "connect.open_buttons": "{n, plural, one {# button open} other {# buttons open}}",
   "connect.all_done": "All connected",
+  "connect.under_popup": "behind the open popup",
   "connect.on_page": "on page {n}",
   "connect.off_up": "further up",
   "connect.off_down": "further down",

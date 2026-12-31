@@ -273,6 +273,11 @@ describe("What the preview does not show now (HA-145)", () => {
     expect(pageShown(uses, second, pages)).toBe(1);
     expect(placesOf(uses, second, keys, 100, 240).get("file.print")!.boxes).toHaveLength(1);
   });
+  it("frames nothing under an open popup", () => {
+    const open = placesOf(uses, [...first, at("yes", 60, 1)], keys, 100, 240);
+    expect(open.get("print.stop")!.boxes).toHaveLength(1);
+    expect(open.get("a")).toMatchObject({ boxes: [], off: [{ why: "under" }, { why: "page" }] });
+  });
   it("derives the state that shows a hidden part, or none where it cannot", () => {
     expect(stateShowing(uses, "c1", { a: 9 }, pages)).toEqual({ a: 5, on: 1 });
     const odd = tagged({ root: { type: "label", id: "x", text: "{v}", hidden: "{a > 1 && b < 2}" } } as any);

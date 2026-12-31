@@ -900,7 +900,7 @@ textarea.inp.code { font-size: 12.5px; }
 .adopt.places .adopt-preview { position: sticky; top: 0; align-self: start; z-index: 2; background: var(--card-background-color); }
 .adopt.places { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
 .connect-paste > summary { cursor: pointer; color: var(--primary-color); padding: 10px 0; }
-.glass > .parts { z-index: 3; position: absolute; inset: 0; width: 100%; height: 100%; }
+.connect-glass .parts { z-index: 3; position: absolute; inset: 0; width: 100%; height: 100%; }
 .parts .dim { fill: #000; opacity: .42; pointer-events: none; }
 .parts .part { fill: transparent; stroke: transparent; stroke-width: 2px; vector-effect: non-scaling-stroke; cursor: pointer; }
 .parts .part.open { stroke: var(--warning-color); stroke-dasharray: 5 4; }

@@ -178,6 +178,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     if (!g || !p || !tree) return;
     const off = p.off[0];
     if (p.boxes.length || !off || g.tries++ > 14) { goal.current = null; return; }
+    // Covered by the popup shown as an example: back to the screen as it is.
+    if (off.why === "under") { if (example) setExample(null); else goal.current = null; return; }
     if (off.why === "page") return void setPage(off.page!);
     if (off.why === "cond") {
       const show = example?.key === g.key ? null : stateShowing(parts.uses, off.id, view, pages);
@@ -203,7 +205,10 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   };
 
   /** A value by what a person sees on the screen: the words beside or inside it, never its bare key ("t"). */
-  const needTitle = (n: ConnectCheck["needs"][number]): string => {
+  /** Two parts with the same words ("Print" on each of five files) are told apart by the design's own name for them. */
+  const apart = (title: string, key: string, plain: (x: any) => string, all: { key: string }[]) => (all.some((o) => o.key !== key && plain(o) === title) ? `${title} · ${words(key)}` : title);
+  const needTitle = (n: ConnectCheck["needs"][number]): string => apart(needPlain(n), n.key, needPlain, needs);
+  const needPlain = (n: ConnectCheck["needs"][number]): string => {
     if (n.name_hint) return n.name_hint;
     if (n.degrees && /^t$|temp|target|setpoint/i.test(n.key)) return n.near ? t("connect.temperature_of", { name: n.near }) : t("connect.temperature");
     const near = names.current.at.get(n.key) ?? n.near;
@@ -231,8 +236,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const offWords = (o: Off): string =>
     o.why === "page" ? t("connect.on_page", { n: pages!.at.indexOf(o.page!) + 1 })
       : o.why === "scroll" ? t(`connect.off_${o.dir!}`)
-        : o.after ? t("connect.shown_after", { name: o.after }) : t("connect.hidden_now");
-  const OFF_ICON = { page: "file-document-outline", scroll: "swap-vertical", cond: "eye-off-outline" } as const;
+        : o.why === "under" ? t("connect.under_popup") : o.after ? t("connect.shown_after", { name: o.after }) : t("connect.hidden_now");
+  const OFF_ICON = { page: "file-document-outline", scroll: "swap-vertical", cond: "eye-off-outline", under: "eye-off-outline" } as const;
   /** Under a line's name, with an icon: where its part is while the glass does not show it, and how many more there are. */
   const whereLine = (key: string) => {
     const p = tree && places.get(key);
@@ -266,7 +271,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     ));
   };
   /** A button by what a person sees on the screen: its own words, else what stands beside it, else its name. */
-  const buttonTitle = (b: ConnectButton): string => {
+  const buttonTitle = (b: ConnectButton): string => apart(buttonPlain(b), b.key, buttonPlain, buttons);
+  const buttonPlain = (b: ConnectButton): string => {
     if (b.name_hint) return b.name_hint;
     const on = names.current.at.get(b.key);
     if (on) return t(b.type === "slider" || b.type === "arc" ? "connect.slider_named" : "connect.button_named", { name: on });
@@ -401,10 +407,10 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
           {check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
             <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>
-              <div class="slide"><PanelPreview board={glass} screen={drawn} laid={laid.current} scrolls control={(c) => { control.current = c; }} onTree={(nodes) => {
+              <PanelPreview board={glass} screen={drawn} laid={laid.current} scrolls control={(c) => { control.current = c; }} onTree={(nodes) => {
                 const now = JSON.stringify(nodes.map((n) => [n.name, n.x, n.y, n.w, n.h, n.hidden]));
                 if (now !== seen.current) { seen.current = now; setTree(nodes); }
-              }} pan={pages ? { prev: pageAt > 0, next: pageAt < pages.at.length - 1, turn } : null} /></div>
+              }} pan={pages ? { prev: pageAt > 0, next: pageAt < pages.at.length - 1, turn } : null} />
               {overlay}
             </Glass>
           </div>}
