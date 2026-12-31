@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Design, LaidPage, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
 import { localCompile, pagesOf } from "../model/layout";
@@ -466,13 +466,15 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const [replace, setReplace] = useState(false);
   const placed = placedOn(present ?? []);
   const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent, placed);
-  const limit = useLimit(agent);
+  const [steps, setSteps] = useState(false);
+  const limit = useLimit(agent, cut || steps);
+  const field = useRef<HTMLTextAreaElement>(null);
   const ask = async () => {
     const pages = await wish(text, replace ? present : undefined);
     if (pages) { onDraft(pages, replace); onClose(); }
   };
   const none = agents !== null && agents.length === 0;
-  return (
+  return <>
     <Dialog title={t("ai.title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       <button class="btn" disabled={busy || none || !text.trim() || !agent} onClick={ask}>{busy ? t("ai.drafting") : t("ai.draft")}</button>
@@ -505,10 +507,10 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
               </select>
             </div>
           )}
-          <LimitWarning limit={limit} of="agent" />
+          {!cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <div class="fld">
             <label for="df-ai-text">{t("ai.what")}</label>
-            <textarea id="df-ai-text" rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+            <textarea id="df-ai-text" ref={field} rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           </div>
           <AiSends wish={text} placed={placed} />
           <p class="fine">{t("ai.guarded")}</p>
@@ -524,8 +526,8 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
         </>
       )}
       {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
-      {cut && !limit && <p><LimitDocs /></p>}
+      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
-  );
+    {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
+  </>;
 }
