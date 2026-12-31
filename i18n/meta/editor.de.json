@@ -4357,10 +4357,9 @@
     "date": "2026-10-09"
   },
   "assist.keep": {
-    "sha": "0568d69149e9",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "sha": "dec9ce279fb5"
   },
   "cai.title": {
     "sha": "105d53e0fc8b",
@@ -4567,10 +4566,9 @@
     "date": "2026-10-11"
   },
   "claim.title": {
-    "sha": "e257180e29e4",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "sha": "ba665e02f4e6"
   },
   "claim.loading": {
     "sha": "f9a43d3c7020",
@@ -4579,10 +4577,9 @@
     "date": "2026-10-09"
   },
   "claim.final": {
-    "sha": "2deceeabf49e",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "sha": "b572833cb4d3"
   },
   "claim.pages": {
     "sha": "d55b9c634609",
@@ -4693,16 +4690,14 @@
     "date": "2026-12-31"
   },
   "claim.keep": {
-    "sha": "e257180e29e4",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "sha": "183f00f483d3"
   },
   "claim.saved": {
-    "sha": "e16d2ad5845d",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "sha": "b28f85fce008"
   },
   "claim.not_told": {
     "sha": "482e75339db6",
@@ -7252,11 +7247,6 @@
     "review": "machine",
     "by": "claude-sonnet-5-6"
   },
-  "claim.listed": {
-    "sha": "4b650c2fec8c",
-    "review": "machine",
-    "by": "claude"
-  },
   "claim.show_list": {
     "sha": "d935e504a091",
     "review": "machine",
@@ -8566,10 +8556,9 @@
     "date": "2026-12-31"
   },
   "handoff.keep": {
-    "sha": "e257180e29e4",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "sha": "183f00f483d3"
   },
   "handoff.keep_mine": {
     "sha": "0335c8332517",
@@ -9165,5 +9154,80 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "8dfe47439614"
+  },
+  "claim.keep_show": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2af82b8c6cc7"
+  },
+  "claim.only": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "695bf55efd2a"
+  },
+  "claim.allow_show": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "7bea60fd0c71"
+  },
+  "claim.allow_only": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8504cced8373"
+  },
+  "claim.allow_keep": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "357677531907"
+  },
+  "claim.a_panel": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d182a3350681"
+  },
+  "claim.which": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d0d91173008b"
+  },
+  "claim.choose": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e8d66218adfc"
+  },
+  "claim.operates": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "3570ccd2ff7e"
+  },
+  "claim.operates_more": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "276c78c395c1"
+  },
+  "claim.gone": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8bc3cf080fd8"
+  },
+  "claim.empty": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b2ee8a7cc041"
+  },
+  "claim.opens": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "ea83d98d751b"
+  },
+  "claim.not_shown": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "04051998bc35"
+  },
+  "claim.files": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "51774570766b"
   }
 }

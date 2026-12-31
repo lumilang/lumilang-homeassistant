@@ -276,7 +276,7 @@ describe("the card", () => {
     expect(screen.getByText(/Your design stays as it is\. Keeping saves this version as a second design/)).toBeTruthy();
     await waitFor(() => expect(api.assistGet).toHaveBeenCalledWith("mine"));
     // Keep opens the review of the claim; nothing is written by the card itself.
-    fireEvent.click(screen.getByText("Keep as a design"));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(api.claimReview).toHaveBeenCalledWith({ entry_id: "mine" }));
   });
 

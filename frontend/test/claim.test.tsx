@@ -45,7 +45,7 @@ function mount(review: ClaimReview, extra: Record<string, unknown> = {}) {
 describe("Keep as a design (HA-82)", () => {
   it("shows the differences, the entities the assistant added and the values that need an entity", async () => {
     const api = mount(REVIEW);
-    await screen.findByText(/can no longer be edited in the tile editor/);
+    await screen.findByText(/can't edit this design with tiles/);
     expect(api.claimReview).toHaveBeenCalledWith({ link_id: "l1" });
     expect(screen.getByText("Pages: 1 before, 2 now. Elements: 4 before, 9 now.")).toBeTruthy();
     expect(screen.getByText("no such entity here")).toBeTruthy();
@@ -62,18 +62,18 @@ describe("Keep as a design (HA-82)", () => {
 
   it("saves as new under the typed name, and offers replace only when an earlier claim exists", async () => {
     const api = mount(REVIEW);
-    await screen.findByText(/can no longer be edited/);
+    await screen.findByText(/can't edit this design with tiles/);
     expect(screen.queryByLabelText(/Replace/)).toBeNull();
     fireEvent.input(screen.getByLabelText("Name of the design"), { target: { value: "hall" } });
-    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
-    await screen.findByText(/1 screen file saved in lumilang\/screens/);
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    await screen.findByText("“hall” is saved.");
     expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "hall" });
   });
 
   it("replaces an earlier claim and offers undo", async () => {
     const api = mount({ ...REVIEW, existing: ["kitchen"], same: true }, { claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "f", undo: ["kitchen"], handed_over: false })) });
     await screen.findByText(/Replace kitchen\. The old version stays under Earlier versions\./);
-    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     await screen.findByText(/the cloud could not be told/);
     expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "replace", name: "kitchen" });
     fireEvent.click(screen.getByText("Undo: bring back the old kitchen"));
@@ -90,7 +90,7 @@ describe("Keep as a design (HA-82)", () => {
 
   it("leaves the name empty and waits for one where nothing gives it", async () => {
     mount({ ...REVIEW, name: "assistant", named: false });
-    const keep = () => screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON") as HTMLButtonElement;
+    const keep = () => screen.getByRole("button", { name: "Keep" }) as HTMLButtonElement;
     const name = (await screen.findByLabelText("Name of the design")) as HTMLInputElement;
     expect(name.value).toBe("");
     expect(keep().disabled).toBe(true);
@@ -101,14 +101,14 @@ describe("Keep as a design (HA-82)", () => {
   it("does not choose beforehand to replace a screen that only has the same name", async () => {
     const api = mount({ ...REVIEW, existing: ["kitchen"], same: false });
     await screen.findByText(/Replace kitchen/);
-    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "kitchen" }));
   });
 
   it("cannot be kept while a file is damaged, and shows a refusal", async () => {
     mount({ ...REVIEW, blocked: true, pads: [{ ...REVIEW.pads[0], problems: ["state/sidecar.json"] }] });
     await screen.findByText(/These files cannot be used: state\/sidecar.json/);
-    expect((screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Keep" }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
     mount(REVIEW, { claimReview: vi.fn(async () => { throw new Error("This claim link is unknown, expired, or already used."); }) });
     await screen.findByText(/unknown, expired, or already used/);
@@ -122,7 +122,7 @@ describe("Keep as a design (HA-82)", () => {
     const said = await screen.findByText(/Not allowed: these are missing now, and stay refused if they appear later/);
     const rows = [...said.nextElementSibling!.children].map((row) => row.textContent);
     expect(rows).toEqual(["switch.heater: on no such entity here", "cover.blind: position.50 not offered now"]);
-    expect(screen.getByText("Nothing: this screen operates no device.")).toBeTruthy();
+    expect(screen.getAllByText("Nothing: this screen operates no device.").length).toBeGreaterThan(0);
   });
 
   it("lists what the design's own actions do without a device, and a name no one can judge", async () => {
@@ -139,17 +139,60 @@ describe("Keep as a design (HA-82)", () => {
 
   it("names what the screen will operate, and after keeping puts it on a panel with one press", async () => {
     const panels = [{ panel_id: "a", name: "Hall", status: "online", file: null }, { panel_id: "b", name: "Bath", status: "online", file: null }];
-    const api = mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], controls: [{ entity_id: "cover.blind", name: "Blind", controls: ["open", "position"] }] }] }, {
+    const api = mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], pages: 1, controls: [{ entity_id: "cover.blind", name: "Blind", controls: ["open", "position"] }] }] }, {
       listPanels: vi.fn(async () => panels),
       assignScreen: vi.fn(async () => panels.map((p) => (p.panel_id === "b" ? { ...p, file: "kitchen.lumi.json" } : p))),
     });
-    await screen.findByText(/open, position/);
-    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
+    expect((await screen.findByText(/open, position/)).closest("details")!.open).toBe(false);
+    screen.getByText("Operates: Blind.");
+    expect((screen.getByRole("button", { name: "Keep and show on a panel" }) as HTMLButtonElement).disabled).toBe(true);  // two, and neither shows it
+    fireEvent.click(screen.getByRole("button", { name: "Only keep" }));
     await screen.findByText("Show kitchen on a panel now:");
     expect(api.assignScreen).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Bath"));
     await screen.findByText("Bath shows it");
     expect(api.assignScreen).toHaveBeenCalledWith("kitchen.lumi.json", ["b"]);
     expect(screen.getByText("Hall").tagName).toBe("BUTTON");
+  });
+
+  const HALL = { panel_id: "a", name: "Hall", status: "online", file: null, design_id: "other" };
+  const BATH = { panel_id: "b", name: "Bath", status: "online", file: null, design_id: "d1" };
+  const single = (more = {}) => ({ ...REVIEW, began: "d1", pads: [{ ...REVIEW.pads[0], pages: 1, ...more }] });
+  const shows = (panels: any[]) => ({ listPanels: vi.fn(async () => panels), assignScreen: vi.fn(async (file: string, ids: string[]) => panels.map((p) => (ids.includes(p.panel_id) ? { ...p, file } : p))) });
+
+  it("keeps and shows with one press on the panel that shows what it began from", async () => {
+    const api = mount(single(), shows([HALL, BATH]));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep and show on Bath" }));
+    await screen.findByText("Bath shows it");
+    expect(api.claimApply).toHaveBeenCalledTimes(1);
+    expect(api.assignScreen).toHaveBeenCalledTimes(1);
+    expect(api.assignScreen).toHaveBeenCalledWith("kitchen.lumi.json", ["b"]);
+  });
+
+  it("goes to the panel the person chooses, and says when it is kept but not shown", async () => {
+    const assignScreen = vi.fn(async () => { throw new Error("offline"); });
+    mount(single(), { ...shows([HALL, BATH]), assignScreen });
+    fireEvent.change(await screen.findByLabelText("Panel"), { target: { value: "a" } });
+    fireEvent.click(screen.getByRole("button", { name: "Keep and show on Hall" }));
+    await screen.findByText("The design is saved, but the panel does not show it: offline");
+    expect(assignScreen).toHaveBeenCalledWith("kitchen.lumi.json", ["a"]);
+    screen.getByText("“kitchen” is saved.");
+  });
+
+  it("names what opens above the one button that allows it", async () => {
+    const api = mount(single({ opens: ["Front door", "Garage"] }), shows([BATH]));
+    await screen.findByText(/^Can open, unlock or disarm: Front door, Garage\./);
+    expect(screen.queryByRole("button", { name: /^Keep and show/ })).toBeNull();
+    expect(api.claimApply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Allow all and show on Bath" }));
+    await screen.findByText("Bath shows it");
+    expect(api.claimApply).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no id, count or call outside More options", async () => {
+    mount(single({ calls: [{ action: "light.turn_off", aim: "{{ x }}" }] }));
+    await screen.findByText("1 device is missing here or can't do that. Buttons for them do nothing.");
+    for (const code of document.querySelectorAll("code")) expect(code.closest("details")).not.toBeNull();
+    expect(screen.getByText(/^Pages:/).closest("details")!.open).toBe(false);
   });
 });

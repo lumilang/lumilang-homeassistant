@@ -35,6 +35,7 @@ from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
 from . import (
+    asking,
     assistant_document,
     catalog,
     controls,
@@ -601,6 +602,7 @@ class Claims:
             names = set().union(*named)
             agreed, absent = controls.judged(self.hass, names)
             pad.agreed = [{name: agreed[name] for name in sorted(one) if name in agreed} for one in named]
+            operates = controls.listed(self.hass, names, does)
             for d in docs:
                 gone += [row for row in controls.composed(d, own) if row not in gone]
             out.append(
@@ -612,9 +614,12 @@ class Claims:
                     "introduced": [
                         {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
                     ],
-                    "controls": controls.listed(self.hass, names, does),  # all: what the person agrees to
+                    "controls": operates,  # all: what the person agrees to
                     # The rest of what the design's own actions do: a room, a value, a message.
                     "calls": [{"action": a.service, "aim": a.aim} for a in does if a.aim or not a.entities],
+                    "opens": [r["name"] for r in operates if asking.asks(self.hass, r["entity_id"])]  # HA-103
+                    # An action on a room names no device: its kind says enough.
+                    + [a.service for a in does if a.aim and a.service.partition(".")[0] in {*asking.ALWAYS, "cover"}],
                     "not_allowed": absent + gone,  # all: these stay refused
                     "needs_entity": needs[: SHOWN * 5],
                     "findings": found[: SHOWN * 5],
@@ -639,6 +644,8 @@ class Claims:
             "name": name,
             "pads": out,
             "existing": existing,
+            # The design or screen it began from: a panel that shows that one is offered to show this one.
+            "began": edits["id"] if edits else ref["id"] if ref else None,
             "same": bool(existing) and same,
             "named": bool(design or edits),
             "blocked": any(p.problems for p in pads),

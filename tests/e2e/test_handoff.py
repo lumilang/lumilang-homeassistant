@@ -138,15 +138,15 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     assert ha.ws(type="lumilang/designs/get", design_id=design_id)["rev"] == before["rev"]
 
     # 8. Keep: the review the person confirms, a screen file next to the design, the design as it was
-    card.get_by_role("button", name="Keep as a design").click()
-    dialog = page.get_by_role("dialog", name="Keep as a design")
+    card.get_by_role("button", name="Keep", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Keep the design")
     dialog.wait_for()
     page.wait_for_timeout(800)  # the dialog fades in
     if SHOTS:
         page.screenshot(path=str(SHOTS / "08-keep-review.png"))
-    dialog.locator("button.btn", has_text="Keep as a design").last.click()
+    dialog.get_by_role("button", name=re.compile("^(Only keep|Keep)$")).last.click()
     wait_for(
-        lambda: dialog.get_by_text(re.compile("screen file.* saved")).count() or None, "the claim to be applied", 30
+        lambda: dialog.get_by_text(re.compile("is saved")).count() or None, "the claim to be applied", 30
     )
     dialog.locator("button.btn.text", has_text="Close").click()
     after = ha.ws(type="lumilang/designs/get", design_id=design_id)

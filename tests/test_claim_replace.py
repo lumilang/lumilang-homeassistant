@@ -56,7 +56,7 @@ async def test_the_screen_the_review_named_is_replaced_and_no_other(
     assert text_of(hass, "assistant") == "another screen" and text_of(hass, "abend") == "abend new"
     await hass.async_block_till_done()
     assert json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])["root"]["text"] == "abend new"  # its panel
-    assert review["same"] is True
+    assert review["same"] is True and review["began"]
     earlier = await ok(ws, type="lumilang/screens/edit", file="abend.lumi.json")
     assert len(earlier["versions"]) == 1
     await ok(ws, type="lumilang/screens/edit_restore", file="abend.lumi.json", version=earlier["versions"][0]["id"])

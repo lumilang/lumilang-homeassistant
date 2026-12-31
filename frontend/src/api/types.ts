@@ -480,6 +480,8 @@ export interface ClaimPad {
   not_allowed?: { entity_id: string; control: string; problem: "unknown_entity" | "not_offered" | "composed" }[];
   /** The rest of what its design's own actions do, as written: a room, a value, a message. */
   calls?: { action: string; aim: string }[];
+  /** The names of those it operates that open, unlock or disarm: each use asks on the panel (HA-103). */
+  opens?: string[];
   /** State keys bound to nothing: saved with sample or empty state. */
   needs_entity: string[];
   findings: { id: string; path: string; severity: string; message: string; page?: string }[];
@@ -495,6 +497,8 @@ export interface ClaimReview {
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];
+  /** The design or screen file it began from. */
+  began?: string | null;
   /** The first of them is the screen this began from, not only one of the same name. */
   same?: boolean;
   /** False where nothing of this home gives the name: the person chooses one. */

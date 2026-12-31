@@ -364,6 +364,17 @@ async def keep_again(ws, hass, entry: dict, file: str) -> None:
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", name=name)
 
 
+async def test_the_review_names_what_opens_and_what_the_screen_began_from(ws, hass, cloud, panel_entry, home):
+    """@req HA-82"""
+    hass.states.async_set(
+        "cover.gate", "closed", {"device_class": "garage", "supported_features": 15, "friendly_name": "Gate"}
+    )
+    entry = await entry_of(ws, cloud, screen(press("cover.gate.open"), press("light.sofa.on", "c")))
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
+    assert review["pads"][0]["opens"] == ["Gate"] and review["began"] is None
+    assert {c["entity_id"] for c in review["pads"][0]["controls"]} == {"cover.gate", "light.sofa"}
+
+
 @pytest.mark.parametrize("when", ["once it is on the panel", "between the review and keeping"])
 async def test_a_device_that_appears_later_is_refused_until_the_screen_is_kept_again(
     ws, hass, cloud, panel_entry, home, calls, when

@@ -443,7 +443,7 @@ describe("what to do next, in every state (HA-173)", () => {
     await waitFor(() => expect(document.querySelector(".cai-bar")).toBeTruthy());
     await waitFor(() => expect(screen.getByText("Show on a panel")).toBeTruthy());
     const acts = [...document.querySelectorAll(".cai-acts > *")];
-    expect(acts.map((e) => e.textContent)).toEqual(["Show on a panel", "Keep as a design…", "Share"]);
+    expect(acts.map((e) => e.textContent)).toEqual(["Show on a panel", "Keep…", "Share"]);
     expect(document.querySelectorAll(".cai-bar > .btn").length).toBe(0); // "Go to newest" shows only after an older one was picked
     fireEvent.click(screen.getByLabelText("More actions"));
     expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Edit", "Delete"]);
@@ -457,7 +457,7 @@ describe("what to do next, in every state (HA-173)", () => {
       if (k.startsWith("cai.panel_glass")) { expect(v).toContain("Design"); continue; } // the glass itself is the Bildschirm
       expect([k, /Bildschirm|Display|Entwurf/.test(v)]).toEqual([k, false]);
     }
-    expect(de["assist.keep"]).toBe("Als Design behalten…");
+    expect(de["assist.keep"]).toBe("Behalten…");
   });
 });
 
