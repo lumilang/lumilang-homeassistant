@@ -5,18 +5,17 @@
  * Home Assistant. */
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Board, ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
+import type { Board, ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { boardById, onGlass } from "../model/boards";
 import { reachable } from "../model/panels";
 import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
-import { PortRow } from "../store/PortRow";
 import { Dialog } from "../ui/Dialog";
 import { inOrder, placesOf, tagged } from "./connectPlaces";
 import { PartsOverlay } from "./ConnectParts";
-import { ButtonPicker, ReadPicker, controlLabel, words } from "./ConnectPickers";
+import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { useAskPictures } from "../ui/AskPictures";
 
@@ -178,25 +177,32 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       {open === key && body()}
     </div>
   );
+  /** Why a part is not on the preview now, and what shows it. */
+  const hiddenNote = (key: string) => {
+    const p = places.get(key);
+    return p?.hidden && <p class="muted">{p.after ? t("connect.shown_after", { name: p.after }) : t("connect.hidden_now")}</p>;
+  };
   const nameOf = (entity: string) => hass?.states[entity]?.attributes?.friendly_name ?? entity;
   const needRow = (n: ConnectCheck["needs"][number]) => {
     const spec = mapping?.values[n.key];
     const fit = fitText(spec);
-    const port: StorePort = { ...n, auto: null, direction: "in" };
     const shows = check?.values[n.key];
     const title = needTitle(n), entity = entityOf(spec), have = hass?.states[entity]?.attributes?.unit_of_measurement;
     const value = shows === undefined || shows === null ? "" : `${String(shows).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
-    return row(n.key, title, entity && nameOf(entity), value, () => <>
-      {n.description && <p class="muted">{n.description}</p>}
-      {places.get(n.key)?.hidden && <p class="muted">{t("connect.hidden_now")}</p>}
-      <PortRow port={port} title={title} bare value={entity} onChange={(eid) => pickValue(n.key, eid)}>
+    const share = have === "%" && n.unit && n.unit !== "%" && typeof spec === "object" && spec.scale?.length === 4;
+    return row(n.key, title, entity && nameOf(entity), value, () => (
+      <div class="crow-body" data-port={n.key}>
+        {n.description && <p class="muted">{n.description}</p>}
+        {hiddenNote(n.key)}
+        {n.safety && <p class="muted" role="note">{t("adopt.safety_manual")}</p>}
+        {share ? <ShareOf now={`${hass?.states[entity]?.state} %`} unit={n.unit!} spec={spec} shows={shows} onChange={(v) => pickValue(n.key, v)} />
+          : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
+        <Pick choices={valueChoices(hass, n)} value={entity} label={title} onChange={(eid) => pickValue(n.key, eid)} />
         {spec && <ReadPicker entity={entity} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
-        {spec && (fit || shows !== undefined) && <p class="muted" data-fit={n.key} style={{ margin: 0 }}>
-          {[fit && (have === "%" && n.unit && n.unit !== "%" ? t("connect.share", { name: nameOf(entity), unit: n.unit, full: n.range?.[1] ?? "" }) : t("connect.fit", { what: fit })), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
-        {typeof samples[n.key] === "number" && <p class="muted" data-sample={n.key} style={{ margin: 0 }}>{t("connect.sample_here", { what: String(samples[n.key]) })}</p>}
+        {typeof samples[n.key] === "number" && <p class="muted" data-sample={n.key}>{t("connect.sample_here", { what: String(samples[n.key]) })}</p>}
         <p class="crow-key">{t("connect.key", { key: n.key })}</p>
-      </PortRow>
-    </>);
+      </div>
+    ));
   };
   /** A button by what a person sees on the screen: its own words, else what stands beside it, else its name. */
   const buttonTitle = (b: ConnectButton): string => {
@@ -215,10 +221,11 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const title = buttonTitle(b);
     const entity = entityOf(mapping?.controls[b.key]);
     return row(b.key, title, now && `${nameOf(entity)} · ${controlLabel(t, now.slice(entity.length + 1))}`, "", () => (
-      <div class="port-row" data-button={b.key}>
+      <div class="crow-body" data-button={b.key}>
+        {hiddenNote(b.key)}
         {pick?.safety && <div class="row wrap"><span class="chip warn">{t("connect.asks")}</span></div>}
-        <ButtonPicker button={b} value={now} label={title} onChange={(c) => pickButton(b.key, c)} />
-        {fitText(mapping?.controls[b.key]) && <p class="muted" style={{ margin: 0 }}>{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
+        <Pick choices={buttonChoices(t, hass, b)} value={now} label={title} onChange={(c) => pickButton(b.key, c)} />
+        {fitText(mapping?.controls[b.key]) && <p class="muted">{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
         <p class="crow-key">{t("connect.key", { key: b.key })}</p>
       </div>
     ));
@@ -228,6 +235,27 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       parts={[...needs.map((n) => ({ key: n.key, title: needTitle(n), open: !mapping?.values[n.key], place: places.get(n.key)! })), ...buttons.map((b) => ({ key: b.key, title: buttonTitle(b), open: !mapping?.controls[b.key], place: places.get(b.key)! }))].filter((p) => p.place)} />
   );
 
+  type Line = ConnectCheck["needs"][number] | ConnectButton;
+  const filled = (n: Line) => !!(n.direction === "in" ? mapping?.values[n.key] : mapping?.controls[n.key]);
+  // What was open when Home Assistant had filled what it could stands first, and stays there while the person fills it.
+  const first = useRef<{ of: string; keys: Set<string> } | null>(null);
+  const of = `${check?.text ?? ""}\n${chosen ?? ""}`;
+  if (check && !device && mapping && first.current?.of !== of) first.current = { of, keys: new Set([...needs, ...buttons].filter((n) => !filled(n)).map((n) => n.key)) };
+  const lines = sorted<Line>([...needs, ...buttons]), was = (n: Line) => (first.current ? first.current.keys.has(n.key) : !filled(n));
+  const todo = lines.filter(was), done = lines.filter((n) => !was(n));
+  const groupOf = (n: Line) => (n.direction === "in" ? n.group ?? "" : ""), groups = [...new Set(done.map(groupOf))];
+  const anyRow = (n: Line) => (n.direction === "in" ? needRow(n) : buttonRow(n));
+  /** "2 values and 3 buttons open", of what is open now. */
+  const openCount = (): string => {
+    const open = todo.filter((n) => !filled(n)), b = open.filter((n) => n.direction === "out").length, v = open.length - b;
+    return open.length ? [v && t("connect.open_values", { n: v }), b && t("connect.open_buttons", { n: b })].filter(Boolean).join(", ") : t("connect.all_done");
+  };
+  // The best suggestion of the same unit or class for each open value: a name alone is no ground, safety ones are the
+  // person's, and where two devices fit alike the person says which first.
+  const offer = check?.ask_device && !chosen ? [] : needs.filter((n) => !filled(n) && !n.safety).flatMap((n) => {
+    const c = n.candidates.find((c) => c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
+    return c ? [[n.key, c.entity_id] as const] : [];
+  });
   const pasteBox = (
     <>
       <label class="fld"><span class="lbl">{t("connect.paste")}</span>
@@ -270,36 +298,21 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           )}
           {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
           {check && <>
-            <h3 class="sect">{t("connect.needs")}</h3>
             {(check.devices?.length ?? 0) > 1 && <div class="row wrap" role="group" aria-label={t("connect.which")}>
               <b>{t("connect.which")}</b>
               {check.devices!.map((d) => <button type="button" class={`chip chipbtn${chosen === d.id ? " info" : ""}`} aria-pressed={chosen === d.id} onClick={() => pickDevice(d.id)}>{t("connect.which_fits", { name: d.name, n: d.n })}</button>)}
             </div>}
-            {!!check.needs.length && (() => {
-              const n = check.needs.filter((p) => !!mapping?.values[p.key]).length;
-              const open = check.needs.filter((p) => !mapping?.values[p.key]);
-              // HA's first suggestion of the same unit or class for each: a name alone is no ground, safety ones are the person's.
-              const offer = open.flatMap((p) => {
-                const c = !p.safety && p.open !== "several" && p.candidates.find((c) => c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
-                return c ? [[p.key, c.entity_id] as const] : [];
-              });
-              return <>
-                <p class="muted" role="status">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>
-                {!!open.length && <p class="connect-open">{t("connect.unlinked", { what: open.map(needTitle).join(", ") })}</p>}
-                {!!offer.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } }))}>{t("connect.use_suggested", { n: offer.length })}</button>}
-              </>;
-            })()}
-            {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
-            {(() => {
-              // Grouped where the author named groups; else as the screen is read.
-              const list = sorted(check.needs), groups = [...new Set(list.map((n) => n.group ?? ""))];
-              return groups.length < 2 ? list.map(needRow) : groups.map((g) => <section key={g}><h4 class="muted">{g || t("connect.group_rest")}</h4>{list.filter((n) => (n.group ?? "") === g).map(needRow)}</section>);
-            })()}
-            <h3 class="sect">{t("connect.buttons")}</h3>
-            {!check.buttons.length ? <p class="muted">{t("connect.no_buttons")}</p> : <>
-              {sorted(check.buttons).map(buttonRow)}
-              <p class="muted" role="note">{t("connect.only_these")}</p>
+            {!needs.length && !buttons.length && <p class="muted">{t("adopt.no_ports")}</p>}
+            {!!todo.length && <>
+              <h3 class="sect" role="status">{openCount()}</h3>
+              {!!offer.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } }))}>{t("connect.use_suggested", { n: offer.length })}</button>}
+              {todo.map(anyRow)}
             </>}
+            {!!done.length && <>
+              <h3 class="sect">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n: done.length, total: needs.length + buttons.length })}</h3>
+              {groups.length < 2 ? done.map(anyRow) : groups.map((g) => <section key={g}><h4 class="muted">{g || t("connect.group_rest")}</h4>{done.filter((n) => groupOf(n) === g).map(anyRow)}</section>)}
+            </>}
+            {!!buttons.length && <p class="muted" role="note">{t("connect.only_these")}</p>}
             {!!check.findings.length && (
               <ul class="plain adopt-findings" aria-live="polite">
                 {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>!</span> {f.detail || f.code}</li>)}

@@ -5,12 +5,12 @@ import { keysIn } from "../compile/value";
 import type { Box } from "../model/layout";
 
 /** Which nodes show a key: `shown` as content, `used` only by what it changes (hidden, a colour, a place). */
-interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string> }
+interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; sets: Map<string, string[]> }
 /** A part of a `shapes` drawing, which the engine draws on the drawing's own node: where in it, in the design's own numbers. */
 interface InShapes { on: string; at: [number, number]; anchor: [number, number]; w: Json; h: Json; chars: number }
 export interface Tagged { document: Json; uses: Uses }
 /** One key's place: its boxes in the renderer's px (none: `hidden`, or read by nothing drawn) and the words nearest to it. */
-export interface Place { boxes: Box[]; hidden: boolean; name?: string }
+export interface Place { boxes: Box[]; hidden: boolean; name?: string; /** A part shown only after a tap: what is tapped, whose box stands for it. */ after?: string }
 
 const ASIDE = new Set(["hidden", "class", "classes", "at", "opacity", "color", "disabled", "checked", "transform", "rotate"]);
 const isObj = (v: Json | undefined): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -19,7 +19,7 @@ const wordy = (s: string) => s.length <= 40 && !/\d/.test(s) && (s.match(/\p{L}/
 
 /** The document with an id on every node, and which of them show or send what. */
 export function tagged(document: Json): Tagged {
-  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map() };
+  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), sets: new Map() };
   let n = 0;
   const add = (to: Map<string, string[]>, key: string, id: string) => { const l = to.get(key) ?? []; if (!l.includes(id)) l.push(id); to.set(key, l); };
   const read = (v: Json, id: string, aside: boolean): Json => {
@@ -32,9 +32,14 @@ export function tagged(document: Json): Tagged {
     }
     return v;
   };
+  const veils: string[] = [];
   const walk = (v: Json, above: string, aside: boolean): Json => {
     if (!isObj(v) || typeof v.type !== "string" || aside) return read(v, above, aside);
     const id = typeof v.id === "string" ? v.id : `w${n++}_`;
+    const by = typeof v.hidden === "string" ? keysIn(v.hidden) : [];
+    veils.push(...by);
+    if (veils.length) uses.hides.set(id, [...new Set(veils)]);
+    if (isObj(v.on)) Object.values(v.on).forEach((a) => isObj(a) && isObj(a.set) && Object.keys(a.set).forEach((k) => add(uses.sets, k, id)));
     if (typeof v.text === "string" && !v.text.includes("{") && wordy(v.text)) uses.words.set(id, v.text.trim());
     const turns = typeof v.text === "string" && v.text.includes("{") ? [...v.text.matchAll(/'([^'{}]+)'/g)].map((m) => m[1].trim()).filter(wordy) : [];
     if (turns.length) uses.turns.set(id, [...new Set(turns)].join(" / "));
@@ -49,7 +54,9 @@ export function tagged(document: Json): Tagged {
       const said = v.children.map((c: Json) => (isObj(c) && typeof c.text === "string" && !c.text.includes("{") && wordy(c.text) ? c.text : "")).find(Boolean);
       if (said) uses.inner.set(id, said);
     }
-    return { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "type" || k === "id" ? x : walk(x, id, ASIDE.has(k))])), id };
+    const out = { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "type" || k === "id" ? x : walk(x, id, ASIDE.has(k))])), id };
+    veils.length -= by.length;
+    return out;
   };
   if (!isObj(document)) return { document, uses };
   return { document: { ...document, root: walk(document.root ?? null, "", false) }, uses };
@@ -105,9 +112,16 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
     // A key inside a component is `<instance>.<name>`: the instance's node stands for it.
     const ids = uses.shown.get(key) ?? uses.used.get(key) ?? (key.includes(".") ? [key.split(".")[0]] : []);
     const boxes = ids.flatMap((id) => byId.get(id) ?? []);
+    if (ids.length && !boxes.length) {
+      // Not shown now: the button whose tap shows it stands for it ("Stop" for "Yes, stop").
+      const veil = new Set(ids.flatMap((id) => uses.hides.get(id) ?? []));
+      const way = [...veil].flatMap((k) => uses.sets.get(k) ?? []).find((id) => !ids.includes(id) && byId.has(id));
+      const box = way ? byId.get(way)![0] : undefined;
+      return [key, { boxes: box ? [box] : [], hidden: true, name: ids.map((id) => uses.inner.get(id)).find(Boolean), after: way && box && (uses.inner.get(way) ?? inside(box)) }];
+    }
     const small = [...boxes].sort((a, b) => a.w * a.h - b.w * b.h)[0]; // the number itself, not the ring around it
     const within = small && small.w > small.h * 1.5 ? inside(small) : undefined, by = small && !within ? near(small) : undefined;
-    return [key, { boxes: joined(by ? [...boxes, by.box] : boxes), hidden: !!ids.length && !boxes.length, name: within ?? by?.text ?? ids.map((id) => uses.inner.get(id)).find(Boolean) }];
+    return [key, { boxes: joined(by ? [...boxes, by.box] : boxes), hidden: !!ids.length && !boxes.length, name: within ?? by?.text }];
   }));
 }
 

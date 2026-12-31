@@ -146,6 +146,8 @@ def _button_candidates(
     safe = [c for c in out if not c["safety"]]
     near = [c for c in safe if c["entity_id"] in picked]
     one = near if len(near) == 1 else safe if len(safe) == 1 and domain != "*" else []
+    if connect_hints.risky(port["key"], hint):  # "Stop": what ends or deletes something is the person's own pick
+        one = []
     chooses = bool(one) and wanted in controls._choices(one[0]["entity_id"].partition(".")[0])
     auto = one[0]["controls"][0] if one and wanted and not chooses else None
     return out, auto

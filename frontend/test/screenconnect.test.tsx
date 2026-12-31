@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
-import { ButtonPicker, controlLabel } from "../src/home/ConnectPickers";
+import { inOrder, placesOf, tagged } from "../src/home/connectPlaces";
+import { controlLabel } from "../src/home/ConnectPickers";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
 import { ChangeDesign } from "../src/home/PanelRow";
 import { translator } from "../src/i18n";
@@ -27,6 +28,9 @@ function answer(mapping: ConnectMapping): ConnectCheck {
   };
 }
 
+/** Opens the line of a value or button, by its key. */
+const line = async (key: string) => { const row = await waitFor(() => { const el = document.querySelector(`[data-row="${key}"]`); expect(el).toBeTruthy(); return el!; }); fireEvent.click(row.querySelector("button")!); return row; };
+
 const toast = vi.fn(), closed = vi.fn();
 
 function mount() {
@@ -46,7 +50,9 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const go = await screen.findByRole("button", { name: "Allow and show" });
     expect(screen.getByText("1 button will control your devices · Bedroom")).toBeTruthy();
     expect(api.connectCheck.mock.calls[0][0]).toMatchObject({ panel_id: "disp-b2", propose: true });
+    await line("lamp_level");
     expect(screen.getByText("Fitted to the screen: 0–255 → 0–100 · The screen shows 50")).toBeTruthy();
+    await line("door");
     expect(screen.getByText(/never chosen for you/)).toBeTruthy(); // the lock is the person's own pick
     fireEvent.click(go);
     await waitFor(() => expect(api.connectScreen).toHaveBeenCalled());
@@ -57,10 +63,11 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(closed).toHaveBeenCalled();
   });
 
-  it("a button set to Not allowed is neither allowed nor proposed again", async () => {
+  it("a button that is disconnected is neither allowed nor proposed again", async () => {
     const api = mount();
     await screen.findByRole("button", { name: "Allow and show" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Lamp" }), { target: { value: "" } });
+    await line("lamp");
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     const go = await screen.findByRole("button", { name: "Show on Bedroom" });
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].propose).toBe(false));
     fireEvent.click(go);
@@ -78,7 +85,7 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     fireEvent.change(input, { target: { files: [new File([doc], "lamp.lumi.json", { type: "application/json" })] } });
     await waitFor(() => expect(api.connectCheck).toHaveBeenCalled());
     expect(api.connectCheck.mock.calls[0][0]).toMatchObject({ document: doc, propose: true });
-    expect(await screen.findByText("1 of 2 connected by themselves")).toBeTruthy();
+    expect(await screen.findByText("1 of 3 connected by themselves")).toBeTruthy();
     // A file over the size a paste takes is refused with its name; nothing is asked of Home Assistant.
     api.connectCheck.mockClear();
     const big = new File(["x"], "huge.lumi.json");
@@ -98,13 +105,14 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const api: any = { connectCheck: vi.fn(async (input: any) => many(input.mapping ?? { values: { lamp_level: "light.l3" }, controls: {} })), connectScreen: vi.fn() };
     const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass, boards: [] };
     render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
-    const value = await screen.findByRole("searchbox", { name: "Search name or room" });
-    fireEvent.input(value, { target: { value: "coffee" } });
-    expect(screen.getByRole("searchbox", { name: "Search name or room" })).toBe(value);
-    const button = screen.getByRole("combobox", { name: "“Coffee” button" }) as HTMLSelectElement;
-    expect(button.options.length).toBe(32);
-    fireEvent.input(screen.getByRole("searchbox", { name: "Filter the devices for “Coffee” button" }), { target: { value: "coffee tog" } });
-    expect([...button.options].map((o) => o.textContent)).toEqual(["Not allowed", "Coffee · Toggle (switch.coffee)"]);
+    await line("coffee.toggle");
+    const search = screen.getByRole("searchbox", { name: "Search for “Coffee” button" });
+    fireEvent.input(search, { target: { value: "lamp" } });
+    expect(screen.getByText("30 matches")).toBeTruthy();
+    fireEvent.input(search, { target: { value: "coffee tog" } });
+    expect(screen.getByRole("searchbox", { name: "Search for “Coffee” button" })).toBe(search);
+    expect([...document.querySelectorAll(".cpick-row")].map((o) => o.textContent)).toEqual(["Coffee · Toggle"]);
+    await line("lamp_level");
     fireEvent.change(screen.getByRole("combobox", { name: "What “Dim” reads" }), { target: { value: "brightness" } });
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values.lamp_level).toEqual({ entity_id: "light.l3", attribute: "brightness" }));
   });
@@ -125,11 +133,24 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(controlLabel(t, "new_thing")).toBe("new thing");
   });
 
-  it("names a kept control in words while its device offers nothing", () => {
-    const ctx: any = { t: translator("en"), hass: HASS };
-    const button: any = { key: "lamp", direction: "out", domain: "light", candidates: [] };
-    render(<App.Provider value={ctx}><ButtonPicker button={button} value="light.bedroom.toggle" label="Lamp" onChange={vi.fn()} /></App.Provider>);
-    expect(screen.getByRole("option", { name: "Bedroom light · Toggle (light.bedroom)" })).toBeTruthy();
+  it("names a kept control in words while its device offers nothing", async () => {
+    const kept = { ...answer({ values: {}, controls: { lamp: "light.bedroom.toggle" } }), needs: [], buttons: [{ key: "lamp", direction: "out" as const, domain: "light", candidates: [] }] };
+    const ctx: any = { api: { connectCheck: vi.fn(async () => kept), connectScreen: vi.fn() }, t: translator("en"), toast, hass: HASS, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    expect(await screen.findByText("Bedroom light · Toggle")).toBeTruthy();
+  });
+
+  it("a share of a full amount can be told how much is full", async () => {
+    const spec = { entity_id: "sensor.spool", scale: [0, 100, 0, 1000], step: 1 };
+    const of = (mapping: ConnectMapping) => ({ ...answer(mapping), buttons: [], values: { fil: 710 }, needs: [{ key: "fil", direction: "in" as const, domain: "*", unit: "g", required: false, safety: false, picked: true, candidates: [], near: "Filament left" }] });
+    const api: any = { connectCheck: vi.fn(async (input: any) => of(input.mapping ?? { values: { fil: spec }, controls: {} })), connectScreen: vi.fn() };
+    const hass = { states: { "sensor.spool": { entity_id: "sensor.spool", state: "71", attributes: { friendly_name: "Spool", unit_of_measurement: "%" } } } };
+    const ctx: any = { api, t: translator("en"), toast, hass, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    await line("fil");
+    expect(document.querySelector(".cshare")!.textContent!.replace(/\s+/g, " ")).toBe("71 % of g = 710 g");
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Full amount" }), { target: { value: "750" } });
+    await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values.fil.scale).toEqual([0, 100, 0, 750]));
   });
 
   it("checks again when a device in use changes, so the preview follows it", async () => {
@@ -166,8 +187,8 @@ describe("Use the suggestions (R106)", () => {
       needs: [need("humidity", ["unit"]), need("power", ["name"]), need("door", ["device_class"], true)] })) };
     const ctx: any = { api, t: translator("en"), toast, hass: HASS, boards: [] };
     render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
-    expect(await screen.findByText("Not connected yet: Humidity, Power, Door")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use the suggestions (1)" }));
+    expect(await screen.findByText("3 values open")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Use the suggestions (1)" }));
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values).toEqual({ humidity: "sensor.humidity" }));
   });
 });
@@ -184,8 +205,36 @@ describe("The preview before anything is connected (HA-166)", () => {
     render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
     expect(await screen.findByText("Preview with sample values")).toBeTruthy();
     expect(screen.getByRole("note").textContent).toContain("Living room temperature 22");
+    expect(screen.getByText("Living room temperature", { selector: "b" })).toBeTruthy();
+    await line("t");
     expect(screen.getByText("The preview shows a made-up 22.")).toBeTruthy();
-    expect(screen.getByText("Not connected yet: Living room temperature")).toBeTruthy();
     expect(screen.queryByText("T", { selector: "b" })).toBeNull();
   });
+});
+
+describe("Where a value stands on the screen (HA-145)", () => {
+  const doc: any = { lumilang: 1, root: { type: "box", children: [
+    { type: "label", id: "cap", text: "Nozzle" }, { type: "label", id: "num", text: "{noz} °C" },
+    { type: "row", id: "stop", hidden: "{ask==1}", on: { tap: { set: { ask: 1 } } }, children: [{ type: "label", text: "Stop" }] },
+    { type: "row", id: "yes", hidden: "{ask==0}", on: { tap: { emit: "print.stop" } }, children: [{ type: "label", text: "Yes, stop" }] },
+    { type: "shapes", id: "art", children: [{ type: "label", at: [50, 10], text: "Layer" }, { type: "label", at: [50, 30], text: "{layer}" }] },
+  ] } };
+  const box = (name: string, x: number, y: number, w: number, h: number) => ({ name, x, y, w, h });
+  const tree = [box("cap", 10, 10, 60, 16), box("num", 10, 30, 60, 20), box("stop", 10, 200, 100, 40), box("art", 200, 0, 200, 200)];
+  const { uses } = tagged(doc);
+  const keys = ["layer", "print.stop", "noz"], places = placesOf(uses, tree, keys, 480, 320);
+
+  it("names a value by the words drawn nearest and lights both", () => {
+    expect(places.get("noz")).toMatchObject({ name: "Nozzle", hidden: false, boxes: [{ x: 10, y: 10, w: 60, h: 40 }] });
+  });
+  it("gives every part a frame, a hidden one that of the button leading to it", () => {
+    for (const key of keys) expect(places.get(key)!.boxes.length, key).toBeGreaterThan(0);
+    expect(places.get("print.stop")).toMatchObject({ hidden: true, name: "Yes, stop", after: "Stop", boxes: [{ x: 10, y: 200 }] });
+  });
+  it("finds what is drawn inside a drawing, by the engine's box of the drawing", () => {
+    const at = places.get("layer")!;
+    expect(at.name).toBe("Layer");
+    expect(at.boxes[0].x).toBeGreaterThan(200);
+  });
+  it("reads the lines from the top", () => expect(inOrder(keys, places, 320)).toEqual(["noz", "layer", "print.stop"]));
 });

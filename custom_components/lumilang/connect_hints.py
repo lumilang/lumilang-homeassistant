@@ -317,6 +317,18 @@ _KINDS = {
 }
 
 
+_RISKY = re.compile(
+    r"stop|cancel|abort|delete|remove|erase|reset|reboot|restart|emergency|shutdown|power.?off"
+    r"|stopp|abbrech|lösch|zurücksetz|neustart|notaus|not-aus|ausschalten",
+    re.IGNORECASE,
+)
+
+
+def risky(verb: str, hint: dict[str, Any]) -> bool:
+    """Whether a button ends, deletes or restarts something, by its verb and the words on it."""
+    return bool(_RISKY.search(" ".join([verb.replace("_", " "), str(hint.get("text") or "")])))
+
+
 def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, controls: list[str]) -> int:
     """How well an entity fits a button, for the order of the list only; 0 for no sign of a match."""
     words = set(re.split(r"[^a-z]+", f"{verb} {hint.get('text', '')} {hint.get('near', '')}".lower())) - {""}

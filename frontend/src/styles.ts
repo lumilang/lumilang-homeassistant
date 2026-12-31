@@ -915,7 +915,18 @@ textarea.inp.code { font-size: 12.5px; }
 .crow-head .from.none { color: var(--warning-color); }
 .crow-head .val { grid-column: 2; grid-row: 1 / span 2; font-weight: 500; white-space: nowrap; }
 .crow-head > :last-child { grid-column: 3; grid-row: 1 / span 2; }
-.crow .port-row { border: 0; padding: 0 10px 12px; }
+.crow-body { display: grid; gap: 8px; padding: 0 10px 14px; }
+.crow-body p { margin: 0; }
+.cpick { display: grid; gap: 6px; }
+.cpick .inp { width: 100%; box-sizing: border-box; }
+.cpick-list { display: grid; max-height: 264px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; }
+.cpick-row { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.cpick-row + .cpick-row { border-top: 1px solid var(--divider-color); }
+.cpick-row:hover { background: color-mix(in srgb, var(--primary-color) 8%, transparent); }
+.cpick-row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.cpick-row b { white-space: nowrap; font-weight: 500; }
+.cpick-off { justify-self: start; }
+.cshare .inp { width: 90px; display: inline-block; }
 .crow-key { font-size: 12px; color: var(--secondary-text-color); margin: 0; }
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .port-row select.inp { min-width: 0; flex: 1 1 220px; }
