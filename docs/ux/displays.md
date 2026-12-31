@@ -47,7 +47,7 @@ turns to after the last.
 
 ### HA-55 accepts
 
-- on a Home Assistant whose designs store has never been seeded, opening Designs shows exactly one design, *Virtual
+- on a Home Assistant whose designs store has never been seeded, opening Displays shows exactly one design, *Virtual
   design* (in HA's language), on the recommended board, with a clock on its first page; it is stored, so a reload
   shows the same one;
 - deleting it leaves none, and none is made again (the store remembers it seeded); a store that already has designs is

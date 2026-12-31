@@ -111,7 +111,7 @@ Three panes on a wide screen, with a toolbar across the top and a save bar
 at the bottom.
 
 ```
-┌ Toolbar: ← Designs · Kitchen ✎ · [Elecrow 3.5" ▾] [Compare boards] [Light|Dark glass] · ↶ ↷ ────┐
+┌ Toolbar: ← Displays · Kitchen ✎ · [Elecrow 3.5" ▾] [Compare boards] [Light|Dark glass] · ↶ ↷ ────┐
 ├──────────────┬───────────────────────────────────────────────┬────────────────────┤
 │ Palette      │ Canvas                                        │ Inspector          │
 │ 🔍 Search    │  Pages: [Kitchen] [Page 2] [+]                │ (selected tile)    │
@@ -424,7 +424,7 @@ look plus timing.
   an integration without the design API); HA ended the Try it session. The
   editor has no drawing of the tiles of its own, so there are no hit targets
   until the renderer is back (the design list and the inspector keep working).
-- The renderer is preloaded: when the Designs page opens, it asks HA for the
+- The renderer is preloaded: when the Displays page opens, it asks HA for the
   bundle and fetches and compiles panel.js, render.wasm and then
   render-2x.wasm, so an editor opened a few seconds later draws at once. A
   preload that fails is only logged; the glass asks again and says why.
@@ -504,7 +504,7 @@ All strings go through the integration's translations (`strings.json` /
 
 | Key | English | German |
 |---|---|---|
-| sidebar | Designs | Designs |
+| sidebar | Displays | Displays |
 | home.designs | Designs | Designs |
 | home.panels | Panels | Panels |
 | home.empty.title | Design a screen for your wall | Gestalte einen Bildschirm für deine Wand |
@@ -517,7 +517,7 @@ All strings go through the integration's translations (`strings.json` /
 | board.title | Which panel is it for? | Für welches Panel ist er? |
 | board.recommended | Recommended to start | Empfohlen für den Anfang |
 | board.start | Start designing | Loslegen |
-| editor.back | Designs | Designs |
+| editor.back | Displays | Displays |
 | editor.compare | Compare boards | Boards vergleichen |
 | layout.title | Layout | Anordnung |
 | layout.grid · scroll · carousel · focus | Grid, in pages · Scrolling grid · Carousel · One tile at a time | Raster in Seiten · Scrollendes Raster · Karussell · Eine Kachel pro Bildschirm |
@@ -588,7 +588,7 @@ German uses "du", as HA's German translation does.
 
 ## Acceptance (per screen)
 
-Designs home
+Displays home
 - Loads with no network access beyond HA; the thumbnails are rendered from
   stored designs, not fetched.
 - Opening a design, making no change and going back doesn't ask to save.

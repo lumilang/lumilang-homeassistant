@@ -36,7 +36,7 @@ This is an early preview; the [README](../README.md#install) says what does not 
 - Any version, no account: the five commands under [Without the Marketplace](../README.md#without-the-marketplace).
 - Older versions with HACS, which Home Assistant does not include: [step 1 of the README](../README.md#1-get-lumilang-into-home-assistant).
 
-Then restart Home Assistant (Settings → System → three dots → *Restart*). *Designs* appears after the next step, not
+Then restart Home Assistant (Settings → System → three dots → *Restart*). *Displays* appears after the next step, not
 after the restart.
 
 ## 2. Nothing to set up for the broker
@@ -47,11 +47,11 @@ name, panels can use that too: you pick HTTPS or HTTP when you add the panel, an
 
 ## 3. Install a panel
 
-1. Open **Designs** in the sidebar → **Install a panel** → **Open lumilang.ai**, on a computer with Chrome or Edge.
+1. Open **Displays** in the sidebar → **Install a panel** → **Open lumilang.ai**, on a computer with Chrome or Edge.
 2. Plug the panel in with a USB data cable. The page installs it and puts it on your Wi-Fi.
 3. On your Wi-Fi the panel looks for every Home Assistant and shows six digits.
 4. In the Home Assistant that should own it, open the panel's card under Settings → Devices & services (or its row under
-   *Designs → Panels*, *Waiting to be added*) and type the digits. Both sides check them. The panel gets a login of its
+   *Displays → Panels*, *Waiting to be added*) and type the digits. Both sides check them. The panel gets a login of its
    own, and your other Home Assistants stop showing it. It then appears as **Online**; choose its design there.
 
 A panel that is flashed already starts at step 3. After three wrong codes the panel shows a new one. If it finds no
@@ -63,23 +63,23 @@ topics (`disp/<its id>/#`) if your server can limit it.
 
 ## 4. Check that it works
 
-- *Designs → Panels* shows the panel **Online**, and *Live view* shows its screen.
+- *Displays → Panels* shows the panel **Online**, and *Live view* shows its screen.
 - Tap a tile on the panel: the light (or switch) changes in Home Assistant. Change it in Home Assistant: the panel
   follows within a second.
-- *Designs → Panels → Diagnostics* lists `wslink: ws on` and the panel's id under `live`.
+- *Displays → Panels → Diagnostics* lists `wslink: ws on` and the panel's id under `live`.
 
 ## When something goes wrong
 
 | What you see | What it means | What to do |
 |---|---|---|
 | A repair *Panels have no address to reach Home Assistant at* | Home Assistant's network adapter is off, or it has only a public address | Settings → System → Network: enable the adapter on your home network |
-| The panel's status (on its screen or its USB console) says *wrong username or password* | The panel's login is not the one Home Assistant made, or the panel was removed | Remove the panel under *Designs → Panels* and pair it again with the code it shows |
+| The panel's status (on its screen or its USB console) says *wrong username or password* | The panel's login is not the one Home Assistant made, or the panel was removed | Remove the panel under *Displays → Panels* and pair it again with the code it shows |
 | The panel shows *mqtt waiting for the identity* | The panel's first start has no internet to set its clock | Wait: it goes on after about 30 seconds. Firmware older than 2026-12-23 needs the internet once, then works offline |
 | The panel stays offline, no error on its screen | The panel cannot reach Home Assistant's address: another network, a guest Wi-Fi, a VLAN, or a firewall | Put the panel on the network Home Assistant is on, and let it reach Home Assistant's own port |
-| A panel installed again stays offline and says *wrong username or password* | It is still added under its old entry, which holds its place on the broker | Remove it under *Designs → Panels*, then install it again |
+| A panel installed again stays offline and says *wrong username or password* | It is still added under its old entry, which holds its place on the broker | Remove it under *Displays → Panels*, then install it again |
 | The panel says that the server's certificate changed | Home Assistant or the proxy got a new certificate that no public authority vouches for, or someone is in between | If you changed the certificate, choose *Forget server* on the panel and enter the code it shows on its card; its room and screen stay |
 | Five wrong logins in a minute | The broker shuts that address out for ten minutes | Correct the login; it lets the address in again after ten minutes |
-| The panel lost its screen after Home Assistant restarted | It reconnects by itself within seconds; Home Assistant keeps what it last sent | Wait a moment; if it stays, see *Designs → Panels → Diagnostics* |
+| The panel lost its screen after Home Assistant restarted | It reconnects by itself within seconds; Home Assistant keeps what it last sent | Wait a moment; if it stays, see *Displays → Panels → Diagnostics* |
 
 ## Moving to the cloud later, or never
 

@@ -72,13 +72,13 @@ KI-Tasks) und dann **Machen**.
 Für den Chat mit Assist füge einen Assistenten hinzu (*Einstellungen → Sprachassistenten → Assistent hinzufügen*), wähle
 den Agenten unter *Konversationsagent*, kreuze in den Einstellungen des Agenten unter *KI-Tools* **LumiLang** an, öffne
 Assist (die Sprechblasen-Schaltfläche oder die Taste `a`) und wähle oben den Assistenten. Für Bilder trage dort unter
-*Designs → Einstellungen → Design mit Assist* einen LumiLang-MCP-Server ein, etwa `https://lumilang.ai/mcp/anonymous`;
+*Displays → Einstellungen → Design mit Assist* einen LumiLang-MCP-Server ein, etwa `https://lumilang.ai/mcp/anonymous`;
 das ist eine Einstellung für alle Panels.
 
 ## 4. Einen Tarif nutzen, den du schon zahlst
 
 Mit einem Claude-Tarif kann ein Assistent, der einen MCP-Server (einen Konnektor) hinzufügen kann, über den MCP-Server
-von LumiLang Designs machen; ein API-Schlüssel ist dann nicht nötig. Öffne in Home Assistant *Designs → Mit KI gestalten (MCP)*, melde dich mit
+von LumiLang Designs machen; ein API-Schlüssel ist dann nicht nötig. Öffne in Home Assistant *Displays → Mit KI gestalten (MCP)*, melde dich mit
 einem LumiLang-Konto an (oder erstelle zum Ausprobieren ohne Konto einen Probelink unter *Weitere Optionen*) und
 trage die dort gezeigte Adresse bei deinem Assistenten ein. ChatGPT bietet eigene MCP-Server im Entwicklermodus an;
 dort haben wir es nicht ausprobiert. So fängst du an:

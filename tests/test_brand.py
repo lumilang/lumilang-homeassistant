@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import struct
 import zlib
@@ -64,3 +65,12 @@ def test_the_sidebar_entry_wears_the_mark_the_card_module_registers() -> None:
     module = (LUMILANG / "frontend/lumilang.js").read_text("utf-8")
     assert "window.customIcons.lumilang = {" in module
     assert 'name === "logo"' in module
+
+
+def test_the_sidebar_entry_is_called_displays() -> None:  # @req HA-165
+    """The entry and its page header say Displays in both languages; a saved design stays a design."""
+    assert 'sidebar_title="Displays"' in (LUMILANG / "frontend.py").read_text("utf-8")
+    for language in ("en", "de"):
+        words = json.loads((LUMILANG.parents[1] / f"frontend/src/i18n/{language}.json").read_text("utf-8"))
+        assert words["sidebar"] == "Displays", language
+        assert words["home.displays"] == "Designs", language

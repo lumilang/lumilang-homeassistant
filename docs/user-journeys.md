@@ -10,13 +10,13 @@ log". The editor's design is in `ux/editor.md`, the design-to-wall journey
 |---|---|---|---|
 | 1 | Install the integration | HACS or `scripts/install_into_config.sh` | |
 | 2 | Connect a broker | Settings → Devices & services | |
-| 3 | Get a panel in | Sidebar → Designs → Panels | |
+| 3 | Get a panel in | Sidebar → Displays → Panels | |
 | 4 | Name it and give it a room | The Add dialog; the device page | |
-| 5 | See whether it is online, and why not | Designs → Panels; the device page | |
-| 6 | Watch it live | Designs → Panels → Live view | |
-| 7 | Edit its screen | Designs → a design | |
-| 8 | Start from a design or starter | Designs → New design; Configure → Screen | |
-| 9 | Troubleshoot | Designs → Panels → Diagnostics; Settings → Repairs | |
+| 5 | See whether it is online, and why not | Displays → Panels; the device page | |
+| 6 | Watch it live | Displays → Panels → Live view | |
+| 7 | Edit its screen | Displays → a design | |
+| 8 | Start from a design or starter | Displays → New design; Configure → Screen | |
+| 9 | Troubleshoot | Displays → Panels → Diagnostics; Settings → Repairs | |
 
 The last column is this document's to-do list: a change that builds a step
 removes it there.
@@ -31,10 +31,10 @@ why, and the one action that moves it on (a button, or the exact place to go).
    `config/custom_components/lumilang`, or run `scripts/install_into_config.sh lumilang.zip` (or a `<tag>`) on the HA
    host, which backs up the installed copy, swaps it in and prints the version and commit it installed.
 2. Restart Home Assistant.
-3. *Designs* appears in the sidebar. Settings → Devices & services shows
+3. *Displays* appears in the sidebar. Settings → Devices & services shows
    LumiLang once a panel is found or added.
 
-Which version runs: the foot of Designs → Panels and Designs → Panels →
+Which version runs: the foot of Displays → Panels and Displays → Panels →
 *Diagnostics* name the integration's version and commit; so does a panel's
 diagnostics download (device page → ⋮). `scripts/install_into_config.sh v0.3.0`
 installs exactly the 0.3.0 release.
@@ -53,7 +53,7 @@ Nothing to choose: panels reach Home Assistant over a WebSocket on its own addre
 
 A panel announces itself when it connects. Home Assistant lists it at once:
 
-1. Open Designs → **Panels**. *Waiting to be added* lists every panel the
+1. Open Displays → **Panels**. *Waiting to be added* lists every panel the
    broker has announced that is not added yet, with its name, board,
    firmware and when it was last heard.
 2. Press **Add**. The dialog asks for a name (the panel's own, or the room's)
@@ -81,7 +81,7 @@ left on the broker. A panel that comes back announces again and reappears.
 An install link (no screen makes one any more, HA-84) skips this journey: the panel adds
 itself with the room and design the link carried (`ux/journey.md` §5-6).
 
-A browser can be a panel too: Designs → *Use this browser as a panel*.
+A browser can be a panel too: Displays → *Use this browser as a panel*.
 
 ## 4. Name and room
 
@@ -91,7 +91,7 @@ room's screen follows the new room within a second.
 
 ## 5. Online, offline, and why
 
-Designs → Panels and the device's *Online* sensor show one of:
+Displays → Panels and the device's *Online* sensor show one of:
 
 | Shown | When |
 |---|---|
@@ -106,14 +106,14 @@ when and what to check; it goes away when the panel is back.
 
 ## 6. Watch it live
 
-Designs → Panels → **Live view** (or `?mirror=<id>`, or the dashboard card
+Displays → Panels → **Live view** (or `?mirror=<id>`, or the dashboard card
 `custom:lumilang-card` with `mirror:`) draws what the panel shows, with
 the panel's own renderer. Until it can, it says which of these holds, with
 **Retry**:
 
 | Shown | Next step offered |
 |---|---|
-| This panel is not added | **Open Designs → Panels** (journey 3), Retry |
+| This panel is not added | **Open Displays → Panels** (journey 3), Retry |
 | Home Assistant hasn't sent this panel a screen yet | **Send its screen now** (its room's, if it has none), Retry |
 | The panel has been offline since … | Waits for what HA last sent it; the glass then carries the note |
 | Nothing arrived from the broker in 10 s | Grant HA's MQTT account read on `disp/+/dn/#`; Retry |
@@ -134,8 +134,8 @@ pick in the panel's settings; while it is open it asks the panel every 30 s (HA-
 
 ## 7. Edit a screen
 
-Designs → a design → drag devices onto the panel, click a tile to change
-it. Saving updates every panel showing the design. Designs → Panels →
+Displays → a design → drag devices onto the panel, click a tile to change
+it. Saving updates every panel showing the design. Displays → Panels →
 *Change design* picks which design a panel shows.
 
 The glass has two modes, switched under it:
@@ -164,7 +164,7 @@ also switches a light.
 
 ## 8. Designs and starters
 
-- Designs → **New design**: pick a board (or the panel you have) and a room;
+- Displays → **New design**: pick a board (or the panel you have) and a room;
   the room's devices are the first tiles.
 - Configure on the device's integration entry → *Screen*: a starter screen
   (room, lights, climate, media, entities) without the editor.
@@ -180,5 +180,5 @@ also switches a light.
 | HA's screen is sent but the panel shows its home screen | The screen is inside the panel's *Remote screen* app: open it on the panel |
 | Live view says the broker won't let HA read `dn/` | Give HA's MQTT account `read` (or `readwrite`) on `disp/+/dn/#` in the broker's ACL |
 | Taps do nothing | The device's *Emit* event entity shows each tap the panel sent: none means the panel sent none |
-| Not sure where it breaks | Designs → Panels → *Diagnostics*: the brokers, each panel's status and screen, whether the broker hands HA its own `dn/` back, open repairs, each with its fix; **Download** for a support request |
+| Not sure where it breaks | Displays → Panels → *Diagnostics*: the brokers, each panel's status and screen, whether the broker hands HA its own `dn/` back, open repairs, each with its fix; **Download** for a support request |
 | Still stuck | Device page → ⋮ → Download diagnostics (secrets removed) |

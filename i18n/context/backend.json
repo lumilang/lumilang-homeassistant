@@ -50,7 +50,7 @@
   "placeholders": {
     "time": "when the camera's last new picture came, as HH:MM, with day and month before it when that was not today",
     "device": "The path of this panel's device page in Home Assistant; keep it inside the Markdown link.",
-    "displays": "The path of this panel in the Designs app; keep it inside the Markdown link.",
+    "displays": "The path of this panel in the Displays app; keep it inside the Markdown link.",
     "area": "a room's name",
     "asked": "what was asked of the panel: a rotation such as 90° or a method such as cpu (not translated)",
     "broker": "an MQTT broker's name or address",
