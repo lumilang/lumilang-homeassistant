@@ -105,7 +105,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      {!none && !cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
+      {!none && <LimitWarning limit={limit} unseen={cut} onOpen={() => setSteps(true)} />}
       {!none && (text.trim() && !busy && !said ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );

@@ -100,15 +100,16 @@ export function LimitDialog({ limit, field, onClose }: { limit: Limit | null; fi
   );
 }
 
-/** The warning itself, beside the field and before anything is asked. */
-export function LimitWarning({ limit, onOpen }: { limit: Limit | null; onOpen: () => void }) {
+/** The warning itself, beside the field and before anything is asked. `unseen` keeps its room while a message stands in its
+ * place, so that nothing moves. In a low window only its first sentence shows (styles.ts); it is read out whole. */
+export function LimitWarning({ limit, unseen, onOpen }: { limit: Limit | null; unseen?: boolean; onOpen: () => void }) {
   const { t, hass } = useApp();
   if (!limit?.small) return null;
   const advice = ADVICE.toLocaleString(hass.language);
   return (
-    <div class="alert warn ai-limit" role="note">
+    <div class="alert warn ai-limit" role="note" style={unseen ? { visibility: "hidden" } : undefined}>
       <Icon name="alert-circle-outline" />
-      <span>{t("ai.limit.short", { limit: (limit.limit ?? 0).toLocaleString(hass.language), advice })}</span>
+      <span>{t("ai.limit.short", { limit: (limit.limit ?? 0).toLocaleString(hass.language) })} <span class="rest">{t("ai.limit.rest", { advice })}</span></span>
       <button type="button" class="btn" onClick={onOpen}>{t("ai.limit.how", { advice })}</button>
     </div>
   );
