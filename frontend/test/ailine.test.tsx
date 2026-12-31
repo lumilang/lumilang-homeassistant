@@ -59,10 +59,10 @@ describe("the AI line", () => {
     await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
     expect(document.querySelector(".ailine.unseen")).toBeTruthy();
     expect(document.querySelector(".ailine.unseen")!.hasAttribute("inert")).toBe(true); // not reachable by keyboard, pointer or screen reader
-    expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add page" })).toBeNull();
   });
 
-  it("answers as a draft in the design, not saved, to keep or to undo, and adds pages after the person's own", async () => {
+  it("answers as a draft in the design, not saved, to keep or to undo, beside what the page has", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const asked: any[] = [];
     render(<Harness api={api} hass={home(claude, () => '{"tiles": ["switch.coffee"]}', asked)} start="/design/k1" />);
@@ -74,21 +74,60 @@ describe("the AI line", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByText(/The AI's draft, not saved yet/);
     expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
+    expect(asked.find((m) => m.type === "conversation/process").text).toContain("The page shows these already: light.kitchen_ceiling.");
     expect(line().value).toBe(""); // the line is ready for the next
     // Undo takes it back, and the line stops talking of a draft.
     fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
-    // The editor is back on the page the person was on, not on the page the draft had added.
+    // The editor is back on the page the person was on.
     expect(document.querySelector(".pg-at")?.textContent).toBe(pageBefore);
     expect(screen.queryByText(/drop a device here/i)).toBeNull();
-    // Keep saves nothing by itself; Save then keeps the added page after the first.
+    // Keep saves nothing by itself; Save then keeps the tile beside the first.
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
+    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling", "switch.coffee"]]));
+  });
+
+  it("shows why the second wish brought nothing, over the first draft that still waits, and keeps the wish", async () => {
+    const answers = ['{"tiles": ["switch.coffee"]}', "I cannot do that."];
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => answers.shift()!)} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    const send = async (text: string) => {
+      fireEvent.input(line(), { target: { value: text } });
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    };
+    await send("the coffee machine");
+    await screen.findByText(/The AI's draft, not saved yet/);
+    await send("something nicer");
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toContain("did not become a design");
+    expect(line().value).toBe("something nicer");
+    fireEvent.click(within(said).getByRole("button", { name: "Close" }));
+    expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
+  });
+
+  it("shows why the second wish brought nothing, over the first draft that still waits, and keeps the wish", async () => {
+    const answers = ['{"tiles": ["switch.coffee"]}', "I cannot do that."];
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => answers.shift()!)} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    const send = async (text: string) => {
+      fireEvent.input(line(), { target: { value: text } });
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    };
+    await send("the coffee machine");
+    await screen.findByText(/The AI's draft, not saved yet/);
+    await send("something nicer");
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toContain("did not become a design");
+    expect(line().value).toBe("something nicer");
+    fireEvent.click(within(said).getByRole("button", { name: "Close" }));
+    expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
   });
 
   it.each(["line", "dialog"])("is not covered by the person's yes to control devices, saved or not; what they add by hand is (HA-34): %s", async (from) => {
@@ -192,11 +231,12 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "the door" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    await screen.findByText("Can open or unlock: Front door. The AI's draft, not saved yet.");
+    await screen.findByText("Can open or unlock: Front door. Allow this in the design?");
+    fireEvent.click(screen.getByRole("button", { name: "Allow all and continue" }));   // @req HA-294
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
+    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling", "lock.front_door"]]));
     const saved = await api.getDesign("k1");
-    expect(saved.pages[1].tiles[0].tap).toEqual([{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }]);
+    expect(saved.pages[0].tiles[1].tap).toEqual([{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }]);
   });
 
   it("stays with no AI set up, says how to get one in one step, and sends nothing", async () => {

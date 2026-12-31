@@ -13,7 +13,8 @@ import { Claim } from "../editor/Claim";
 import { ShareSheet } from "../store/ShareSheet";
 import { useSharing } from "../store/sharing";
 import { DocEditor } from "./DocEditor";
-import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
+import { countsText, Picture, TryNotes, useShowOnPanel } from "../editor/AssistHistory";
+import { TryBar, TrySay, useTryControl } from "../editor/tryControl";
 import { Glass } from "../editor/Glass";
 import { AiHandoffPick } from "../editor/AiHandoff";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
@@ -186,7 +187,6 @@ export function ConnectAi() {
   // Following the newest: a new picture is shown as it lands, until the person picks an older one.
   const [follow, setFollow] = useState(true);
   const [fresh, setFresh] = useState<string | null>(null);
-  const [tryStatus, onNote] = useTryNotes();
   const seen = useRef<Set<string> | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const waitBoard = boardById(boards, recommended(productBoards(boards)));
@@ -198,11 +198,7 @@ export function ConnectAi() {
       setFresh(top);
       // Followed, its number and picture say it, and a note would cover what stands under them.
       if (!follow || !seen.current.size) toast(t(seen.current.size ? "cai.arrived" : "cai.first"));
-      if (follow) {
-        setSel(top);
-        // A panel that shows a version follows to the newer one.
-        if (onPanel.showing && !entries[0].errors) void onPanel.show(entries[0]); // one with errors is not sent unasked
-      }
+      if (follow) setSel(top); // the page alone: a panel changes only when the person presses for it (HA-81)
     }
     seen.current = new Set(entries.map((e) => e.id));
     if (!sel || !entries.some((e) => e.id === sel)) setSel(top);
@@ -223,7 +219,11 @@ export function ConnectAi() {
   }, [api]);
   const asked = entries?.find((e) => e.save_request) ?? null;
   const game = useMemo<LocalSession>(() => ({ name: "scarf-hare", start: scarfHareSession({ tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [t]);
-  const [emu, room] = useRoom();
+  const [measured, room] = useRoom();
+  const stage = useRef<HTMLElement | null>(null);
+  const emu = useRef((el: HTMLElement | null) => { stage.current = el; measured(el); }).current;
+  const shown = entries?.find((e) => e.id === sel)?.id ?? "";
+  const tried = useTryControl(stage, !!shown, { entry: shown });
   // The assistant just connected lives here, not in the card: the page turns from the steps to the versions when the
   // first picture lands, and a trial link's address with its Copy stays in view through that.
   const [made, setMade] = useState<MadeLink | null>(null);
@@ -246,7 +246,7 @@ export function ConnectAi() {
   // other in the renderer's own colours.
   const glass = (session: LocalSession | { entry: string }, b: Board, px = fitScale(b, room.w, room.h)) => (
     <Glass board={b} s={mmScale(b, px)} px={px} mode="try" light={isPaper(b) || entry?.theme?.mode === "light"}>
-      <PanelPreview key={"start" in session ? session.name : session.entry} session={session} board={b} onNote={"entry" in session ? (note, value, s) => onNote(session.entry, note, value, s) : undefined} />
+      <PanelPreview key={"start" in session ? session.name : session.entry} session={"entry" in session ? tried.session(session, b, 0) : session} board={b} onWouldRun={tried.onWouldRun} onNote={tried.onNote} />
       {isPaper(b) && paperLook() && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
     </Glass>
   );
@@ -362,7 +362,9 @@ export function ConnectAi() {
                   {api.sharePublish && <button class="btn out" title={shareOff} aria-disabled={!!shareOff || undefined} onClick={() => setSharing(entry.id)}><Icon name="share-variant" />{t("sharing.share")}</button>}
                 </div>
               )}
+              <TrySay control={tried} />
               <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>
+              <TryBar control={tried} more="" />
               {api.assistPreview && (() => {
                 // A panel draws the screen on its own glass: where that differs from the one the assistant drew for, say so (R73).
                 const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));
@@ -371,7 +373,7 @@ export function ConnectAi() {
                 const args = { panel: target!.name, panel_size: `${d.w} × ${d.h}`, drawn: `${board.w} × ${board.h}`, drawn_dpi: String(board.dpi) };
                 return <p class="muted cai-hint" role="note">{d.dpi ? t("cai.panel_glass", { ...args, dpi: String(d.dpi) }) : t("cai.panel_glass_nodpi", args)}</p>;
               })()}
-              <TryNotes status={tryStatus?.entry === entry.id ? tryStatus.status : null} />
+              <TryNotes status={tried.status} />
               {onPanel.showing?.entry === entry.id && <p class="muted cai-hint" role="note">{t("assist.preview_note")}</p>}
               {api.assistPreview && (() => {
                 const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));

@@ -118,6 +118,12 @@ class FakeAccount:
         return "tok"
 
 
+def who(client: str, name: str | None, revoked: bool = False) -> dict:
+    """What the hub says of an assistant: its own name, and the host of a client id that is a web address."""
+    host = client.split("/")[2] if client.startswith("https://") else None
+    return {k: v for k, v in (("name", name), ("host", host), ("revoked", revoked)) if v}
+
+
 class FakeCloud:
     """The hub's side of the socket: answers HA's requests, and asks HA what an assistant asked."""
 
@@ -130,8 +136,10 @@ class FakeCloud:
         self.waiting: dict[str, asyncio.Future] = {}
         self.n = 0
         self.held: dict[str, dict] = {}  # what `link.list` says about a link beyond its id
+        self.revoked: dict[str, float] = {}  # assistants whose connection the person ended, and when
         self.grants: dict[str, dict] = {}  # an account's grants: {home, created, claimed, used, client, name, wanted}
         self.told: list[tuple[int, str, dict]] = []  # events: (which home, name, args); this Home Assistant is home 1
+        self.timed = True  # whether this hub knows the time a person chooses
         self.taken = 0.0  # when an assistant last took a grant: one that comes just after is told so
         self.versions: list[dict] = []  # the pad's versions at the cloud: {seq, document}
         self.hellos: list[dict] = []
@@ -155,17 +163,25 @@ class FakeCloud:
         """What the hub answers: a result, or (code, message) where it refuses. `account`: who holds the socket;
         `home`: which Home Assistant of the account asks."""
         self.alive = [i for i in self.alive if not self.lapsed(i)]  # a hub forgets its own ends
-        now, wait = time.time(), 600
-        self.grants = {i: g for i, g in self.grants.items() if g["claimed"] or now < g["created"] + wait}
+        now = time.time()
+
+        def waits(g: dict) -> float:
+            """The end of a grant's wait: ten minutes, or the chosen time and a day at most."""
+            return g["created"] + min(g.get("lifetime") or 600, 86400)
+
+        self.grants = {i: g for i, g in self.grants.items() if g["claimed"] or now < waits(g)}
         allowed = {
             proto.LINK_CREATE: {"pad", "resume"},
             proto.LINK_LIST: set(),
             proto.LINK_REVOKE: {"link_id"},
-            proto.GRANT_CREATE: {"grant_id"},
+            proto.GRANT_CREATE: {"grant_id", "lifetime_s", "replace"} if self.timed else {"grant_id"},
             proto.GRANT_LIST: set(),
             proto.GRANT_REVOKE: {"grant_id"},
             proto.GRANT_MOVE: {"grant_id"},
+            proto.GRANT_EXTEND: {"grant_id", "lifetime_s"},
         }
+        if "lifetime_s" in args and not 3600 <= args["lifetime_s"] <= 14 * 86400:
+            return "args_invalid", "lifetime_s"
         if op not in allowed:
             return {}
         if set(args) - allowed[op]:
@@ -191,40 +207,69 @@ class FakeCloud:
         if op == proto.GRANT_CREATE:
             if not re.fullmatch(r"[0-9a-f]{32}", str(args.get("grant_id"))):
                 return "args_invalid", "grant_id"
-            if any(not g["claimed"] for g in self.grants.values()):
-                return "grant_waiting", "one waits"
+            for old_id in [i for i, g in self.grants.items() if not g["claimed"]]:
+                if not args.get("replace"):
+                    return "grant_waiting", "one waits"
+                if (old := self.grants.pop(old_id))["home"] != home:
+                    self.told.append((old["home"], proto.EVENT_GRANT_ENDED, {"grant_id": old_id}))
             if sum(g["home"] == home for g in self.grants.values()) >= 8:
                 return "grant_limit", "eight"
             row = dict.fromkeys(("claimed", "used", "client", "name", "wanted")) | {"home": home, "created": now}
             self.grants[args["grant_id"]] = row
-            return {"grant_id": args["grant_id"], "claim_until": self.soon(wait)}
+            row["lifetime"] = args.get("lifetime_s")
+            return {"grant_id": args["grant_id"], "claim_until": iso(waits(row))}
+        if op == proto.GRANT_EXTEND:
+            g = self.grants.get(args["grant_id"], {})
+            if g.get("home") != home or not g.get("until"):
+                return "grant_unknown", "nothing to extend"
+            g["until"] = now + args["lifetime_s"]
+            return {"grant_id": args["grant_id"], "until": iso(g["until"])}
         if op == proto.GRANT_REVOKE:
-            if self.grants.get(args.get("grant_id"), {}).get("home") == home:
+            g = self.grants.get(args.get("grant_id"))
+            if g and (g["home"] == home or not g["claimed"]):
                 del self.grants[args["grant_id"]]
+                self.revoked |= {g["client"]: now} if g["claimed"] else {}
+                if g["home"] != home:
+                    self.told.append((g["home"], proto.EVENT_GRANT_ENDED, {"grant_id": args["grant_id"]}))
+            elif g:
+                return "grant_taken", "another home has it"
             return {"revoked": True}
         if op == proto.GRANT_MOVE:
             g = self.grants.get(args.get("grant_id"), {})
             if g.get("home") != home or not g["wanted"]:
                 return "grant_not_wanted", "nobody asked"
-            client, name = g["wanted"]
+            client, name, _ = g["wanted"]
             for old_id in [i for i, old in self.grants.items() if old["client"] == client]:
                 self.told.append((self.grants.pop(old_id)["home"], proto.EVENT_GRANT_MOVED, {"grant_id": old_id}))
-            g |= {"client": client, "name": name, "claimed": now, "used": now, "wanted": None}
-            return {"grant_id": args["grant_id"], "claimed_at": iso(now), **({"name": name} if name else {})}
+            return {"grant_id": args["grant_id"], **self.give(g, client, name, now)}
         rows = []
         for grant_id, g in self.grants.items():
             if g["home"] != home:
                 continue
             row = {"grant_id": grant_id, "created_at": iso(g["created"])}
+            if g.get("until"):
+                row |= {"until": iso(g["until"])} | ({"ended": True} if g["until"] <= now else {})
             if g["claimed"]:
                 row |= {"claimed_at": iso(g["claimed"]), "last_used": iso(g["used"])}
-                row |= {"name": g["name"]} if g["name"] else {}
+                row |= who(g["client"], g["name"])
             else:
-                row["claim_until"] = iso(g["created"] + wait)
+                row["claim_until"] = iso(waits(g))
                 if g["wanted"]:
-                    row["elsewhere"] = {"name": g["wanted"][1]} if g["wanted"][1] else {}
+                    row["elsewhere"] = who(*g["wanted"])
             rows.append(row)
-        return {"grants": rows}
+        away = [
+            {"grant_id": i, "claim_until": iso(waits(g))}
+            for i, g in self.grants.items()
+            if g["home"] != home and not g["claimed"]
+        ]
+        return {"grants": rows, **({"waiting_elsewhere": away[0]} if away else {})}
+
+    def give(self, g: dict, client: str, name: str | None, now: float) -> dict:
+        """An assistant gets a waiting grant, and the chosen time begins; what the hub says of it."""
+        g |= {"client": client, "name": name, "claimed": now, "used": now, "wanted": None}
+        g |= {"until": now + g["lifetime"]} if g.get("lifetime") else {}
+        self.revoked.pop(client, None)
+        return {"claimed_at": iso(now), **({"until": iso(g["until"])} if g.get("until") else {}), **who(client, name)}
 
     def resolve(self, client: str, name: str | None = None) -> str:
         """An assistant of the account comes to the MCP server: its grant, or the refusal's code."""
@@ -235,16 +280,21 @@ class FakeCloud:
                 g["used"] = now
                 for other_id, other in self.grants.items():
                     if not (other["claimed"] or other["wanted"] or other["home"] == g["home"]):
-                        other["wanted"] = client, g["name"]
-                        said = {"name": g["name"]} if g["name"] else {}
+                        other["wanted"] = client, g["name"], False
+                        said = who(client, g["name"])
                         self.told.append((other["home"], proto.EVENT_GRANT_ELSEWHERE, {"grant_id": other_id, **said}))
                 return grant_id
         for grant_id, g in self.grants.items():
             if not g["claimed"]:
-                g |= {"client": client, "name": name, "claimed": now, "used": now, "wanted": None}
+                if g.get("lifetime") and now - self.revoked.get(client, 0) < 86400:
+                    if not g["wanted"]:
+                        g["wanted"] = client, name, True
+                        self.told.append(
+                            (g["home"], proto.EVENT_GRANT_ELSEWHERE, {"grant_id": grant_id, **who(*g["wanted"])})
+                        )
+                    return "relay-grant-none"
                 self.taken = now
-                said = {"name": name} if name else {}
-                args = {"grant_id": grant_id, "claimed_at": iso(now), **said}
+                args = {"grant_id": grant_id, **self.give(g, client, name, now)}
                 self.told.append((g["home"], proto.EVENT_GRANT_CLAIMED, args))
                 return grant_id
         return "relay-grant-taken" if now - self.taken < 60 else "relay-grant-none"
@@ -307,7 +357,7 @@ class FakeCloud:
                                 "seq": v["seq"],
                                 "sha256": hashlib.sha256(raw(v)).hexdigest(),
                                 "size": len(raw(v)),
-                                "at": "t",
+                                "at": v.get("at", "t"),
                             }
                             for v in self.versions
                         ],
@@ -415,7 +465,7 @@ async def until(done) -> None:
 async def make(ws, **ask) -> dict:
     """Connect one assistant: the look and then the create, with the same ask. `kind` goes to create alone;
     the default is the trial link, the way that needs no account."""
-    how = {"kind": proto.KIND_TRIAL, **{k: ask.pop(k) for k in ("kind",) if k in ask}}
+    how = {"kind": proto.KIND_TRIAL, **{k: ask.pop(k) for k in ("kind", "lifetime_s", "replace") if k in ask}}
     shown = await ok(ws, type=f"{T}/preview", **ask)
     return await ok(ws, type=f"{T}/create", accepted=shown["sha"], **ask, **how)
 
@@ -784,6 +834,100 @@ async def test_a_reconnect_finds_the_versions_pushes_missed_and_catches_up_unask
     assert caught[1]["warnings"] == 1 and caught[0]["document"]["root"]["text"].startswith("twotwo")
     assert (await ok(ws, type=f"{T}/status"))["assistants"][0]["missed"] == 0
     assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 0  # nothing twice
+
+
+async def test_a_return_to_an_earlier_state_is_a_version_of_its_own(ws, hass, cloud, monkeypatch):
+    """The cloud lists the same files again as the newest version. Made while Home Assistant was away, the return is
+    caught up; pushed while it listens, it is filed as it comes. Neither is filed twice."""
+    monkeypatch.setattr(relay, "BACKOFF", (0.05, 0.1))
+    link = (await make(ws))["link_id"]
+    doc = lambda text: {"lumilang": 1, "id": "d", "root": {"type": "label", "text": text}}  # noqa: E731
+    history = hass.data[HISTORY]
+    shown = lambda: [e["document"]["root"]["text"] for e in history.entries]  # noqa: E731
+
+    def saved(*texts: str) -> None:
+        cloud.versions = [
+            {"seq": n, "document": doc(t), "at": f"2999-01-01T00:00:{n:02}Z"} for n, t in enumerate(texts, 1)
+        ]
+
+    async def pushed(text: str, board: str = "480x320") -> None:
+        sha = hashlib.sha256(json.dumps(doc(text)).encode()).hexdigest()
+        args = {"document": doc(text), "png": ["AAAA"], "board": board, "version_sha256": sha}
+        await cloud.ask(proto.HISTORY_ADD, link_id=link, **args)
+
+    async def back(count: int) -> None:
+        asked = lambda: sum(f["op"] == proto.PAD_VERSIONS for f in cloud.seen)  # noqa: E731
+        before = asked()
+        cloud.connected.clear()
+        await cloud.ws.close()
+        await asyncio.wait_for(cloud.connected.wait(), 5)
+        await until(lambda: asked() > before and len(history.entries) >= count)
+        await until(lambda: not hass.data[links.ASSISTANTS]._syncing.locked())
+
+    await pushed("one")
+    await pushed("one", "800x480")  # the same version on a second board: an entry, no version
+    await pushed("two")
+    saved("one", "two", "one")
+    await back(4)
+    assert shown() == ["one", "one", "two", "one"] and history.entries[-1]["caught_up"]
+    await back(4)
+    assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 0 and len(shown()) == 4
+    saved("one", "two", "one", "two", "one", "two")
+    await back(7)
+    assert shown()[4:] == ["two", "one", "two"]
+    await pushed("one")
+    saved("one", "two", "one", "two", "one", "two", "one")
+    await back(8)
+    assert shown()[7:] == ["one"] and history.entries[-1]["renderings"] and not history.entries[-1]["caught_up"]
+    await history.async_delete(history.entries[-1]["id"])
+    await back(7)
+    assert len(shown()) == 7, "a deleted return stays deleted"
+
+    # deleted before the next reconnect: it stays deleted too
+    await pushed("two")
+    await pushed("one")
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one")
+    await history.async_delete(history.entries[-1]["id"])
+    await back(8)
+    assert shown()[7:] == ["two"]
+
+    # a return whose files could not be fetched is asked for again, and what came after it is not filed twice
+    pull = links.Assistants._pull_document
+
+    async def torn(self, link_id, pad_id, seq):
+        return None if seq == 10 else await pull(self, link_id, pad_id, seq)
+
+    monkeypatch.setattr(links.Assistants, "_pull_document", torn)
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one", "two", "one", "three")
+    await back(10)
+    assert shown()[8:] == ["one", "three"]
+    monkeypatch.setattr(links.Assistants, "_pull_document", pull)
+    await back(11)
+    assert shown()[8:] == ["two", "one", "three"]
+    await back(11)
+    assert len(shown()) == 11
+
+    # kept by a release that did not count returns: the old ones are not listed, a new one is
+    for grant in hass.data[links.ASSISTANTS].grants.values():
+        grant.seen = None
+    history._trail = [m for m in history._trail if m[0] in {e["id"] for e in history.entries}]
+    gone = history.entries[-2]["id"]
+    history._trail = [m for m in history._trail if m[0] != gone]
+    await history.async_delete(gone)
+    await back(10)
+    assert shown()[8:] == ["two", "three"]
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one", "two", "one", "three", "one")
+    await back(11)
+    assert shown()[8:] == ["two", "three", "one"]
+
+    # both deleted, with a lost version between them: only the lost one is caught up
+    for _ in range(2):
+        await pushed("four")
+        await history.async_delete(history.entries[-1]["id"])
+    order = ["one", "two"] * 5 + ["one", "three", "one", "four", "five", "four"]
+    saved(*order)
+    await back(12)
+    assert shown()[8:] == ["two", "three", "one", "five"]
 
 
 async def test_a_link_outlives_a_restart_and_what_came_while_it_was_down_is_caught_up(

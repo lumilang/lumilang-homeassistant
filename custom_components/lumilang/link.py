@@ -1,9 +1,10 @@
 """Connected assistants (HA-80, HA-105): what an outside assistant may read of this home, and the one list of them.
 
 One concept, two ways in. Signing in with a LumiLang account is the normal one: the person presses Connect, the first
-assistant that signs in at the MCP server address takes the connection within ten minutes, and it lasts until the
-person revokes it. A trial link is the smaller way for somebody who has no account: it always expires, and its secret
-sits in its own address because nothing else identifies it.
+assistant that signs in at the MCP server address takes the connection, and it lasts for the time the person chose
+with Connect (1 hour to 14 days, counted from the press), or until they revoke it. One made before there was a choice
+lasts until it is revoked. A trial link is the smaller way for somebody who has no account: it always expires, and its
+secret sits in its own address because nothing else identifies it.
 
 Home Assistant is the register: only what the person accepted here (`grants`) reads anything. The hub's list may end a
 connection, never add one: a row Home Assistant did not make stands in the list as unknown, reads nothing and can be
@@ -73,13 +74,18 @@ KEPT = (
     "origin",
     "first_seen",
     "last_used",
+    "seen",
+    "owed",
     "shares",
     "others",
     "mode",
     "carried",
     "name",
+    "host",
     "owner",
     "read",
+    "told",
+    "lifetime",
 )  # what storage keeps of a grant
 
 
@@ -95,6 +101,16 @@ def _name(said: Any) -> str | None:
     return " ".join("".join(c if c.isprintable() else " " for c in said).split())[:MAX_NAME] or None
 
 
+def _host(said: Any) -> str | None:
+    """The host an assistant's sign-in was checked against, as the hub says it; None for anything that is no host."""
+    return said if isinstance(said, str) and re.fullmatch(r"[a-z0-9.:\[\]-]{1,253}", said) else None
+
+
+def _rows(said: Any, name: str) -> dict[str, dict[str, Any]]:
+    """The rows of a hub's list by their id."""
+    return {row[name]: row for row in said or [] if isinstance(row, dict) and isinstance(row.get(name), str)}
+
+
 def _unexpired(until: float | None, now: float) -> bool:
     """Whether an end has not passed; no end at all never passes."""
     return until is None or until > now
@@ -105,7 +121,7 @@ class Grant:
     """One connected assistant: what it may read, how long it lasts, and what it has done."""
 
     id: str
-    until: float | None  # the cloud's end for a trial link, an epoch; None: it lasts until the person revokes it
+    until: float | None  # its end, an epoch; None: it waits, or was made without a time and lasts until it is revoked
     unused_until: float | None  # the end while nobody has connected
     consent: dict[str, Any]
     origin: dict[str, Any] | None
@@ -115,11 +131,18 @@ class Grant:
     shares: int | None = None  # entities it was given when it was made; None: made before this was recorded
     carried: bool = False  # stored before the fixed address: it keeps working at the address the person pasted
     name: str | None = None  # what the assistant calls itself: its own claim, shown as that
+    host: str | None = None  # where that assistant signed in from, checked by the service
+    lifetime: int | None = None  # the seconds the person chose; they run from the moment an assistant takes it
     owner: str | None = None  # who Home Assistant was at the hub when it was made: only that one can end it there
-    elsewhere: dict[str, Any] | None = None  # {name}: this assistant wants it and still belongs to another home
+    told: bool = True  # whether the person was told who took it
+    elsewhere: dict[str, Any] | None = None  # {name, host, revoked}: it wants this one, and only the person can give it
     others: int = 0  # connections from another address than the first
     ops: int = 0
     missed: list[dict[str, Any]] = field(default_factory=list)  # pad versions the cloud has and the history lacks
+    # by pad: the last version number that was caught up with; None: kept by a release that did not count them
+    seen: dict[str, int] | None = field(default_factory=dict)
+    owed: dict[str, list[int]] = field(default_factory=dict)  # by pad: returns up to there that could not be pulled
+    listed: dict[str, int] = field(default_factory=dict, repr=False)  # the last number each pad had when asked
     pad_gone: bool = False  # the cloud no longer has the pad
     mode: str | None = (
         None  # HA's light or dark as the person who made the link sees it: the look an assistant draws in
@@ -128,6 +151,16 @@ class Grant:
     editing: dict[str, Any] | None = field(default=None, repr=False)  # the screen its last `screens.read` named
     read: list[dict[str, Any]] = field(default_factory=list, repr=False)  # the screens it has read, the last one last
     editing_op: int | None = field(default=None, repr=False)  # `ops` when it was read: that call named it
+
+    def chosen_end(self, start: float) -> float | None:
+        """The end the person chose, counted from `start`; None where they chose none."""
+        return start + self.lifetime if self.lifetime else None
+
+    def over(self) -> bool:
+        """Whether its time is up: it reads nothing, and is kept a while so that the person can extend it."""
+        return (
+            self.kind == proto.KIND_ACCOUNT and self.first_seen is not None and not _unexpired(self.until, time.time())
+        )
 
     def expires_at(self) -> float | None:
         """When it stops working: its own end once an assistant has connected, the unused end before that. None while
@@ -139,10 +172,13 @@ class Grant:
             "id": self.id,
             "kind": self.kind,
             "expires_at": self.expires_at(),
+            "ended": self.over(),
             "first_seen": self.first_seen,
             "last_used": self.last_used,
             "shares": self.shares,
             "name": self.name,
+            "host": self.host,
+            "lifetime_s": self.lifetime,
             "elsewhere": self.elsewhere,
             "carried": self.carried,
             "others": self.others,
@@ -225,10 +261,13 @@ class Assistants:
             )
             return
         for kept in stored:
-            grant = Grant(**{k: kept[k] for k in KEPT if k in kept})
+            grant = Grant(**{"seen": None} | {k: kept[k] for k in KEPT if k in kept})
             grant.carried = grant.carried or "kind" not in kept  # written before the account route was one of two
             waited = grant.kind == proto.KIND_ACCOUNT  # taken while Home Assistant was off, perhaps: the hub says
-            if _unexpired(grant.until, now) and (grant.first_seen or waited or _unexpired(grant.unused_until, now)):
+            kept = proto.ENDED_KEPT if waited else 0  # one whose time is up can still be extended
+            if _unexpired(grant.until and grant.until + kept, now) and (
+                grant.first_seen or waited or _unexpired(grant.unused_until, now)
+            ):
                 self.grants[grant.id] = grant
                 self._arm(grant)
         self.ending = {i: e for i, e in ending.items() if isinstance(e, dict) and e.get("kind") in KINDS}
@@ -298,10 +337,31 @@ class Assistants:
             else:
                 self._forget(grant.id, "unused")
 
-        expired = callback(lambda _now: self._forget(grant.id, "expired"))
+        @callback
+        def expired(_now: datetime) -> None:
+            if grant.kind != proto.KIND_ACCOUNT:
+                self._forget(grant.id, "expired")
+            elif grant.first_seen:
+                self._over(grant)
+
+        for cancel in grant.timers:
+            cancel()
         slack = GRACE if grant.kind == proto.KIND_ACCOUNT else 0.0  # the hub's clock may be a little behind
+        if grant.over():
+            gone = callback(lambda _now: self._forget(grant.id, "can no longer be extended"))
+            grant.timers = [async_call_later(self.hass, max(0.0, grant.until + proto.ENDED_KEPT - now), gone)]
+            return
         ends = ((grant.until, expired), (grant.unused_until and grant.unused_until + slack, unused))
         grant.timers = [async_call_later(self.hass, max(0.0, end - now), then) for end, then in ends if end]
+
+    @callback
+    def _over(self, grant: Grant) -> None:
+        """The time the person chose is up: said in the list and the logbook, and the socket rests if nothing else
+        needs it. The hub keeps the end itself; Home Assistant answers nothing after it either."""
+        self._arm(grant)
+        self._save()
+        self.audit(f"Assistant {grant.id[:8]}: its time is over")
+        self._rest()
 
     def look(self, link: Grant) -> dict[str, Any] | None:
         """The home's look for an assistant on `link`: the `dn/lumilang/theme` a panel showing HA's look is sent, in the
@@ -373,8 +433,7 @@ class Assistants:
 
     async def _listed(self, op: str, key: str, name: str) -> dict[str, dict[str, Any]]:
         """The hub's rows for this home by id."""
-        rows = (await self.relay.request(op, {}) or {}).get(key, [])
-        return {row[name]: row for row in rows if isinstance(row, dict) and isinstance(row.get(name), str)}
+        return _rows((await self.relay.request(op, {}) or {}).get(key), name)
 
     async def _resync(self, dial: bool = False) -> bool:
         """After a redial or a restart: end what is still to be ended, drop what the hub no longer has, take the news
@@ -384,13 +443,16 @@ class Assistants:
         async with self._syncing:  # a restart's resync and the socket coming up must not pull the same version twice
             if not dial and self.relay.state != "online":
                 return False  # the socket went while this was queued; a resync rides a connection, it never makes one
+            waits: dict[str, dict[str, Any]] = {}  # one that waits in another home of the account, which may end it
             known = {i: grant.kind for i, grant in self.grants.items()}  # made before the hub was asked
             try:
                 for ended in list(self.ending):
                     await self._end(ended)
                 held = {proto.KIND_TRIAL: await self._listed(proto.LINK_LIST, "links", "link_id")}
                 try:
-                    held[proto.KIND_ACCOUNT] = await self._listed(proto.GRANT_LIST, "grants", "grant_id")
+                    answer = await self.relay.request(proto.GRANT_LIST, {}) or {}
+                    held[proto.KIND_ACCOUNT] = _rows(answer.get("grants"), "grant_id")
+                    waits = _rows([answer.get("waiting_elsewhere")], "grant_id")
                 except RelayError as err:
                     if err.code not in ("op_unknown", "account_needed"):
                         raise  # else: this hub, or this sign-in, says nothing about them, so nothing is dropped
@@ -409,7 +471,8 @@ class Assistants:
                 for i, row in rows.items()
                 if i not in self.grants and i not in self.ending and i != self._opening
             ]
-            self.unknown, self.unknown_count = strange[:MAX_UNKNOWN], len(strange)
+            strange += [{"id": i, "kind": proto.KIND_ACCOUNT, "name": None, "waits": True} for i in waits]
+            self.unknown, self.unknown_count = strange[-MAX_UNKNOWN:], len(strange)
             for link in list(self.grants.values()):
                 if link.kind == proto.KIND_ACCOUNT:
                     continue  # its scratchpads are the account's, not this home's
@@ -430,16 +493,46 @@ class Assistants:
         if grant is None:
             return
         wanted = row.get("elsewhere") if at is None else None
-        grant.elsewhere = {"name": _name(wanted.get("name"))} if isinstance(wanted, dict) else None
+        grant.elsewhere = (
+            {
+                "name": _name(wanted.get("name")),
+                "host": _host(wanted.get("host")),
+                "revoked": bool(wanted.get("revoked")),
+            }
+            if isinstance(wanted, dict)
+            else None
+        )
         if at is None:
             return
-        news = grant.first_seen is None
+        # The chosen end holds here: the hub may name an earlier one, never a later one, and one from before the choice
+        # names none.
+        ends = (_epoch(row.get("until")), grant.until or grant.chosen_end(min(at, time.time())))
+        until = min((end for end in ends if end), default=None)
+        moved, grant.until = until != grant.until, until
         grant.first_seen = grant.first_seen or at
-        grant.name = grant.name or _name(row.get("name"))
+        grant.name, grant.host = grant.name or _name(row.get("name")), grant.host or _host(row.get("host"))
         grant.last_used = max(filter(None, (grant.last_used, _epoch(row.get("last_used")), at)))
+        news, grant.told = not grant.told, True
         self._save()
+        if moved:
+            self._arm(grant)
         if news:
-            self.audit(f"Assistant {grant_id[:8]} connected: it calls itself {grant.name or 'nothing'}")
+            self.audit(
+                f"Assistant {grant_id[:8]} connected: it calls itself {grant.name or 'nothing'}, "
+                f"from {grant.host or 'an unknown address'}"
+            )
+            self.hass.async_create_task(self._tell_who(grant), "lumilang assistant connected")
+
+    async def _tell_who(self, grant: Grant) -> None:
+        """The wait may last days, so the person need not be looking when an assistant takes the connection: Home
+        Assistant says which one did, and where to end it (HA-176)."""
+        # The notification is markdown and the name the assistant's: nothing in it may make a link or a picture.
+        name = _name(re.sub(r"[^\w' -]+", " ", grant.name)) if grant.name else None
+        who = " ".join(filter(None, (name, grant.host and f"(`{grant.host}`)")))
+        text = await messages.async_text(self.hass, "taken" if who else "taken_nameless", name=who)
+        title = await messages.async_text(self.hass, "taken_title")
+        if grant.id in self.grants:
+            persistent_notification.async_create(self.hass, text, title, f"{DOMAIN}_taken_{grant.id}")
 
     async def _gap(self, grant: Grant) -> None:
         """Which pad versions the cloud holds that the history lacks (pushes that never arrived); only counted here."""
@@ -450,18 +543,43 @@ class Assistants:
             return
         grant.pad_gone = False
         history = self.hass.data[HISTORY]
-        grant.missed = [
-            {"pad_id": pad.get("pad_id"), "seq": v.get("seq"), "sha": v["sha256"], "at": v.get("at")}
-            for pad in (result or {}).get("pads", [])
-            if isinstance(pad, dict)
-            for v in pad.get("versions", [])
-            if isinstance(v, dict)
-            and isinstance(v.get("sha256"), str)
-            and not history.has(v["sha256"])
-            and not (v.get("seq") == 1 and grant.origin)  # the start HA uploaded
-        ]
+        grant.missed, grant.listed = [], {}
+        for pad in (result or {}).get("pads", []):
+            if not isinstance(pad, dict):
+                continue
+            versions = [
+                v
+                for v in pad.get("versions", [])
+                if isinstance(v, dict) and isinstance(v.get("sha256"), str) and type(v.get("seq")) is int
+            ]
+            if not versions:
+                continue
+            versions.sort(key=lambda v: v["seq"])
+            if versions[0]["seq"] == 1 and grant.origin:
+                await history.async_known(versions[0]["sha256"])  # the start HA uploaded
+            pad_id = str(pad.get("pad_id"))
+            grant.listed[pad_id] = versions[-1]["seq"]
+            # a return from before returns were counted may be one that was deleted: none of those is listed
+            seen = versions[-1]["seq"] if grant.seen is None else grant.seen.get(pad_id, 0)
+            numbered = [(v["seq"], v["sha256"]) for v in versions]
+            lacks = history.lacks(grant.id, numbered, seen, grant.owed.get(pad_id, []))
+            grant.missed += [
+                {"pad_id": pad_id, "seq": v["seq"], "sha": v["sha256"], "at": v.get("at"), "again": lacks[v["seq"]]}
+                for v in versions
+                if v["seq"] in lacks
+            ]
+        if not grant.missed:
+            self._caught_up(grant, {})
         if grant.missed:
             self.audit(f"Assistant {grant.id[:8]}: {len(grant.missed)} versions were missed")
+
+    def _caught_up(self, grant: Grant, owed: dict[str, list[int]]) -> None:
+        """The history has every version the pads had when they were asked, but the returns in `owed`: those are asked
+        for again on the next reconnect."""
+        grant.missed = []
+        if (grant.seen, grant.owed) != (grant.listed, owed):
+            grant.seen, grant.owed = dict(grant.listed), owed
+            self._save()
 
     async def catch_up(self, link_id: str) -> int:
         """Pull each missed version and keep it as an entry marked caught up; how many were new. Not drawn here:
@@ -470,12 +588,15 @@ class Assistants:
             raise RelayError("unknown_link")
         added = 0
         history = self.hass.data[HISTORY]
+        owed: dict[str, list[int]] = {}
         for v in list(link.missed):
             document = await self._pull_document(link_id, v["pad_id"], v["seq"])
             if document is None:
+                if v["again"]:
+                    owed.setdefault(v["pad_id"], []).append(v["seq"])
                 continue
             document, ref = self._edited(link, document, None)  # as a push of it would have been
-            if history.has(digest(document)):
+            if not v["again"] and history.has(digest(document)):
                 await history.async_known(v["sha"])  # held already: not pulled again on the next reconnect
                 continue
             source = await screen_read.source(self.hass, ref)
@@ -494,13 +615,14 @@ class Assistants:
                 None,
                 pad_version=v["sha"],
                 caught_up=True,
+                again=v["again"],
                 theme=self.look(link),
                 when=v["at"] if isinstance(v.get("at"), str) else None,
                 screen=ref,
                 read=None if ref else link.read,
             )
             added += 1
-        link.missed = []
+        self._caught_up(link, owed)
         return added
 
     async def _pull_document(self, link_id: str, pad_id: str, seq: int) -> dict[str, Any] | None:
@@ -535,6 +657,7 @@ class Assistants:
             return
         for cancel in link.timers:
             cancel()
+        persistent_notification.async_dismiss(self.hass, f"{DOMAIN}_taken_{link_id}")
         self._save()
         self.audit(f"Assistant {link_id[:8]} {why}")
         self._rest()
@@ -542,7 +665,9 @@ class Assistants:
     def _needed(self) -> bool:
         """Whether the socket has something to do: the studio, or a connection to serve or to end that this sign-in
         can speak for (an account's only while the account is)."""
-        kinds = [grant.kind for grant in self.grants.values()] + [row["kind"] for row in self.ending.values()]
+        kinds = [grant.kind for grant in self.grants.values() if not grant.over()] + [
+            row["kind"] for row in self.ending.values()
+        ]
         ours = proto.KIND_TRIAL in kinds or (proto.KIND_ACCOUNT in kinds and linked(self.hass) is not None)
         return ours or (self.studio is not None and self.studio.wanted())
 
@@ -638,18 +763,20 @@ class Assistants:
         accepted: str,
         mode: str | None = None,
         kind: str = proto.KIND_ACCOUNT,
+        lifetime: int | None = None,
+        replace: bool = False,
     ) -> dict[str, Any]:
         """Connect an assistant after the person accepted `accepted` (a preview's hash). `kind`: through the account
-        sign-in, which opens a connection the first assistant of that account takes within ten minutes, or a trial
-        link, whose secret address is returned this once. `mode`: HA's light or dark as the person sees it, the look
-        it draws in.
+        sign-in, which opens a connection the first assistant of that account takes and keeps for `lifetime` seconds
+        from then on (None, as a page from before the choice asks: until it is revoked), or a trial link, whose secret
+        address is returned this once. `replace`: the person wants it in place of one that still waits, here or in
+        another home of the account. `mode`: HA's light or dark as the person sees it, the look it draws in.
 
         The hub is asked last, after every refusal this can make, so no flow that stops short leaves a credential
         behind (`discovery_lan.async_join` minted a panel login before the panel had confirmed it and a cancelled
         dialog stranded it)."""
         async with self._creating:
-            if len(self.grants) >= MAX_ASSISTANTS:
-                raise RelayError("too_many_links")
+            self._room()
             if kind == proto.KIND_ACCOUNT:
                 if design_id is not None:
                     raise RelayError("design_by_link")  # a grant has no pad: a design travels with a trial link
@@ -659,7 +786,7 @@ class Assistants:
                 raise RelayError("consent_stale")
             pad = await self.pad(design_id)
             if kind == proto.KIND_ACCOUNT:
-                link_id, until, unused = await self._open_grant()
+                link_id, until, unused = await self._open_grant(lifetime, replace)
                 url = mcp_address(self.hass)
             else:
                 asked = {"pad": pictures.blanked(pad)} if pad else {}
@@ -680,8 +807,14 @@ class Assistants:
                 shares=shares,
                 owner=self.relay.signed_as,
                 mode=mode if mode in MODES else None,
+                told=kind != proto.KIND_ACCOUNT,
+                lifetime=lifetime if kind == proto.KIND_ACCOUNT else None,
             )
             self.grants[link_id] = grant
+            if replace:
+                away = [row for row in self.unknown if row.get("waits")]
+                self.unknown = [row for row in self.unknown if row not in away]
+                self.unknown_count -= len(away)
             self.ending.pop(link_id, None)
             self._opening = None
             self._arm(grant)
@@ -696,6 +829,10 @@ class Assistants:
         self.audit(f"Assistant {link_id[:8]} may connect ({kind}); shares {shares} entities")
         return {"link_id": link_id, "kind": kind, "expires_at": grant.expires_at(), "url": url}
 
+    def _room(self) -> None:
+        if sum(not grant.over() for grant in self.grants.values()) >= MAX_ASSISTANTS:
+            raise RelayError("too_many_links")
+
     async def _verified(self) -> None:
         """The service confirms the sign-in now; anything else counts as signed out."""
         account = self.hass.data.get(ACCOUNT)
@@ -704,15 +841,26 @@ class Assistants:
         if signed_in(self.hass) is None:
             raise RelayError("no_account" if account is None or account.state == SIGNED_OUT else "account_unreachable")
 
-    async def _open_grant(self) -> tuple[str, None, float]:
-        """Open a grant that waits for its assistant: (id, no end, the end of the wait). Its id is chosen and written
-        down as one to end before the hub is asked, so one whose answer never comes is ended, not left behind."""
+    async def _open_grant(self, lifetime: int | None, replace: bool) -> tuple[str, None, float]:
+        """Open a grant that waits for its assistant: (id, no end yet, the end of the wait). Its id is chosen and
+        written down as one to end before the hub is asked, so one whose answer never comes is ended, not left."""
         grant_id = secrets.token_hex(16)
         self._opening = grant_id
         self.ending[grant_id] = {"kind": proto.KIND_ACCOUNT, "name": None, "owner": self.relay.signed_as}
         await self._store.async_save(self._kept())
         try:
-            result = await self.relay.request(proto.GRANT_CREATE, {"grant_id": grant_id}) or {}
+            ask = {"grant_id": grant_id}
+            chosen = {"lifetime_s": lifetime} if lifetime else {}
+            try:
+                result = await self.relay.request(
+                    proto.GRANT_CREATE, {**ask, **chosen, **({"replace": True} if replace else {})}
+                )
+            except RelayError as err:
+                if err.code != "args_invalid" or not (lifetime or replace):
+                    raise
+                # A hub from before the choice: it waits ten minutes and knows no end, so Home Assistant keeps it alone.
+                result = await self.relay.request(proto.GRANT_CREATE, ask)
+            result = result or {}
             if result.get("grant_id") != grant_id or not (waits := _epoch(result.get("claim_until"))):
                 raise RelayError("bad_answer")
         except BaseException as err:
@@ -721,6 +869,8 @@ class Assistants:
             if isinstance(err, RelayError) and err.code not in ("offline", "timeout", "bad_answer", "internal"):
                 self.ending.pop(grant_id, None)  # refused: the hub made none
                 self._save()
+                if err.code == "grant_waiting":
+                    await self._resync()  # so that the list says which one waits, and where
             else:
                 self._end_later()
             raise
@@ -755,6 +905,34 @@ class Assistants:
         self._save()
         self.audit(f"Assistant {link_id[:8]} may now read the whole home; shares {grant.shares} entities")
 
+    async def extend(self, link_id: str, lifetime: int) -> float:
+        """The person gives an account connection a new end, `lifetime` seconds from now, also after it ended: the
+        same assistant goes on without signing in again. One made without an end stays as it is."""
+        grant = self.grants.get(link_id)
+        if grant is None or grant.kind != proto.KIND_ACCOUNT or grant.until is None:
+            raise RelayError("unknown_link")
+        await self._verified()
+        if grant.over():
+            self._room()
+        try:
+            result = await self.relay.request(proto.GRANT_EXTEND, {"grant_id": link_id, "lifetime_s": lifetime}) or {}
+        except RelayError as err:
+            if err.code != "grant_unknown":
+                raise
+            await self._resync()  # it connected again by itself, or too late: the list says which
+            raise RelayError("unknown_link") from err
+        if (until := _epoch(result.get("until"))) is None:
+            raise RelayError("bad_answer")
+        if link_id not in self.grants:  # revoked while the hub was asked
+            raise RelayError("unknown_link")
+        grant.lifetime = lifetime
+        until = grant.until = min(until, time.time() + lifetime)  # never longer than the person just chose
+        self._arm(grant)
+        self._save()
+        self.relay.keep()
+        self.audit(f"Assistant {link_id[:8]}: extended to {dt_util.utc_from_timestamp(until).isoformat()}")
+        return until
+
     async def revoke(self, link_id: str) -> bool:
         """End a connection, one Home Assistant does not know included. It reads nothing from here on, whatever the
         hub answers; whether the hub confirmed it. Until it does the connection stands in the list as being ended."""
@@ -775,10 +953,12 @@ class Assistants:
             self.unknown.remove(found)
             self.unknown_count -= 1
         await self._store.async_save(self._kept())
-        return await self._end(link_id)
+        if (confirmed := await self._end(link_id)) is None:
+            raise RelayError("grant_taken")
+        return confirmed
 
-    async def _end(self, link_id: str) -> bool:
-        """Ask the hub to end one; it leaves `ending` only when the hub says it did."""
+    async def _end(self, link_id: str) -> bool | None:
+        """Ask the hub to end one; it leaves `ending` only when the hub says it did. None: another home has it now."""
         row = self.ending.get(link_id)
         if row is None or link_id == self._opening:
             return False
@@ -795,6 +975,10 @@ class Assistants:
                 raise RelayError("bad_answer")
         except RelayError as err:
             _LOGGER.info("ending an assistant's connection: %s", err.code)
+            if err.code == "grant_taken":  # it waited in another home, whose assistant was faster: ended there
+                self.ending.pop(link_id, None)
+                self._save()
+                return None
             self._end_later()
             return False
         self.ending.pop(link_id, None)
@@ -850,15 +1034,20 @@ class Assistants:
         """What the cloud asks of HA. A grant HA does not know gets nothing, revoked ones included; the studio's ops
         name no grant."""
         if op in proto.STUDIO_OPS:
-            if self.studio is None:
+            if self.studio is None or proto.link_of(args):  # a connected assistant shows nothing on a panel (HA-176)
                 raise RelayError("unsupported")
             return await self.studio.handle(op, args)
         link = self.grants.get(proto.link_of(args) or "")
-        if link is None:
+        if link is None or not _unexpired(link.until, time.time()):
             raise RelayError("unknown_link")
         link.ops += 1
         if link.kind == proto.KIND_ACCOUNT:  # the news of its claim may not have come; a trial link's is an event
             link.first_seen = link.first_seen or time.time()
+            if link.until is None and link.lifetime:
+                link.until = link.chosen_end(time.time())
+                self._arm(link)
+            if not link.told:
+                self.hass.async_create_background_task(self._resync(), "lumilang assistant resync")  # who it is
         self._touch(link)
         self.audit(f"Assistant {link.id[:8]} asked {op}")
         if op == proto.BINDINGS_LIST:  # with the home's look, which the cloud draws in by default
@@ -986,6 +1175,15 @@ class Assistants:
             return
         if name == proto.EVENT_GRANT_CLAIMED:
             self._claimed(str(args.get("grant_id")), args)
+            if any(grant.over() for grant in self.grants.values()):  # it may have been this assistant's: the hub says
+                self.hass.async_create_background_task(self._resync(), "lumilang assistant resync")
+            return
+        if name == proto.EVENT_GRANT_ENDED:
+            if (ended := self.grants.get(str(args.get("grant_id")))) and ended.first_seen and not ended.over():
+                ended.until = time.time()  # the hub's clock is ahead of this one
+                self._over(ended)
+            elif ended and not ended.first_seen:
+                self._forget(ended.id, "was ended or replaced in another Home Assistant of the account")
             return
         if name == proto.EVENT_GRANT_ELSEWHERE:
             self._claimed(str(args.get("grant_id")), {"elsewhere": args})
@@ -1033,6 +1231,7 @@ _CONSENT = vol.Schema(
         vol.Optional("exclude"): [str],
     }
 )
+_LIFETIME = vol.All(int, vol.Range(min=proto.LIFETIME_MIN, max=proto.LIFETIME_MAX))
 _ASK = {vol.Optional("design_id"): vol.Any(None, str), vol.Optional("consent"): _CONSENT}
 _CODES = {
     "off": "link_address_unusable",
@@ -1046,6 +1245,7 @@ _CODES = {
     "grant_waiting": "link_waiting",
     "grant_limit": "link_full",
     "grant_not_wanted": "link_not_wanted",
+    "grant_taken": "link_taken",
     "link_limit": "link_trial_limit",
     "design_by_link": "link_design_by_trial",
     "offline": "link_offline",
@@ -1107,6 +1307,8 @@ async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         vol.Required("accepted"): str,
         vol.Optional("mode"): vol.In(MODES),
         vol.Optional("kind"): vol.In(KINDS),
+        vol.Optional("lifetime_s"): _LIFETIME,
+        vol.Optional("replace"): bool,
         **_ASK,
     }
 )
@@ -1122,6 +1324,8 @@ async def ws_create(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             msg["accepted"],
             msg.get("mode"),
             msg.get("kind", proto.KIND_ACCOUNT),
+            msg.get("lifetime_s"),
+            msg.get("replace", False),
         )
     except RelayError as err:
         _fail(connection, msg["id"], err)
@@ -1218,6 +1422,25 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], {"screen": screen})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/link/extend",
+        vol.Required("link_id"): str,
+        vol.Required("lifetime_s"): _LIFETIME,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_extend(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Give a connected assistant more time, counted from now: {expires_at}.  @req HA-176"""
+    try:
+        until = await hass.data[ASSISTANTS].extend(msg["link_id"], msg["lifetime_s"])
+    except RelayError as err:
+        _fail(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], {"expires_at": until})
+
+
 async def async_setup(hass: HomeAssistant) -> None:
     hass.data[HISTORY] = AssistHistory(hass)
     await hass.data[HISTORY].async_load()
@@ -1234,6 +1457,7 @@ async def async_setup(hass: HomeAssistant) -> None:
         ws_catch_up,
         ws_revoke,
         ws_widen,
+        ws_extend,
         ws_move,
         ws_assign,
         ws_reset_identity,

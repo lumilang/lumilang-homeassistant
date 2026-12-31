@@ -761,7 +761,7 @@
       "message": "Dieser LumiLang-Server unterstützt das Verbinden mit einem Konto noch nicht. Ein Probelink funktioniert."
     },
     "link_waiting": {
-      "message": "Eine andere Verbindung deines Kontos wartet noch auf ihren Assistenten. Beende sie in der Liste, in der du sie erstellt hast, oder warte, bis ihre zehn Minuten vorbei sind."
+      "message": "Eine andere Verbindung deines Kontos wartet noch auf ihren Assistenten. Beende sie in der Liste, in der du sie erstellt hast, oder warte, bis ihre Zeit vorbei ist."
     },
     "link_trial_limit": {
       "message": "Zwei Probelinks sind offen, und mehr sind nicht möglich. Widerrufe zuerst einen."
@@ -937,6 +937,9 @@
     "link_not_connected": {
       "message": "Diesen verbundenen Assistenten gibt es nicht."
     },
+    "link_taken": {
+      "message": "Ein Assistent war schneller und hat diese Verbindung jetzt. Beende sie in dem Home Assistant, in dem sie gewartet hat."
+    },
     "link_not_wanted": {
       "message": "Der Assistent wartet nicht mehr auf diese Verbindung. Tippe erneut auf Verbinden und sprich den Assistenten noch einmal an."
     },
@@ -990,6 +993,18 @@
     },
     "timers_overlap": {
       "message": "Dimmen nach ({dim} Min.) muss kürzer sein als Ausschalten nach ({off} Min.): Das Panel schaltet den Bildschirm sonst zuerst aus und verwirft das Dimmen. Stelle Ausschalten nach auf 0 (nie) oder auf eine spätere Zeit."
+    },
+    "studio_not_waiting": {
+      "message": "Dieses Design wartet nicht mehr: Eine neuere Version ist an seiner Stelle, oder es wurde beantwortet oder ist abgelaufen."
+    },
+    "studio_value_not_shared": {
+      "message": "Das Design liest ein Gerät, das du nicht mehr mit dem Studio teilst. Kreuze seinen Typ unter Einstellungen, LumiLang Studio an, oder schicke es neu."
+    },
+    "studio_panel_gone": {
+      "message": "Dieses Panel ist hier nicht mehr eingerichtet."
+    },
+    "studio_design_refused": {
+      "message": "Dieses Home Assistant kann das Design nicht zeigen. Öffne es im Studio, speichere es neu und schicke es."
     }
   },
   "issues": {
@@ -1129,7 +1144,15 @@
     },
     "screen_refused_memory": {
       "title": "{panel} hat zu wenig Speicher frei für seinen Bildschirm",
-      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Dieser Hinweis verschwindet von selbst, sobald das Panel wieder ein Design zeigt oder neu startet."
+    },
+    "screen_refused_settings": {
+      "title": "{panel} konnte die Einstellungen nicht öffnen: zu wenig Speicher frei",
+      "description": "**Warum:** {panel} hatte zu wenig Speicher frei, um die Einstellungen zu öffnen. Vielleicht belegt ihn das Design, das es gerade zeigt.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design und öffne die Einstellungen dann noch einmal. Dieser Hinweis verschwindet von selbst, sobald sich die Einstellungen öffnen oder das Panel neu startet."
+    },
+    "screen_refused_app": {
+      "title": "{panel} konnte die App {what} nicht öffnen: zu wenig Speicher frei",
+      "description": "**Warum:** {panel} hatte zu wenig Speicher frei, um seine App {what} zu öffnen. Vielleicht belegt ihn das Design, das es gerade zeigt.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design und öffne die App dann noch einmal. Dieser Hinweis verschwindet von selbst, sobald sich die App öffnet oder das Panel neu startet."
     },
     "screen_refused_unreadable": {
       "title": "{panel} konnte seinen Bildschirm nicht lesen",
@@ -1170,6 +1193,10 @@
     "page_not_built": {
       "title": "Die Displays-Seite fehlt in dieser LumiLang-Installation",
       "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Displays-Seite, darum fehlt der Displays-Eintrag in der Seitenleiste.\n\n**Lösung:** Installiere ein Release (eine HACS-Version oder [lumilang.zip]({releases_url})) und starte Home Assistant neu."
+    },
+    "board_refused": {
+      "title": "Ein neues Board kann sich nicht anmelden",
+      "description": "**Warum:** ein anderes Board nutzt seinen Zugang schon. Dieses ({panel}) zeigt nur seinen Wartebildschirm.\n\n**Lösung:** installiere das Board noch einmal: [Displays → Panels](/lumilang/panels) → *Panel hinzufügen*."
     }
   },
   "device_automation": {
@@ -1290,8 +1317,13 @@
       "ask_reaches": "Betrifft auch: {names}",
       "ask_remote": "Gerade aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
       "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist.",
+      "taken_title": "Ein Assistent ist verbunden",
+      "taken": "{name} ist jetzt über dein LumiLang-Konto mit diesem Home Assistant verbunden. Kennst du ihn nicht, beende seinen Zugriff: [LumiLang öffnen](/lumilang/ai).",
+      "taken_nameless": "Ein Assistent ohne Namen ist jetzt über dein LumiLang-Konto mit diesem Home Assistant verbunden. Kennst du ihn nicht, beende seinen Zugriff: [LumiLang öffnen](/lumilang/ai).",
       "save_asked_title": "Dein Assistent möchte einen Bildschirm speichern",
-      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai)."
+      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai).",
+      "show_asked_title": "Ein Design wartet auf dein Ja",
+      "show_asked": "Das LumiLang Studio hat ein Design für {panel} geschickt. Das Panel behält, was es zeigt, bis du Ja sagst: [ansehen](/lumilang)."
     }
   }
 }

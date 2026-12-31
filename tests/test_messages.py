@@ -90,8 +90,9 @@ def test_no_translation_holds_a_url():
 
 def test_every_refusal_kind_has_its_repair_text():
     issues = json.loads((ROOT / "strings.json").read_text())["issues"]
-    for kind in {*repairs.REFUSAL_KIND.values(), "image"}:
+    for kind in {*repairs.REFUSAL_KIND.values(), "image", "settings", "app"}:
         assert f"{repairs.SCREEN_REFUSED}_{kind}" in issues, kind
     assert repairs.refusal_key({"what": "patch", "why": "no_memory"}) == "screen_refused_memory"
+    assert repairs.refusal_key({"what": "state/cluster", "why": "no_memory"}) == "screen_refused_memory"
     assert repairs.refusal_key({"what": "image", "why": "header"}) == "screen_refused_image"
     assert repairs.refusal_key({"what": "doc", "why": "something_new"}) == "screen_refused"

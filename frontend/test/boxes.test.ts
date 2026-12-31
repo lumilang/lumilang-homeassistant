@@ -2,6 +2,7 @@
 /* The tiles' boxes from the renderer's own tree of the frame it drew (src/editor/boxes.ts). */
 import { describe, expect, it } from "vitest";
 import { boxesOf } from "../src/editor/boxes";
+import { pageAt } from "../src/editor/PageDots";
 
 describe("tile boxes from the frame's tree", () => {
   it("takes each tile's own node and the grid, not their parts", () => {
@@ -32,5 +33,21 @@ describe("the name and the title the renderer drew (HA-213)", () => {
     expect(got.names.get(0)).toEqual({ x: 60, y: 44, w: 100, h: 14 });
     expect(got.names.get(1)).toEqual({ x: 270, y: 50, w: 90, h: 14 });
     expect(got.title).toEqual({ x: 10, y: 4, w: 120, h: 20 });
+  });
+});
+
+describe("the page dots in Edit layout (HA-60)", () => {
+  /** @req HA-60 */
+  it("are the drawn shapes in their band, left to right", () => {
+    const b = boxesOf([{ name: "t0", x: 17, y: 76, w: 208, h: 78, depth: 4 }, { name: "dots", x: 16, y: 294, w: 447, h: 26, depth: 3 }, { name: "", type: "obj", x: 214, y: 302, w: 10, h: 10, depth: 4 }, { name: "", type: "obj", x: 194, y: 302, w: 10, h: 10, depth: 4 }, { name: "", type: "obj", x: 20, y: 296, w: 90, h: 20, depth: 2 }, { name: "", type: "obj", x: 20, y: 296, w: 90, h: 20, depth: 4 }]);
+    expect(b.dots.map((d) => d.x)).toEqual([194, 214]);
+  });
+  it("give a tap to the nearest dot, and one past a finger's half width to the page before or after", () => {
+    const dots = [100, 106, 112], turn = (x: number, at: number) => pageAt(x, dots, at, 3);
+    expect([90, 102, 104, 111, 130].map((x) => turn(x, 1))).toEqual([0, 0, 1, 2, 2]);
+    expect([turn(60, 2), turn(60, 0), turn(200, 1), turn(200, 2)]).toEqual([1, null, 2, null]);
+  });
+  it("step by the halves of a count, where there are too many pages for dots", () => {
+    expect([pageAt(90, [100], 4, 12), pageAt(110, [100], 4, 12), pageAt(90, [100], 0, 12)]).toEqual([3, 5, null]);
   });
 });
