@@ -119,7 +119,8 @@ def test_the_row_under_the_design_fits_with_a_page_tile_picked(stack, ha, chrome
                 const cut = (e) => { const r = e.getBoundingClientRect();
                     return r.left < box.left - 0.5 || r.right > box.right + 0.5 || e.scrollWidth > e.clientWidth + 1; };
                 return { out: all.filter(cut).map((e) => e.innerText), high: box.height }; }""")
-            if row["out"] or (width == 1280 and row["high"] > 100):  # a panel at hand puts its switch there too: a second line, never a third
+            # A panel at hand puts its switch there too: a second line, never a third.
+            if row["out"] or (width == 1280 and row["high"] > 100):
                 cut.append((width, height, row))
         assert not cut
     finally:
