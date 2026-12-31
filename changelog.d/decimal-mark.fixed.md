@@ -1,0 +1,1 @@
+- **A thermostat's target reads 21,5 on a German panel.** It read 21.5 beside a room temperature of 21,5. The target now has the decimal mark of Home Assistant's language, also while you tap + and -, on panels and on dashboard cards.

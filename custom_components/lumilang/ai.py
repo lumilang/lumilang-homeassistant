@@ -40,16 +40,18 @@ import voluptuous as vol
 
 from . import assistant_document, energy, energy_day, pictures
 from .bindings import (
+    SHORT,
     async_forecast_values,
     async_history_values,
     async_source_values,
     async_values,
     parse_bindings,
+    pictures_named,
 )
 from .const import CONF_LUMILANG_MCP, DOMAIN, RENDER_PATH
 from .display import BOARDS
 from .instructions import read_guide
-from .lumilang import LumiLangError, count_nodes, emit_verbs, parse_document, state_keys
+from .lumilang import LumiLangError, count_nodes, emit_verbs, parse_document, state_keys, written_keys
 from .panel import DisplayPanel
 from .spec import PAGE_VERBS, SPEC_SCHEMA, SpecError, entity_ids, expand
 from .tiles import states_as_while
@@ -378,6 +380,10 @@ def _bound(hass: HomeAssistant, bindings: dict[str, Any]) -> set[str]:
     return named
 
 
+def _entity_of(picture: str) -> str:
+    return picture.rpartition(".")[0]
+
+
 def _held_inside(document: dict[str, Any], side: dict[str, Any]) -> None:
     """Refuse a screen that has readings of the house, a camera's link among them, and could send one out of it."""
     if why := assistant_document.refusal(document, side):
@@ -466,6 +472,14 @@ async def _checked(hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContex
             named |= _targeted({"tap": tap}) if isinstance(tap, list) else set()
         named |= await _energy_reads(hass, {t.get("tile") for t in tiles})
     else:
+        doc = parse_document(args["document"], args.get("bindings"), args.get("state") or ())
+        held = args.get("bindings") or {}
+        # A picture the document names without a binding gets one here, so it is held to what is exposed as any other.
+        if found := pictures_named(hass, state_keys(doc) - written_keys(doc), {*held, *(args.get("state") or {})}):
+            short = {k for k, to in found.items() if SHORT.match(k) and not _exposed(hass, ctx, _entity_of(to))}
+            if short:  # by the name it was given: which entity it is stays untold
+                raise HomeAssistantError(f"{NOT_EXPOSED}, so a screen may not use: {', '.join(sorted(short))}")
+            args["bindings"] = {**found, **held}
         named = _bound(hass, args.get("bindings") or {}) | _targeted(args.get("actions") or {})
     if hidden := sorted(e for e in named if not _exposed(hass, ctx, e)):
         raise HomeAssistantError(f"{NOT_EXPOSED}, so a screen may not use: {', '.join(hidden)}")
@@ -479,7 +493,6 @@ async def _checked(hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContex
         dead = [d for t in tiles if "node" in t for d in _unanswered({"root": t["node"]}, t.get("actions") or {})]
         return Checked(panel, spec=spec, skipped=skipped, dead=dead)
     _callable(hass, args.get("actions") or {})
-    doc = parse_document(args["document"])
     sent = await async_write_out(hass, doc, strict=True)  # what the panel builds
     if (nodes := count_nodes(sent["root"], sent.get("components") or {})) > panel.display.nodes:
         raise LumiLangError(f"{nodes} widgets; this panel takes {panel.display.nodes}")
@@ -608,7 +621,7 @@ class ApplyScreen(_Tool):
         if screen.spec is not None:
             report = await panel.async_show_spec(screen.spec, 0, wait=True, design_page=args["page"], unconfirmed=True)
         else:
-            show = (args["document"], args.get("bindings"), args.get("state"), args.get("actions"))
+            show = (screen.document, args.get("bindings"), args.get("state"), args.get("actions"))
             report = await panel.async_show(*show, wait=True, extra={"unconfirmed": True})
         await panel.async_mark_ai(before)
         out: dict[str, Any] = {"report": report, **({"skipped": screen.skipped} if screen.skipped else {})}
