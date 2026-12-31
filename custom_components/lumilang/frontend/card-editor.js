@@ -162,8 +162,19 @@ export function defineEditor(fit, Card) {
             const agent = this.agent || this.ai.preferred, act = el("div", { className: "act" }, go);
             // Before and after each drawing, where the AI task's output limit is known to be too small (HA-290).
             const limit = this.limitOf(agent), name = limit?.model || this.say("ed_limit_no_model");
-            if (limit?.small) body.append(el("div", { className: "said", role: "note" }, this.say("ed_limit", { model: name, limit: limit.limit.toLocaleString(this.h.locale?.language || "en") }), el("br"), this.limitDocs()));
-            else if (this.cut) body.append(this.limitDocs());
+            const said = (v) => (v ?? 0).toLocaleString(this.h.locale?.language || "en");
+            if (limit?.small) {
+                // Send sent nothing: the first sentence says so, and the limit is read again until it is raised.
+                const note = el("div", { className: "said", role: this.held ? "alert" : "note", tabIndex: -1 }, this.say(this.held ? "ed_limit_held" : "ed_limit", { model: name, limit: said(limit.limit) }), el("br"), this.limitDocs());
+                body.append(note);
+                if (this.held === "now") { this.held = true; setTimeout(() => note.focus()); }
+            } else if (this.held) {
+                this.held = false;
+                body.append(el("div", { className: "said", role: "status", textContent: this.say("ed_limit_done") }));
+                setTimeout(() => go.focus());
+            }
+            if (!limit?.small && this.cut) body.append(this.limitDocs());
+            if (/haiku/i.test(limit?.model ?? "")) body.append(el("p", { className: "lead" }, this.say("ed_haiku"), " ", this.limitDocs("ed_haiku_how", "")));
             if (this.ai.agents.length > 1) {
                 const pick = el("select", {}, ...this.ai.agents.map((a) => el("option", { value: a.id, textContent: a.name, selected: a.id === agent })));
                 pick.setAttribute("aria-label", this.say("ed_which_ai"));
@@ -174,19 +185,31 @@ export function defineEditor(fit, Card) {
             body.append(act);
         }
 
-        /* Asked once for each AI task; null while unread. Where Home Assistant does not tell it, nothing is said. */
+        /* Asked once for each AI task, and every few seconds while Send waits for more; null while unread. Where Home
+         * Assistant does not tell it, nothing is said and nothing stopped. */
         limitOf(agent) {
             this.limits ??= {};
             if (!(agent in this.limits)) {
                 this.limits[agent] = null;
-                this.h.callWS({ type: "lumilang/draft/limit", agent }).then((r) => { this.limits[agent] = r; if (r.small && !this.busy) this.draw(); }, () => {});
+                this.readLimit(agent);
             }
             return this.limits[agent];
         }
 
-        limitDocs() {
+        readLimit(agent) {
+            clearTimeout(this.again);
+            this.h.callWS({ type: "lumilang/draft/limit", agent }).then((r) => {
+                const was = this.limits[agent];
+                this.limits[agent] = r;
+                if (!this.busy && (r.small || r.model) && JSON.stringify(was) !== JSON.stringify(r)) this.draw();
+            }, () => {}).finally(() => {
+                if (this.held && this.isConnected) this.again = setTimeout(() => this.readLimit(this.agent || this.ai.preferred), 4000);
+            });
+        }
+
+        limitDocs(key = "ed_limit_how", at = "#token-limit") {
             const de = (this.h.locale?.language || "en").startsWith("de") ? "/de" : "";
-            return this.el("a", { className: "link", href: `https://lumilang.ai${de}/home-assistant/ai/#token-limit`, target: "_blank", rel: "noopener", textContent: this.say("ed_limit_how") });
+            return this.el("a", { className: "link", href: `https://lumilang.ai${de}/home-assistant/ai/${at}`, target: "_blank", rel: "noopener", textContent: this.say(key) });
         }
 
         drawBusy(body) {
@@ -206,6 +229,13 @@ export function defineEditor(fit, Card) {
 
         /* One ask. `faults`: what the browser found in the drawing, for the one time it is mended. */
         async make(faults) {
+            // The answer would mostly be cut off and billed: nothing is sent, and the note says why (HA-290).
+            const agent = this.agent || this.ai.preferred;
+            if (!faults && this.limitOf(agent)?.small) {
+                this.held = "now";
+                this.draw();
+                return this.readLimit(agent);
+            }
             const chosen = faults?.screen ?? (this.drawn ? this.config.screen : null), from = this.config.ready && !this.fresh;
             this.failed = this.cut = null;
             this.busy = faults ? "correcting" : "drawing";

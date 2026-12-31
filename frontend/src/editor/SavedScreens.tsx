@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { faultsIn, pictureOf, type Pages } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
-import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
+import { CutKey, LimitDialog, LimitWarning, ModelHint, useLimit } from "./AiLimit";
 import { MissingSheet, expose, type Found } from "./MissingSheet";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
@@ -201,6 +201,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
             </div>
           )}
           {!cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
+          <ModelHint limit={limit} />
           <div class="fld">
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" ref={field} rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />

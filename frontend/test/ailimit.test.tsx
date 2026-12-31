@@ -154,6 +154,20 @@ describe("how long the person's AI may answer", () => {
     expect((await screen.findByRole("dialog")).textContent).not.toContain("nothing was sent");
   });
 
+  it("advises against a Haiku where the AI draws the screen itself, and says nothing where it adds tiles", async () => {
+    const haiku = { ...enough, model: "Claude Haiku 5.5" }, said = /We do not recommend Haiku for the AI designer\. Better take Sonnet or Opus\./;
+    change(app(haiku).ctx);
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "How to choose a model" }).getAttribute("href")).toBe("https://lumilang.ai/home-assistant/ai/");
+    for (const [open, limit] of [[line, haiku], [sheet, haiku], [change, enough]] as const) {
+      cleanup();
+      open(app(limit).ctx);
+      await screen.findByRole("textbox");
+      await settle();
+      expect(screen.queryByText(said)).toBeNull();
+    }
+  });
+
   it("sends where the limit is unknown or could not be read", async () => {
     for (const limit of [unknown, () => { throw new Error("starting"); }]) {
       const { ctx, asked } = app(limit, cut);

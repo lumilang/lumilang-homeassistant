@@ -906,6 +906,8 @@
   "ai.failed": "Der Assistent konnte nicht gefragt werden: {reason}",
   "ai.cut_off": "Die Antwort war länger, als deine KI antworten darf. Sie brach ab, deshalb gibt es kein Design. Erlaube längere Antworten und frag dann noch einmal.",
   "ai.unfinished": "Die Antwort brach mittendrin ab, wahrscheinlich weil deine KI nicht so lang antworten darf. Deshalb gibt es kein Design. Erlaube längere Antworten und frag dann noch einmal.",
+  "ai.hint.haiku": "Haiku empfehlen wir für den KI-Designer nicht. Nimm besser Sonnet oder Opus.",
+  "ai.hint.haiku_how": "So wählst du ein Modell",
   "ai.limit.low": "Komplexe Bildschirme brechen ab: Deine KI darf nur kurz antworten.",
   "ai.limit.how": "So änderst du das",
   "ai.limit.title": "Längere Antworten erlauben",
