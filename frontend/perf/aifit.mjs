@@ -28,9 +28,9 @@ const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [3
 // Measured 2026-12-29 on this harness (the kitchen design, 480x320): 577.1 at 1280x860 and 1280x720, 478.4 at 1280x640, 331.1 at 390x844 and 390x640, 303.4 at 360x640.
 // Since 2026-12-31 the page keys stand beside the glass of a design with more than one screen, which this one has (HA-60): 506.8 at 1280x860 and 1280x720, 435.6 at 1280x640.
 const MIN_GLASS = { "1280x860": 500, "1280x720": 500, "1280x640": 430, "390x844": 245, "390x640": 245, "360x640": 215 };
-// What the warning about short answers may take of that while the limit is low.
-const LOW = 0.8;
-const STATES = ["line", "typed", "draft", "working", "error", "none", "try", "tryempty", "page", "tile", "low", "lowtyped", "cut"]; // the last three: an AI that may give short answers only (HA-290)
+// The sizes that give less while the warning about short answers stands (measured 2026-12-31: 473.1, 366.2, and in German 131.0).
+const MIN_LOW = { ...MIN_GLASS, "1280x720": 465, "1280x640": 360, "320x640": 125 };
+const STATES = ["line", "typed", "draft", "working", "error", "none", "try", "tryempty", "page", "tile", "low", "lowtyped", "lowdraft", "cut"]; // the last four: an AI that may give short answers only (HA-290)
 const SAY = { en: { send: "Send", try: "Try it", page: "Add page", wish: "the coffee machine" }, de: { send: "Senden", try: "Ausprobieren", page: "Seite hinzufügen", wish: "die Kaffeemaschine" } };
 const fails = [];
 let measured = 0;
@@ -58,7 +58,7 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
     const after = await rect(page.locator(".glass"));
     // The bar for unsaved changes comes with that edit: the glass neither shrinks nor moves for it.
     if (state === "line" && before && after && ["x", "y", "width", "height"].some((k) => Math.abs(before[k] - after[k]) > 0.5)) fail(`the glass moves with the first edit (${JSON.stringify(before)} to ${JSON.stringify(after)})`);
-    if (state === "draft" || state === "working" || state === "error" || state === "cut") {
+    if (state === "draft" || state === "lowdraft" || state === "working" || state === "error" || state === "cut") {
       await line.getByRole("textbox").fill(S.wish);
       await line.getByRole("button", { name: S.send }).click();
       await page.waitForTimeout(state === "working" ? 600 : 1500);
@@ -77,13 +77,13 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       const names = Object.keys(R);
       for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (hit(R[names[i]], R[names[j]])) fail(`${names[i]} overlaps ${names[j]} (${JSON.stringify(R[names[i]])} ${JSON.stringify(R[names[j]])})`);
       for (const [k, v] of Object.entries(R)) if (v.x < -0.5 || v.x + v.width > w + 0.5) fail(`${k} is past the page's width`);
-      const least = (MIN_GLASS[`${w}x${h}`] ?? 0) * (state.startsWith("low") || state === "cut" ? LOW : 1);
+      const least = (state.startsWith("low") || state === "cut" ? MIN_LOW : MIN_GLASS)[`${w}x${h}`] ?? 0;
       if (state !== "none" && R.glass.width < least) fail(`the glass is ${R.glass.width.toFixed(1)} px wide, at least ${least} px are due at this size`);
       if (R.glass.height < 80) fail(`the glass is only ${Math.round(R.glass.height)} px high`);
       // what is shown in the slot: its buttons or its message, each whole inside it, none over another
       const shown = [];
       for (const q of [".addrow:not(.unseen) .cell.more", ".addslot .alert"]) for (const el of await page.locator(q).all()) shown.push([q, await el.boundingBox()]);
-      if (state === "draft" && !shown.some(([q]) => q === ".addslot .alert")) fail("the draft's bar is not shown");
+      if ((state === "draft" || state === "lowdraft") && !shown.some(([q]) => q === ".addslot .alert")) fail("the draft's bar is not shown");
       if ((state === "error" || state === "cut") && !shown.some(([q]) => q === ".addslot .alert")) fail("the error is not shown");
       // Try it's note and the wait are read whole, in two lines at most: a finger has no tooltip. An error is read whole too,
       // however long: it grows up over the glass, which does not move.
