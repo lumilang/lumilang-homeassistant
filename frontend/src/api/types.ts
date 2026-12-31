@@ -777,7 +777,7 @@ export interface ConnectButton { key: string; direction: "out"; domain: string; 
 export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; /** The values this answer filled. */ guessed?: string[]; /** Buttons of the design past the most that are listed. */ more_buttons?: number; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;
-  findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
+  findings: { code: string; level: "error" | "warning"; detail?: string; /** The devices an earlier link had and has now. */ was?: string; now?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
 /** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
 export interface ConnectSource { document?: string; file?: string; panel_id?: string }
 export interface ConnectResult { file: string; shown: boolean; online: boolean; problem: string | null; buttons: string[]; unmapped: string[] }

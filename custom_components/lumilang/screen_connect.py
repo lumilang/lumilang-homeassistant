@@ -350,6 +350,7 @@ def check(
     asked: bool = False,
     start: dict[str, Any] | None = None,
     leave: frozenset[str] = frozenset(),
+    earlier: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The sheet: each need with what could fill it and what is filled now, each button with its controls, what the
     screen shows with the mapping as it is (live values, shaped), and what is wrong. A button is only ever offered one,
@@ -357,7 +358,8 @@ def check(
     person has changed the sheet (`propose` false), so a need they left out stays out. A device the person picked
     gets the unit or scale the screen asks for. `device`: the one the person says most values come from;
     `asked`: the needs are the author's own list; `start`: what the design itself starts with, shown before
-    anything made up; `leave`: the values the person disconnected, which are not filled again."""
+    anything made up; `leave`: the values the person disconnected, which are not filled again; `earlier`:
+    the mapping it was last connected with."""
     area, places = panel_area(hass, panel_id), Places(hass)
     key_hints, verb_hints = connect_hints.read(document)
     numeric = numeric_keys(document)
@@ -441,12 +443,16 @@ def check(
             if offer := connect_match.suggest_press(named, text, found, near) or (auto if propose_buttons else None):
                 words["suggested"] = offer
         found_buttons.append({**port, "candidates": found, **words})
+    before = earlier or {}
+    was = before.get("values") or {}
     for key, verb in own.items():  # a lamp's switch follows the lamp its button was given
         name = _entity_of(buttons.get(verb)) if verb else None
         if name and name.partition(".")[0] in TWO_STATE:
             values[key] = name
         elif verb:
             values.pop(key, None)
+            if key in was and verb not in (before.get("controls") or {}):
+                values[key] = was[key]  # linked without its button: that link is not the button's to end
     listed = {p["key"] for p in ports if p["direction"] == "out"}
     more = 0 if asked else sum(1 for v in emit_verbs(document) if v not in listed and not controls.is_name(v))
     findings = [
@@ -455,6 +461,13 @@ def check(
     ]
     out_mapping = {"values": values, "controls": {k: v for k, v in buttons.items() if k in listed}}
     findings += _findings(hass, document, ports, out_mapping)
+    for key in own:  # no row of the sheet shows it, so a link that ends or goes elsewhere is said
+        old, now = _entity_of(was.get(key)), _entity_of(values.get(key))
+        if old and old != now:
+            names = {"was": _called(hass, old), "now": _called(hass, now) if now else ""}
+            findings.append(
+                {"code": "link_changed" if now else "link_ended", "level": "warning", "detail": key, **names}
+            )
     shown = live_values(hass, document, ports, values)
     made_up = screen_samples.samples(document, "–") | (start or {})
     wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)  # its own state too
@@ -470,6 +483,11 @@ def check(
         "samples": {k: v for k, v in made_up.items() if k in wanted},
         "findings": findings,
     }
+
+
+def _called(hass: HomeAssistant, entity_id: str) -> str:
+    st = hass.states.get(entity_id)
+    return st.name if st else entity_id
 
 
 def live_values(
@@ -828,6 +846,7 @@ async def ws_connect_check(
             source == "needs",
             noted,
             frozenset(msg["leave"]) | empty,
+            kept,
         )
         answer["kept"] = "connect" in side
         drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview

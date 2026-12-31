@@ -232,6 +232,14 @@ describe("What the person decided stays (HA-145)", () => {
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values).toEqual({ a: "sensor.a", b: "sensor.b" }));
   });
 
+  it("says how many buttons are not listed, and which link ends", async () => {
+    const api: any = { connectCheck: vi.fn(async (input: any) => ({ ...answer(input.mapping ?? { values: {}, controls: {} }), more_buttons: 7, findings: [{ code: "link_ended", level: "warning", detail: "on", was: "Lamp A", now: "" }, { code: "link_changed", level: "warning", detail: "off", was: "Lamp A", now: "Lamp B" }] })) };
+    const { findByText } = render(<App.Provider value={{ api, t: translator("en"), toast, hass: { states: {} }, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    await findByText(/7 more buttons are not listed/);
+    await findByText(/“Lamp A” is on. With this choice it no longer does/);
+    await findByText(/it shows “Lamp B” instead/);
+  });
+
   it("reads thousands of labels and long runs of spaces at once", () => {
     const spaces = `{a ==${" ".repeat(60_000)}b c}`, children = Array.from({ length: 4000 }, (_, i) => ({ type: "label", id: `l${i}`, text: i % 2 ? `{v${i}}` : i === 2 ? "Second" : "Other", ...(i ? {} : { hidden: spaces }) }));
     const start = performance.now(), { uses } = tagged({ root: { type: "col", id: "r", children } } as any);

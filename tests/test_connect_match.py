@@ -696,3 +696,28 @@ async def test_a_design_of_many_values_is_matched_at_once(hass):
     start = time.perf_counter()
     connect_match.suggest(hass, ports)
     assert time.perf_counter() - start < 1
+
+
+FLIP = {"type": "button", "id": "b", "text": "Lamp", "on": {"tap": {"emit": "lamp", "set": {"on": "{1 - on}"}}}}
+SWITCH = screen({**FLIP, "hidden": "{on == 9}"})
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "shows", "said"),
+    [
+        ({}, {}, "light.a", None),
+        ({}, {"lamp": "light.b.toggle"}, "light.b", ("link_changed", "Lamp A", "Lamp B")),
+        ({}, {"lamp": "light.a.toggle"}, "light.a", None),
+        ({"lamp": "light.a.toggle"}, {}, None, ("link_ended", "Lamp A", "")),
+    ],
+    ids=["kept", "other", "same", "taken-away"],
+)
+async def test_a_switchs_earlier_link_is_kept_or_its_end_is_said(hass, before, now, shows, said):
+    for e in ("a", "b"):
+        hass.states.async_set(f"light.{e}", "on", {"friendly_name": f"Lamp {e.upper()}"})
+    document, ports, _ = read(SWITCH)
+    kept = {"values": {"on": "light.a"}, "controls": before}
+    out = check(hass, document, ports, {"values": {"on": "light.a"}, "controls": now}, None, False, False, earlier=kept)
+    assert out["mapping"]["values"].get("on") == shows
+    links = [(f["code"], f["was"], f["now"]) for f in out["findings"] if f["code"].startswith("link_")]
+    assert links == ([said] if said else [])

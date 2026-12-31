@@ -509,7 +509,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
             {!!buttons.length && <p class="muted" role="note">{t("connect.only_these")}</p>}
             {!!check.findings.length && (
               <ul class="plain adopt-findings" aria-live="polite">
-                {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>!</span> {f.detail || f.code}</li>)}
+                {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>!</span> {f.was ? t(f.now ? "connect.link_changed" : "connect.link_ended", { was: f.was, now: f.now ?? "" }) : f.detail || f.code}</li>)}
               </ul>
             )}
           </>}

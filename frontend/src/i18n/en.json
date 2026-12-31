@@ -1548,6 +1548,8 @@
   "connect.waiting": "{n, plural, one {# button waits for your OK: tap Connect.} other {# buttons wait for your OK: tap Connect.}}",
   "connect.idle": "{n, plural, one {# button is not connected: it is dimmed on the panel.} other {# buttons are not connected: they are dimmed on the panel.}}",
   "connect.more_buttons": "{n, plural, one {# more button is not listed and does nothing} other {# more buttons are not listed and do nothing}}: this design has more than can be connected.",
+  "connect.link_changed": "A switch in this design showed whether “{was}” is on. With this choice it shows “{now}” instead.",
+  "connect.link_ended": "A switch in this design showed whether “{was}” is on. With this choice it no longer does.",
   "connect.only_these": "A button does nothing until you connect it. If its device changes later, the button stops and a repair says so.",
   "connect.asks": "asks on the panel at every use",
   "connect.fit": "Fitted to the screen: {what}",

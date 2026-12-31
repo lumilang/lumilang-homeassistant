@@ -1548,6 +1548,8 @@
   "connect.waiting": "{n, plural, one {# Knopf wartet auf dein OK: tippe auf Verbinden.} other {# Knöpfe warten auf dein OK: tippe auf Verbinden.}}",
   "connect.idle": "{n, plural, one {# Knopf ist nicht verbunden: er ist auf dem Panel abgeblendet.} other {# Knöpfe sind nicht verbunden: sie sind auf dem Panel abgeblendet.}}",
   "connect.more_buttons": "{n, plural, one {# weitere Taste ist nicht aufgeführt und tut nichts} other {# weitere Tasten sind nicht aufgeführt und tun nichts}}: Das Design hat mehr, als sich verbinden lassen.",
+  "connect.link_changed": "Ein Schalter in diesem Design zeigte, ob „{was}“ an ist. Mit dieser Auswahl zeigt er stattdessen „{now}“.",
+  "connect.link_ended": "Ein Schalter in diesem Design zeigte, ob „{was}“ an ist. Mit dieser Auswahl nicht mehr.",
   "connect.only_these": "Ein Knopf tut nichts, bis du ihn verbindest. Ändert sich später sein Gerät, stoppt er und eine Reparatur sagt es.",
   "connect.asks": "fragt auf dem Panel bei jeder Nutzung",
   "connect.fit": "An den Bildschirm angepasst: {what}",
