@@ -1,6 +1,6 @@
 """Why the AI's provider gave no answer, fit to leave Home Assistant: a kind the page has a sentence for in the
 person's language, or else one of the plain phrases below, or nothing. The provider's own words never leave: a name, an
-address or an id in a form nobody thought of would stay in them. They are in Home Assistant's log, without keys.
+address or an id in a form nobody thought of would stay in them. The log has the start of them, without keys.
 @req HA-185
 """
 
@@ -12,8 +12,8 @@ import re
 READ = 2000
 
 KINDS = {
-    "key": r"authenticat|authentifizierung|unauthori[sz]ed|permission.?denied|(invalid|incorrect|wrong).{0,12}api.?key|"
-    r"api.?key.{0,20}(invalid|not valid|expired)|error code: 40[13]\b",
+    "key": r"authenticat|authentifizierung|unauthori[sz]ed|(invalid|incorrect|wrong).{0,12}api.?key|"
+    r"api.?key.{0,20}(invalid|not valid|expired)|error code: 401\b",
     "credit": r"credit balance|insufficient.{0,10}(funds|quota|credit|balance)|billing|\bquota\b|error code: 402\b",
     "busy": r"rate.?limit|too many requests|overloaded|resource.?exhausted|error code: (429|529)\b",
     "away": r"connection|cannot connect|connect call failed|timed? ?out|problem talking to|name resolution|unreachable|"
@@ -28,6 +28,7 @@ SAYS = {
     "it cannot read pictures": r"(image|vision).{0,40}(not supported|unsupported)|not support.{0,30}(image|vision)",
     "it does not support this kind of answer": r"(json|schema|format|structured|tool)s?\b.{0,40}not supported|"
     r"not support.{0,30}(json|schema|format|structured|tool)",
+    "this account may not do that": r"permission.?denied|permission_error|forbidden|error code: 403\b",
     "blocked by its safety rules": r"safety|content.?(policy|filter|management)|moderation",
     "a fault at the provider": r"internal.?server.?error|\bapi_error\b|error code: 500\b",
 }

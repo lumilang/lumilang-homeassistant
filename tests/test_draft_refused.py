@@ -91,6 +91,7 @@ def test_an_unknown_refusal_tells_nothing():
         ("", {}),
         ("word " * 100, {}),
         ("The model `my-own-model` does not exist", {"reason": "model not found"}),
+        ("Error code: 403 - permission_error", {"reason": "this account may not do that"}),
         ("prompt is too long: 210000 tokens > 200000 maximum", {"reason": "the request is too long"}),
         ("llava does not support image input", {"reason": "it cannot read pictures"}),
         ("{'type': 'api_error', 'message': 'Internal server error'}", {"reason": "a fault at the provider"}),
@@ -126,7 +127,7 @@ async def test_the_answer_to_the_editor_carries_no_private_value(home, ws, caplo
             assert set(got["result"]["response"]) == {"response_type", "data"}
             data = got["result"]["response"]["data"]
             assert data.pop("code") == "unknown" and ours(data) and data.get("why") == kind, data
-    assert "sk-ant" not in caplog.text
+    assert "sk-ant" not in caplog.text and "credit balance is too low" in caplog.text  # its start is in the log
     got = await _ask(home, client, HomeAssistantError("Claude reached the output token limit."))
     assert got["result"]["response"]["data"] == {"code": "unknown", "why": "cut"}
     got = await _ask(home, client, answer='{"pages": []}')

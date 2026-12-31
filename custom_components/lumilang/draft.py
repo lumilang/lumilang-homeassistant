@@ -2050,7 +2050,6 @@ async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         )
         told = result.as_dict()
     except Exception as err:  # as for a drawn screen: whatever the provider's integration raises
-        _LOGGER.warning("the AI %s did not answer: %s", msg["agent_id"], _without_secrets(str(err))[:300])
         told = {
             "response": {
                 "response_type": "error",
@@ -2060,7 +2059,9 @@ async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         }
     response = told["response"]
     if response.get("response_type") == "error":
-        text = draft_refused.start_of(str(((response.get("speech") or {}).get("plain") or {}).get("speech") or ""))
+        text = str(((response.get("speech") or {}).get("plain") or {}).get("speech") or "")
+        _LOGGER.warning("the AI %s did not answer: %s", msg["agent_id"], _without_secrets(text[:2000])[:300])
+        text = draft_refused.start_of(text)
         code = (response.get("data") or {}).get("code")
         no = {"why": "cut"} if CUT_OFF_WORDS.search(text) else draft_refused.refusal(text)
         response = {"response_type": "error", "data": {"code": code, **(no if code == "unknown" else {})}}
