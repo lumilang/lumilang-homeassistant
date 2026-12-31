@@ -1,0 +1,1 @@
+- A screen with a camera nobody has connected yet shows its own hint in the camera's place, no longer an empty grey box.

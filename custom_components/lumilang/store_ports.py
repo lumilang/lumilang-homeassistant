@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
 from .bindings import ON_OFF, TWO_STATE
+from .connect_hints import pictures
 from .controls import SAFETY, SAFETY_COVERS, safety_of
 from .lumilang import panel_only_keys, state_keys
 from .spec import PAGE_KEY
@@ -314,7 +315,7 @@ def sidecar_bindings(
     return out
 
 
-def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, None]:
+def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, str | None]:
     """What a panel is sent for the inputs of an installed store design or a connected screen that follow no entity:
     null, not the sample its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left
     out."""  # @req HA-76 @req HA-145
@@ -326,10 +327,14 @@ def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[st
     return missing_inputs(document, keys, sidecar.get("bindings") or {})
 
 
-def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str, Any]) -> dict[str, None]:
+def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str, Any]) -> dict[str, str | None]:
     """Those of `keys` that follow no entity, as missing. The page a document opens on and what only its own controls
-    write are the panel's, never a reading: they start as the design says."""
-    return dict.fromkeys(sorted(keys - set(bindings) - {PAGE_KEY} - panel_only_keys(document)))
+    write are the panel's, never a reading: they start as the design says. A picture's key is "", as the camera feed
+    says it when it has none: the design shows what it keeps for that, where null would draw an empty picture."""
+    own = set(bindings) | {PAGE_KEY} | panel_only_keys(document)
+    out: dict[str, str | None] = dict.fromkeys(sorted(keys - own))
+    empty = (keys - own) & pictures(document)
+    return out | dict.fromkeys(sorted((empty | {f"{key}_since" for key in empty}) - own), "")
 
 
 PORT_FIELDS = (
