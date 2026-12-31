@@ -201,6 +201,7 @@ async def test_an_update_that_brings_code_is_not_taken(hass, store_env):
 
 async def test_a_file_put_in_by_hand_may_hold_code_and_says_so(hass, store_env):
     """@req HA-76"""
+
     def put() -> None:
         folder = Path(hass.config.path(*SCREENS_DIR))
         folder.mkdir(parents=True, exist_ok=True)
