@@ -328,7 +328,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
     }
 
 
-def _connect_state(panel: Any) -> dict[str, int] | None:
+def _connect_state(panel: Any) -> dict[str, Any] | None:
     """Whether Connect can bind what the panel shows to this home's devices (a screen file, or a screen the studio
     sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise, and for
     a store design, which Connect refuses (its devices are mapped on the store's own sheet)."""
@@ -340,7 +340,8 @@ def _connect_state(panel: Any) -> dict[str, int] | None:
         return {"waiting": 0, **({"idle": len(panel.idle)} if panel.idle else {})}
     studio = screen.get("studio_mapping")
     if isinstance(studio, dict):
-        return {"waiting": len(studio.get("controls") or {})}
+        follows = {"follows": True} if screen.get("studio_follow") else {}  # Connect ends that: the sheet says so
+        return {"waiting": len(studio.get("controls") or {}), **follows}
     return None
 
 
@@ -1589,6 +1590,8 @@ class TrySession:
     Navigation (page verbs, a page tile) and everything the document does by itself work as on a panel; what would
     leave it, an action or a script on Home Assistant, is sent to the editor as `{would_run: [...]}` instead."""
 
+    slow = False  # preview.py: the glass it is drawn on bears few pictures (HA-303)
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -1642,7 +1645,7 @@ class TrySession:
         self._actions = action_scripts(self._acts_on, ACTIONS_SCHEMA(screen["actions"]), "try")
         parsed = parse_bindings(self.hass, screen["bindings"])
         size = (display.w, display.h)
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=document)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=document, slow=self.slow)
         self.state = {**screen["state"], **self._bindings.async_start()}
         self._put(theme, document)
 

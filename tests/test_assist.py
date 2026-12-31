@@ -290,7 +290,7 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     hass.services.async_register("lock", "unlock", record)
     entry = await hass.data[HISTORY].async_add("link1abc", CONTROLS, [], [], None, "480x320")
     client = await hass_ws_client(hass)
-    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1", acts=True))["success"]
     _, status = await leaves_and_status(client)
     by_verb = {c["verb"]: c for c in status["controls"]}
     assert by_verb["light.porch.toggle"] == {"verb": "light.porch.toggle", "device": "porch"}
@@ -345,7 +345,7 @@ async def test_try_it_fills_the_keys_that_name_entities_and_follows_them(hass, m
         "link1abc", BOUND, [], [], None, "480x320", {"lr_bri": 128, "light.porch.brightness": 200}
     )
     client = await hass_ws_client(hass)
-    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1", acts=True))["success"]
     leaves, status = await leaves_and_status(client)
     assert leaves["dn/lumilang/theme"] == ""  # an LCD board: the renderer's own colours
     assert json.loads(leaves["dn/lumilang/state"]) == {
@@ -431,7 +431,7 @@ async def test_try_it_does_not_call_the_edited_designs_own_actions_dead(hass, mq
     entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
     client = await hass_ws_client(hass)
     with patch("custom_components.lumilang.assist.screen_read.source", new=given):
-        assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+        assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1", acts=True))["success"]
         _, status = await leaves_and_status(client)
         assert [c["verb"] for c in status["controls"]] == ["made_up"] and status["kept"] == ["t1.unlock"]
         payload = json.dumps({"v": "t1.unlock"})
@@ -460,7 +460,7 @@ async def test_try_it_asks_for_every_way_into_the_home_and_a_moved_door_voids_th
     document = {"lumilang": 1, "id": "d", "root": {"type": "col", "children": keys}}
     entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
     client = await hass_ws_client(hass)
-    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1", acts=True))["success"]
     _, status = await leaves_and_status(client)
     assert {c["verb"] for c in status["controls"] if c.get("asks")} == set(verbs) - {"cover.blind.open"}
 
@@ -481,3 +481,53 @@ async def test_try_it_asks_for_every_way_into_the_home_and_a_moved_door_voids_th
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
     assert "changed meanwhile" in (await next_note(client, "dead"))["why"]
     assert not any(calls)
+
+
+async def test_a_version_acts_only_once_the_person_said_so(hass, mqtt_mock, panel_entry, hass_ws_client):
+    """Before the yes, and after "look only", a tap names what it would do and runs nothing; a question that stood then
+    is void; a script that restarts Home Assistant asks each time.  @req HA-34"""
+    hass.states.async_set("light.porch", "off", {"friendly_name": "Porch"})
+    hass.states.async_set("lock.front", "locked", {"friendly_name": "Front"})
+    script = {
+        "night": {"sequence": [{"action": "homeassistant.restart"}]},
+        "loud": {"alias": "Loud", "sequence": [{"action": "siren.turn_on", "target": {"entity_id": "siren.roof"}}]},
+    }
+    assert await async_setup_component(hass, "script", {"script": script})
+    lit, unlocked = async_mock_service(hass, "light", "toggle"), async_mock_service(hass, "lock", "unlock")
+    ran = async_mock_service(hass, "script", "turn_on")
+    verbs = ["light.porch.toggle", "lock.front.unlock", "script.night.run", "script.loud.run"]
+    keys = [{"type": "button", "id": f"b{n}", "text": "x", "on": {"tap": v}} for n, v in enumerate(verbs)]
+    document = {"lumilang": 1, "id": "d", "root": {"type": "col", "children": keys}}
+    entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s2"))["success"]
+    await leaves_and_status(client)
+
+    async def tap(verb: str) -> None:
+        emit = {"session": "s2", "leaf": "up/lumilang/emit", "payload": json.dumps({"v": verb})}
+        assert (await call(client, type=f"{DOMAIN}/designs/try_emit", **emit))["success"]
+
+    async def act(on: bool) -> None:
+        assert (await call(client, type=f"{T}/try_act", session="s2", on=on))["success"]
+
+    for verb, name in zip(verbs[:2], ("light.toggle · Porch", "lock.unlock · Front"), strict=True):
+        await tap(verb)
+        assert await next_note(client, "would_run") == [name]
+    await act(True)
+    assert not lit  # the yes itself runs nothing
+    await tap(verbs[0])
+    assert (await next_note(client, "ran"))["device"] == "Porch"
+    assert len(lit) == 1
+    await tap(verbs[2])
+    assert (await next_note(client, "ask"))["wide"] == {"all": False, "where": []}
+    await tap(verbs[3])
+    assert (await next_note(client, "ask"))["also"] == ["siren.roof"]
+    await tap(verbs[1])
+    token = (await next_note(client, "ask"))["token"]
+    await act(False)
+    assert not (await call(client, type=f"{T}/try_confirm", session="s2", token=token))["success"]
+    await tap(verbs[0])
+    assert await next_note(client, "would_run")
+    await hass.async_block_till_done()
+    assert len(lit) == 1 and not unlocked and not ran
+    assert not (await call(client, type=f"{T}/try_act", session="other", on=True))["success"]

@@ -26,7 +26,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || 
 const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [360, 640]];
 // The least glass width (px, at rest) each screen may give: main's own width less what the AI strip may cost, so that the glass cannot shrink unnoticed again.
 // Measured 2026-12-29 on this harness (the kitchen design, 480x320): 577.1 at 1280x860 and 1280x720, 478.4 at 1280x640, 331.1 at 390x844 and 390x640, 303.4 at 360x640.
-const MIN_GLASS = { "1280x860": 570, "1280x720": 570, "1280x640": 470, "390x844": 325, "390x640": 325, "360x640": 295 };
+// Since 2026-12-31 the page keys stand beside the glass of a design with more than one screen, which this one has (HA-60): 506.8 at 1280x860 and 1280x720, 435.6 at 1280x640.
+const MIN_GLASS = { "1280x860": 500, "1280x720": 500, "1280x640": 430, "390x844": 245, "390x640": 245, "360x640": 215 };
 const STATES = ["line", "draft", "working", "error", "none", "try", "tryempty", "page", "tile"];
 const SAY = { en: { send: "Send", try: "Try it", page: "Add page", wish: "the coffee machine" }, de: { send: "Senden", try: "Ausprobieren", page: "Seite hinzufügen", wish: "die Kaffeemaschine" } };
 const fails = [];

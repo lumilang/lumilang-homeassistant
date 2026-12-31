@@ -11,7 +11,7 @@ from homeassistant.components.homeassistant.exposed_entities import async_expose
 from homeassistant.setup import async_setup_component
 import pytest
 
-from custom_components.lumilang import draft
+from custom_components.lumilang import draft, draft_read
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 
@@ -170,6 +170,69 @@ async def test_a_list_is_read_row_by_row(home):
     assert Template(built["bindings"]["lines"]["template"], home).async_render() == ["Mill", "Lake"]
     assert Template(built["bindings"]["lines_count"]["template"], home).async_render() == 2
     assert built["node"]["children"][0]["children"][0]["hidden"] == "{i >= lines_count}"
+
+
+def _row_of(home, count=5, **more):
+    lines = {"entity": "sensor.bus", "attribute": "departures", "field": "to.name", "count": count}
+    row = {"type": "label", "text": "{i+1} {l}", **more}
+    rows = {"type": "repeat", "count": count, "binding": {"l": {"$": "lines"}}, "children": [row]}
+    built = tile_of(draft.build(home, answer({"lines": lines}, {}, children=[rows]), allowed(home)))
+    return built, built["node"]["children"][0]["children"][0].get("hidden")
+
+
+@pytest.mark.parametrize(
+    ("rule", "hidden"),
+    [
+        ({}, "{i >= lines_count}"),
+        ({"hidden": False}, "{i >= lines_count}"),
+        ({"hidden": True}, True),
+        ({"hidden": "{l=='–'}"}, "{i >= lines_count || (l=='–')}"),
+        ({"hidden": "{l=='Mill' ? 1 : 0}"}, "{i >= lines_count || (l=='Mill' ? 1 : 0)}"),
+        ({"hidden": "{l=='{'}"}, "{i >= lines_count || (l=='{')}"),
+        ({"hidden": "{i >= lines_count || (l=='–')}"}, "{i >= lines_count || (l=='–')}"),
+    ],
+)
+async def test_a_row_the_list_has_no_entry_for_is_hidden_beside_the_answers_own_rule(home, rule, hidden):
+    assert _row_of(home, **rule)[1] == hidden
+
+
+def test_a_rule_too_long_to_stand_beside_another_stays_as_it_was():
+    long = "{l=='" + "x" * (draft_read.VALUE_BYTES - 10) + "'}"
+    assert not draft_read.too_long({"hidden": long})
+    assert draft._hidden_too(long, "i >= lines_count") == long
+
+
+async def test_a_row_of_two_lists_is_there_while_one_of_them_has_an_entry(home):
+    def row(second, **more):
+        lists = {"a": {"entity": "sensor.bus", "attribute": "departures", "field": "line"}, **second}
+        rows = {
+            "type": "repeat",
+            "count": 4,
+            "binding": {"x": {"$": "a"}, "y": {"$": "b"}},
+            "children": [{"type": "label", "text": "{x} {y}"}],
+        }
+        built = tile_of(draft.build(home, answer(lists, {}, children=[rows], **more), allowed(home)))
+        return built["node"]["children"][0]["children"][0]["hidden"]
+
+    same = {"entity": "sensor.bus", "attribute": "departures", "field": "to.name"}
+    assert row({"b": same}) == "{i >= a_count}"  # two fields of one list
+    assert row({"b": {**same, "count": 3}}) == "{i >= a_count && i >= b_count}"
+    assert row({}, state={"b": ["One", "Two", "Three"]}) == "{i >= a_count && i >= 3}"  # a list the drawing holds
+    assert row({"b": same}, state={"b": []}) == "{i >= a_count}"  # the input is what is read
+
+
+async def test_the_rows_follow_a_list_that_is_empty_full_and_grows_again(home):
+    from homeassistant.helpers.template import Template
+
+    built, _ = _row_of(home, 3, hidden="{l=='–'}")
+    state = home.states.get("sensor.bus")
+    full = ["Mill", "Lake", "Hill"]
+    for names in ([], full, ["Mill"], ["Mill", None, "Hill"], [*full, "Sea"], None, full):
+        there = None if names is None else [{"to": {"name": n}} for n in names]
+        home.states.async_set("sensor.bus", state.state, {**state.attributes, "departures": there})
+        read = {k: Template(built["bindings"][k]["template"], home).async_render() for k in ("lines", "lines_count")}
+        # An entry without a text reads as unknown, which the answer's own rule may hide; past the end is no entry.
+        assert read["lines"] == [n or "–" for n in (names or [])[:3]] and read["lines_count"] == len(read["lines"])
 
 
 async def test_a_faulty_answer_is_mended_once(asking):
@@ -734,4 +797,5 @@ async def test_nothing_shared_is_an_empty_list(hass, ws):
     async_expose_entity(hass, "conversation", "light.a", False)
     client = await ws()
     await client.send_json_auto_id({"type": f"{DOMAIN}/draft/devices"})
-    assert (await client.receive_json())["result"] == {"devices": []}
+    empty = {"devices": [], "more": 0, "fits": {}, "everything": False}
+    assert (await client.receive_json())["result"] == empty

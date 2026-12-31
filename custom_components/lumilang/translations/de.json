@@ -761,7 +761,7 @@
       "message": "Dieser LumiLang-Server unterstützt das Verbinden mit einem Konto noch nicht. Ein Probelink funktioniert."
     },
     "link_waiting": {
-      "message": "Eine andere Verbindung deines Kontos wartet noch auf ihren Assistenten. Beende sie in der Liste, in der du sie erstellt hast, oder warte, bis ihre zehn Minuten vorbei sind."
+      "message": "Eine andere Verbindung deines Kontos wartet noch auf ihren Assistenten. Beende sie in der Liste, in der du sie erstellt hast, oder warte, bis ihre Zeit vorbei ist."
     },
     "link_trial_limit": {
       "message": "Zwei Probelinks sind offen, und mehr sind nicht möglich. Widerrufe zuerst einen."
@@ -937,6 +937,9 @@
     "link_not_connected": {
       "message": "Diesen verbundenen Assistenten gibt es nicht."
     },
+    "link_taken": {
+      "message": "Ein Assistent war schneller und hat diese Verbindung jetzt. Beende sie in dem Home Assistant, in dem sie gewartet hat."
+    },
     "link_not_wanted": {
       "message": "Der Assistent wartet nicht mehr auf diese Verbindung. Tippe erneut auf Verbinden und sprich den Assistenten noch einmal an."
     },
@@ -990,6 +993,18 @@
     },
     "timers_overlap": {
       "message": "Dimmen nach ({dim} Min.) muss kürzer sein als Ausschalten nach ({off} Min.): Das Panel schaltet den Bildschirm sonst zuerst aus und verwirft das Dimmen. Stelle Ausschalten nach auf 0 (nie) oder auf eine spätere Zeit."
+    },
+    "studio_not_waiting": {
+      "message": "Dieses Design wartet nicht mehr: Eine neuere Version ist an seiner Stelle, oder es wurde beantwortet oder ist abgelaufen."
+    },
+    "studio_value_not_shared": {
+      "message": "Das Design liest ein Gerät, das du nicht mehr mit dem Studio teilst. Kreuze seinen Typ unter Einstellungen, LumiLang Studio an, oder schicke es neu."
+    },
+    "studio_panel_gone": {
+      "message": "Dieses Panel ist hier nicht mehr eingerichtet."
+    },
+    "studio_design_refused": {
+      "message": "Dieses Home Assistant kann das Design nicht zeigen. Öffne es im Studio, speichere es neu und schicke es."
     }
   },
   "issues": {
@@ -1263,7 +1278,29 @@
       "changed_by": "Geändert von",
       "alert_ok": "OK",
       "identify_hint": "Zum Schließen tippen",
-      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez."
+      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez.",
+      "printer_run": "Druckt",
+      "printer_paused": "Pausiert",
+      "printer_busy": "Wird vorbereitet",
+      "printer_idle": "Bereit",
+      "printer_done": "Fertig",
+      "printer_stopped": "Abgebrochen",
+      "printer_error": "Fehler",
+      "printer_offline": "Offline",
+      "printer_left": "noch {time}",
+      "printer_nozzle": "Düse",
+      "printer_bed": "Bett",
+      "printer_chamber": "Kammer",
+      "printer_layer": "Schicht",
+      "printer_light": "Licht",
+      "printer_camera": "Kamera",
+      "printer_pause": "Pause",
+      "printer_resume": "Weiter",
+      "printer_stop": "Stopp",
+      "printer_home": "Achsen referenzieren",
+      "printer_stop_ask": "Druck abbrechen?",
+      "printer_stop_yes": "Abbrechen",
+      "printer_stop_no": "Weiterdrucken"
     },
     "text": {
       "camera_https": "Kamerabilder würden unverschlüsselt übertragen: HTTPS wird empfohlen ({docs}).",
@@ -1302,8 +1339,13 @@
       "ask_reaches": "Betrifft auch: {names}",
       "ask_remote": "Gerade aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
       "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist.",
+      "taken_title": "Ein Assistent ist verbunden",
+      "taken": "{name} ist jetzt über dein LumiLang-Konto mit diesem Home Assistant verbunden. Kennst du ihn nicht, beende seinen Zugriff: [LumiLang öffnen](/lumilang/ai).",
+      "taken_nameless": "Ein Assistent ohne Namen ist jetzt über dein LumiLang-Konto mit diesem Home Assistant verbunden. Kennst du ihn nicht, beende seinen Zugriff: [LumiLang öffnen](/lumilang/ai).",
       "save_asked_title": "Dein Assistent möchte einen Bildschirm speichern",
-      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai)."
+      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai).",
+      "show_asked_title": "Ein Design wartet auf dein Ja",
+      "show_asked": "Das LumiLang Studio hat ein Design für {panel} geschickt. Das Panel behält, was es zeigt, bis du Ja sagst: [ansehen](/lumilang)."
     }
   }
 }

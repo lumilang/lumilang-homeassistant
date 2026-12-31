@@ -2,9 +2,9 @@
 
 lumilang-fleet-api (IDP=stub, its own Postgres, STUDIO_URL set), a pinned HA linked to Anna's account, and
 scripts/panel_emulator.py as the panel, drawing each change with the engine's render_harness. Steps: the studio is
-refused until HA's admin allows it; Anna's screen is shown on the panel; a value changes on the panel when its entity
-changes; a save in the studio reaches the panel without a new send; Ben reaches nothing of Anna's; withdrawing in HA
-refuses at once. Writes OUT/results.json and the panel's frames.
+refused until HA's admin allows it; Anna's screen waits and is on the panel after the admin's yes; a value changes on
+the panel with its entity; a save in the studio waits the same way without a new send; Ben reaches nothing of Anna's;
+withdrawing in HA refuses at once. Writes OUT/results.json and the panel's frames.
 
     HASS_BIN=... PG_BIN=... NODE_BIN=... FFA_DIR=<server checkout> python tests/store_e2e/studio_story.py \\
         --render-harness <lumilang-engine>/lumilang/render_harness/build/render_harness --out OUT
@@ -142,6 +142,16 @@ def allow(ha: HA, allowed: bool) -> None:
     ha.ws(type="lumilang/settings/set", studio={"allowed": allowed, "domains": ["input_number"]})
 
 
+def waiting(ha: HA) -> list[dict[str, Any]]:
+    return ha.ws(type="lumilang/assist/list")["waiting"]
+
+
+def yes(ha: HA) -> None:
+    """The admin's yes to the one design that waits, as the page's dialog gives it."""
+    (design,) = waiting(ha)
+    ha.ws(type="lumilang/studio/answer", entry_id=design["id"], show=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--render-harness", required=True)
@@ -213,16 +223,22 @@ def main() -> None:
             f"{status} {body.get('error_description')}",
         )
 
-        # 2: allowed; listed and shown
+        # 2: allowed; listed, waiting, and shown after the yes
         allow(ha, True)
         status, body = studio.api("GET", "/panels")
         step("lists the panel", status == 200 and body["homes"][0]["panels"][0]["id"] == PANEL, json.dumps(body))
         started = time.monotonic()
         status, body = studio.api("POST", "/panels/show", {"home": home, "panel": PANEL, "screen": screen_id})
+        step(
+            "the studio's screen waits for a yes in HA",
+            status == 200 and body.get("waiting") is True and len(waiting(ha)) == 1 and panel_doc().get("id") != "hall",
+            f"{status} {json.dumps(body)}",
+        )
+        yes(ha)
         wait_for(lambda: panel_doc().get("id") == "hall", "the panel holding the studio's screen", 20)
         step(
-            "the studio's screen is on the panel",
-            status == 200 and panel_doc().get("id") == "hall",
+            "the studio's screen is on the panel after the yes",
+            panel_doc().get("id") == "hall" and not waiting(ha),
             f"{status} {json.dumps(body)} in {time.monotonic() - started:.1f} s; panel state {panel_state()}",
         )
         step(
@@ -278,11 +294,24 @@ def main() -> None:
                 ],
             },
         }
+        yes(ha)  # the draft the panel did not have yet
+        wait_for(lambda: "a draft" in json.dumps(panel_doc()), "the sent version on the panel", 15)
         status = save(changed)
+        wait_for(lambda: waiting(ha), "the saved version waiting", 15)
+        step(
+            "follow on: a save waits for a yes, the panel keeps what it shows",
+            status == 201 and "a draft" in json.dumps(panel_doc()),
+            f"save {status}",
+        )
+        yes(ha)
         saved = wait_for(
             lambda: "saved in the studio" in json.dumps(panel_doc()) or None, "the saved version on the panel", 15
         )
-        step("follow on: a save reaches the panel without a new send", status == 201 and bool(saved), f"save {status}")
+        step(
+            "follow on: after the yes the save is on the panel, without a new send",
+            status == 201 and bool(saved),
+            f"save {status}",
+        )
         time.sleep(1.5)
         (a.out / "saved.png").write_bytes((frames / "latest.png").read_bytes())
 
