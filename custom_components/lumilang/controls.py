@@ -356,7 +356,7 @@ def _ranged(found: Found, value: Any) -> tuple[str, dict[str, Any]]:
     return r.service, {r.field: int(number) if number == int(number) else number}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Control:
     """A kept screen's control as a panel runs it, a script's way: looked up at every tap. `hass` is the panel's
     `asks.hass`, so what opens the home asks first (HA-103). @req HA-82"""

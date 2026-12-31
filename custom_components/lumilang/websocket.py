@@ -1399,15 +1399,14 @@ async def _show_on(
 def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The screen files a panel can show: kept from an assistant, installed from the store or written by hand."""
     found = hass.data[FILES].screens
-    rows = [
-        {
-            "file": name,
-            "origin": _origin(found[name].sidecar or {}),
-            "board": drawn_for.of_screen(hass, found[name]),
-            "code": bool((found[name].document or {}).get("script")),  # on a node the panel ignores it
-        }
-        for name in sorted(found)
-    ]
+    rows = []
+    for name in sorted(found):
+        board = drawn_for.of_screen(hass, found[name])
+        glass = board_display(board) if board else None
+        code = bool((found[name].document or {}).get("script"))  # on a node the panel ignores it
+        size = {"glass": {"w": glass.w, "h": glass.h}} if glass else {}  # a dashboard card's shape
+        origin = _origin(found[name].sidecar or {})
+        rows.append({"file": name, "origin": origin, "board": board, "code": code, **size})
     connection.send_result(msg["id"], {"screens": rows})
 
 
