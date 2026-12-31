@@ -1401,6 +1401,14 @@ requirements:
     depends_on: [HA-203]
     text: requirements/HA-301.md
 
+  - id: HA-302
+    title: "A repair for too little memory names what could not open and ends when it opens or the panel restarts"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-11]
+    text: requirements/HA-302.md
+
   - id: HA-305
     title: "A screen a person kept from their AI works on a dashboard card as on a panel"
     status: next
