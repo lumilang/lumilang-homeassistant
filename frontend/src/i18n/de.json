@@ -1510,6 +1510,8 @@
   "link.shares_later": "Fügst du später ein Gerät hinzu, dessen Art du hier teilst, sieht der Assistent es auch.",
   "connect.title": "Design mit deinen Geräten verbinden",
   "connect.not_yet": "Nicht verbunden",
+  "connect.own_source": "Eigene Quelle",
+  "connect.own_source_note": "Dieser Wert hat im Design eine eigene Quelle und behält sie. Wähle ein Gerät, um stattdessen dieses zu nehmen.",
   "connect.hidden_now": "gerade ausgeblendet",
   "connect.key": "In der Datei: {key}",
   "connect.which": "Welches Gerät?",
