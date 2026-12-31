@@ -152,8 +152,8 @@ at the bottom.
 - **No page tabs** (HA-60, `displays.md`): pages are the glass's. The glass is dragged sideways as a
   phone's screen is (UI-98's rule: a control or a sideways scroller under the finger keeps its drag), swiped in from
   an edge, or turned with Page Up / Page Down; a line under it says "Screen 2 of 3 · Kitchen". After the last screen
-  it turns to an empty new page (HA-3), never round. A page's title, its own layout and *Delete this page* are in the
-  inspector with nothing selected.
+  it turns to an empty new page (HA-3), never round. A page's title, its own layout and *Delete this page* open with
+  a tap on its name in that line, and are in the inspector with nothing selected.
 - **Two modes**, a segmented control under the canvas:
   - **Edit layout** (default): the glass is drawn by the panel's own renderer
     (as in Try it), sent each compiled screen with the entities' values as they
@@ -526,7 +526,7 @@ All strings go through the integration's translations (`strings.json` /
 | layout.hero · list | A large first tile above a grid · A scrolling list | Eine große erste Kachel über einem Raster · Eine scrollende Liste |
 | layout.split · sections | A tall first tile beside a grid · Sections with headings | Eine hohe erste Kachel neben einem Raster · Abschnitte mit Überschriften |
 | layout.unsuited · unsuited_touch | {layout} (not on this board) · {layout} (no touch here: shown as pages) | {layout} (nicht auf diesem Board) · {layout} (kein Touch hier: als Seiten gezeigt) |
-| layout.as_design · layout.page | As the screen: {layout} · This page | Wie der Bildschirm: {layout} · Diese Seite |
+| layout.as_design · layout.page | As the screen: {layout} · Layout of this page | Wie der Bildschirm: {layout} · Anordnung dieser Seite |
 | finding.layout_touch · round · narrow · budget | {layout} needs touch, which this board has none of: it shows {to}. · … a rectangular glass … · … a wider glass … · {layout} holds about {tiles} tiles here: the page is cut into {pages} screens. | see i18n.ts |
 | compare.scrolls · compare.fallback | Scrolls on one page · Shown as {layout} | Scrollt auf einer Seite · Gezeigt als {layout} |
 | editor.scrolled_edge | Scroll it into view to resize | Zum Ändern in die Ansicht scrollen |

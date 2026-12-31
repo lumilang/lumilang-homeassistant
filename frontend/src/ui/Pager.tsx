@@ -61,7 +61,7 @@ export function Pager(p: PagerProps) {
         {add && <button key="add" type="button" class="page-key on add" data-turn="1" aria-label={add.label} title={add.label} onClick={add.onPress}><Icon name="plus" /></button>}
       </div>
       {(p.count > 1 || p.label) && <div class="pager-at"><div class="pager-line">
-        <span class="pg-at" role="status" title={p.why}>{p.open ? <button type="button" class="pg-name" title={p.open.label} aria-label={`${at}. ${p.open.label}`} onClick={p.open.onPress}><span>{at}</span><Icon name="pencil" /></button> : at}</span>
+        <span class="pg-at" role="status" title={p.why}>{p.open ? <button type="button" class="pg-name" title={[p.why, p.open.label].filter(Boolean).join(" ")} aria-label={`${at}. ${p.open.label}`} onClick={p.open.onPress}><span>{at}</span><Icon name="pencil" /></button> : at}</span>
         {/* At the last page the key on the right says it to a screen reader and the keyboard; this one stays, so the row keeps its shape. */}
         {p.add && <button type="button" class="page-add" aria-hidden={add ? true : undefined} tabIndex={add ? -1 : undefined} onClick={p.add.onPress}><Icon name="plus" />{p.add.label}</button>}
         {p.note && <div class="pager-note">{p.note}</div>}

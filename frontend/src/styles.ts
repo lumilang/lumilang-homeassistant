@@ -359,8 +359,10 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .pager.small .page-key svg { width: 36px; height: 36px; }
 .pager.small.adds > .pager-at { height: 46px; margin-top: 2px; }
 .pager.small .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.small .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
-.pg-name { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } /* a touch on it reaches beyond the line */
+.pg-at:has(> .pg-name) { overflow: visible; }
+.pg-name { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } /* a touch on it reaches beyond the line */
 .pg-name::after { content: ""; position: absolute; inset: -6px -10px; }
+.pager.small .pg-name::after { inset: -2px -12px -7px; } /* up to the design, and down over what the key to add a page can spare */
 .pg-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pg-name svg { flex: none; width: 14px; height: 14px; fill: var(--secondary-text-color); }
 .pager.small .pg-at { font-size: 14px; line-height: 20px; }
@@ -371,6 +373,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
   .pager.auto.adds > .pager-at { height: 46px; margin-top: 2px; }
   .pager.auto .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.auto .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
   .pager.auto .pg-at { font-size: 14px; line-height: 20px; }
+  .pager.auto .pg-name::after { inset: -2px -12px -7px; }
 }
 .pager.keys-under { min-width: 0; }
 .pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 44px / 44px 1fr 44px; column-gap: 0; row-gap: 6px; }
