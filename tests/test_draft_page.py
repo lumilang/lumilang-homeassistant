@@ -86,6 +86,7 @@ def test_the_page_guide_leaves_the_look_to_the_wish_and_the_locks_to_the_code():
 def test_the_page_guide_says_when_a_page_becomes_several_and_a_card_stays_one():
     page, card = ((HERE / name).read_text() for name in ("draft_page_guide.md", "draft_guide.md"))
     assert "## One page or several" in page and '"set":{"page":1}' in page and "lie in one `box`" in page
+    assert "One job stays one page:" in page and "must work at once" in page
     assert "A card is one page" in card and "## One page or several" not in card
 
 
