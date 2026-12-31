@@ -1,0 +1,97 @@
+"""@req HA-301: on a phone every button of a bar is on the screen, on every page, in German and English.
+
+With `BAR_SHOTS=<dir>` the editor at 390 px is kept as a picture."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+import os
+
+from playwright.sync_api import Page
+import pytest
+
+from .fixtures import wait_for
+from .test_usability import design, glass  # noqa: F401 - fixtures
+from .test_virtual_panel import chrome, open_page  # noqa: F401 - a fixture
+
+WIDTHS = [320, 360, 375, 390, 393, 412]
+LONG = "Panel im Wohnzimmer neben der Terrassentür"
+BARS = ".top, .mtabs, .savebar"
+# Each button, link and field of a bar: its name and where it starts and ends, in the window's pixels.
+MEASURE = """(bars) => bars.flatMap((bar) => [...bar.querySelectorAll("button, a, input, select")]
+    .filter((e) => e.getClientRects().length)
+    .map((e) => { const r = e.getBoundingClientRect();
+        return { name: e.getAttribute("aria-label") || e.innerText, left: r.left, right: r.right }; }))"""
+
+
+@pytest.fixture(scope="module")
+def long_name(ha, glass) -> Iterator[str]:  # noqa: F811
+    """The panel under a long name; its id."""
+    row = next(p for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
+    device = next(
+        d
+        for d in ha.ws(type="config/device_registry/list")
+        if d["name_by_user"] == row["name"] or d["name"] == row["name"]
+    )
+    was = device["name_by_user"]
+    ha.ws(type="config/device_registry/update", device_id=device["id"], name_by_user=LONG)
+    yield glass.id
+    ha.ws(type="config/device_registry/update", device_id=device["id"], name_by_user=was)
+
+
+def outside(page: Page, where: str) -> list[str]:
+    """What of a bar is not wholly on the screen, at each width."""
+    out = []
+    for width in WIDTHS:
+        page.set_viewport_size({"width": width, "height": 844})
+        page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        items = page.locator(BARS).evaluate_all(MEASURE)
+        assert items, f"{where}: no bar found"
+        out += [
+            f"{where} at {width}: {i['name']!r} {i['left']:.0f} to {i['right']:.0f}"
+            for i in items
+            if i["left"] < -0.5 or i["right"] > width + 0.5
+        ]
+    return out
+
+
+@pytest.mark.parametrize(
+    ("language", "more", "ask"), [("de", "Weitere Aktionen", "KI fragen"), ("en", "More actions", "Ask AI")]
+)
+def test_every_button_of_the_editors_bars_is_on_the_screen(stack, ha, chrome, long_name, design, language, more, ask):  # noqa: F811
+    design_id = design("Außenbeleuchtung und Garten", [{"entity": "light.kitchen"}, {"entity": "switch.coffee"}])
+    ha.ws(type="lumilang/designs/assign", design_id=design_id, panel_ids=[long_name])
+    page = open_page(chrome, stack, f"/lumilang/design/{design_id}", language)
+    try:
+        page.set_viewport_size({"width": 390, "height": 844})
+        tile = page.locator(".glass .tile.hit").first
+        tile.wait_for(timeout=60_000)
+        found = outside(page, "saved")
+        # an unsaved change: undo is on, and the save bar names the panel
+        tile.click()
+        page.keyboard.press("Delete")
+        page.locator(".savebar").wait_for()
+        found += outside(page, "changed")
+        assert not found, "\n".join(found)
+        button = page.locator(".top").get_by_role("button", name=ask, exact=True)
+        if shots := os.environ.get("BAR_SHOTS"):
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.screenshot(path=f"{shots}/bar-{language}.png")
+        assert button.get_attribute("title") == ask, "an icon alone says what it does"
+        page.locator(".top").get_by_role("button", name=more, exact=True).click()
+        assert page.get_by_role("menuitem").count() > 3
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_every_button_of_the_other_pages_bars_is_on_the_screen(stack, chrome, long_name, language):  # noqa: F811
+    found = []
+    for path in ("", "/store", "/settings", "/diagnostics", "/ai", f"/panels/{long_name}"):
+        page = open_page(chrome, stack, f"/lumilang{path}", language)
+        try:
+            wait_for(lambda page=page: page.locator(".top").count(), f"the bar of {path or 'the first page'}", 60)
+            found += outside(page, path or "/")
+        finally:
+            page.context.close()
+    assert not found, "\n".join(found)
