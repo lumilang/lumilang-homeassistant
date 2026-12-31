@@ -338,6 +338,7 @@ export function PanelPreview(p: PreviewProps) {
       session = sessionRef.current = null;
     };
     say(said);
+    if (latest.current.session) onGlass.current = null; // the session before's: nothing turns until this one's is here
     setAt1x(false);
     const two = (why: unknown) => { if (on) { console.warn(LOG, "the 2x renderer failed, so the glass is drawn at 1x:", why); setAt1x(true); } };
     // What every renderer is sent, kept so one that starts later (the 2x one) is given the same: the latest document,
@@ -364,7 +365,9 @@ export function PanelPreview(p: PreviewProps) {
           if (leaf === "would_run") return latest.current.onWouldRun?.(JSON.parse(payload));
           if ((TRY_NOTES as readonly string[]).includes(leaf)) return latest.current.onNote?.(leaf as TryNote, JSON.parse(payload), sessionRef.current);
           if (leaf === "dn/lumilang/doc") try { onGlass.current = payload ? JSON.parse(payload) : null; } catch { /* the renderer reports it */ }
+          const was = pageNow.current;
           inbox(leaf.startsWith("dn/") ? leaf.slice(3) : leaf, payload);
+          if (pageNow.current !== was) latest.current.onPage?.({ verb: "page.show", value: pageNow.current }); // a tile that opens a page: the session turned it
         };
         const sess = latest.current.session;
         const started = sess && ("start" in sess ? sess.start(onTry) : "entry" in sess ? api.tryEntry!({ entry_id: sess.entry, board: p.board.id }, onTry) : api.tryIt({ design: sess.design, board: p.board.id, page: sess.page, ...(p.board.caps?.length ? { caps: p.board.caps } : {}) }, onTry));

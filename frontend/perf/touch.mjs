@@ -178,6 +178,11 @@ try {
       await tap(s.back);
       assert.match((await at()).say, /Page 1 of 4/, mode);
     }
+    await paged.page.evaluate(() => window.__trySend("dn/lumilang/patch", JSON.stringify({ page: 2 }))); // a page tile was tapped: the session turns
+    await settle(paged.page, 700);
+    assert.match((await at()).say, /Page 3 of 4/, "the row follows the session");
+    await tap((await at()).on);
+    assert.match((await at()).say, /Page 4 of 4/, "and the key goes on from there");
   });
   await paged.page.context().close();
 

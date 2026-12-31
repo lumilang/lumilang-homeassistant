@@ -468,7 +468,7 @@ export function Canvas(p: CanvasProps) {
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         over={dots && <PageDotsBelow {...dots} height={g.hMm * s} />}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={tried.session(p.tryDesign ?? p.design, p.board, p.tryPage ?? 0)} board={p.board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} onPage={p.onPage} turner={p.tryTurn} onPictures={p.onPictures} pictures={p.pictures} />
+          ? <PanelPreview key="try" session={tried.session(p.tryDesign ?? p.design, p.board, p.tryPage ?? 0, p.pager.at)} board={p.board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} onPage={p.onPage} turner={p.tryTurn} onPictures={p.onPictures} pictures={p.pictures} />
           : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {dots && <PageDots {...dots} name={t("editor.dots")} label={(k) => p.pageLabel?.(k) ?? t("editor.page_n", { n: k + 1 })} />}

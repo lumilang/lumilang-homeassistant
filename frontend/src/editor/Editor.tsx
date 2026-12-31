@@ -472,7 +472,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       : turn.value !== undefined ? Math.max(0, Math.min(n - 1, Math.floor(turn.value))) : at] ?? null;
     const where = to === null || to === on[at] ? null : designPageOf(c, d, to);
     if (!where) return;
-    followed.current = to;
+    followed.current = modeRef.current === "try" ? to : null; // no session goes on in Edit layout
     setPage(where.page);
     setSub(where.sub);
     setSel(null);
