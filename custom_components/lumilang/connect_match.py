@@ -19,9 +19,8 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .bindings import unit_converted
 from .controls import safety_of
-from .store_ports import _safety_allowed, is_safety_port
+from .store_ports import AWAY, _safety_allowed, is_safety_port
 
-AWAY = ("unavailable", "unknown")
 # Words that mean the same on a screen and in an entity's name, English and German; the first stands for all.
 _ALIKE = (
     ("left", "remaining", "remain", "rest", "restlich", "restzeit", "verbleibend", "ubrig"),
@@ -45,11 +44,16 @@ _ALIKE = (
 )
 _CANON = {word: group[0] for group in _ALIKE for word in group}
 _STEMS = sorted((w for w in _CANON if len(w) >= 5), key=len, reverse=True)  # inside a German compound
+_ENDS = frozenset({"duse", "bett", "zeit", "rest", "akku"})  # the short ones only at its start or end
 # Too common to say which entity is meant when nothing else does.
 _COMMON = frozenset({"temperature", "time", "status", "value", "sensor", "light", "the", "and", "von", "der", "die"})
 _TELLS = frozenset({"total", "left"})  # in one name only, they mean another thing: "Total layers" is not the layer
 STRONG = 3
 MARGIN = 2
+
+
+def _at_an_end(stem: str, word: str) -> bool:
+    return word.startswith(stem) or word.endswith(stem)
 
 
 def tokens(text: str | None) -> set[str]:
@@ -59,7 +63,7 @@ def tokens(text: str | None) -> set[str]:
     for word in re.findall(r"[a-z]+", plain):
         if word in _CANON:
             out.add(_CANON[word])
-        elif stems := {_CANON[s] for s in _STEMS if s in word}:
+        elif stems := {_CANON[s] for s in (*_STEMS, *_ENDS) if s in word and (len(s) > 4 or _at_an_end(s, word))}:
             out |= stems
         elif len(word) > 2:
             out.add(word)
@@ -82,6 +86,7 @@ class Suggestion:
 
     values: dict[str, str] = field(default_factory=dict)
     open: dict[str, str] = field(default_factory=dict)
+    rated: dict[str, list[str]] = field(default_factory=dict)  # what fits each value, the best first
     devices: list[dict[str, Any]] = field(default_factory=list)
     ask: bool = False
 
@@ -176,6 +181,8 @@ def suggest(hass: HomeAssistant, ports: list[dict[str, Any]], device: str | None
             continue
         words = need_words(port)
         rated[port["key"]] = [(s, e) for e in live if (s := score(port, words, e)) >= STRONG]
+        order = sorted(rated[port["key"]], key=lambda f: (-f[0], f[1].device != device, f[1].state.entity_id))
+        out.rated[port["key"]] = [e.state.entity_id for _, e in order]
     per_device: dict[str, dict[str, Rated]] = {}
     for key, found in rated.items():
         for dev in {e.device for _, e in found if e.device}:

@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, controls, messages, picture_sources, screen_edit, screen_samples
+from . import connect_hints, connect_match, controls, messages, picture_sources, screen_edit, screen_samples
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -30,7 +30,7 @@ from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .spec import SpecError
 from .store_browse import panel_area
 from .store_install import NAME, InstallError, async_allowed, slug
-from .store_ports import Places, PortsError, candidates, is_safety_port, legacy_ports, parse_bindings_file
+from .store_ports import MAX_CANDIDATES, Places, PortsError, candidates, is_safety_port, legacy_ports, parse_bindings_file
 from .websocket import _loaded, async_panels_changed
 from .write_out import async_readable
 
@@ -203,6 +203,8 @@ def proposed(hass: HomeAssistant, port: dict[str, Any], entity_id: str) -> dict[
     want = port.get("unit")
     if want and have and have != want and unit_converted(1.0, have, want) is not None:
         return spec | {"unit": want}
+    if have == "%" and want in connect_hints.AMOUNTS and (full := port.get("range")):  # a share of the full amount
+        return spec | {"scale": [0.0, 100.0, *full], "step": 1}
     span = _span(hass, entity_id, attribute)
     if port.get("range") and span and span[:2] != port["range"]:
         lo, hi = port["range"]
@@ -272,6 +274,23 @@ def _entity_of(spec: Any) -> str | None:
     return ".".join(spec.split(".")[:2]) if isinstance(spec, str) else None
 
 
+MAX_DEVICES = 6  # offered for "which one?"
+
+
+def _first(hass: HomeAssistant, rated: list[str], found: list[dict[str, Any]], places: Places) -> list[dict[str, Any]]:
+    """What the words and the unit say fits, before what only shares the unit."""
+    had = {c["entity_id"]: c for c in found}
+    out = []
+    for entity_id in rated[:MAX_CANDIDATES]:
+        if (st := hass.states.get(entity_id)) is None:
+            continue
+        unit = st.attributes.get("unit_of_measurement")
+        row = {"entity_id": entity_id, "name": st.name, "area": places.name(places.area_of(entity_id))}
+        row |= {"state": st.state[:64], "unit": unit if isinstance(unit, str) else None, "score": 0}
+        out.append(had.pop(entity_id, None) or {**row, "why": ["name"]})
+    return [*out, *had.values()][:MAX_CANDIDATES]
+
+
 def check(
     hass: HomeAssistant,
     document: dict[str, Any],
@@ -280,12 +299,15 @@ def check(
     panel_id: str | None,
     propose_buttons: bool = True,
     propose: bool = True,
+    device: str | None = None,
+    asked: bool = False,
 ) -> dict[str, Any]:
     """The sheet: each need with what could fill it and what is filled now, each button with its controls, what the
     screen shows with the mapping as it is (live values, shaped), and what is wrong. A screen connected before gets no
     button proposed that the person left out then (`propose_buttons`); nothing is proposed once the person has
     changed the sheet (`propose` false), so a need or button they left out stays out. A device the person picked gets
-    the unit or scale the screen asks for."""
+    the unit or scale the screen asks for. `device`: the one the person says most values come from;
+    `asked`: the needs are the author's own list."""
     area, places = panel_area(hass, panel_id), Places(hass)
     key_hints, verb_hints = connect_hints.read(document)
     numeric = numeric_keys(document)
@@ -295,12 +317,20 @@ def check(
     values, buttons = dict(mapping.get("values") or {}), dict(mapping.get("controls") or {})
     _shape_picks(hass, document, ports, values, buttons)
     needs, found_buttons = [], []
-    for port in (p for p in ports if p["direction"] == "in"):
+    # What the design keeps itself (its own taps write it) is nothing a device fills; an author's `_needs` may ask anyway.
+    own = {} if asked else connect_hints.own_state(document)
+    reads = [p for p in ports if p["direction"] == "in" and p["key"] not in own]
+    fit = connect_match.suggest(
+        hass, [{**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric} for p in reads], device
+    )
+    for port in reads:
         found, auto = candidates(hass, port, area, places)
         if port.get("unit") in connect_hints.TEMPERATURE:
             found = _temperatures(hass, port, found, area, places)
         key = port["key"]
-        if key not in values and auto and propose:
+        found = _first(hass, fit.rated.get(key, []), found, places)
+        auto = fit.values.get(key) or auto
+        if key not in values and auto and (propose or device):
             values[key] = _fitted(hass, port, auto, key in numeric)
         hint = key_hints.get(key, {})
         words = {k: hint[k] for k in ("control", "degrees") if hint.get(k)}
@@ -312,6 +342,7 @@ def check(
                 "candidates": found,
                 "picked": key in values,
                 "near": hint.get("near", ""),
+                **({"open": fit.open[key]} if key in fit.open and key not in values else {}),
             }
         )
     picked = {e for e in map(_entity_of, values.values()) if e}
@@ -322,6 +353,12 @@ def check(
             buttons[port["key"]] = _control_shape(hass, port, auto)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
         found_buttons.append({**port, "candidates": found, **words})
+    for key, verb in own.items():  # a lamp's switch follows the lamp its button was given
+        name = _entity_of(buttons.get(verb)) if verb else None
+        if name and name.partition(".")[0] in TWO_STATE:
+            values[key] = name
+        else:
+            values.pop(key, None)
     listed = {p["key"] for p in ports if p["direction"] == "out"}
     findings = [
         {"code": "not_a_button", "level": "warning", "detail": f"{verb}: not a button of this screen, left out"}
@@ -335,9 +372,11 @@ def check(
     except (vol.Invalid, ConnectError):
         shown = {}
     made_up = screen_samples.samples(document)
-    wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)
+    wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)  # its own state too
     return {
         "needs": needs,
+        "devices": fit.devices[:MAX_DEVICES],
+        "ask_device": fit.ask,
         "buttons": found_buttons,
         "mapping": out_mapping,
         "values": shown,
@@ -643,6 +682,7 @@ def _send(connection: websocket_api.ActiveConnection, msg_id: int, err: ConnectE
         **_SOURCE,
         vol.Optional("mapping"): _MAPPING,
         vol.Optional("propose", default=True): bool,
+        vol.Optional("device"): vol.All(str, vol.Length(max=64)),  # "Which printer?"
     }
 )
 @websocket_api.require_admin
@@ -655,7 +695,10 @@ async def ws_connect_check(
         text, side, kept = await async_source(hass, msg.get("document"), msg.get("file"), msg.get("panel_id"))
         document, ports, source = read(text, msg.get("state", side.get("state")))
         mapping = msg.get("mapping") or kept
-        answer = check(hass, document, ports, mapping, msg.get("panel_id"), "connect" not in side, msg["propose"])
+        fresh, device = "connect" not in side, msg.get("device")
+        answer = check(
+            hass, document, ports, mapping, msg.get("panel_id"), fresh, msg["propose"], device, source == "needs"
+        )
         answer["kept"] = "connect" in side
         drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview
         connection.send_result(

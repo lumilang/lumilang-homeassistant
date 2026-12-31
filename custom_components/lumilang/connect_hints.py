@@ -12,7 +12,14 @@ from homeassistant.core import State
 
 from .lumilang import _instances, _scoped, _walk, keys_in
 
-UNITS = ("°C", "°F", "%")
+UNITS = ("°C", "°F", "%", "kWh", "Wh", "kW", "W", "kg", "g", "km/h", "m/s", "hPa", "ppm", "lx", "min", "mm", "h", "s", "l")
+AMOUNTS = ("g", "kg", "l")  # what a percentage of the design's own full amount can be shown in
+_UNIT = re.compile(r"\s*(" + "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True)) + r")(?![\w/°])")
+_FIXED_UNIT = re.compile(r"(?<!\w)" + _UNIT.pattern.removeprefix(r"\s*"))
+# A placeholder that shows the value itself, at most rounded: only its unit is the value's own.
+_ITSELF = re.compile(r"^\{\s*(?:(?:round|fixed|floor|ceil|int)\(\s*)?[A-Za-z_][\w.]*\s*(?:,\s*\d+\s*)?\)?\s*\}$")
+_CHOICE = re.compile(r"'([^'{}]{0,12})'")
+PLACED = 200  # labels of one drawing that are looked at for the words nearest to a value
 TEMPERATURE = ("°C", "°F")
 # A slider over one of these is a share of the device's whole range; any other is only the slider's own window.
 FULL = ((0, 1), (0, 100), (0, 255))
@@ -31,13 +38,76 @@ def _words(text: Any) -> str:
     """A label's fixed words, without its placeholders and units; the quoted choices of a `{a ? 'On' : 'Off'}`."""
     if not isinstance(text, str):
         return ""
-    fixed = _HOLDER.sub(" ", text)
-    for unit in UNITS:
-        fixed = fixed.replace(unit, " ")
+    fixed = _FIXED_UNIT.sub(" ", _HOLDER.sub(" ", text))
     fixed = _SPACED.sub(" ", fixed).strip(" :·-–")
     if len(fixed) > 1:
         return fixed[:40]
-    return " / ".join(_QUOTED.findall(text))[:40]
+    choices = [c for c in _QUOTED.findall(text) if sum(map(str.isalpha, c)) > 1 and c not in UNITS]
+    return " / ".join(choices)[:40]
+
+
+def _unit_word(text: Any) -> str | None:
+    """The unit a label of its own shows: `h`, or `{a ? '' : 'h'}`."""
+    if not isinstance(text, str):
+        return None
+    said = {c.strip() for c in _CHOICE.findall(text)} if _HOLDER.fullmatch(text.strip()) else {text.strip()}
+    said.discard("")
+    return said.pop() if len(said) == 1 and said <= set(UNITS) else None
+
+
+def _shown(holder: str) -> list[str]:
+    """The keys a placeholder shows, without those it only asks (`a` of `{a == 1 ? '-' : b}`)."""
+    names = list(dict.fromkeys(keys_in(holder)))
+    asks = r"(?<![\w.]){}\s*(?:==|!=|<|>|\?|&&|\|\|)"
+    return [n for n in names if not re.search(asks.format(re.escape(n)), holder)] or names[:1]
+
+
+def _spot(node: Any) -> tuple[float, float] | None:
+    at = node.get("at") if isinstance(node, dict) else None
+    if isinstance(at, list) and len(at) == 2 and _number(at[0]) and _number(at[1]):
+        return float(at[0]), float(at[1])
+    return None
+
+
+def _placed(row: list[Any]) -> dict[int, tuple[str, str | None]]:
+    """{index: (the words nearest to it, the unit written right of it)} for the parts of a drawing, which stand where
+    `at` says and in no order. The page corrects the words by the boxes the engine drew; this is what the matching of
+    devices knows without a picture."""
+    labels = [(i, s, n) for i, n in enumerate(row) if isinstance(n, dict) and n.get("type") == "label" and (s := _spot(n))]
+    if len(labels) > PLACED:
+        return {}
+    words = [(s, w) for _, s, n in labels if not keys_in(n.get("text") or "") and (w := _words(n.get("text")))]
+    units = [(s, u) for _, s, n in labels if (u := _unit_word(n.get("text")))]
+    out = {}
+    for i, node in enumerate(row):
+        if (at := _spot(node)) is None:
+            continue
+        near = min(words, key=lambda w: (w[0][0] - at[0]) ** 2 + (w[0][1] - at[1]) ** 2, default=None)
+        right = [(s[0] - at[0], u) for s, u in units if 0 < s[0] - at[0] <= 25 and abs(s[1] - at[1]) <= 6]
+        out[i] = (near[1] if near else "", min(right)[1] if right else None)
+    return out
+
+
+def own_state(document: dict[str, Any]) -> dict[str, str | None]:
+    """{key: the button that changes it, or None} for what the design keeps itself: a key its own taps write. Nothing
+    in the home fills it; one a single button flips (a lamp's switch) can follow that button's device."""
+    out: dict[str, str | None] = {}
+
+    for prefix, tree, _ in _instances(document):
+
+        def visit(node: dict[str, Any], prefix: str = prefix) -> None:
+            on = node.get("on")
+            for act in on.values() if isinstance(on, dict) else []:
+                sets = act.get("set") if isinstance(act, dict) else None
+                verb = act.get("emit") if isinstance(act, dict) else None
+                for name, value in sets.items() if isinstance(sets, dict) else []:
+                    flips = isinstance(value, str) and re.fullmatch(rf"\{{\s*(?:1\s*-|!)\s*{re.escape(name)}\s*\}}", value)
+                    by = _scoped(prefix, verb) if flips and isinstance(verb, str) and "{" not in verb else None
+                    key = _scoped(prefix, name)
+                    out[key] = by if key not in out or out[key] == by else None
+
+        _walk(tree, visit)
+    return out
 
 
 def _sign(text: Any) -> str:
@@ -68,6 +138,14 @@ def _range(*sources: Any) -> list[float] | None:
     return None
 
 
+def _ends(*sources: Any) -> list[float] | None:
+    """The first and last number of a control, whatever they are."""
+    for it in sources:
+        if isinstance(it, dict) and _number(lo := it.get("min")) and _number(hi := it.get("max")) and lo < hi:
+            return [float(lo), float(hi)]
+    return None
+
+
 def _inside(node: dict[str, Any]) -> str:
     """The fixed words of the first label inside a control that has some: a dial's caption."""
     found: list[str] = []
@@ -84,6 +162,13 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
     """({state key: {near, unit, range, control, degrees}}, {verb: {type, text, near, range}}), from the nodes."""
     keys: dict[str, dict[str, Any]] = {}
     verbs: dict[str, dict[str, Any]] = {}
+    ranks: dict[str, int] = {}
+
+    def called(key: str, words: str, rank: int) -> None:
+        """The words that name it: its own label's, then the nearest in a drawing, then what stands in the same row."""
+        kept = keys.setdefault(key, {})
+        if words and rank < ranks.get(key, 9):
+            ranks[key], kept["near"] = rank, words
 
     def key_hint(key: str, **found: Any) -> None:
         kept = keys.setdefault(key, {})
@@ -98,37 +183,42 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                 one(top, "", prefix)
             children = parent.get("children")
             row = children if isinstance(children, list) else []
-            for node, near in zip(row, _beside(row), strict=True):
+            placed = _placed(row)
+            for i, (node, near) in enumerate(zip(row, _beside(row), strict=True)):
                 if isinstance(node, dict):
-                    one(node, near, prefix)
+                    words, unit = placed.get(i, ("", None))
+                    one(node, words or near, prefix, 1 if words else 3, unit)
 
-        def one(node: dict[str, Any], near: str, prefix: str) -> None:
+        def one(node: dict[str, Any], near: str, prefix: str, rank: int = 3, beside: str | None = None) -> None:
             text = node.get("text")
             own = _words(text)
             if len(keys_in(text) if isinstance(text, str) else []) > 1:  # words around several values name none
                 own = ""
             if isinstance(text, str):
                 for holder in _HOLDER.finditer(text):
-                    if names := keys_in(holder[0]):
-                        name = names[0]
-                        after = text[holder.end() : holder.end() + 8].lstrip()
-                        unit = next((u for u in UNITS if after.startswith(u)), None)
+                    for name in _shown(holder[0]):
+                        key, after = _scoped(prefix, name), text[holder.end() :]
+                        found = _UNIT.match(after)
+                        # A calculated number's unit is not the value's: `{round(fil/10)}%` leaves fil in grams.
+                        itself = bool(_ITSELF.match(holder[0]))
                         key_hint(
-                            _scoped(prefix, name),
-                            near="" if name in OWN_NAME else own or near,
-                            unit=unit,
-                            degrees=after.startswith("°"),
+                            key,
+                            unit=(found[1] if itself else None) if found else beside,
+                            degrees=itself and after.lstrip().startswith("°"),
                         )
+                        if name not in OWN_NAME:
+                            called(key, own or near, 0 if own else rank)
             value = node.get("value")
             bound = value if isinstance(value, dict) else node.get("bind")
             bound = bound if isinstance(bound, dict) else {}
             span = _range(bound, node)
             if isinstance(key := bound.get("$"), str):
                 kind = node.get("type")
+                called(_scoped(prefix, key), near or _inside(node), rank + 1 if near else 2)
                 key_hint(
                     _scoped(prefix, key),
-                    near=near or _inside(node),
                     range=span,
+                    ends=_ends(bound, node),
                     control=kind if kind in ("arc", "slider", "bar", "toggle") else None,
                 )
             on = node.get("on")
@@ -151,6 +241,9 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
     for hint in keys.values():
         if hint.get("unit") == "%" and not hint.get("range"):
             hint["range"] = [0.0, 100.0]
+        ends = hint.pop("ends", None)
+        if ends and hint.get("unit") in AMOUNTS and not hint.get("range"):
+            hint["range"] = ends  # "of 1000 g": a sensor that says percent can be shown in grams
     return keys, verbs
 
 

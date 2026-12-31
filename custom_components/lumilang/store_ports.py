@@ -27,6 +27,9 @@ KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 DOMAIN_RE = re.compile(r"^(\*|[a-z_]{1,40})$")
 SERVICE = re.compile(r"^[a-z_]+\.[a-z_]+$")
 CONTROL = re.compile(r"^[a-z_]{1,40}$")
+# What the author says of a need, in words for a person: plain text, never markup and never an instruction to an AI.
+TEXTS = (("name_hint", 80), ("description", 160), ("group", 40))
+AWAY = ("unavailable", "unknown")
 AS = ("number", "string", "bool", "auto")
 # A port of one of these is never bound by itself (HA-30): it may only be chosen by hand.
 SAFETY_DOMAINS = (*SAFETY, "cover")
@@ -75,7 +78,7 @@ def parse_bindings_file(raw: Any) -> list[dict[str, Any]]:
             "domain": p["domain"],
             "required": p.get("required", True) is True,
         }
-        for field, cap in (("device_class", 32), ("unit", 32), ("attribute", 64), ("name_hint", 80)):
+        for field, cap in (*TEXTS, ("device_class", 32), ("unit", 32), ("attribute", 64)):
             if p.get(field) is not None:
                 if (v := _str(p[field], cap)) is None:
                     raise PortsError("bad_bindings", f"{at}/{field}")
@@ -202,7 +205,7 @@ def candidates(
         if domain == "*" and not overlap:
             continue
         scored.append((score, st, area, unit, why))
-    scored.sort(key=lambda s: (-s[0], s[1].entity_id))
+    scored.sort(key=lambda s: (s[1].state in AWAY, -s[0], s[1].entity_id))  # what says nothing now stands last
     out = [
         {
             "entity_id": st.entity_id,
@@ -216,7 +219,9 @@ def candidates(
         for score, st, area, unit, why in scored[:MAX_CANDIDATES]
     ]
     auto = None
-    strong = [c for c in out if "device_class" in c["why"] or not port.get("device_class")]
+    strong = [
+        c for c in out if c["state"] not in AWAY and ("device_class" in c["why"] or not port.get("device_class"))
+    ]
     if (
         domain != "*"
         and len(strong) == 1
