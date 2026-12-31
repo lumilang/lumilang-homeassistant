@@ -224,7 +224,8 @@ const ASIDE_ONLY = new Set(["w0_"]);
 /** The box of the button leading to a part that a tap shows ("Stop" for "Yes, stop"), so that every open part has a frame. */
 export function wayTo(uses: Uses, tree: Drawn[], off: Off | undefined): Box | undefined {
   if (off?.why !== "cond") return;
-  for (const k of uses.hides.get(off.id) ?? []) for (const id of uses.sets.get(k) ?? []) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
+  const over = Math.max(0, ...tree.map((n) => (n.name && !n.hidden ? uses.layer.get(n.name) ?? 0 : 0))); // under an open popup nothing leads on
+  for (const k of uses.hides.get(off.id) ?? []) for (const id of uses.sets.get(k) ?? []) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id && (uses.layer.get(id) ?? 0) >= over); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
 }
 
 /** The page the glass shows now, by which page's nodes are drawn: its own tabs turn it too. */
