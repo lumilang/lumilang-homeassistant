@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - **Put a design on your dashboard**: a design's menu on the Displays page now has *Add to a dashboard…*. Choose the dashboard and view, or let it make a new one. In Home Assistant's card list the card is called *LumiLang* now, and the search also finds it by *display*, *panel*, *design* and *screen*.
 
 ### Fixed
+- While a tile is resized in the editor, the screen stays the real one: the tile is drawn at the size it would take and
+  its neighbours where they would land, with their values, icons and camera pictures. Before, every tile turned into an
+  empty box with its name.
 - When your AI cannot do a second wish, the editor now says so at the field, also while an earlier draft is not saved yet.
   Before, nothing seemed to happen.
 - HACS and the Marketplace no longer offer the development branch as a version of LumiLang: it has no download, so choosing it only gave an error.
