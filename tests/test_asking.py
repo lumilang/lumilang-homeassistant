@@ -996,6 +996,105 @@ async def test_a_helper_is_not_asked_about_for_a_trigger_about_something_else(ha
     assert not asking.touched(hass, "input_boolean.mode")
 
 
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{% for s in states %}{{ s.state }}{% endfor %}",
+        "{% set s = states %}{{ s('light.lamp') }}",
+        "{{ states['input_boolean']['mode'].state == 'on' }}",
+        "{{ states['input_boolean'].mode.state == 'on' }}",
+        '{{ states["input_boolean"] | list }}',
+        '{{ states["input_boolean.mode"].state }}',
+        "{{ x | states == 'on' }}",
+        "{{ x | is_state('on') }}",
+        "{{ x is is_state('on') }}",
+        "{{ x is not is_state('on') }}",
+        "{{ x | has_value }}",
+        "{{ x | expand | list }}",
+        "{{ x | state_attr('a.b') }}",
+        "{{ ids | map('states') | list }}",
+        "{{ ids | select('is_state', 'on') | list }}",
+        "{{ state_translated(x) }}",
+        "{{ states | attr('input_boolean') }}",
+        "{{ states . input_boolean . mode }}",
+        "{{ expand('group.outer') | list }}",
+        "{% from 'tools.jinja' import night %}{{ night() }}",
+    ],
+)
+async def test_a_template_that_may_read_a_helper_is_heard(hass, template):
+    """@accept 4"""
+    hass.states.async_set("group.inner", "off", {"entity_id": ["input_boolean.mode"]})
+    hass.states.async_set("group.outer", "off", {"entity_id": ["group.inner"]})
+    ears = asking._Ears()
+    asking._listen(ears, {"trigger": "template", "value_template": template})
+    heard = ears.any or "input_boolean" in ears.kinds or ears.names & {"input_boolean.mode", "group.outer"}
+    assert heard
+    if "import" not in template:  # Home Assistant loads no automation whose macros are missing
+        await helpers(hass, [{"triggers": [{"trigger": "template", "value_template": template}], "actions": UNLOCK}])
+        assert asking.touched(hass, "input_boolean.mode")  # the lock, or itself where Home Assistant refuses the form
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{{ is_state('light.lamp', 'on') and not is_state('sun.sun', 'below_horizon') }}",
+        "{{ states('sensor.t') | float > state_attr('climate.x', 'temperature') }}",
+        "{{ states.sensor.t.state | int > 5 }}",
+        "{{ states['sensor.t'].state | int > 5 }}",
+        "{{ states.light | selectattr('state', 'eq', 'on') | list | count > 3 }}",
+        "{{ now().hour == 7 }}",
+    ],
+)
+async def test_a_template_that_says_what_it_reads_is_not_about_a_helper(hass, template):
+    await helpers(hass, [{"triggers": [{"trigger": "template", "value_template": template}], "actions": UNLOCK}])
+    assert not asking.touched(hass, "input_boolean.mode")
+
+
+async def test_a_loop_that_waits_for_a_helper_and_a_group_in_a_group_are_heard(hass):
+    """@accept 4"""
+    hass.states.async_set("group.inner", "off", {"entity_id": ["input_boolean.mode"]})
+    hass.states.async_set("group.outer", "off", {"entity_id": ["group.inner"]})
+    until = [{"condition": "state", "entity_id": "input_number.level", "state": "1"}]
+    noted = ["{{ is_state('input_text.note', 'x') }}"]
+    loops = {
+        "until": {"sequence": [{"repeat": {"until": until, "sequence": [{"delay": 1}]}}, *UNLOCK]},
+        "while": {"sequence": [{"repeat": {"while": noted, "sequence": [{"delay": 1}]}}, *UNLOCK]},
+    }
+    await helpers(hass, [{"triggers": on_state("group.outer"), "actions": UNLOCK}], loops)
+    reached = {e for e in HELPERS if asking.touched(hass, e)}
+    assert reached == {"input_boolean.mode", "input_number.level", "input_text.note"}
+
+
+@pytest.mark.parametrize(
+    ("action", "aim", "held"),
+    [
+        ("lock.unlock", "{{ states('input_text.note') }}", True),
+        ("homeassistant.turn_on", "{{ states('input_text.note') }}", True),
+        ("cover.open_cover", ["cover.blind", "{{ door }}"], True),
+        ("cover.open_cover", "{{ 'cover.blind' if is_state('sun.sun', 'x') else 'cover.shade' }}", False),
+        ("cover.open_cover", "{{ 'cover.blind' if x else states('input_text.note') }}", True),
+        ("switch.turn_on", "{{ door }}", True),  # a switch is marked
+        ("siren.turn_on", "{{ door }}", False),
+        ("nuki.unlatch", "{{ door }}", True),  # an integration's own service, with a lock of its own
+        ("light.turn_on", "{{ door }}", False),
+        ("{{ 'light.turn_on' if x else 'light.turn_off' }}", "light.lamp", False),
+        ("{{ 'light.turn_on' if x else 'script.open' }}", "light.lamp", True),
+    ],
+)
+async def test_each_target_that_shows_only_when_it_runs_is_judged_by_itself(hass, monkeypatch, action, aim, held):
+    """@accept 4"""
+    er.async_get(hass).async_get_or_create("lock", "nuki", "l")
+    for shade in ("cover.blind", "cover.shade"):
+        hass.states.async_set(shade, "open", {"device_class": "blind"})
+    monkeypatch.setattr(asking, "_marked", lambda _hass: {"switch.gate"})
+    step = {"action": action, "target": {"entity_id": aim}}
+    await helpers(hass, [{"triggers": on_state(), "actions": [step]}])
+    assert ("input_button.ok" in asking.touched(hass, "input_button.ok")) is held
+    if action.startswith("siren"):  # where a design is only tried, a siren asks too
+        with asking.beside(frozenset({"siren"})):
+            assert asking.touched(hass, "input_button.ok") == {"input_button.ok"}
+
+
 async def test_a_helper_is_followed_through_scripts_and_other_helpers(hass):
     """@accept 4: a script in between, a second helper, a script that waits for it, and rings of helpers end."""
     scripts = {
