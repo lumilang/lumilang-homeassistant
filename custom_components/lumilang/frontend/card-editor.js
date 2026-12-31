@@ -10,6 +10,8 @@ export function defineEditor(fit, Card) {
             super();
             this.attachShadow({ mode: "open" });
             this.find = "";
+            this.held = [];   // what the drawing can open, unlock or disarm and nobody has allowed on this card yet
+            this.allowed = new Set();
         }
 
         connectedCallback() { if (this.config) this.draw(); }
@@ -28,7 +30,7 @@ export function defineEditor(fit, Card) {
                 Card.offered = null;
             }
             this.config = config;
-            if (!own) this.draw();
+            if (!own) { this.held = []; this.draw(); }
         }
 
         set hass(hass) {
@@ -50,13 +52,13 @@ export function defineEditor(fit, Card) {
 
         /* What the AI's drawing can open, unlock or disarm and nobody has allowed on this card yet: until the person does,
          * Home Assistant is not given the card, so its Save keeps the one before.  @req HA-294 */
-        get held() { return (this.drawn?.opens ?? []).filter((o) => !this.allowed?.has(o.entity)); }
+        asks(made) { this.held = (made.opens ?? []).filter((o) => !this.allowed.has(o.entity)); }
 
-        allow() { this.allowed = new Set([...(this.allowed ?? []), ...(this.drawn?.opens ?? []).map((o) => o.entity)]); }
+        allow(opens = this.held) { for (const { entity } of opens) this.allowed.add(entity); this.held = []; }
 
         change(config) {
             this.config = config;
-            if (this.held.length && this.config.screen) return this.draw();
+            if (this.held.length) return this.draw();
             this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config } }));
             this.draw();
         }
@@ -101,6 +103,7 @@ export function defineEditor(fit, Card) {
                     font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; }
                 .link:hover, .icon:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
                 .head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; } .head h3 { margin: 0; } .lead { color: var(--secondary-text-color); margin: 0 0 8px; }
+                .asks { background: color-mix(in srgb, var(--warning-color) 16%, transparent); } .asks .go { margin-top: 12px; }
                 label.own { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; } label.own input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary-color); }
             </style><div class="body"></div>`;
             const body = this.shadowRoot.querySelector(".body");
@@ -120,7 +123,7 @@ export function defineEditor(fit, Card) {
             if (c.panel_id || c.mirror) body.append(el("p", { className: "lead", textContent: this.say("ed_panel") }));
             if (this.earlier) {
                 const back = el("button", { type: "button", className: "link", textContent: this.say("ed_keep") });
-                back.onclick = () => { const { config, drawn } = this.earlier; this.earlier = this.failed = null; this.drawn = drawn; this.asked = config.screen; this.change(config); };
+                back.onclick = () => { const { config, drawn, held } = this.earlier; this.held = held; this.earlier = this.failed = null; this.drawn = drawn; this.asked = config.screen; this.change(config); };
                 body.append(back);
             }
             this.drawWish(body, "ed_wish", this.examples());
@@ -247,6 +250,7 @@ export function defineEditor(fit, Card) {
             this.cut = null;
             this.wish = "";
             this.drawn = made;
+            this.asks(made);
             this.earlier = null;
             this.fresh = false;
             this.hint = made.missing?.length ? this.say("ed_missing", { what: made.missing.map((kind) => this.say(`kind_${kind}`)).join(", ") }) : null;
@@ -295,14 +299,15 @@ export function defineEditor(fit, Card) {
             if (back && made?.ready) {   // the ready card this one was made from, as it was
                 const { ready, entities, grid_options } = made.ready, { grid_options: _g, colours: _c, ...rest } = this.kept();
                 this.drawn = this.asked = null;
+                this.held = [];
                 this.change({ ...rest, ready, entities, ...(grid_options ? { grid_options } : {}) });
                 return;
             }
             this.asked = made?.screen ?? screen;
-            const held = this.held;
             if (back && made) await this.look(made).catch(() => []);   // as high as this step's content, not the last one's
             this.drawn = made;
-            if (!held.length) this.allow();   // a card that is saved, or a step the person had; never one that still waits
+            if (back && made) this.asks(made);
+            else if (!this.held.length) this.allow(made?.opens ?? []);   // the card Home Assistant has; one that waits keeps waiting
             if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: made.rows } }); return; }
             this.draw();
         }
@@ -313,7 +318,7 @@ export function defineEditor(fit, Card) {
             if (this.held.length) {
                 const go = el("button", { type: "button", className: "go", textContent: this.say("ed_allow") });
                 go.onclick = () => { this.allow(); this.change(this.config); };
-                body.append(el("div", { className: "said", role: "status" }, el("div", { textContent: this.say("ed_opens", { name: this.held.map((o) => o.name).join(", ") }) }), go));
+                body.append(el("div", { className: "said asks", role: "status" }, el("div", { textContent: this.say("ed_opens", { name: this.held.map((o) => o.name).join(", ") }) }), go));
             }
             if (this.hint) body.append(el("div", { className: "said", textContent: this.hint }));
             this.drawWish(body, "ed_change");
@@ -329,7 +334,7 @@ export function defineEditor(fit, Card) {
                     e.stopPropagation();
                     const now = e.detail.value && await this.h.callWS({ type: "lumilang/draft/connect", draft: this.config.screen, old: entity, new: e.detail.value }).catch(() => null);
                     this.hint = now && !now.unfit ? now.words_for && this.say("ed_words", { name: now.words_for }) : this.say("ed_unfit");
-                    if (now && !now.unfit) { const held = this.held; this.drawn = now; if (!held.length) this.allow(); this.asked = now.screen; this.change({ ...this.config, screen: now.screen }); } else this.draw();
+                    if (now && !now.unfit) { this.drawn = now; this.asks(now); this.asked = now.screen; this.change({ ...this.config, screen: now.screen }); } else this.draw();
                 });
                 const can = does.map((d) => this.say(`does_${d}`)).join(", ");
                 return el("div", { className: "use" }, pick, el("small", { textContent: can ? this.say("ed_does", { what: can }) : this.say("ed_shows") }));
@@ -361,7 +366,7 @@ export function defineEditor(fit, Card) {
                 shot.append(whole);
             }
             const pick = el("button", { type: "button", className: "pick", disabled: !config }, shot, el("div", { className: "name", textContent: name }));
-            pick.onclick = () => { this.fresh = false; this.wish = ""; this.failed = null; this.change({ ...this.kept(), ...config }); };
+            pick.onclick = () => { this.fresh = false; this.wish = ""; this.failed = null; this.held = []; this.change({ ...this.kept(), ...config }); };
             return pick;
         }
 
@@ -370,7 +375,7 @@ export function defineEditor(fit, Card) {
             if (c.screen && this.asked !== c.screen) { this.asked = c.screen; this.drawn = null; this.drawnOf(c.screen); }
             const name = c.ready ? this.say(`ready_${c.ready}`) : this.drawn?.title || (this.mine || []).find((d) => (d.design_id ?? d.id) === c.screen)?.name || "";
             const again = el("button", { type: "button", className: "link", textContent: this.say("ed_another") });
-            again.onclick = () => { this.earlier = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
+            again.onclick = () => { this.earlier = { config: this.config, drawn: this.drawn, held: this.held }; this.held = []; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
             body.append(el("div", { className: "head" }, el("h3", { textContent: name }), again));
             this.drawPreview(body, c);
             if (c.ready) { this.drawWish(body, "ed_change"); this.drawDevices(body, c); }
