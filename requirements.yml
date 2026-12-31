@@ -1345,6 +1345,14 @@ requirements:
     depends_on: [HA-174, HA-210]
     text: requirements/HA-292.md
 
+  - id: HA-294
+    title: "A device a wish names goes to the AI with that wish, and what it draws needs no detour through sharing"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-174, HA-210, HA-292]
+    text: requirements/HA-294.md
+
   - id: HA-295
     title: "A panel that lost its connection to the home comes back as the same panel"
     status: next

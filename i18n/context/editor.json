@@ -271,6 +271,13 @@
     "assist.wide_all": "Stands for the place in assist.ask_wide_where.",
     "ai.can_open": "Beside Keep and Undo of an AI's draft, very little room: the doors, gates, valves and locks it can open.",
     "ai.can_disarm": "The same for alarm systems.",
+    "editor.checks.ask": "In place of 'No issues' under the design, while the warning about what the AI's draft can open waits for an answer.",
+    "editor.checks.choose": "In place of 'No issues' under the design, while tiles wait for a device the AI did not find.",
+    "ai.named": "A fine line at the field for a wish to the AI: what of a device that is not exposed to Assist goes to the AI provider.",
+    "ai.named_more": "A toast while the AI draws: the wish named a device with more entities than are sent along.",
+    "ailine.ask": "After 'Can open or unlock: …' on the AI's draft, before the button 'Allow all and continue'.",
+    "ailine.allow": "Button on the AI's draft that can open or unlock something: allows it in this design; saving is blocked until then.",
+    "save.held": "In the save bar and at the live preview while the AI's draft waits for 'Allow all and continue'; Save is disabled.",
     "ai.guarded": "A fine line under the box for a wish to the AI.",
     "assist.real.open": "Body of that dialog where the tap opens a door. The device's name has no known gender in German.",
     "assist.real.unlock": "Body of that dialog where the tap unlocks a lock. The device's name has no known gender in German.",
@@ -446,7 +453,8 @@
     "tile": "a JSON example of a tile, kept as it is",
     "kind": "which kind of device: picks the wording",
     "dashboard": "A Home Assistant dashboard's title",
-    "clock": "a tile as JSON, for the time (untranslated)"
+    "clock": "a tile as JSON, for the time (untranslated)",
+    "ai.sends_which": "The key behind the sentence that names of matching devices go to the AI: it opens the exact list."
   },
   "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a link to the steps follows it.",
   "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a link to the steps follows it.",

@@ -4043,7 +4043,7 @@
     "date": "2026-10-10"
   },
   "ai.no_draft": {
-    "sha": "e5033c655d47",
+    "sha": "3a636a64df9b",
     "review": "machine",
     "by": "claude-opus-5-6"
   },
@@ -9622,5 +9622,100 @@
     "sha": "f30b89c683f9",
     "review": "machine",
     "by": "claude-opus-5-6"
+  },
+  "ai.beside": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "48384858abfc"
+  },
+  "ai.only_new": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b18018b22a6e"
+  },
+  "ai.nothing_shared": {
+    "sha": "a9bde952d42d",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "ai.named": {
+    "sha": "b33d6e7cdf4f",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "ai.sends": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "9712511e7815"
+  },
+  "ai.sends_what": {
+    "sha": "7bec7bd5eb1a",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "ai.sends_hidden": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "33f689eada7c"
+  },
+  "ai.sends_shared": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "af2d3359208c"
+  },
+  "ai.sends_more": {
+    "sha": "619450421081",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "ai.sends_failed": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d38eba7d0144"
+  },
+  "ai.everything": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e63bc76f8daf"
+  },
+  "ai.everything_hint": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "3bb0e969c70f"
+  },
+  "ai.named_more": {
+    "sha": "51d6765dd9dc",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "ailine.ask": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "f7134e3143d4"
+  },
+  "ailine.allow": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "ed6b7bce483b"
+  },
+  "save.held": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "5d1832f9c0ca"
+  },
+  "editor.checks.ask": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8b1095aa46bc"
+  },
+  "editor.checks.choose": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "9b0672d5d499"
+  },
+  "editor.more_match": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b653984a21a0"
   }
 }

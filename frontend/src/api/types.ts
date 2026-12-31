@@ -278,6 +278,8 @@ export type PanelStatus = "online" | "offline" | "attention" | "unknown";
 export interface HomeSettings {
   ask: string[];
   ai_url: string;
+  /** The AI reads the names and rooms of the whole home, not only of what a wish can mean (HA-294). */
+  ai_everything?: boolean;
   /** Conversation agents that have LumiLang turned on. */
   agents: string[];
   /** Assistants (Settings → Voice assistants) whose agent has LumiLang turned on; null where Home Assistant does not let it be read. */
@@ -288,7 +290,7 @@ export interface HomeSettings {
   assistant_links: number;
   records: { sent: number; undeleted: number };
 }
-export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "ai_everything" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
 
 export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
 export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }
