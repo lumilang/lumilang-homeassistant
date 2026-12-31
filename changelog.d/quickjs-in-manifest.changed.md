@@ -1,1 +1,0 @@
-- The package that draws clock hands, scales and library parts (`quickjs-ng`) is installed with LumiLang when Home Assistant starts, not later when a design first needs it. The first start after this update, and the first after an update of Home Assistant, needs an internet connection (HA-101).
