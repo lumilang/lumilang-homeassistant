@@ -1417,13 +1417,13 @@ requirements:
     depends_on: [HA-82, HA-110, HA-300]
     text: requirements/HA-305.md
 
-  - id: HA-306
+  - id: HA-307
     title: "A home with a 3D printer gets a complete card for it with one choice"
     status: next
     kind: capability
     projects: [ha]
     depends_on: [HA-110, HA-170]
-    text: requirements/HA-306.md
+    text: requirements/HA-307.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

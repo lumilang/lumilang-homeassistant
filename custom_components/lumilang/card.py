@@ -72,7 +72,7 @@ READY: dict[str, tuple[str, int]] = {
     "music": ("media_player", 1),
 }
 ROOM = "room"
-PRINTER = "printer"  # its one entity names the printer: printer.py  @req HA-306
+PRINTER = "printer"  # its one entity names the printer: printer.py  @req HA-307
 ROOM_DOMAINS = ("light", "cover", "climate", "media_player")
 ROOM_MOST = 6
 AIMS = (
