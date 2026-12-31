@@ -100,7 +100,8 @@ def _emits_of(document: dict[str, Any]) -> list[controls.Emit]:
 
 class DocumentTry(_Document, TrySession):
     """Try it on an entry: live values; a control that names a device acts as the person, once they said that taps may
-    (`acts`, as in the editor's Try it, trying.py); until then it only names what it would run.  @req HA-34 HA-81 HA-144"""
+    (`acts`, as in the editor's Try it, trying.py); until then it only names what it would run.
+    @req HA-34 HA-81 HA-144"""
 
     def __init__(
         self,
@@ -231,7 +232,7 @@ class DocumentTry(_Document, TrySession):
         return asking.wide(self.hass, call["action"], call["target"], call.get("data") or {})
 
     async def _question(self, call: dict[str, Any]) -> dict[str, Any] | None:
-        """What to ask before `call` runs on the real home; None where it touches nothing that asks. A siren asks too."""
+        """What to ask before `call` runs on the real home; None: nothing that asks. A siren asks too."""
         with asking.beside(SIREN):
             return await self._asks(call)
 
@@ -262,7 +263,9 @@ class DocumentTry(_Document, TrySession):
         if call is None or self.closed or not self.acts:
             return False
         if await self._question(call) != question:  # the door moved meanwhile: the yes was to something else
-            self._dead(call["target"]["entity_id"], f"{question['device'] or question['action']} changed meanwhile: tap again")
+            self._dead(
+                call["target"]["entity_id"], f"{question['device'] or question['action']} changed meanwhile: tap again"
+            )
             return True
         await self._run(None, call)
         return True
@@ -616,6 +619,17 @@ async def ws_save_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveC
 
 @callback
 def async_setup(hass: HomeAssistant) -> None:
-    commands = (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_try_act, ws_try_confirm, ws_preview, ws_check, ws_save)
+    commands = (
+        ws_list,
+        ws_subscribe,
+        ws_get,
+        ws_delete,
+        ws_try,
+        ws_try_act,
+        ws_try_confirm,
+        ws_preview,
+        ws_check,
+        ws_save,
+    )
     for command in (*commands, ws_save_dismiss):
         websocket_api.async_register_command(hass, command)
