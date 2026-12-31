@@ -51,10 +51,26 @@ SHAPES = [
 
 
 def secrets_in(text: str) -> list[str]:
-    parts = (
-        "AbCdEfGh wxyz AIza abcdefghij hunter2 example 11434 192.168 fe80 jane AbCd12 9Zy8 011CSH 0f8fad5b"
-        " 70867728950e Doe kitchen console"
-    ).split()
+    parts = [
+        "AbCdEfGh",
+        "wxyz",
+        "AIza",
+        "abcdefghij",
+        "hunter2",
+        "example",
+        "11434",
+        "192.168",
+        "fe80",
+        "jane",
+        "AbCd12",
+        "9Zy8",
+        "011CSH",
+        "0f8fad5b",
+        "70867728950e",
+        "Doe",
+        "kitchen",
+        "console",
+    ]
     return [p for p in parts if p in text]
 
 
