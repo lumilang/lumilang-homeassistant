@@ -801,8 +801,8 @@ async def ws_connect_pictures(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Events `{values}`: the links of the pictures of the cameras picked for a screen, now and at each rotation, for
-    the preview of the Connect sheet; they end with the subscription. Only for what the screen shows a camera in, and only
-    cameras: no other entity's picture has a link here."""  # @req HA-145
+    the preview of the Connect sheet; they end with the subscription. Only for what the screen shows a camera in, and
+    only cameras: no other entity's picture has a link here."""  # @req HA-145
     try:
         document, ports, _ = read(msg["document"], None)
         shown = {p["key"] for p in ports if p.get("attribute") == "entity_picture"}
