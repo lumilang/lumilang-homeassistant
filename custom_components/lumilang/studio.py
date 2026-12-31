@@ -3,10 +3,11 @@
 Refused until an admin allows it here, with the entities it may read (the same consent as an assistant link). Then the
 cloud may list the panels and name a screen of the account for one; HA fetches that screen itself (`screen.get`, the
 hub answers only the account's own) and checks every value against the consent. Nothing of it is shown by that: it
-waits in a store of its own, told to the page beside the assistants' versions (assist_history.py), and only an administrator's yes in Home Assistant
-(`answer`) puts exactly that version on the panel, with its values bound here. A panel that follows a screen asks the
-same way for each version saved in the studio (`screen.saved`) and keeps what it shows meanwhile. Withdrawing ends all
-of it at once: every call is refused, nothing waits any more, followed panels keep what they show and follow nothing.
+waits in a store of its own, told to the page beside the assistants' versions (assist_history.py), and only an
+administrator's yes in Home Assistant (`answer`) puts exactly that version on the panel, with its values bound here. A
+panel that follows a screen asks the same way for each version saved in the studio (`screen.saved`) and keeps what it
+shows meanwhile. Withdrawing ends all of it at once: every call is refused, nothing waits any more, followed panels
+keep what they show and follow nothing.
 """
 
 from __future__ import annotations
@@ -48,9 +49,7 @@ SHOWN, FOLLOW = "studio", "studio_follow"  # with the panel's screen: the studio
 MAPPING = "studio_mapping"  # with it: the devices the studio bound it to, and the buttons it proposes (R77)
 VERSION = "studio_version"  # with it: which version of that screen
 VALUE_FIELDS = frozenset({"entity_id", "attribute", "scale", "step", "unit"})
-CONTROL = re.compile(
-    r"[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+(\.[\w .+-]{1,64})?"
-)  # an entity and its control
+CONTROL = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+(\.[\w .+-]{1,64})?")  # an entity and its control
 MOST = 128  # buttons, values and picture addresses each that one design may ask for: what the relay's contract allows
 LONGEST, VERB = 2048, 128  # characters of one picture address, and of one button's verb
 BURST, REFILL = 5, 60.0  # new questions a panel takes at once, and the seconds until it takes one more
@@ -68,9 +67,7 @@ class Studio:
         self.queue: list[dict[str, Any]] = []  # the designs nobody has answered yet, one a panel
         self._turns: dict[str, int] = {}  # by panel: counts what was asked of it, so that a slow fetch is known as late
         self._budget: dict[str, tuple[float, float]] = {}  # by panel: questions left, and when that was reckoned
-        self._newest: dict[
-            str, tuple[str, int]
-        ] = {}  # by panel: the saved version to ask about next
+        self._newest: dict[str, tuple[str, int]] = {}  # by panel: the saved version to ask about next
         self._over: CALLBACK_TYPE | None = None  # the timer of the next design that has waited too long
 
     async def async_load(self) -> None:

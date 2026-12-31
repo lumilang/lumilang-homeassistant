@@ -42,8 +42,9 @@ async def tapped(hass, heard, doc: str = "hall", verb: str = "open_the_door") ->
 
 
 async def studio_up(ws, hass, cloud, mqtt_mock) -> None:
-    sent = {"id": SCREEN, "version": 1, "document": json.dumps(DRAWN), "state": {}, "values": {}, "theme": None}
-    serve(cloud, lambda: {**sent, "board": {"size": "480x480", "dpi": 170}})
+    sent = {"id": SCREEN, "document": json.dumps(DRAWN), "state": {}, "values": {}, "theme": None}
+    board = {"size": "480x480", "dpi": 170}
+    asked = serve(cloud, lambda: {**sent, "board": board, "version": asked[-1]["version"]})
     await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
     await cloud.connected.wait()
     await show(ws, cloud, hass, mqtt_mock)
