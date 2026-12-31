@@ -567,6 +567,11 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert { flex-wrap: wrap; }
 .ailine .alert > .grow { flex: 1 1 100%; min-width: 0; }
 .ailine .alert > a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.alert.ai-limit { flex-wrap: wrap; align-items: center; border: 1px solid var(--warning-color); margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
+.alert.ai-limit > span { flex: 1 1 200px; min-width: 0; }
+.ailine .alert.ai-limit { margin: 0; padding: 8px 10px; gap: 6px 10px; }
+.ailine .alert.ai-limit > span { flex: 1 1 calc(100% - 40px); }
+ol.steps { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { LimitSteps, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
 import { kindOf, placeholder, waitsFor } from "../model/placeholder";
@@ -435,7 +435,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
               </select>
             </div>
           )}
-          <LimitWarning limit={limit} of="agent" />
+          {!cut && <LimitWarning limit={limit} />}
           <div class="fld">
             <label for="df-ai-text">{t("ai.what")}</label>
             <textarea id="df-ai-text" rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
@@ -453,8 +453,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
         </>
       )}
       {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
-      {cut && !limit && <p><LimitDocs /></p>}
+      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <LimitSteps limit={limit} />}</div>}
     </Dialog>
   );
 }

@@ -7,7 +7,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { LimitSteps, LimitWarning, useLimit } from "./AiLimit";
 import { OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
@@ -55,7 +55,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
     <div class="alert warn" role="alert" title={said}>
       <Icon name="alert-circle-outline" />
       <span class="grow">{said}</span>
-      {cut && <LimitDocs />}
+      {cut && <LimitSteps limit={limit} />}
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
     </div>
   ) : drafted ? (
@@ -99,7 +99,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      <LimitWarning limit={limit} of="agent" />
+      {!none && !cut && <LimitWarning limit={limit} />}
       {!none && onOwn && <OwnAi onOpen={onOwn} />}
     </form>
   );

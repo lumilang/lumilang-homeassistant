@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { faultsIn, pictureOf, type Pages } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { LimitSteps, LimitWarning, useLimit } from "./AiLimit";
 import { MissingSheet, expose, type Found } from "./MissingSheet";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
@@ -89,12 +89,12 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     setCut(key === "ai_cut_off" || key === "ai_unfinished");
     setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
-  const toldNow = () => [limit ? t("ai.limit.task", { model: limit.model ?? t("ai.limit.no_model"), limit: (limit.limit ?? 0).toLocaleString(hass.language) }) : "", told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
+  const toldNow = () => [told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
   /** What the drawing lacks and the home may have; asked about once the drawing is there.  @req HA-292 */
   const lacks = useRef<(Found & { kinds?: string[] }) | null>(null);
   const [gap, setGap] = useState<{ found: Found; page?: Page } | null>(null);
   const first = useRef<Page | null>(null);  // the drawing there was before the devices were exposed: it stands if the next one fails
-  const over = (page: Page) => { if (limit || about.current) onDraft(page, toldNow(), true); else onDraft(page, toldNow()); onClose(); };
+  const over = (page: Page) => { if (about.current) onDraft(page, toldNow(), true); else onDraft(page, toldNow()); onClose(); };
   const hand = (page: Page) => {
     const found = lacks.current;
     if (!first.current && found?.kinds?.length && (found.matches.length || found.absent.length)) setGap({ found, page }); else over(page);
@@ -197,7 +197,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
               </select>
             </div>
           )}
-          <LimitWarning limit={limit} of="task" />
+          {!cut && <LimitWarning limit={limit} />}
           <div class="fld">
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
@@ -209,8 +209,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           {improved && <p class="fine" role="status">{t("change.improved", { why: improved })}{told.current ? ` ${told.current}` : ""}</p>}
         </>
       )}
-      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
-      {cut && !gone && !limit && <p><LimitDocs /></p>}
+      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <LimitSteps limit={limit} />}</div>}
     </Dialog>
   );
 }
