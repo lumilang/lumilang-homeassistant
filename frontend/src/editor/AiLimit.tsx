@@ -61,6 +61,7 @@ export function LimitSteps({ limit }: { limit: Limit | null }) {
             <li>{t("ai.limit.step_open", { name: limit!.name ?? limit!.model ?? "" })}</li>
             <li>{t("ai.limit.step_switch")}</li>
             <li>{t("ai.limit.step_set", { advice: String(ADVICE) })}</li>
+            <li>{t("ai.limit.step_end")}</li>
           </ol>}
           <p class="fine"><a href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
         </>}

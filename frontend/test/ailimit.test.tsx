@@ -45,11 +45,11 @@ describe("how long the person's AI may answer", () => {
     it(`${name} warns before asking, says what to set and shows the steps with Home Assistant's page`, async () => {
       open(app(small).ctx);
       const note = await screen.findByRole("note");
-      expect(note.textContent).toContain("short answers (3,000 tokens). Large screens break off then. Set 30,000.");
+      expect(note.textContent).toContain("short answers (3,000 tokens). Large screens get cut off. Set it to 30,000.");
       expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);  // nothing is blocked
       fireEvent.click(steps()!);
       const dialog = (await screen.findByText("Allow longer answers")).closest("[role=dialog], dialog")!;
-      for (const words of ["“One conversation”", "“Recommended model settings”", "Enter 30000 at “Maximum tokens to return in response”"]) expect(dialog.textContent).toContain(words);
+      for (const words of ["“One conversation”", "“Recommended model settings”", "If it is off already, leave it so", "Enter 30000 at “Maximum tokens to return in response”", "it is in the next window"]) expect(dialog.textContent).toContain(words);
       expect(screen.getByRole("link", { name: "Open the settings" }).getAttribute("href")).toBe(small.settings);
     });
 
@@ -72,7 +72,7 @@ describe("how long the person's AI may answer", () => {
     fireEvent.input(screen.getByRole("textbox"), { target: { value: "every room" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const said = await screen.findByRole("alert");
-    expect(said.textContent).toMatch(/broke off.*may not answer that long.*Allow longer answers/);
+    expect(said.textContent).toMatch(/cut off.*may not answer that long.*Allow longer answers/);
     expect(asked).toHaveLength(1);
     expect(steps()).toBeTruthy();
   });

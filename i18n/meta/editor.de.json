@@ -9346,17 +9346,17 @@
     "by": "claude"
   },
   "ai.cut_off": {
-    "sha": "73c770e57a5f",
+    "sha": "e5a9a1339e6f",
     "review": "machine",
     "by": "claude"
   },
   "ai.unfinished": {
-    "sha": "bc5d8707cd18",
+    "sha": "9c466275f80f",
     "review": "machine",
     "by": "claude"
   },
   "ai.limit.short": {
-    "sha": "6fa96a46630e",
+    "sha": "386f4e506849",
     "review": "machine",
     "by": "claude"
   },
@@ -9386,12 +9386,17 @@
     "by": "claude"
   },
   "ai.limit.step_switch": {
-    "sha": "e45c5a461a9c",
+    "sha": "708193c36166",
     "review": "machine",
     "by": "claude"
   },
   "ai.limit.step_set": {
-    "sha": "d1372a892070",
+    "sha": "b734d058fc15",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.step_end": {
+    "sha": "d7e781e243bd",
     "review": "machine",
     "by": "claude"
   },
@@ -9426,12 +9431,12 @@
     "by": "claude"
   },
   "change.failed.ai_cut_off": {
-    "sha": "4d11cd378281",
+    "sha": "cd97f5f28648",
     "review": "machine",
     "by": "claude"
   },
   "change.failed.ai_unfinished": {
-    "sha": "7801e8e35918",
+    "sha": "89537a45c712",
     "review": "machine",
     "by": "claude"
   },
