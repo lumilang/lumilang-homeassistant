@@ -217,8 +217,8 @@ def test_the_picture_of_the_most_pages_on_the_largest_panel_has_a_limit():
             size = draft_look.picture_size(glass, n)
             assert size[0] == wide and size[1] <= high + 2 * draft_look.NAME_PX
         full = png(*size)
-        assert draft_look.png_checked(full + bytes(draft_look.PAGES_PNG_MOST - len(full)), glass, 4)
-        assert not draft_look.png_checked(full + bytes(draft_look.PAGES_PNG_MOST - len(full) + 1), glass, 4)
+        assert draft_look.png_checked(full + bytes(draft_look.PNG_MOST - len(full)), glass, 4)
+        assert not draft_look.png_checked(full + bytes(draft_look.PNG_MOST - len(full) + 1), glass, 4)
 
 
 async def test_every_page_is_looked_at_in_one_picture_about_as_large(looking, home):  # noqa: F811
