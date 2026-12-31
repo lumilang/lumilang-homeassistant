@@ -1173,7 +1173,7 @@
     },
     "board_refused": {
       "title": "Ein neues Board kann sich nicht anmelden: sein Installationslink gehört zu einem anderen Board",
-      "description": "**Warum:** jeder Installationslink ist für ein Board, und diesen hat schon ein anderes benutzt. Das Board ({panel}) zeigt nur seinen Wartebildschirm.\n\n**Lösung:** öffne [Displays → Panels](/lumilang/panels), erstelle mit *Panel hinzufügen* einen neuen Link und installiere das Board noch einmal."
+      "description": "**Warum:** jeder Installationslink ist für ein Board, und diesen hat schon ein anderes benutzt. Das Board ({panel}) zeigt nur seinen Wartebildschirm.\n\n**Lösung:** installiere das Board noch einmal: [Displays → Panels](/lumilang/panels) → *Panel hinzufügen*."
     },
     "board_refused_added": {
       "title": "{panel} wurde neu installiert und wartet auf dich",
@@ -1185,7 +1185,7 @@
           }
         },
         "abort": {
-          "link_over": "Das geht nicht mehr: der Installationslink ist abgelaufen, oder das Panel ist online oder wurde entfernt. Zeigt das Board noch seinen Wartebildschirm, installiere es mit einem neuen Link noch einmal."
+          "link_over": "Das geht nicht mehr: der Installationslink ist abgelaufen, oder das Panel ist online oder wurde entfernt. Zeigt das Board noch seinen Wartebildschirm, installiere es noch einmal."
         }
       }
     }

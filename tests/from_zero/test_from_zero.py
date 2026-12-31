@@ -173,9 +173,8 @@ def test_an_added_board_installed_again_is_let_back_in(home, person, panels):
     wait_for(lambda: panel.said("connected"), "the board reaching the broker", 20)
     assert "Not authorized" in panel.said("connected")[-1], "it is let in without a word"
     person.open("/config/repairs")
-    repair = person.page.get_by_text("Linked panel was installed again").locator("visible=true").first
-    repair.wait_for(timeout=30_000)
-    repair.click(force=True)
+    repair = person.page.locator("ha-list-item-button", has_text="Linked panel was installed again")
+    repair.click(timeout=30_000)
     person.sees("Allow this board as Linked panel again?")
     person.presses("Submit")
     wait_for(lambda: "Success" in panel.said("connected")[-1], "the board signing in after the confirmation", 40)
