@@ -5,6 +5,9 @@ import { localCompile } from "./layout";
 
 /** What a resize does to the screen it is on: the screen as it would be laid, and the tiles it moves or takes off. */
 export interface ResizeFate {
+  /** The design at that size, and its compile (with the screen to draw where `compile` gave it). */
+  design: Design;
+  compiled: Compiled;
   /** The screen after the resize (the tile is on it unless `away` holds it). */
   laid: LaidPage;
   /** Tiles that land in another cell than now, the resized one apart. */
@@ -25,6 +28,8 @@ export function resizeFate(design: Design, board: Board, hass: Hass | undefined,
   const now = new Map(screen.tiles.map((t) => [t.index, t]));
   const after = new Map(laid.tiles.map((t) => [t.index, t]));
   return {
+    design: resized,
+    compiled: next,
     laid,
     shifted: laid.tiles.filter((t) => t.index !== index && !(now.has(t.index) && same(now.get(t.index)!, t))).map((t) => t.index),
     away: screen.tiles.filter((t) => !after.has(t.index)).map((t) => t.index),
