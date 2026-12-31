@@ -9195,5 +9195,15 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "5d1832f9c0ca"
+  },
+  "editor.checks.ask": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8b1095aa46bc"
+  },
+  "editor.checks.choose": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "9b0672d5d499"
   }
 }

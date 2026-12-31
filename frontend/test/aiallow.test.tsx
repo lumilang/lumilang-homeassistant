@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
-import type { Api, Design } from "../src/api/types";
+import type { Api, Design, Panel } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 
 const kitchen: Design = { id: "k1", name: "Kitchen", board: "dlc35010r", rev: 1, pages: [{ tiles: [{ entity: "light.kitchen_ceiling" }] }], panels: [] };
@@ -15,14 +15,14 @@ function Harness({ api, hass }: { api: Api; hass: any }) {
   const [path, setPath] = useState("/design/k1");
   return <DisplaysApp hass={hass} api={api} narrow={false} path={path} navigate={setPath} />;
 }
-function open(answer: string, designs = [kitchen], over: Partial<Api> = {}) {
+function open(answer: string, designs = [kitchen], over: Partial<Api> = {}, panels: Panel[] = []) {
   const h: any = fakeHass({ callWS: async (m: any): Promise<any> => {
     if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.a", name: "A" }] };
     if (m.type === "lumilang/draft/devices") return { devices: Object.keys(h.states).map((entity) => ({ entity, name: entity })) };
     if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answer } } } };
     throw { code: "unknown_command", message: "Unknown command." };
   } });
-  const api = { ...nativeApi({ designs }), ...over }, saves = vi.spyOn(api, "updateDesign");
+  const api = { ...nativeApi({ designs, panels }), ...over }, saves = vi.spyOn(api, "updateDesign");
   render(<Harness api={api} hass={h} />);
   return { api, saves };
 }
@@ -64,6 +64,65 @@ it("still asks after the page was left and the unsaved draft restored", async ()
   fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
   expect(await screen.findByRole("button", { name: "Allow all and continue" })).toBeTruthy();
   expect(save().disabled).toBe(true);
+});
+
+const panel = { panel_id: "p1", name: "Hall panel", status: "online", design_id: null } as unknown as Panel;
+
+it("starts no preview on a panel before the click", async () => {
+  const livePreview = vi.fn(async () => ({ update: async () => {}, stop() {} }));
+  open(LOCK, [kitchen], { livePreview } as any, [panel]);
+  await ask();
+  const allow = await screen.findByRole("button", { name: "Allow all and continue" });
+  fireEvent.click(await screen.findByRole("button", { name: "Preview on Hall panel" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(HELD);
+  expect(livePreview).not.toHaveBeenCalled();
+  fireEvent.click(allow);
+  fireEvent.click(screen.getByRole("button", { name: "Preview on Hall panel" }));
+  await waitFor(() => expect(livePreview).toHaveBeenCalledTimes(1));
+});
+
+it("sends the draft to no preview that runs already before the click", async () => {
+  const shown: any[] = [];
+  open(LOCK, [kitchen], { livePreview: async () => ({ update: async (d: any) => void shown.push(JSON.stringify(d)), stop() {} }) } as any, [panel]);
+  fireEvent.click(await screen.findByRole("button", { name: "Preview on Hall panel" }));
+  await screen.findByRole("button", { name: "Stop the preview on Hall panel" });
+  await ask();
+  const allow = await screen.findByRole("button", { name: "Allow all and continue" });
+  await new Promise((r) => setTimeout(r, 500));
+  expect(shown.some((d) => d.includes("lock.front_door"))).toBe(false);
+  fireEvent.click(allow);
+  await waitFor(() => expect(shown.at(-1)).toContain("lock.front_door"));
+});
+
+it("copies the design to no other size before the click", async () => {
+  const { api } = open(LOCK, [{ ...kitchen, panels: ["p1"] }], {}, [{ ...panel, design_id: "k1" }]);
+  const made = vi.spyOn(api, "createDesign");
+  await ask();
+  const allow = await screen.findByRole("button", { name: "Allow all and continue" });
+  const copy = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    const box = await screen.findByRole("dialog");
+    fireEvent.click(within(box).getByDisplayValue("gc9a01"));
+    fireEvent.click(within(box).getByRole("button", { name: "Make a copy in this size" }));
+  };
+  await copy();
+  expect((await screen.findAllByText(HELD)).length).toBeGreaterThan(1);
+  expect(made).not.toHaveBeenCalled();
+  fireEvent.click(allow);
+  await copy();
+  await waitFor(() => expect(made).toHaveBeenCalledTimes(1));
+});
+
+it("says what is still open where it would say that there are no issues", async () => {
+  open('{"tiles": ["lock.front_door", {"missing": "light", "name": "Lamp"}]}');
+  await ask();
+  const line = await screen.findByRole("button", { name: /1 open question · Choose 1 device/ });
+  expect(screen.queryByText("No issues")).toBeNull();
+  fireEvent.click(line);
+  expect(screen.getByText("Lamp: Choose a light")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Allow all and continue" }));
+  await waitFor(() => expect(screen.queryByText(/open question/)).toBeNull());
+  expect(screen.getByRole("button", { name: "Choose 1 device" })).toBeTruthy();
 });
 
 it("asks nothing for a lamp, nor for a lock the person had in the design", async () => {

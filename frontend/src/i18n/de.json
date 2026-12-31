@@ -187,6 +187,8 @@
   "editor.no_match_filter": "Unter „{filter}“ passt nichts; hier sind alle Geräte, die passen.",
   "editor.checks.ok": "Keine Probleme",
   "editor.checks.n": "{n, plural, one {# Problem} other {# Probleme}}",
+  "editor.checks.ask": "1 Frage offen",
+  "editor.checks.choose": "{n, plural, one {# Gerät auswählen} other {# Geräte auswählen}}",
   "editor.checks.title": "Prüfungen",
   "editor.library_old": "Dieses Design behält die Kachelbibliothek, mit der es gemacht wurde ({old}). Diese Version hat {now}; Rückgängig geht zurück.",
   "editor.library_use": "{now} verwenden",

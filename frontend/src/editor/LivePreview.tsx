@@ -38,6 +38,7 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
   const lang = hass?.locale?.language ?? hass?.language;
   const [target, setTarget] = useState<string>("");
   const [refused, setRefused] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);  // asked for while `held`: the reason is shown until it is gone
   const [on, setOn] = useState(false);
   const live = useRef<LivePreview | null>(null);
   const livePanel = useRef("");
@@ -75,7 +76,8 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
   /** Preview on `to`; with `from`, the preview running there moves here and `to` continues where it was. */
   const start = async (force = false, to: Panel | undefined = choice, from = ""): Promise<void> => {
     if (!to || !latest.current.design) return;
-    if (held) { setRefused(held); return; }
+    setBlocked(!!held);
+    if (held) return;
     // An offline panel would take nothing: refused here, in words, never a "Stop the preview" that previews nothing.
     if (!reachable(to)) {
       setRefused(t("preview.offline", { panel: to.name, status: statusLine(to, t, lang) }));
@@ -108,7 +110,6 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
     const id = setTimeout(() => live.current?.update(design, page, glass).catch(() => {}), DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [on, design, page, glass, held]);
-  useEffect(() => setRefused(null), [held]);
 
   /** After a save: the previewed panel shows the design for real, then the preview gives the glass back to it. */
   const saved = async (designId: string) => {
@@ -130,6 +131,7 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
     }
   };
 
+  const why = (blocked && held) || refused;
   const ui = real.length && design ? (
     <span class="live-preview row" style={{ gap: 6 }}>
       <button class={`btn ${on ? "" : "out"}`} aria-pressed={on} onClick={() => (on ? stop() : start())} title={t("preview.hint")}>
@@ -140,7 +142,7 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
           {real.map((p) => <option value={p.panel_id}>{t("preview.option", { panel: p.name, status: reachable(p) ? t("panel.status.online") : t("panel.status.offline_nosince") })}</option>)}
         </select>
       )}
-      {refused && <span class="alert warn live-refused" role="alert"><Icon name="alert-circle-outline" /><span>{refused}</span></span>}
+      {why && <span class="alert warn live-refused" role="alert"><Icon name="alert-circle-outline" /><span>{why}</span></span>}
     </span>
   ) : null;
   return { ui, saved, on };

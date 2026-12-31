@@ -19,7 +19,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, headerForOneDevice, openIds, opensSaid, withDraft } from "./AiSheet";
+import { AiSheet, headerForDevice, openIds, opensSaid, withDraft } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
@@ -1113,11 +1113,15 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setSel(null);
   };
   const skipped = useMemo(() => (design ? ops.dropEmptyPages(design) : null), [design]);
+  /* What is still to be answered or chosen: while there is any, nothing says "no issues".  @req HA-294 */
+  const waiting = design.pages.flatMap((p) => p.tiles).flatMap((x, index) => { const kind = waitsFor(x); return kind ? [{ kind, index, name: x.name }] : []; });
+  const said = [issues.length && t("editor.checks.n", { n: issues.length }), held && t("editor.checks.ask"), waiting.length && t("editor.checks.choose", { n: waiting.length })].filter(Boolean).join(" · ") || t("editor.checks.ok");
+  const fine = !issues.length && !held && !waiting.length;
   const checks = (
-    <button class={`checks ${errors.length ? "err" : issues.length ? "bad" : "ok"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}
-      aria-label={issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })} title={issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}>
-      <Icon name={issues.length ? "alert-circle-outline" : "check-circle"} />
-      <span class="lbl">{issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}</span>
+    <button class={`checks ${errors.length ? "err" : fine ? "ok" : "bad"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}
+      aria-label={said} title={said}>
+      <Icon name={fine ? "check-circle" : "alert-circle-outline"} />
+      <span class="lbl">{said}</span>
     </button>
   );
   // The glass the preview is on: the one picked, else the look's (an HA look sent light, or `ha_light`).
@@ -1191,7 +1195,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           }}>
           <AiLine unseen={mode !== "edit"} name={design.name} board={board} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
-                const fn = (d: Design): Design => ({ ...d, ...(headerForOneDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false) }) });
+                const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false) }) });
                 endName.current?.();
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
                 const added = now.pages.some((p) => p.tiles.length);
@@ -1315,7 +1319,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
                   <span>{humanFinding(f)}</span>
                 </button>
               ))}
-              {!allFindings.length && <span class="muted">{t("editor.checks.ok")}</span>}
+              {held && <button class="finding" onClick={() => setShowFindings(false)}><Icon name="alert-circle-outline" /><span>{held} {t("save.held")}</span></button>}
+              {waiting.map((w) => (
+                <button class="finding" onClick={(e) => { const box = (e.currentTarget as HTMLElement).getBoundingClientRect(), at = fromFlat(design, w.index); if (at) { setPage(at.page); setSub(0); } select(w.index); choose(w.index, box); }}>
+                  <Icon name="alert-circle-outline" /><span>{[w.name, t("missing.pick", { kind: w.kind })].filter(Boolean).join(": ")}</span>
+                </button>
+              ))}
+              {!allFindings.length && fine && <span class="muted">{t("editor.checks.ok")}</span>}
             </div>
           )}
         </section>
@@ -1464,7 +1474,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = [t(added ? "ai.added" : "ai.drafted"), opensSaid(openIds(drafted, hass.states), hass.states, t)].filter(Boolean).join(" ");
         askFor(cur.current ?? design, drafted);
-        edit((d) => ({ ...d, ...(headerForOneDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace) }) }), said);
+        edit((d) => ({ ...d, ...(headerForDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace) }) }), said);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
       }} />}
       {screensOpen && <SavedScreens current={designId} onClose={() => setScreensOpen(false)} onAdd={(drawn, name) => {

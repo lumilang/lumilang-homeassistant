@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { openIds, cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { openIds, cutOff, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -248,18 +248,21 @@ describe("a new draft of one device shows its name once as the title (HA-211)", 
   const draft = () => readDraft(recorded.answer, hass.states, recorded.devices).pages!;
 
   it("takes the title header and the device's name as the page title, over the wish the answer echoed", () => {
-    const got = headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), hass);
+    const got = headerForDevice({ pages: [{ tiles: [] }] as any }, draft(), hass);
     expect(got!.header).toBe("title");
     expect(got!.pages[0].title).toBe("Workshop printer");
     expect(got!.pages[0].tiles).toHaveLength(5);
   });
 
-  it("leaves an existing design, a chosen header, a draft of several devices and one that is not a device's alone as they are", () => {
-    expect(headerForOneDevice({ pages: [{ tiles: [{ entity: ids[0] }] }] as any }, draft(), hass)).toBeNull();
-    expect(headerForOneDevice({ header: "status", pages: [{ tiles: [] }] as any }, draft(), hass)).toBeNull();
-    const two = { ...hass, entities: { ...hass.entities, [ids[1]]: { entity_id: ids[1], device_id: "q" } }, devices: { ...hass.devices, q: { id: "q", name: "Oven" } } };
-    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), two)).toBeNull();
-    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, [{ tiles: [{ tile: "clock" }] }] as any, hass)).toBeNull();
+  it("leaves an existing design, a chosen header, a draft without a main device and one that is not a device's alone as they are", () => {
+    expect(headerForDevice({ pages: [{ tiles: [{ entity: ids[0] }] }] as any }, draft(), hass)).toBeNull();
+    expect(headerForDevice({ header: "status", pages: [{ tiles: [] }] as any }, draft(), hass)).toBeNull();
+    const oven = (n: number) => ({ ...hass, entities: { ...hass.entities, ...Object.fromEntries(draft()[0].tiles.slice(0, n).map(({ entity }) => [entity, { entity_id: entity, device_id: "q" }])) }, devices: { ...hass.devices, q: { id: "q", name: "Oven" } } }) as any;
+    const halves = [{ ...draft()[0], tiles: draft()[0].tiles.slice(0, 4) }];
+    expect(headerForDevice({ pages: [{ tiles: [] }] as any }, halves, oven(2))).toBeNull();
+    // One tile of another device, as a lock beside a printer, does not cut the others' names.
+    expect(headerForDevice({ pages: [{ tiles: [] }] as any }, draft(), oven(1))!.pages[0].title).toBe("Workshop printer");
+    expect(headerForDevice({ pages: [{ tiles: [] }] as any }, [{ tiles: [{ tile: "clock" }] }] as any, hass)).toBeNull();
   });
 });
 

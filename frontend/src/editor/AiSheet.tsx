@@ -151,22 +151,22 @@ export function withDraft(pages: Page[], draft: Page[], replace: boolean): Page[
   }) })), typed);
 }
 
-/** A new draft of one device (a design with no tile, no header chosen, every tile of the draft the one device's): the
- * header shows the title, and the page is titled with the device's name unless its title already says it, so the tiles
- * can drop the device's name from theirs (compile/spec.ts `ownNames`, HA-211). Never an existing design's. */
-export function headerForOneDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
+/** A new draft that is mostly one device's (a design with no tile, no header chosen, at least two tiles of the device and
+ * more than all others together): the header shows the title, and the page is titled with the device's name unless its
+ * title already says it, so the device's tiles can drop it from theirs (compile/spec.ts `ownNames`, HA-211), also with a
+ * lock or an empty tile beside them. Never an existing design's. */
+export function headerForDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
   if (design.header || design.pages.some((p) => p.tiles.length) || draft.length !== 1) return null;
-  const tiles = draft[0].tiles.filter((x) => !waitsFor(x)), ids = new Set<string | null>(), names = new Set<string | null>();
-  for (const t of tiles) {
-    if (!t.entity) return null;
-    const a = (hass.states[t.entity]?.attributes ?? {}) as { friendly_name?: string };
-    const p = nameParts(hass, t.entity, a.friendly_name ?? t.entity);
-    ids.add(p.deviceId); names.add(p.device);
+  const tiles = draft[0].tiles.filter((x) => !waitsFor(x)), of = new Map<string, { name: string; n: number }>();
+  for (const { entity } of tiles) {
+    if (!entity) continue;
+    const { deviceId, device } = nameParts(hass, entity, (hass.states[entity]?.attributes as { friendly_name?: string })?.friendly_name ?? entity);
+    if (deviceId && device) of.set(deviceId, { name: device, n: (of.get(deviceId)?.n ?? 0) + 1 });
   }
-  const device = [...names][0];
-  if (!tiles.length || ids.size !== 1 || ids.has(null) || !device) return null;
+  const main = [...of.values()].find((d) => d.n === tiles.length || (d.n > 1 && d.n * 2 > tiles.length));
+  if (!main) return null;
   const title = draft[0].title;
-  return { header: "title", pages: [{ ...draft[0], title: title && title.toLowerCase().includes(device.toLowerCase()) ? title : device }] };
+  return { header: "title", pages: [{ ...draft[0], title: title && title.toLowerCase().includes(main.name.toLowerCase()) ? title : main.name }] };
 }
 
 /** A device the person shares with the assistant or names in this wish (the backend's `draft/devices`): the only ones an

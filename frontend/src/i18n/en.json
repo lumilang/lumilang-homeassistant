@@ -187,6 +187,8 @@
   "editor.no_match_filter": "Nothing under “{filter}” matches; here is every device that does.",
   "editor.checks.ok": "No issues",
   "editor.checks.n": "{n, plural, one {# issue} other {# issues}}",
+  "editor.checks.ask": "1 open question",
+  "editor.checks.choose": "{n, plural, one {Choose # device} other {Choose # devices}}",
   "editor.checks.title": "Checks",
   "editor.library_old": "This design keeps the tile library it was made with ({old}). This release has {now}; undo goes back.",
   "editor.library_use": "Use {now}",
