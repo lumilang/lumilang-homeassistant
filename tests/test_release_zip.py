@@ -11,6 +11,7 @@ import sys
 import zipfile
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "custom_components" / "lumilang"
@@ -121,3 +122,11 @@ def test_the_camera_simulator_never_ships(tmp_path, monkeypatch):  # @req PLG-99
     monkeypatch.setattr(release_zip, "SOURCE", fake)
     with pytest.raises(SystemExit, match="fake_camera"):
         release_zip.files()
+
+
+def test_a_tag_publishes_a_pre_release_and_not_the_latest():  # @req HA-98
+    """HACS, the Marketplace and the README's download take the latest release: a new one is offered to nobody else."""
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    steps = yaml.safe_load(text)["jobs"]["publish"]["steps"]
+    (publish,) = [s["with"] for s in steps if "action-gh-release" in s.get("uses", "")]
+    assert publish["prerelease"] is True and publish["make_latest"] == "false"

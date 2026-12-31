@@ -61,6 +61,9 @@ jobs:
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ github.ref_name }}
+          # The beta channel: only who asked for pre-releases is offered it. CONTRIBUTING.md says how it becomes stable.
+          prerelease: true
+          make_latest: "false"
           name: LumiLang ${{ github.ref_name }}
           body: "Install: HACS, or unpack lumilang.zip into config/custom_components/lumilang and restart Home Assistant (README, Install)."
           files: |
