@@ -325,8 +325,8 @@ def _shares(
 ) -> tuple[float | None, bool]:
     """Along a row (`width`) or a column (`height`) of `whole` px: what each child that fills it has,
     None where a width is only known once it is drawn; and whether what is written fits. A ring in a column without a
-    height is as high as it is wide, up to what is left. A text's height is what the page's own check takes for it. `known`: what each
-    child takes, reckoned once for all the moments it shows in."""
+    height is as high as it is wide, up to what is left. A text's height is what the page's own check takes for it.
+    `known`: what each child takes, reckoned once for all the moments it shows in."""
     fill: list[float | None] = []  # the most each takes, where that is written
     left = whole - gap * (len(kids) - 1)
     for kid in kids:
