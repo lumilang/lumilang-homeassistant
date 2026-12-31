@@ -80,6 +80,32 @@ async def async_text(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
     return _fill(text, {k: str(v) for k, v in placeholders.items()})
 
 
+class Reason(str):
+    """Why something is refused, in English for an assistant and a log, with the translation key a person reads."""
+
+    __slots__ = ("key", "placeholders")
+    key: str
+    placeholders: dict[str, str]
+
+    def __new__(cls, key: str, **placeholders: str) -> Reason:
+        made = super().__new__(cls, english(key, **placeholders))
+        made.key, made.placeholders = key, placeholders
+        return made
+
+
+def send_reason(connection: websocket_api.ActiveConnection, msg_id: int, code: str, why: str) -> None:
+    """`why` as a websocket error, in the person's language where it is a Reason."""
+    if isinstance(why, Reason):
+        send_error(connection, msg_id, code, why.key, **why.placeholders)
+    else:
+        connection.send_error(msg_id, code, why)
+
+
+async def async_reason(hass: HomeAssistant, why: str) -> str:
+    """`why` in Home Assistant's language where it is a Reason."""
+    return await async_error_text(hass, why.key, **why.placeholders) if isinstance(why, Reason) else why
+
+
 class KeyedError(ValueError):
     """A ValueError a user reads (a design or theme refused): its text by translation key, English in str()."""
 
