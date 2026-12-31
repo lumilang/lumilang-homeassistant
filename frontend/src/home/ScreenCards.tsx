@@ -25,8 +25,8 @@ export function FileThumb({ file, board, size }: { file: string; board: Board; s
   return check ? <GlassShot board={board} px={thumbScale(board, size)} drawn={drawn} label={screenName(file)} /> : <Icon name="tablet-dashboard" size={40} />;
 }
 
-export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShare }: {
-  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void;
+export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShare, onAsk }: {
+  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void; onAsk?: () => void;
 }) {
   const { t, boards } = useApp();
   const mine = panels.filter((p) => p.file === screen.file);
@@ -34,6 +34,7 @@ export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShar
   const name = screenName(screen.file);
   const items = [
     ...(onEdit ? [{ label: t("screen.edit"), icon: "pencil", run: onEdit }] : []),
+    ...(onAsk ? [{ label: t("ask_ai.open"), icon: "robot-outline", run: onAsk }] : []),
     ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
     ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", run: onShare }] : []),
     ...(onConnect ? [{ label: t("connect.open"), icon: "link-variant", run: onConnect }] : []),

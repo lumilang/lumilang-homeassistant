@@ -105,6 +105,9 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ClaimResult | null>(null);
+  const [panels, setPanels] = useState<Panel[]>([]);
+  useEffect(() => { api.listPanels().then(setPanels).catch(() => {}); }, []);
+  const shownOn = panels.filter((p) => p.file && review?.existing.includes(screenName(p.file))).map((p) => p.name).join(", ");
   useEffect(() => {
     api.claimReview!(source).then((r) => { setReview(r); setName(r.name); setMode(r.existing.length ? "replace" : "new"); }).catch((e) => setError(e.message));
   }, []);
@@ -133,9 +136,9 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
       {review && !done && (
         <>
           <div class="alert warn" role="status"><Icon name="information-outline" /><span>{t("claim.final")}</span></div>
-          {review.pads.map((p) => <Pad pad={p} t={t} />)}
           <div class="fld">
-            {review.existing.length > 0 && <label><input type="radio" name="df-claim-mode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace", { files: review.existing.join(", ") })}</label>}
+            {review.existing.length > 0 && <label><input type="radio" name="df-claim-mode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace_kept", { name: review.existing.join(", ") })}
+              {shownOn && <small class="fine" style={{ display: "block", marginLeft: 24 }}>{t("claim.on_panels", { panels: shownOn })}</small>}</label>}
             <label><input type="radio" name="df-claim-mode" checked={mode === "new"} onChange={() => setMode("new")} /> {t("claim.new")}</label>
           </div>
           {mode === "new" && (
@@ -144,6 +147,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
               <input id="df-claim-name" value={name} maxLength={80} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
             </div>
           )}
+          {review.pads.map((p) => <Pad pad={p} t={t} />)}
         </>
       )}
       {done && (

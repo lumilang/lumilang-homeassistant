@@ -1864,5 +1864,20 @@
   "picks.week": "This week's pick",
   "picks.ours": "Our pick",
   "picks.starters": "Starters",
-  "picks.all": "All designs"
+  "picks.all": "All designs",
+  "ask_ai.open": "Continue with AI",
+  "ask_ai.title": "Continue {name} with AI",
+  "ask_ai.ready": "Your AI is connected",
+  "ask_ai.none": "No AI connected",
+  "ask_ai.access": "Your AI needs access to your designs",
+  "ask_ai.connect": "Connect AI",
+  "ask_ai.allow": "Give access",
+  "ask_ai.lead": "Send your AI this prompt and add what should change:",
+  "ask_ai.prompt": "Use the LumiLang MCP server to open and edit this LumiLang design.",
+  "ask_ai.design": "Design: {name} (id {id})",
+  "ask_ai.panel": "Panel: {name}",
+  "ask_ai.after": "The new version appears under Design with AI. It replaces this design only once you keep it.",
+  "screen.by_hand": "Here you change texts, remove parts and add devices. To move or resize something, use your AI.",
+  "claim.replace_kept": "Replace {name}. The old version stays under Earlier versions.",
+  "claim.on_panels": "{panels} then shows the new version."
 }

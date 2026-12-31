@@ -79,7 +79,7 @@ export function Prompt({ text, code = false }: { text: string; code?: boolean })
   };
   return (
     <div class={`cai-prompt${code ? " code" : ""}`}>
-      {code ? <code>{text}</code> : <q>{text}</q>}
+      {code ? <code>{text}</code> : <q style={{ whiteSpace: "pre-line", quotes: "none", fontStyle: "normal" }}>{text}</q>}
       <button class="btn text" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("cai.copy_prompt")}</button>
     </div>
   );
