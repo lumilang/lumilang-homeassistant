@@ -624,6 +624,19 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert { flex-wrap: wrap; }
 .ailine .alert > .grow { flex: 1 1 100%; min-width: 0; }
 .ailine .alert > a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.alert.ai-limit { flex-wrap: wrap; align-items: center; border: 1px solid var(--warning-color); margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
+.alert.ai-limit > span { flex: 1 1 200px; min-width: 0; }
+.ailine .alert.ai-limit { margin: 0; padding: 8px 10px; gap: 6px 10px; }
+.ailine .alert.ai-limit > span { flex: 1 1 calc(100% - 40px); }
+@media (min-width: 701px) { .ailine .alert.ai-limit > span { flex-basis: 0; } }
+.alert.ai-limit > .low { display: none; }
+@media (max-height: 780px) { /* a low window: a shorter sentence, with the key beside it, so that the design stays large */
+  .ailine .alert.ai-limit { flex-wrap: nowrap; padding: 3px 8px; font-size: 13px; line-height: 1.25; }
+  .ailine .alert.ai-limit > span { flex: 1 1 0; }
+  .ailine .alert.ai-limit > .whole { display: none; }
+  .ailine .alert.ai-limit > .low { display: inline; }
+}
+ol.steps { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
@@ -632,6 +645,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .alert.warn:has(.own-ai) .grow { max-height: 110px; } /* a long error scrolls by itself: what goes to the AI stays in sight */
 .addslot .alert .own-ai { flex: 1 1 100%; margin: 0; display: flex; align-items: center; gap: 0 6px; }
 .addslot .alert .own-ai > span { flex: 1; min-width: 0; }
+.addslot .alert.warn.cut { flex-wrap: wrap; gap: 8px; padding: 8px 8px 10px; max-height: 260px; } /* its words over the whole width, the way out below them */
+.addslot .alert.warn.cut .grow { flex: 1 1 calc(100% - 100px); }
+.addslot .alert.warn.cut > .btn, .addslot .alert.warn.cut > strong { order: 1; margin-left: 30px; min-height: 36px; }
+.addslot .alert.warn.cut .own-ai { order: 2; } /* what goes to the AI comes last */
 .addslot .alert.draft { background: var(--df-sel); }
 .addslot .alert.draft.opens { align-self: end; height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; padding: 8px; background: color-mix(in srgb, var(--warning-color) 16%, var(--card-background-color)); color: var(--primary-text-color); z-index: 1; overflow: visible; }
 .addslot .alert.draft.opens .grow { flex: 1 1 260px; max-height: none; overflow: visible; }

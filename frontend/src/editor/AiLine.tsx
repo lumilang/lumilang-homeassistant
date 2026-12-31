@@ -7,7 +7,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { AiSends, OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
@@ -36,7 +36,8 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent, placed);
-  const limit = useLimit(agent);
+  const [steps, setSteps] = useState(false);
+  const limit = useLimit(agent, cut || steps);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
   const send = async (e?: Event) => {
@@ -55,10 +56,10 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
     </div>
   ) : said ? (
-    <div class="alert warn" role="alert" title={said}>
+    <div class={`alert warn${cut ? " cut" : ""}`} role="alert" title={said}>
       <Icon name="alert-circle-outline" />
       <span class="grow">{said}</span>
-      {cut && <LimitDocs />}
+      {cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
       {/* The wish is still in the field and can be sent again as it is, to another AI too: what goes along stands here. */}
       {!none && text.trim() && <AiSends wish={text} placed={placed} />}
@@ -104,9 +105,9 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      <LimitWarning limit={limit} of="agent" />
+      {!none && <LimitWarning limit={limit} unseen={cut} onOpen={() => setSteps(true)} />}
       {!none && (text.trim() && !busy && !said ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
-  return <>{children({ line, aside })}</>;
+  return <>{children({ line, aside })}{steps && <LimitDialog limit={limit} field={() => input.current} onClose={() => setSteps(false)} />}</>;
 }
