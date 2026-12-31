@@ -252,8 +252,40 @@ async def test_a_version_finds_its_design_after_a_restart(ws, hass, cloud, home)
     assert (await _added(hass, cloud, link, first))["screen"]["id"] == one["id"]
 
 
-async def test_a_version_that_does_not_say_what_it_is_of_is_never_guessed(ws, hass, cloud, home):
+async def test_a_version_that_does_not_say_what_it_is_of_is_never_guessed_and_the_person_says_it(ws, hass, cloud, home):
     """@req HA-148 Planted: a version without a mark given to the only design read. Watched: a new screen the person
     had asked for stood as a version of the design their assistant had looked at before."""
-    link, _, _, first, _ = await _two(ws, hass, cloud)
-    assert "screen" not in await _added(hass, cloud, link, {**first, "id": "scene"})
+    link, one, two, first, _ = await _two(ws, hass, cloud)
+    fresh = {**first, "id": "scene"}
+    entry = await _added(hass, cloud, link, fresh)
+    assert "screen" not in entry and [r["id"] for r in entry["read"]] == [one["id"], two["id"]]
+    before = entry["errors"] + entry["warnings"]
+    done = await ok(ws, type=f"{A}/assign", entry_id=entry["id"], kind="design", screen_id=one["id"])
+    assert done["screen"] == entry["screen"] and entry["screen"]["rev"] == one["rev"] and "read" not in entry
+    assert entry["errors"] + entry["warnings"] <= before and not [f for f in entry["findings"] if f["id"] == "unbound"]
+    # said once: a version that has its design is not moved, and a design there is none of is refused
+    assert not (await call(ws, type=f"{A}/assign", entry_id=entry["id"], kind="design", screen_id=two["id"]))["success"]
+    other = await _added(hass, cloud, link, {**fresh, "id": "other"})
+    gone = await call(ws, type=f"{A}/assign", entry_id=other["id"], kind="file", screen_id="no.lumi.json")
+    assert not gone["success"]
+
+
+async def test_a_version_of_a_design_read_in_two_revisions_takes_no_tap_from_either(ws, hass, cloud, home):
+    """@req HA-148 Planted: the newest revision taken. Watched: `t0` of the older drawing ran the device that is
+    first now. Assigned without a revision, it can still be kept; its taps are judged by name alone."""
+    link, one, _, first, _ = await _two(ws, hass, cloud)
+    kept = hass.data[DESIGNS].get(one["id"])
+    spec = {"pages": [{"tiles": [{"entity": "lock.front_1"}]}]}
+    await hass.data[DESIGNS].async_update(one["id"], {**kept, "spec": spec}, kept["rev"])
+    await read(cloud, link, name=one["id"])
+    entry = await _added(hass, cloud, link, {**first, "id": "scene"})
+    await ok(ws, type=f"{A}/assign", entry_id=entry["id"], kind="design", screen_id=one["id"])
+    assert "rev" not in entry["screen"]
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["id"])
+    assert "lock.front_1" not in str(review["pads"][0]["controls"])
+
+
+async def test_only_an_administrator_may_assign(ws, hass, hass_ws_client, hass_read_only_access_token):
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    got = await call(guest, type=f"{A}/assign", entry_id="x", kind="design", screen_id="y")
+    assert got["error"]["code"] == "unauthorized"

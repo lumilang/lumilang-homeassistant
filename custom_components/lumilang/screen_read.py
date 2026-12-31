@@ -68,6 +68,15 @@ def unmarked(hass: HomeAssistant, document: Any) -> tuple[Any, dict[str, Any] | 
     return {**document, "id": own}, ref
 
 
+def named(hass: HomeAssistant, kind: str, screen_id: str) -> dict[str, Any] | None:
+    """The screen a person picked, as `read` names it, without the revision a version was made from."""
+    if kind == FILE:
+        known = screen_id in hass.data[FILES].screens
+        return {"name": stem(screen_id), "kind": FILE, "id": screen_id} if known else None
+    design = hass.data[DESIGNS].get(screen_id)
+    return {"name": design["name"], "kind": DESIGN, "id": screen_id} if design else None
+
+
 def _panels(hass: HomeAssistant) -> Iterator[tuple[str, str | None, str | None]]:
     """(name, file, design id) of every panel."""
     from .websocket import panels  # here: websocket's imports reach link.py, which imports this
