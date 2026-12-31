@@ -601,6 +601,7 @@ async def test_try_runs_a_design_for_the_editor_and_names_what_a_tap_would_run(h
     await hass.async_block_till_done()
     assert calls == []
     assert (await ws.receive_json())["event"] == {"would_run": ["switch.turn_on · Fan"]}
+    assert set((await ws.receive_json())["event"]) == {"true"}  # what the finger left goes back to the device's value
     hass.states.async_set("switch.fan", "on", {"friendly_name": "Fan"})  # values shown stay live
     event = (await ws.receive_json())["event"]
     assert event["leaf"] == "dn/lumilang/patch" and json.loads(event["payload"])[f"{tid}.on"] == 1
@@ -654,6 +655,7 @@ async def test_try_by_a_session_the_client_names(hass, ws):
     await ok(ws, type=f"{T}/try_emit", session="tab-1", leaf="up/lumilang/emit", payload=tap)
     await hass.async_block_till_done()
     assert calls == [] and "would_run" in (await ws.receive_json())["event"]
+    assert set((await ws.receive_json())["event"]) == {"true"}  # what the finger left goes back to the device's value
     again = await call(ws, type=f"{T}/try", design=design, session="tab-1")
     assert again["error"]["code"] == "invalid_design"  # one session per name
     assert (await call(ws, type=f"{T}/try_emit", session="nope", leaf="up/lumilang/emit", payload=tap))["error"][

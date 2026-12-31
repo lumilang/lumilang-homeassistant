@@ -72,6 +72,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   const choice = forDesign(design);
   const [asking, setAsking] = useState<Design | null>(null); // the design whose tap asks
   const [said, setSaid] = useState<Said | null>(null);
+  const [again, setAgain] = useState(0); // a session that is gone is opened anew
   const live = useRef<{ s: TrySession; design: Design } | null>(null);
   const finger = useRef({ down: false, at: -Infinity, x: 0, y: 0, n: 0 });
 
@@ -114,13 +115,14 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
     l?.s.act?.(forDesign(l.design) === "on").catch((e) => {
       // Not told: what the page says must stay true, so it goes back to looking only.
       if (next === "on") { now.current = "look"; setChoiceState("look"); keepChoice(hass, "look"); }
+      else setAgain((n) => n + 1); // opened anew it looks only, which ends what still runs
       failed(e);
     });
   };
 
   /** The design's session on the glass. Only a finger's emit leaves it, but for the page turns the glass did itself. */
   const session = (design: Design, board: Board, page: number): LocalSession => ({
-    name: JSON.stringify([design.pages, design.theme, design.look, page]),
+    name: JSON.stringify([again, (design as { area?: unknown }).area ?? null, design.pages, design.theme, design.look, page]),
     start: async (onMessage) => {
       const acts = forDesign(design) === "on";
       let later = 0, stopped = false;
@@ -137,12 +139,17 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
         emit: async (leaf, payload) => {
           const f = finger.current;
           if (!f.down && performance.now() - f.at > TAP_MS && !turns(payload)) return;
-          await s.emit(leaf, payload);
+          await s.emit(leaf, payload).catch((e) => {
+            if (stopped) return;
+            if ((e as { code?: string })?.code === "not_found") say("err", t("editor.try.lost")); // Home Assistant restarted, or the line was cut
+            else failed(e);
+            setAgain((n) => n + 1);
+          });
         },
         stop: () => { stopped = true; clearTimeout(later); if (live.current?.s === own) live.current = null; s.stop(); },
       };
       live.current = { s: own, design };
-      if ((forDesign(design) === "on") !== acts) await s.act?.(!acts); // chosen while it opened
+      if ((forDesign(design) === "on") !== acts) await s.act?.(!acts).catch((e) => { own.stop(); throw e; }); // chosen while it opened
       return own;
     },
   });
@@ -154,18 +161,24 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
     else setAsking(d);
   };
   const onNote = async (note: TryNote, value: any, s: TrySession | null): Promise<unknown> => {
-    if (note === "ran") return finger.current.down || say("ran", value.devices?.length ? t("editor.try.ran", { devices: value.devices.join(", ") }) : t("editor.try.ran_plain"));
+    if (note === "ran") {
+      if (finger.current.down) return;
+      const away = value.away?.length ? t("editor.try.away", { devices: value.away.join(", ") }) : "";
+      const sent = value.devices?.length ? t("editor.try.ran", { devices: value.devices.join(", ") }) : away ? "" : t("editor.try.ran_plain");
+      return say(away ? "err" : "ran", [sent, away].filter(Boolean).join(" "));
+    }
     if (note === "say") return say("err", t(`editor.try.say.${value.key}` as Key, value.with));
     if (note !== "ask") return;
     const asked = performance.now(), yes = (await askTap(confirm, value, t)) && performance.now() - asked >= ARMED_MS;
     (yes ? s?.confirm : s?.decline)?.(value.token).catch(failed);
   };
   const dismiss = () => setAsking(null);
-  return { choice, choose, asking: !!asking, again: kept === "on", dismiss, said, hush: () => setSaid(null), tellOn: () => say("on", t("editor.try.now_on")), session, onWouldRun, onNote, stage };
+  return { choice, choose, asking: !!asking, again: kept === "on", dismiss, said, hush: () => setSaid(null), tellOn: () => { if (forDesign(design) === "on") say("on", t("editor.try.now_on")); }, session, onWouldRun, onNote, stage };
 }
 export type TryControl = ReturnType<typeof useTryControl>;
 
-const turns = (payload: string) => { try { return String(JSON.parse(payload).v).startsWith("page."); } catch { return false; } };
+/** The three page turns, which run nothing; a design may call an action of its own "page.…" too. */
+const turns = (payload: string) => { try { return ["page.next", "page.prev", "page.show"].includes(JSON.parse(payload).v); } catch { return false; } };
 
 /** Beside the finger: what became of the tap, or why nothing did; and the question the first tap asks. */
 export function TrySay({ control: c }: { control: TryControl }) {

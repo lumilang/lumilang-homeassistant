@@ -94,6 +94,8 @@ describe("Try it on real devices", () => {
     clock += TAP_MS + 1;
     await m.session.emit("up/lumilang/emit", '{"v":"t0.tap"}');
     expect(m.remote.emit).toHaveBeenCalledTimes(1);
+    await m.session.emit("up/lumilang/emit", '{"v":"page.go"}'); // an action a design named so is no page turn
+    expect(m.remote.emit).toHaveBeenCalledTimes(1);
     await m.session.emit("up/lumilang/emit", '{"v":"page.next"}'); // the glass turned its own page
     expect(m.remote.emit).toHaveBeenCalledTimes(2);
   });
@@ -122,6 +124,14 @@ describe("Try it on real devices", () => {
     expect(m.out).toEqual([]);
     fireEvent.pointerUp(m.glass);
     await waitFor(() => expect(m.out).toEqual([["dn/lumilang/patch", '{"t0.on":1}']]));
+  });
+
+  it("a tap Home Assistant did not get is said, and the session is opened anew", async () => {
+    yes();
+    const m = await mount({ emit: vi.fn(async () => { throw { code: "not_found", message: "gone" }; }) }), name = m.c.session(design, board, 0).name;
+    await m.tap();
+    await screen.findByText(/did not arrive/);
+    expect(m.c.session(design, board, 0).name).not.toBe(name);
   });
 
   it("does not claim control that Home Assistant did not take", async () => {

@@ -1023,6 +1023,18 @@
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
   },
+  "editor.try.away": {
+    "sha": "3c5150f7d292",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.lost": {
+    "sha": "57696355aff1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "editor.try.ran": {
     "sha": "a35d6bf4744f",
     "review": "machine",
@@ -1054,19 +1066,19 @@
     "date": "2026-12-31"
   },
   "editor.try.say.too_late": {
-    "sha": "d306f0576ef8",
+    "sha": "ee7e4246ea48",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
   },
   "editor.try.say.changed_meanwhile": {
-    "sha": "2cff8105b63c",
+    "sha": "5db3d9c89db8",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
   },
   "editor.try.say.unavailable": {
-    "sha": "8b8e193322f3",
+    "sha": "7a55d17026a3",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"

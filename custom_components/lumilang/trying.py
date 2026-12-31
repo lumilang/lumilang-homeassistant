@@ -9,12 +9,14 @@ never does.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import asking, messages
@@ -26,40 +28,133 @@ SIREN = frozenset({"siren"})
 WHY_MAX = 300  # characters of a failure's reason
 
 
+# What ends a movement or a noise a press began: it still goes out after the person chose to look only, for that device.
+WINDS_DOWN = {
+    "homeassistant.turn_off",
+    "fan.turn_off",
+    "light.turn_off",
+    "switch.turn_off",
+    "input_boolean.turn_off",
+    "humidifier.turn_off",
+    "climate.turn_off",
+    "media_player.turn_off",
+    "media_player.media_stop",
+    "vacuum.stop",
+    "lawn_mower.pause",
+}
+SHUTS = {"siren.turn_off", "valve.close_valve", "lock.lock"}  # the same for a device that asks and got its yes
+SKIPS_MOST = 100  # calls an ended press may still try: one that repeats until a device answers would never end
+TRYING: HassKey[set[EditorTry]] = HassKey(f"{DOMAIN}_trying")  # with a press not over yet, closed ones too
+
+
+class _Skipped(Exception):
+    """A call of a press the person ended by looking only: left out, so that a stop after it is still reached."""
+
+
+class _Services(asking._Services):
+    async def async_call(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await super().async_call(*args, **kwargs)
+        except _Skipped:
+            await asyncio.sleep(0)
+            return {} if kwargs.get("return_response") else None
+
+
 class TryAsks(CardAsks):
     """A card's checks, and: nothing once the person chose to look only, and a device that is away is said."""
 
     def __init__(self, hass: HomeAssistant, card: Any) -> None:
         super().__init__(hass, card)
         self._session: EditorTry = card
+        self.hass.services = _Services(hass, self.async_check)
         self.sent: dict[str, list[str]] = {}  # tap -> the names of the devices its calls went to
+        self.away: dict[str, list[str]] = {}  # tap -> those that could not be reached
+        self._moved: dict[str, set[str]] = {}  # tap -> the entities its calls went to
+        self._taps: set[str] = set()  # not over yet
+        self._ended: dict[str, int] = {}  # tap the person ended by looking only, for good -> the calls it left out
+
+    @property
+    def running(self) -> bool:
+        return bool(self._taps)
+
+    @callback
+    def begun(self, context: Context) -> None:
+        self._taps.add(context.id)
+
+    @callback
+    def end_all(self) -> None:
+        for tap in self._taps:
+            self._ended.setdefault(tap, 0)
+        self.end()
+
+    def _over(self, tap: str) -> bool:
+        return tap in self._ended or not self._session.acts or super()._over(tap)
+
+    def _may_fire(self, what: str, context: Context | None) -> bool:
+        if self._over(context.id if context else ""):
+            return False
+        return super()._may_fire(what, context)
+
+    def _winds_down(self, tap: str, service: str, ids: list[str], data: dict[str, Any], target: dict[str, Any]) -> bool:
+        """Whether this call only ends what the same press began, on devices the person may control."""
+        if not ids or not set(ids) <= self._moved.get(tap, set()) or not all(map(self._session.may_control, ids)):
+            return False
+        asked = set().union(*asking.reach(self._real, service, target, data)[0].values())
+        halts = service.partition(".")[2] in HALTS
+        if asked:
+            return (halts or service in SHUTS) and asked <= self._said_yes.get(tap, set())
+        return halts or service in WINDS_DOWN
 
     async def async_check(
         self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None
     ) -> None:
-        tap, name = context.id if context else "", service.lower().partition(".")[2]
-        if not self._session.acts and not (name in HALTS and self._said_yes.get(tap)):
-            raise self._no(tap, service)
-        ids = asking.aimed(self._real, service, target, data)
-        away = [e for e in ids if (st := self._real.states.get(e)) is None or st.state == STATE_UNAVAILABLE]
-        if ids and away == ids and all(map(self._session.may_control, ids)):
-            self._session.say("unavailable", name=self._session.name_of(ids[0]))
-            raise self._no(tap, service)
+        tap, service = context.id if context else "", service.lower()
         also = asking.ALSO.set(SIREN)
         try:
-            await super().async_check(service, data, target, context)
+            ids = asking.aimed(self._real, service, target, data)
+            if tap in self._ended:
+                self._skip_unless(self._winds_down(tap, service, ids, data, target), tap, service)
+                return
+            if not self._session.acts:
+                raise self._no(tap, service)
+            away = [e for e in ids if (st := self._real.states.get(e)) is None or st.state == STATE_UNAVAILABLE]
+            if ids and away == ids and all(map(self._session.may_control, ids)):
+                self._session.say("unavailable", name=self._session.name_of(ids[0]))
+                raise self._no(tap, service)
+            try:
+                await super().async_check(service, data, target, context)
+            except asking.Unconfirmed:
+                if tap not in self._ended:
+                    raise
+                self._refused.discard(tap)
+            if tap in self._ended:  # while it was asked
+                self._skip_unless(False, tap, service)
         finally:
             asking.ALSO.reset(also)
-        self.sent.setdefault(tap, []).extend(map(self._session.name_of, ids))
+        name = self._session.name_of
+        self._moved.setdefault(tap, set()).update(ids)
+        self.sent.setdefault(tap, []).extend(name(e) for e in ids if e not in away)
+        self.away.setdefault(tap, []).extend(map(name, away))
+
+    def _skip_unless(self, goes: bool, tap: str, service: str) -> None:
+        if goes:
+            return
+        self._ended[tap] += 1
+        if self._ended[tap] > SKIPS_MOST:
+            raise self._no(tap, service)
+        raise _Skipped
 
     @callback
-    def refused(self, context: Context) -> bool:
-        return context.id in self._refused
+    def silent(self, context: Context) -> bool:
+        """Whether the press has nothing to say at its end: refused, or ended by the person."""
+        return context.id in self._refused or context.id in self._ended
 
     @callback
     def forget(self, context: Context) -> None:
         super().forget(context)
-        self.sent.pop(context.id, None)
+        self._taps.discard(context.id)
+        for kept in (self.sent, self.away, self._moved, self._ended):
+            kept.pop(context.id, None)
 
 
 class EditorTry(ActingSession):
@@ -85,6 +180,16 @@ class EditorTry(ActingSession):
         self.connection, self.msg_id = connection, msg["id"]
         self._acts_for(connection.user)
         self.acts: bool = msg["acts"]
+        if not self.acts:
+            self._end_presses()
+
+    @callback
+    def _end_presses(self) -> None:
+        """Every press of this person that still runs ends, those of a page they left or a design drawn anew too."""
+        for one in list(self.hass.data[TRYING]):
+            if one.user.id == self.user.id:
+                one.setpoints.stop()
+                one.asks.end_all()
 
     @callback
     def _event(self, event: dict[str, Any]) -> None:
@@ -97,6 +202,7 @@ class EditorTry(ActingSession):
         self.acts = acts
         if not acts:
             self._halt()
+            self._end_presses()
 
     @callback
     def ask(self, question: dict[str, Any]) -> None:
@@ -121,10 +227,23 @@ class EditorTry(ActingSession):
         self.hass.loop.call_soon(self._true_again, None)  # a slider the finger moved goes back to its device
 
     @callback
+    def begun(self, context: Context) -> None:
+        self.asks.begun(context)
+        self.hass.data[TRYING].add(self)
+
+    async def _run(self, script: Any, variables: dict[str, Any]) -> None:
+        try:
+            await super()._run(script, variables)
+        finally:
+            if not self.asks.running:
+                self.hass.data[TRYING].discard(self)
+
+    @callback
     def done(self, context: Context) -> None:
         """Say what went out; a tap that called nothing (a locked lock asks on the glass first) says nothing."""
-        if (names := self.asks.sent.get(context.id)) is not None and not self.asks.refused(context):
-            self._event({"ran": {"devices": list(dict.fromkeys(names))}})
+        if (names := self.asks.sent.get(context.id)) is not None and not self.asks.silent(context):
+            away = self.asks.away.get(context.id, [])
+            self._event({"ran": {"devices": list(dict.fromkeys(names)), "away": list(dict.fromkeys(away))}})
 
     @callback
     def failed(self, err: Exception) -> None:
@@ -161,4 +280,5 @@ def ws_try_act(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
 
 @callback
 def async_setup(hass: HomeAssistant) -> None:
+    hass.data[TRYING] = set()
     websocket_api.async_register_command(hass, ws_try_act)

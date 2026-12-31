@@ -97,6 +97,8 @@
     "editor.try.would.unlock": "What a tap would do while looking only.",
     "editor.try.would.control": "What a tap would do while looking only, any other action; one or more device names.",
     "editor.try.would.any": "What a tap would do while looking only: an action that names no device.",
+    "editor.try.away": "Note beside a tapped control, after editor.try.ran: the devices of that tap that could not be reached.",
+    "editor.try.lost": "Note beside a tapped control: Home Assistant did not get the tap; the page connects again by itself.",
     "editor.try.ran": "Note beside a tapped control: the command went to these devices, by name.",
     "editor.try.ran_plain": "The same where the action names no device.",
     "editor.try.say.not_allowed": "Note beside a tapped control: Home Assistant's permissions refuse it.",

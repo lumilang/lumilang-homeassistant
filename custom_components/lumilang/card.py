@@ -120,12 +120,12 @@ class _Bus:
         return getattr(self._bus, name)
 
     def async_fire(self, event_type: Any, *args: Any, **kwargs: Any) -> None:
-        self._allowed(f"event {event_type}")
-        self._bus.async_fire(event_type, *args, **kwargs)
+        if self._allowed(f"event {event_type}", kwargs.get("context")):
+            self._bus.async_fire(event_type, *args, **kwargs)
 
     def async_fire_internal(self, event_type: Any, *args: Any, **kwargs: Any) -> None:
-        self._allowed(f"event {event_type}")
-        self._bus.async_fire_internal(event_type, *args, **kwargs)
+        if self._allowed(f"event {event_type}", kwargs.get("context")):
+            self._bus.async_fire_internal(event_type, *args, **kwargs)
 
 
 NAME_FOR = 5.0  # seconds a service's name may take to look up before the question names the service itself
@@ -138,13 +138,21 @@ class CardAsks(asking.Asks):  # @req HA-103
     def __init__(self, hass: HomeAssistant, card: ActingSession) -> None:
         super().__init__(hass, card)  # type: ignore[arg-type]
         self._card = card
-        self.hass.bus = _Bus(hass.bus, self._administrators)
+        self.hass.bus = _Bus(hass.bus, self._may_fire)
         self._said_yes: dict[str, set[str]] = {}  # tap -> the devices it was allowed to move
         self._naming = False  # a question is being put together: a press now is dropped as while one stands
 
     @property
     def up(self) -> bool:
         return self._open is not None or self._naming
+
+    def _may_fire(self, what: str, context: Context | None) -> bool:
+        self._administrators(what)
+        return True
+
+    def _over(self, tap: str) -> bool:
+        """Whether this press may do nothing more and ask nothing more."""
+        return tap in self._refused or self._card.closed or self._card.stopped
 
     def _administrators(self, what: str) -> None:
         if not self._card.user.is_admin:
@@ -191,7 +199,7 @@ class CardAsks(asking.Asks):  # @req HA-103
     async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
         card, loop = self._card, self._real.loop
         async with self._turn:
-            if tap in self._refused or card.closed or card.stopped:  # nobody is there to be asked
+            if self._over(tap):  # nobody is there to be asked
                 return False
             word, position = asking.word_of(service), data.get("position")
             if word is None and isinstance(position, int | float):
@@ -206,7 +214,7 @@ class CardAsks(asking.Asks):  # @req HA-103
                     what = service
                 finally:
                     self._naming = False
-            if tap in self._refused or card.closed or card.stopped:  # it ended while the name was looked up
+            if self._over(tap):  # it ended while the name was looked up
                 return False
             question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
             cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
@@ -270,7 +278,7 @@ class ActingSession(TrySession):
 
     @callback
     def ask(self, question: dict[str, Any]) -> None:
-        self._event({"confirm": question})
+        self._event({"confirm": {k: v for k, v in question.items() if k != "service"}})
 
     def may_read(self, entity_id: str) -> bool:
         return self.user.permissions.check_entity(entity_id, POLICY_READ)
@@ -344,6 +352,7 @@ class ActingSession(TrySession):
     async def _run(self, script: Any, variables: dict[str, Any]) -> None:
         context, after = Context(user_id=self.user.id), 0.0
         self._runs[script] += 1
+        self.begun(context)
         try:
             await script.async_run(variables, context)
             after = TRUE_AGAIN_S
@@ -360,6 +369,10 @@ class ActingSession(TrySession):
             self._runs[script] -= 1
             self._let_go(script)
         async_call_later(self.hass, after, self._true_again)
+
+    @callback
+    def begun(self, context: Context) -> None:
+        """A press starts: its calls carry this context."""
 
     @callback
     def done(self, context: Context) -> None:

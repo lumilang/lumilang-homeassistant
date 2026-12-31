@@ -14,6 +14,8 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
 
 from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.trying import TRYING
+from custom_components.lumilang.websocket import TRIES
 
 from .test_card import home, limit  # noqa: F401
 from .test_card_press import NODE, WAYS, _ways, verbs
@@ -83,7 +85,7 @@ async def test_nothing_reaches_a_device_before_the_yes(home: HomeAssistant, trie
     await home.async_block_till_done()
     assert not calls  # the tap that asked is not carried out afterwards
     await tried.tap()
-    assert await tried.get("ran") == {"devices": ["Sofa"]}
+    assert await tried.get("ran") == {"devices": ["Sofa"], "away": []}
     assert len(calls) == 1 and calls[0].context.user_id
 
 
@@ -166,8 +168,6 @@ async def test_what_the_person_may_not_do_home_assistant_refuses(
     lit, unlocked = async_mock_service(home, "light", "turn_on"), async_mock_service(home, "lock", "unlock")
     await tried.open(UNLOCK, SOFA, acts=True)
     # Their rights are read at the tap. The command itself is an administrator's, so the session alone is asked here.
-    from custom_components.lumilang.websocket import TRIES
-
     session = next(iter(home.data[TRIES].values()))
     limit(hass_admin_user, {"entities": {"entity_ids": {"light.sofa": True}}})
     await session.async_emit(json.dumps({"v": tried.go}))
@@ -218,3 +218,115 @@ async def test_a_tap_that_calls_nothing_is_neither_named_nor_asked(home: HomeAss
     await tried.act(on=False)
     await tried.tap()
     assert await tried.get("would_run") == ["lock.lock · Front lock"]
+
+
+BLIND = {"target": {"entity_id": "cover.blind"}}
+
+
+def _blind(home: HomeAssistant, kind: str) -> dict[str, list[ServiceCall]]:  # noqa: F811
+    home.states.async_set("cover.blind", "closed", {"friendly_name": "Blind", "device_class": kind})
+    return {
+        s: async_mock_service(home, *s.split(".")) for s in ("cover.open_cover", "cover.stop_cover", "light.turn_on")
+    }
+
+
+@pytest.mark.parametrize("kind", ["shutter", "garage"])
+async def test_looking_only_leaves_nothing_moving(home: HomeAssistant, tried: Try, kind: str) -> None:  # noqa: F811
+    """What a press began it still stops, past the steps that are left out; one that asks only after its yes."""
+    calls = _blind(home, kind)
+    wait = {"delay": {"milliseconds": 200}}
+    await tried.open(
+        {"action": "cover.open_cover", **BLIND}, wait, SOFA, wait, {"action": "cover.stop_cover", **BLIND}, acts=True
+    )
+    await tried.tap()
+    if kind == "garage":
+        await tried.act(confirm=(await tried.get("ask"))["token"])
+    await asyncio.sleep(0.1)
+    await tried.act(on=False)
+    await asyncio.sleep(0.6)
+    await home.async_block_till_done()
+    assert {s: len(c) for s, c in calls.items()} == {"cover.open_cover": 1, "cover.stop_cover": 1, "light.turn_on": 0}
+
+
+async def test_a_press_that_was_ended_stays_ended(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    lit, fired = async_mock_service(home, "light", "turn_on"), async_capture_events(home, "my_event")
+    await tried.open({"delay": {"milliseconds": 300}}, SOFA, {"event": "my_event"}, acts=True)
+    await tried.tap()
+    await asyncio.sleep(0.05)
+    await tried.act(on=False)
+    await tried.act(on=True)
+    await asyncio.sleep(0.6)
+    await home.async_block_till_done()
+    assert not lit and not fired
+
+
+@pytest.mark.parametrize("how", ["choice", "opened"])
+async def test_looking_only_ends_a_press_of_a_page_that_was_left(home: HomeAssistant, tried: Try, how: str) -> None:  # noqa: F811
+    lit = async_mock_service(home, "light", "turn_on")
+    await tried.open({"delay": {"milliseconds": 500}}, SOFA, acts=True)
+    await tried.tap()
+    await asyncio.sleep(0.05)
+    first = next(iter(home.data[TRIES]))
+    home.data[TRIES][first].async_close()
+    home.data[TRIES].pop(first)
+    await tried.open(SOFA, acts=how == "choice")
+    if how == "choice":
+        await tried.act(on=False)
+    await asyncio.sleep(0.8)
+    await home.async_block_till_done()
+    assert not lit
+
+
+async def test_looking_only_while_the_question_is_put_together_asks_nothing(
+    home: HomeAssistant,  # noqa: F811
+    tried: Try,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    looked, go = asyncio.Event(), asyncio.Event()
+
+    async def slow(_hass: HomeAssistant, service: str) -> str:
+        looked.set()
+        await go.wait()
+        return service
+
+    monkeypatch.setattr("custom_components.lumilang.asking.async_service_name", slow)
+    monkeypatch.setattr("custom_components.lumilang.asking.word_of", lambda _service: None)
+    unlocked = async_mock_service(home, "lock", "unlock")
+    await tried.open(UNLOCK, acts=True)
+    await tried.tap()
+    await looked.wait()
+    await tried.act(on=False)
+    go.set()
+    await home.async_block_till_done()
+    await tried.act(on=False)
+    assert not unlocked and not [e for e in tried.early if "ask" in e]
+
+
+async def test_an_ended_press_that_repeats_comes_to_an_end(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    lit = async_mock_service(home, "light", "turn_on")
+    until = [{"condition": "state", "entity_id": "light.sofa", "state": "never"}]
+    await tried.open({"delay": {"milliseconds": 200}}, {"repeat": {"sequence": [SOFA], "until": until}}, acts=True)
+    await tried.tap()
+    await asyncio.sleep(0.05)
+    await tried.act(on=False)
+    await asyncio.sleep(0.5)
+    await home.async_block_till_done()
+    assert not lit and not home.data[TRYING]
+
+
+async def test_rights_are_read_at_each_step(home: HomeAssistant, tried: Try, hass_admin_user: User) -> None:  # noqa: F811
+    lit = async_mock_service(home, "light", "turn_on")
+    await tried.open({"delay": {"milliseconds": 200}}, SOFA, acts=True)
+    await tried.tap()
+    await asyncio.sleep(0.05)
+    limit(hass_admin_user, {"entities": {"entity_ids": {"lock.front": True}}})
+    assert await tried.until(lambda e: e.get("say") == "not_allowed")
+    assert not lit
+
+
+async def test_only_the_devices_reached_are_named(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    async_mock_service(home, "light", "turn_on")
+    home.states.async_set("light.hall", "unavailable", {"friendly_name": "Hall"})
+    await tried.open({**SOFA, "target": {"entity_id": ["light.sofa", "light.hall"]}}, acts=True)
+    await tried.tap()
+    assert await tried.get("ran") == {"devices": ["Sofa"], "away": ["Hall"]}

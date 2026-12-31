@@ -164,9 +164,12 @@ itself is not carried out. After *Yes, control devices* every further tap acts
 at once, as you and with your rights in Home Assistant; locks, doors, gates,
 valves, sirens and alarms still ask every time, and a tap that fails says why
 beside your finger. After *Look only* a tap is named instead — "This tap would
-run light.turn_on · Kitchen ceiling." — with a button that turns control on.
+turn on Kitchen ceiling." — with a button that turns control on.
 The two keys under the glass, *Look only* and *Control*, show the choice and
-change it; it is kept for you in this browser. Values on the glass are live in both. A mode switch, not a gesture, tells editing from
+change it; going back to *Look only* also ends what a tap still has running. The
+yes is kept for you in this browser, for the designs you gave it on and what
+you add to them by hand: a design from somebody else, or one an AI changed,
+asks again. Values on the glass are live in both. A mode switch, not a gesture, tells editing from
 using: a tap on a tile in *Edit layout* always selects, so selecting never
 also switches a light.
 
