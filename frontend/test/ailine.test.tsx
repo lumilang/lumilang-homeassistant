@@ -72,6 +72,7 @@ describe("the AI line", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByText(/The AI's draft, not saved yet/);
     expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
+    expect(asked.find((m) => m.type === "conversation/process").text).toContain("The page shows these already: light.kitchen_ceiling.");
     expect(line().value).toBe(""); // the line is ready for the next
     // Undo takes it back, and the line stops talking of a draft.
     fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));

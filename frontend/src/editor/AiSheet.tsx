@@ -345,7 +345,7 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
     return () => clearInterval(tick);
   }, [busy]);
   const run = useRef(0);  // each question has a number; Cancel moves on, and the answer of an earlier number is thrown away
-  const ask = async (what: string, present?: Page[]): Promise<Page[] | null> => {
+  const ask = async (what: string, present?: Page[], onto = false): Promise<Page[] | null> => {
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
     setCut(false);
@@ -358,7 +358,10 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
     const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING })}`;
     const has = [...new Set((present ?? []).flatMap((p) => p.tiles.flatMap((x) => x.entity ?? [])))].map((entity) => ({ entity, name: entity }));  // stay allowed, shared or not
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
-      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
+      // What the page shows already, of the devices the AI is told of: a wish to add brings what is new alone.
+      const shown = onto ? devices.filter((d) => placed.includes(d.entity)).map((d) => d.entity) : [];
+      const only = shown.length ? ` ${t("ai.only_new", { shown: shown.join(", ") })}` : "";
+      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head + only, devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
       if (r?.response?.response_type === "error") return { answer, failed: true, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };

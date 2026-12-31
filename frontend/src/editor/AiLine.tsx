@@ -42,7 +42,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim() || busy || none || !agent) return;
-    const pages = await ask(text);
+    const pages = await ask(text, undefined, true);
     if (pages) { setText(""); onDraft(pages, text); }
   };
   // The newest word first: the wait, then why the last question brought nothing, then the draft that waits to be kept. It

@@ -3878,6 +3878,11 @@
     "review": "machine",
     "sha": "48384858abfc"
   },
+  "ai.only_new": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b18018b22a6e"
+  },
   "ai.added": {
     "by": "claude-sonnet-5-6",
     "review": "machine",
@@ -9179,7 +9184,7 @@
   "ai.named": {
     "by": "claude-opus-5-6",
     "review": "machine",
-    "sha": "0daf7cee9527"
+    "sha": "5797c20175d2"
   },
   "ai.sends": {
     "by": "claude-opus-5-6",
