@@ -46,12 +46,12 @@ describe("the editor hands the design to the person's own AI", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Your own AI (MCP)" }));
     const card = await screen.findByRole("region", { name: "Edit with your own AI" });
     expect(document.querySelector(".handoff-slot")).toBeNull();
-    await waitFor(() => expect(within(card).getAllByText(new RegExp(`^Edit the LumiLang design “${design.name}”`)).length).toBeGreaterThan(0));
-    expect(within(card).getByText("Waiting for your AI. Start with this prompt:")).toBeTruthy();
+    await waitFor(() => expect(card.querySelector("#df-handoff-prompt")!.textContent).toBe(`Use the LumiLang MCP server to edit this LumiLang design.\nDesign: ${design.name}`));
+    expect(within(card).getByText("Your AI is connected. Send it this prompt:")).toBeTruthy();
     // A version of this design arrives while the editor is open: it shows on the card, with no reload.
     const entryOf = (id: string): AssistEntry => ({ id, time: "2026-12-29T10:00:00+00:00", link: "l1", board: "480x320", errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 1, caught_up: false, screen: { name: design.name, kind: "design", id: design.id, rev: design.rev } });
     await pushVersions([entryOf("v1")]);
-    expect(await within(card).findByText("Version 1 from your AI.")).toBeTruthy();
+    expect(await within(card).findByText(/^Version 1 from your AI/)).toBeTruthy();
     // The global note "Your assistant drew a new version" is not shown for the design that is open ...
     expect(screen.queryByText("Your assistant drew a new version.")).toBeNull();
     // ... and is for a version of another design.

@@ -72,9 +72,9 @@ export function phaseOf(i: { status: LinkStatus | null; design: HandoffDesign; b
 /** What to paste. Names stand on lines of their own, without quotation marks: a name that ends in an inch sign (4.0") reads
  * broken inside them. The panel is left out where the design has none, and the design's id is added where another design has
  * the same name (`screens.read` accepts an id as a name). */
-export function promptOf(t: T, design: HandoffDesign, panel: string | null, twice: boolean): string {
+export function promptOf(t: T, design: Pick<HandoffDesign, "id" | "name">, panel: string | null, twice: boolean): string {
   const name = twice ? t("handoff.with_id", { name: design.name, id: design.id }) : design.name;
-  return [t("handoff.prompt"), `${t("handoff.pick")}: ${name}`, ...(panel ? [`${t("assist.panel")}: ${panel}`] : [])].join("\n");
+  return [t("handoff.prompt"), t("handoff.prompt_design", { name }), ...(panel ? [t("handoff.prompt_panel", { name: panel })] : [])].join("\n");
 }
 
 /** The clock in seconds, read again every few seconds while `on`: a quiet period begins without any event. */
@@ -404,10 +404,11 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     : [t(phase === "editing" ? "handoff.line.editing" : "cai.live"), "ok"];
   return (
     <details class={`card cai-conn handoff ${phase}`} data-phase={phase} open={open}>
-      <summary onClick={(e) => { e.preventDefault(); toggle(); }}>
-        <Icon name="robot-outline" /><span class="grow">{t("handoff.line")}</span>
-        {say && <span class={`chip ${tone}`} role="status">{say}</span>}
-        <Icon name="chevron-down" />
+      {/* The whole line is the control, and it says in words what a press does. It stays in view while the open card scrolls. */}
+      <summary onClick={(e) => { e.preventDefault(); const line = e.currentTarget as HTMLElement; toggle(); line.focus({ preventScroll: true }); if (open) requestAnimationFrame(() => line.scrollIntoView?.({ block: "nearest" })); }}>
+        <Icon name="robot-outline" />
+        <span class="grow handoff-name"><span>{t("handoff.line")}</span>{say && <span class={`chip ${tone}`} role="status">{say}</span>}</span>
+        <span class="btn out big handoff-toggle">{t(open ? "common.close" : "handoff.open")}<Icon name="chevron-down" /></span>
       </summary>
       {inner}
     </details>

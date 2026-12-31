@@ -327,10 +327,10 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
     );
     return (
       <div class="link-panel link-path">
-        {(connected.length > 0 || !!status?.ending?.length) && (
+        {(open.length > 0 || !!status?.ending?.length) && (
           <section class="link-list" aria-labelledby="df-link-list">
             <h4 id="df-link-list">{t("link.list")}</h4>
-            <ul class="plain">{list(connected)}</ul>
+            <ul class="plain">{list(open)}</ul>
             {signedIn && !waiting && !full && connected.some((a) => a.kind === "account") && <button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>}
           </section>
         )}

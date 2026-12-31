@@ -4313,10 +4313,10 @@
     "date": "2026-10-10"
   },
   "cai.prompt": {
-    "sha": "253c630daa7e",
+    "sha": "f8f882460427",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "cai.copy_prompt": {
     "sha": "ffc64b8bb8c4",
@@ -7790,22 +7790,22 @@
     "date": "2026-12-29"
   },
   "cai.ex.bigger": {
-    "sha": "4f73aaa823eb",
+    "sha": "b06886c88294",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "cai.ex.heating": {
-    "sha": "f336a36df856",
+    "sha": "79a30648278f",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "cai.ex.light_dark": {
-    "sha": "66c0bb547367",
+    "sha": "946c6eb279bc",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "cai.more": {
     "sha": "f8d46c2570e7",
@@ -7815,12 +7815,6 @@
   },
   "cai.more_summary": {
     "sha": "f08dac160c96",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
-  },
-  "cai.prompt_edit": {
-    "sha": "492fc070ff60",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
@@ -8390,7 +8384,19 @@
     "date": "2026-12-29"
   },
   "handoff.prompt": {
-    "sha": "209089e4f8de",
+    "sha": "4139871bc009",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "handoff.prompt_design": {
+    "sha": "8d19905f2709",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "handoff.prompt_panel": {
+    "sha": "45e9f108184b",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
@@ -8559,6 +8565,12 @@
   },
   "handoff.line": {
     "sha": "f8dad9a98acb",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "handoff.open": {
+    "sha": "ed077f3d8125",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"

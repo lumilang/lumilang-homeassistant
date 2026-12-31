@@ -223,6 +223,7 @@
     "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German."
   },
   "placeholders": {
+    "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",
     "names": "names of things in the home, with commas (untranslated)",
     "address": "the MCP server address, a web address (untranslated)",
     "field": "a property name of the screen's format (text, id, alt), untranslated",

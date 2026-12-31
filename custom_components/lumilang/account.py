@@ -166,7 +166,8 @@ class Account:
         self.hass, self.entry = hass, entry
         self.client = Client(hass, entry.data[CONF_URL])
         self.state = UNREACHABLE  # until the service has confirmed the sign-in; set up is no proof of it
-        self.email: str | None = None  # held in memory only: shown to administrators, never stored, logged or in diagnostics
+        # In memory only: shown to administrators, never stored, logged or in diagnostics.
+        self.email: str | None = None
         self._lock = asyncio.Lock()
 
     @property

@@ -704,17 +704,20 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .seg button[aria-selected="true"] { background: var(--df-sel); color: var(--primary-color); }
 .cai-clients p { margin: 0; line-height: 1.5; }
 .cai-prompt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
-.cai-prompt q { flex: 1 1 260px; font-style: italic; line-height: 1.45; }
+.cai-prompt q { flex: 1 1 260px; white-space: pre-line; font-style: italic; line-height: 1.45; }
 .handoff { margin: 10px 0; }
 .card.cai-conn.handoff { margin: 0 0 16px; }
 .cai-conn.handoff > summary { flex-wrap: nowrap; }
 .cai-conn.handoff > summary .grow { min-width: 0; }
-.handoff > summary .chip { flex: none; }
-.handoff > summary > .i:last-child { transition: transform .15s ease-out; }
-.handoff[open] > summary > .i:last-child { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .handoff > summary > .i:last-child { transition: none; } }
+.cai-conn.handoff > summary { position: sticky; top: 0; z-index: 2; min-height: 44px; margin: -12px -16px; padding: 8px 12px 8px 16px; background: var(--card-background-color); border-radius: var(--df-radius); }
+.cai-conn.handoff[open] > summary { margin-bottom: 0; border-bottom: 1px solid var(--divider-color); border-radius: var(--df-radius) var(--df-radius) 0 0; }
+.handoff-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.handoff-toggle { flex: none; gap: 4px; padding: 0 12px 0 16px; }
+.handoff-toggle .i { transition: transform .15s ease-out; }
+.handoff[open] > summary .handoff-toggle .i { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .handoff-toggle .i { transition: none; } }
 .handoff-body { display: grid; gap: 12px; max-width: 720px; }
-.cai-conn .handoff-body { padding: 4px 0; }
+.cai-conn .handoff-body { padding: 14px 0 4px; }
 .handoff p { margin: 0; line-height: 1.45; }
 .handoff-prompt { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: var(--df-radius); background: var(--df-hover); }
 .handoff-prompt .text { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }

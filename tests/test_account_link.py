@@ -36,6 +36,7 @@ class FakeAS:
         self.down = False
         self.endpoints = ISSUER  # where discovery says the endpoints are
         self.user, self.name = USER, "Alex"
+        self.more: dict[str, str] = {}  # what a newer service adds to /v1/me
         self.complete = f"{ISSUER}/device?user_code=WDJB-MJHT"  # the sign-in address with the code in it
 
     def _tokens(self) -> dict:
@@ -91,7 +92,7 @@ class FakeAS:
         return self._reply(method, url)
 
     async def me(self, method, url, data):
-        return self._reply(method, url, id=self.user, name=self.name)
+        return self._reply(method, url, id=self.user, name=self.name, **self.more)
 
 
 @pytest.fixture
@@ -236,6 +237,7 @@ async def test_reuse_signs_out_and_relinking_works(hass, fake, waits, ws):  # @r
     assert (await ws("account"))["result"] == {
         "entry_id": entry.entry_id,
         "name": "Alex",
+        "email": None,
         "state": "signed_in",
         "base": entry.data["url"],
     }
@@ -265,6 +267,24 @@ async def test_unlink_revokes_and_diagnostics_redact(hass, fake, ws):  # @req HA
     assert fake.revoked == ["r1"] and not added(hass)
     assert (await ws("account"))["result"] is None
     assert (await ws("account/unlink"))["error"]["code"] == "not_linked"
+
+
+async def test_the_email_is_told_to_an_administrator_and_kept_nowhere(hass, fake, ws, caplog):  # @req HA-176
+    fake.more = {"email": "ada@example.com"}
+    entry = _entry(hass, fake, expires_at=time.time() + 900)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await ws("account"))["result"]["email"] == "ada@example.com"
+    diag = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    for kept in (diag, dict(entry.data), dict(entry.options), entry.title, caplog.text):
+        assert "ada@example.com" not in str(kept)
+
+
+async def test_an_older_service_sends_no_email(hass, fake, ws):  # @req HA-176
+    entry = _entry(hass, fake, expires_at=time.time() + 900)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await ws("account"))["result"]["email"] is None
 
 
 async def test_a_service_that_is_down_breaks_nothing(hass, fake, panel_entry, waits, ws):  # @req HA-42

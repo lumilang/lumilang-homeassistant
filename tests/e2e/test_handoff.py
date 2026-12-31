@@ -98,8 +98,8 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     grant = hub.arrive()
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    assert prompt == f"Edit the LumiLang design “Abcd” for panel “{panel_name}” for me. Use the LumiLang connector."
-    assert "Waiting for your AI. Start with this prompt:" in card.inner_text()
+    assert prompt == f"Use the LumiLang MCP server to edit this LumiLang design.\nDesign: Abcd\nPanel: {panel_name}"
+    assert "Your AI is connected. Send it this prompt:" in card.inner_text()
     card.get_by_role("button", name="Copy prompt").first.click()  # the second copies the example
     assert page.evaluate("navigator.clipboard.readText()") == prompt
     shot(page, "03-waiting-with-prompt")
@@ -113,7 +113,7 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     read = hub.ask(grant, "screens.read", name="Abcd")
     assert read["ok"] and read["result"]["kind"] == "design"
     until_phase(page, "editing")
-    assert "Your AI is editing “Abcd”." in card.inner_text()
+    assert "Your AI is editing this design." in card.inner_text()
     shot(page, "05-editing")
 
     # 6. nothing heard for the quiet period: the card says so and offers the prompt again, and says nothing of a finish
@@ -132,7 +132,7 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     )
     assert made["ok"], made
     until_phase(page, "version")
-    assert "Version 1 from your AI." in card.inner_text()
+    assert "Version 1 from your AI" in card.inner_text()
     assert "Your design stays as it is." in card.inner_text()
     shot(page, "07-new-version")
     assert ha.ws(type="lumilang/designs/get", design_id=design_id)["rev"] == before["rev"]
@@ -165,7 +165,7 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
         page.locator("#df-handoff-design").count() == 1
     )  # the person picks the design; the page no longer takes the first
     page.locator("#df-handoff-design").select_option(label="Zebra")
-    wait_for(lambda: "“Zebra”" in page.locator(".handoff").first.inner_text() or None, "the card to name Zebra")
+    wait_for(lambda: "Design: Zebra" in page.locator(".handoff").first.text_content() or None, "the card to name Zebra")
     shot(page, "10-page-design-with-ai", card_only=False)
     page.set_viewport_size(PHONE)
     shot(page, "11-page-phone", card_only=False)
@@ -183,9 +183,9 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     page.locator(".handoff").first.wait_for(timeout=60_000)
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    want = f"Bearbeite für mich das LumiLang-Design „Abcd de“ für das Panel „{panel_name}“. "
-    assert prompt == want + "Nutze dafür den LumiLang-Konnektor."
+    want = "Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design."
+    assert prompt == f"{want}\nDesign: Abcd de\nPanel: {panel_name}"
     text = page.locator(".handoff").first.inner_text()
-    assert "Warte auf deine KI. Starte mit diesem Prompt:" in text and "Display" not in text
+    assert "Deine KI ist verbunden. Schick ihr diesen Prompt:" in text and "Display" not in text
     shot(page, "12-german")
     page.context.close()
