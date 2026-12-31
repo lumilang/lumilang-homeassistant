@@ -592,6 +592,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .under .seg button { padding: 0 10px; }
   .checks .lbl { display: none; }
   .under .chk .lbl { font-size: 13px; line-height: 1.15; }
+  .under .seg { flex: none; } .under .seg button { white-space: nowrap; }
 }
 @media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; grid-template-rows: 100%; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
