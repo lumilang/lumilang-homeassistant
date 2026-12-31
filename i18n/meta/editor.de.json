@@ -6314,9 +6314,9 @@
     "by": "claude"
   },
   "panels.again": {
-    "sha": "b921b467e623",
+    "sha": "ba3b315574b9",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "panels.again_code": {
     "sha": "ad56c87ece8f",
@@ -6329,29 +6329,29 @@
     "by": "claude"
   },
   "panels.again_title": {
-    "sha": "43771f3cb224",
+    "sha": "f21ff7d1d0a0",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "panels.again_pair": {
-    "sha": "989da04b0aaa",
+    "sha": "1a2303ede074",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "panels.again_fine": {
-    "sha": "d2d6adf7dd03",
+    "sha": "c212f38332a7",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "panels.again_disabled": {
-    "sha": "1f086e4a063a",
+    "sha": "81e8b900bd61",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "panels.again_toast": {
-    "sha": "d4932ecb0e20",
+    "sha": "7999fe513b20",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "panels.code": {
     "sha": "c61bceb4f305",
@@ -9566,9 +9566,9 @@
     "by": "claude"
   },
   "guide.again": {
-    "sha": "f2ab49251aa6",
+    "sha": "8825bf8ac62a",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "guide.online": {
     "sha": "220509967faf",
