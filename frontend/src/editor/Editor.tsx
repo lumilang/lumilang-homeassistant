@@ -642,9 +642,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const fateOf = (index: number, size: Size, screen: LaidPage): ResizeFate | null => {
     const at = fromFlat(design, index);
     if (!at || !good) return null;
-    if (size === tileSize(flat[index], hass.states[flat[index].entity ?? ""])) return { design, compiled: good, laid: screen, shifted: [], away: [] };
     const fk = fateKey(screen.page);
     if (fates.current.key !== fk) fates.current = { key: fk, of: new Map() };
+    if (size === tileSize(flat[index], hass.states[flat[index].entity ?? ""])) return { design, compiled: good, laid: screen, shifted: [], away: [] };
     const all = fates.current.of, had = all.get(size);
     if (had) return had;
     const f = resizeFate(design, board, hass, at, index, size, screen, (d) => ownCompile(d, screen.page));

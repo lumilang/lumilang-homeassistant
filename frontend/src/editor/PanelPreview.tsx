@@ -469,7 +469,7 @@ export function PanelPreview(p: PreviewProps) {
                 if (g) put(g);
               }
               const boxes = boxesOf(meter.tree());
-              pending.current = null; // only once the boxes are in hand: a tree() that throws is asked again next frame
+              if (pending.current === w) pending.current = null; // only once the boxes are in hand: a tree() that throws is asked again next frame
               if (!sizingShown.current) rest.current = { page: w.laid.page, level: level.current };
               latest.current.onDrawn?.(w.s, w.laid, boxes, level.current);
               dfPerf()?.drawn?.(w.s, boxes); // perf/run.mjs

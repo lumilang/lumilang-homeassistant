@@ -50,15 +50,20 @@ describe("the editor's canvas draws the camera picture (HA-170)", () => {
     await waitFor(() => expect(link(BINDINGS)).toBe("https://ha.example/a"));
     expect(link(wide)).toBe("https://ha.example/a"); // the size a drag shows, before it is made
     expect(link(other)).toBeUndefined();
-    rerender(wide);
+    // A size passed over quickly: the one that never gave a link is ended, not the one on the glass.
+    rerender({ "t0.pic": { ...BINDINGS["t0.pic"], width: 200 } });
     await waitFor(() => expect(pushes).toHaveLength(2));
+    rerender(wide);
+    await waitFor(() => expect(pushes).toHaveLength(3));
+    expect(stops[1]).toHaveBeenCalledTimes(1);
     expect(link(wide)).toBe("https://ha.example/a");
     expect(stops[0]).not.toHaveBeenCalled(); // its link still answers
-    pushes[1]({ "t0.pic": "https://ha.example/b" });
+    pushes[2]({ "t0.pic": "https://ha.example/b" });
     await waitFor(() => expect(link(wide)).toBe("https://ha.example/b"));
+    expect(stops[0]).not.toHaveBeenCalled(); // the glass may ask for it once more
     await waitFor(() => expect(stops[0]).toHaveBeenCalledTimes(1), { timeout: 3000 });
     cleanup();
-    expect(stops[1]).toHaveBeenCalledTimes(1);
+    expect(stops[2]).toHaveBeenCalledTimes(1);
   });
 
   it("drops the links it had when the new ones are refused: those have ended", async () => {

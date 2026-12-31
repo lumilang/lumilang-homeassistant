@@ -33,12 +33,13 @@ export function usePictures(api: Api, design: Design | null, board: string | und
     const endBefore = () => { before.current?.(); before.current = null; };
     if (!want || !board || !api.subscribePictures || !latest.current) return endBefore();
     let off: (() => void) | null = null;
-    let gone = false;
+    let gone = false, gave = false;
     const of = Object.fromEntries(cameras.map(([key, b]) => [key, String((b as { camera: unknown }).camera)]));
     api
       .subscribePictures({ design: latest.current, board, page }, (values, reasons) => {
         if (gone) return;
         if (Object.keys(values).length) {
+          gave = true;
           const old = before.current;
           before.current = null;
           if (old) setTimeout(old, AFTER_MS);
@@ -53,7 +54,7 @@ export function usePictures(api: Api, design: Design | null, board: string | und
       .then((stop) => (gone ? stop() : (off = stop)), (err: unknown) => { if (gone) return; endBefore(); setGot({ want: "", values: {}, of: {} }); setMissing({ "": err instanceof Error ? err.message : String((err as { message?: unknown } | null)?.message ?? err) }); });
     return () => {
       gone = true;
-      if (!off) return; // it never started: the one before it stays until the next
+      if (!gave) return off?.(); // no link of it is on the glass: the one before it stays until the next
       before.current?.();
       before.current = off;
     };
