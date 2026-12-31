@@ -102,6 +102,7 @@ export function wsApi(hass: () => Hass): Api {
     storeUpdates: async () => (await call<{ updates: StoreUpdate[] }>("store/updates")).updates,
     storeInstalled: async () => (await call<{ installed: StorePin[] }>("store/installed")).installed,
     storeRemap: (input) => call<StoreRemap>("store/remap", input),
+    connectPictures: (input, cb) => subscribe<{ values: Record<string, unknown> }>("screens/connect_pictures", (e) => cb(e.values), { ...input }),
     connectCheck: (input) => call<ConnectCheck>("screens/connect_check", { ...input }),
     connectScreen: (input) => call<ConnectResult>("screens/connect", { ...input }),
     editScreen: (input) => call<ScreenDraft>("screens/edit", { ...input }),

@@ -23,7 +23,7 @@ from homeassistant.util.yaml import dump
 import voluptuous as vol
 
 from . import connect_hints, connect_match, connect_notes, controls, messages, picture_sources, screen_edit, screen_samples
-from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
+from .bindings import ON_OFF, TWO_STATE, BindingSet, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
@@ -742,6 +742,44 @@ async def ws_connect_check(
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/screens/connect_pictures",
+        vol.Required("document"): str,
+        vol.Required("cameras"): vol.All({str: str}, vol.Length(max=8)),
+        vol.Required("size"): vol.All([vol.All(int, vol.Range(min=1, max=4096))], vol.Length(min=2, max=2)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_connect_pictures(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Events `{values}`: the links of the pictures of the cameras picked for a screen, now and at each rotation, for the
+    preview of the Connect sheet; they end with the subscription. Only for what the screen shows a camera in, and only
+    cameras: no other entity's picture has a link here."""  # @req HA-145
+    try:
+        document, ports, _ = read(msg["document"], None)
+        shown = {p["key"] for p in ports if p.get("attribute") == "entity_picture"}
+        for key, entity_id in msg["cameras"].items():
+            if key not in shown or entity_id.partition(".")[0] != "camera":
+                raise ConnectError("bad_mapping", f"{key}: no camera")
+        bound = _bindings(hass, document, ports, {k: f"{e}.entity_picture" for k, e in msg["cameras"].items()})
+    except ConnectError as err:
+        _send(connection, msg["id"], err)
+        return
+
+    @callback
+    def send(values: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"values": values}))
+
+    bindings = BindingSet(hass, parse_bindings(hass, bound), send, (msg["size"][0], msg["size"][1]), None, document)
+    connection.subscriptions[msg["id"]] = bindings.async_stop
+    connection.send_result(msg["id"])
+    if bound:
+        send(bindings.async_start())
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/screens/connect",
         **_SOURCE,
         vol.Required("panel_id"): str,
@@ -784,5 +822,5 @@ def _shown_file(hass: HomeAssistant, panel_id: str) -> str | None:
 
 @callback
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_connect_check, ws_connect):
+    for command in (ws_connect_check, ws_connect, ws_connect_pictures):
         websocket_api.async_register_command(hass, command)

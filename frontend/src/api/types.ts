@@ -828,6 +828,8 @@ export interface Api {
   /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
   storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
   /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
+  /** The links of the pictures of the cameras picked for a design, for its preview: at once and at each rotation. */
+  connectPictures?(input: { document: string; cameras: Record<string, string>; size: [number, number] }, cb: (values: Record<string, unknown>) => void): Promise<() => void>;
   connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean; device?: string }): Promise<ConnectCheck>;
   /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
   connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[]; pictures?: boolean }): Promise<ConnectResult>;

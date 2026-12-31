@@ -6,9 +6,11 @@ import time
 
 import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import connect_hints, connect_match, connect_notes
+from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.screen_connect import check, proposed, read
 
 PRINTER = (Path(__file__).parent / "fixtures" / "printer_screen.lumi.json").read_text()
@@ -264,3 +266,40 @@ def test_a_caption_is_the_nearest_fixed_text_before_a_part_going_outward():
     assert near.get("file") != "Restzeit"
     units = {k: v["unit"] for k, v in keys.items() if v.get("unit")}
     assert units == {"rest": "h", "noz": "°C", "noz_set": "°C", "bed": "°C", "bed_set": "°C"}
+
+
+async def test_only_an_admin_gets_a_picked_cameras_picture_and_only_a_cameras(
+    hass, panel_entry, hass_ws_client, hass_read_only_access_token
+):
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.config.async_update(internal_url="http://192.168.1.5:8123")
+    hass.states.async_set("camera.door", "idle", {"entity_picture": "/api/camera_proxy/camera.door?token=t"})
+    hass.states.async_set("person.anna", "home", {"entity_picture": "/api/image/anna"})
+    document = json.dumps(
+        {
+            "lumilang": 1,
+            "id": "cams",
+            "root": {"type": "image", "src": {"$": "cam"}, "width": 200, "height": 100, "alt": "Camera"},
+        }
+    )
+
+    async def ask(client, cameras):
+        await client.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/screens/connect_pictures",
+                "document": document,
+                "cameras": cameras,
+                "size": [800, 480],
+            }
+        )
+        return await client.receive_json()
+
+    admin = await hass_ws_client(hass)
+    assert (await ask(admin, {"cam": "camera.door"}))["success"]
+    link = (await admin.receive_json())["event"]["values"]["cam"]
+    assert "/api/lumilang/camera/" in link and "token=" not in link
+    assert not (await ask(admin, {"cam": "person.anna"}))["success"], "only cameras"
+    assert not (await ask(admin, {"other": "camera.door"}))["success"], "only where the screen shows one"
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    refused = await ask(guest, {"cam": "camera.door"})
+    assert refused["error"]["code"] == "unauthorized" and "door" not in json.dumps(refused)

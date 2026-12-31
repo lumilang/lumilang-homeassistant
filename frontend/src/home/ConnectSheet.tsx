@@ -136,7 +136,19 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   /** The line being brought into view, and how often it was tried. */
   const goal = useRef<{ key: string; tries: number } | null>(null);
   useEffect(() => { setPage(null); setExample(null); setTree(null); goal.current = null; seen.current = ""; }, [check?.text, glass?.id]);
-  const view = { ...state, ...(pages && page !== null ? { [pages.key]: page } : {}), ...example?.state };
+  // The pictures of the cameras picked: links of their own, which end with the sheet; a panel is given its own.
+  const picked = (check?.needs ?? []).filter((n) => n.domain === "camera").flatMap((n) => { const v = mapping?.values[n.key], id = typeof v === "string" ? v : v?.entity_id; return id ? [[n.key, id.split(".").slice(0, 2).join(".")]] : []; });
+  const cameraKey = picked.length && check?.text && glass ? JSON.stringify([picked, check.text, glass.w, glass.h]) : "";
+  const [shots, setShots] = useState<Record<string, unknown>>({});
+  useEffect(() => {
+    setShots({});
+    if (!cameraKey || !api.connectPictures) return;
+    let off: (() => void) | undefined, gone = false;
+    api.connectPictures({ document: check!.text!, cameras: Object.fromEntries(picked), size: [glass!.w, glass!.h] }, (values) => { if (!gone) setShots((s) => ({ ...s, ...values })); })
+      .then((stop) => (gone ? stop() : (off = stop)), () => undefined); // without a link the design's own placeholder stands there
+    return () => { gone = true; off?.(); };
+  }, [cameraKey]);
+  const view = { ...state, ...Object.fromEntries(picked.map(([k]) => [k, shots[k] ?? ""])), ...(pages && page !== null ? { [pages.key]: page } : {}), ...example?.state };
   const viewKey = JSON.stringify(view);
   const drawn = useMemo(() => (check ? { document: parts.document as any, state: view, page: 0 } : null), [parts, viewKey]);
   const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
