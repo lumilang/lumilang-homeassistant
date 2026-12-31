@@ -4,9 +4,11 @@ which attribute of a picked entity fills it. Pure reading of the document; nothi
 from __future__ import annotations
 
 import copy
+from functools import lru_cache
 import json
 import re
 from typing import Any
+import unicodedata
 
 from homeassistant.core import State
 
@@ -57,6 +59,8 @@ TEMPERATURE = ("°C", "°F")
 # A slider over one of these is a share of the device's whole range; any other is only the slider's own window.
 FULL = ((0, 1), (0, 100), (0, 255))
 _HOLDER = re.compile(r"\{[^{}]*\}")
+SHORT = 40  # the longest label that can be a unit, and the longest name kept
+ASKED = 20  # keys of one placeholder that are told apart; past them all count as shown
 _QUOTED = re.compile(r"'([^'{}]+)'")
 _SPACED = re.compile(r"\s+")
 # Keys that name themselves: the label beside one is a title, not what it shows.
@@ -67,6 +71,28 @@ def _number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _itself(holder: str) -> bool:
+    """Whether a placeholder shows the value itself. Runs of spaces are one first: the label is anybody's text."""
+    plain = _SPACED.sub(" ", holder)
+    return len(plain) <= 2 * SHORT and bool(_ITSELF.match(plain))
+
+
+# What locks, closes or guards a home, by any of its names, also inside a German compound ("Garagentor"): "clock",
+# "outdoor", "motor" and "monitor" are none.
+_GUARDS = re.compile(
+    r"(?<!\w)(?:(?:un|dead|pad|door|smart)?lock(?:s|ed|ing)?|gates?|openers?|(?:dis)?armed|disarm|burglar|intrusion"
+    r"|(?:un)?scharf|\w*tamper\w*|\w*garagen?\w*|\w*alarm\w*|\w*siren\w*|\w*einbruch\w*|\w*(?:ver|ent)riegel\w*"
+    r"|\w*schl(?:o|ö|oe)(?:ss|ß)\w*|\w*(?<!out)(?<!in)doors?|\w*t(?:ü|ue)r(?:en|schlie(?:ss|ß)er|(?:ö|oe)ffner)?"
+    r"|(?:hof|einfahrts?|roll|schiebe|garten)?tor(?:e|(?:ö|oe)ffner)?)(?!\w)"
+)
+
+
+def guarded(*texts: Any) -> bool:
+    """Whether a name is that of a lock, a door, a gate or an alarm."""
+    said = " ".join(t for t in texts if isinstance(t, str))[:400]
+    return bool(_GUARDS.search(unicodedata.normalize("NFC", said).lower().replace("_", " ").replace(".", " ")))
+
+
 def _words(text: Any) -> str:
     """A label's fixed words, without its placeholders and units; the quoted choices of a `{a ? 'On' : 'Off'}`."""
     if not isinstance(text, str):
@@ -74,18 +100,20 @@ def _words(text: Any) -> str:
     fixed = _FIXED_UNIT.sub(" ", _HOLDER.sub(" ", text))
     fixed = _SPACED.sub(" ", fixed).strip(" :·-–")
     if len(fixed) > 1:
-        return fixed[:40]
+        return fixed[:SHORT]
     choices = [c for c in _QUOTED.findall(text) if sum(map(str.isalpha, c)) > 1 and c not in UNITS]
-    return " / ".join(choices)[:40]
+    return " / ".join(choices)[:SHORT]
 
 
 def _unit_word(text: Any) -> str | None:
     """The unit a label of its own shows: `h`, or `{a ? '' : 'h'}`."""
     if not isinstance(text, str):
         return None
-    said = (
-        {c.strip() for c in _CHOICE.findall(text)} if _HOLDER.fullmatch(text.strip()) else {_IS.sub("", text.strip())}
-    )
+    text = _SPACED.sub(" ", text).strip()
+    if _HOLDER.fullmatch(text):
+        said = {c.strip() for c in _CHOICE.findall(text)}
+    else:
+        said = {_IS.sub("", text)} if len(text) <= SHORT else set()
     said = {_ALSO.get(c.lower(), c) for c in said if c}
     return said.pop() if len(said) == 1 and said <= set(UNITS) else None
 
@@ -93,6 +121,8 @@ def _unit_word(text: Any) -> str | None:
 def _shown(holder: str) -> list[str]:
     """The keys a placeholder shows, without those it only asks (`a` of `{a == 1 ? '-' : b}`)."""
     names = list(dict.fromkeys(keys_in(holder)))
+    if len(names) > ASKED:
+        return names
     asks = r"(?<![\w.]){}\s*(?:==|!=|<|>|\?|&&|\|\|)"
     return [n for n in names if not re.search(asks.format(re.escape(n)), holder)] or names[:1]
 
@@ -139,7 +169,7 @@ def own_state(document: dict[str, Any]) -> dict[str, str | None]:
                 if isinstance(text, dict) and isinstance(text.get("$"), str):
                     shown.add(_scoped(prefix, text["$"]))
                 for holder in _HOLDER.findall(text) if isinstance(text, str) else []:
-                    if _ITSELF.match(holder):
+                    if _itself(holder):
                         shown.update(_scoped(prefix, k) for k in keys_in(holder))
             on = node.get("on")
             for act in on.values() if isinstance(on, dict) else []:
@@ -336,7 +366,7 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                             after = rest[1]
                         found = _UNIT.match(after)
                         # A calculated number's unit is not the value's: `{round(fil/10)}%` leaves fil in grams.
-                        itself = bool(_ITSELF.match(holder[0]))
+                        itself = _itself(holder[0])
                         key_hint(
                             key,
                             unit=(found[1] if itself else None) if found else beside,
@@ -437,21 +467,27 @@ _KINDS = {
 
 _RISKY = re.compile(
     r"stop|cancel|abort|delete|remove|erase|reset|reboot|restart|emergency|shutdown|power.?off"
-    r"|stopp|abbrech|lösch|zurücksetz|neustart|notaus|not-aus|ausschalten",
+    r"|stopp|abbrech|lösch|zurücksetz|neustart|notaus|not-aus|ausschalten|beend|entfern|\bclear\b|\bkill\b|format",
     re.IGNORECASE,
 )
 
 
 def risky(verb: str, hint: dict[str, Any]) -> bool:
-    """Whether a button ends, deletes or restarts something, by its verb and the words on it."""
-    return bool(_RISKY.search(" ".join([verb.replace("_", " "), str(hint.get("text") or "")])))
+    """Whether a button ends, deletes, restarts or opens something, by its verb, its name and the words on it."""
+    said = " ".join([verb.replace("_", " "), str(hint.get("text") or ""), str(hint.get("name_hint") or "")])
+    return bool(_RISKY.search(said)) or guarded(said)
+
+
+@lru_cache(maxsize=8192)
+def _split(text: str) -> frozenset[str]:
+    return frozenset(re.split(r"[^a-z]+", text.lower())) - {""}
 
 
 def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, controls: list[str]) -> int:
     """How well an entity fits a button, for the order of the list only; 0 for no sign of a match."""
-    words = set(re.split(r"[^a-z]+", f"{verb} {hint.get('text', '')} {hint.get('near', '')}".lower())) - {""}
+    words = _split(f"{verb} {hint.get('text', '')} {hint.get('near', '')}")
     domain = entity_id.partition(".")[0]
-    mine = set(re.split(r"[^a-z]+", f"{entity_id.partition('.')[2]} {name}".lower()))
+    mine = _split(f"{entity_id.partition('.')[2]} {name}")
     score = 4 * len({w for w in words & mine if len(w) > 2})
     score += 2 * any(domain in _KINDS.get(w, ()) for w in words)
     last = verb.rsplit(".", 1)[-1].rsplit("_", 1)[-1]

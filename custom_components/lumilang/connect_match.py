@@ -9,6 +9,7 @@ proposed."""  # @req HA-145
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 import re
 from typing import Any
 import unicodedata
@@ -32,6 +33,13 @@ _ALIKE = (
     ("progress", "done", "fortschritt", "fertig", "complete", "completion"),
     ("temperature", "temp", "temperatur"),
     ("humidity", "hum", "feuchte", "feuchtigkeit"),
+    ("discharge", "discharging", "entladung", "entladen", "entlade"),
+    ("restart", "neustart", "reboot"),
+    ("today", "heute", "daily", "taglich"),
+    ("yesterday", "gestern"),
+    ("week", "weekly", "woche", "wochentlich"),
+    ("month", "monthly", "monat", "monatlich"),
+    ("year", "yearly", "jahr", "jahrlich"),
     ("battery", "batt", "akku", "batterie", "charge", "soc", "ladung", "ladestand"),
     ("time", "zeit", "dauer", "duration"),
     ("light", "licht", "lamp", "lampe", "led"),
@@ -73,18 +81,76 @@ _ALIKE = (
     ("eta", "finish", "finishes", "endzeit", "endet"),
 )
 _CANON = {word: group[0] for group in _ALIKE for word in group}
-_STEMS = sorted((w for w in _CANON if len(w) >= 5), key=len, reverse=True)  # inside a German compound
+# Only German joins words into one: "Orange" has no range, "Discharge" no charge, "Restart" no start in it.
+_STEMS = (
+    "waschmaschine",
+    "brauchwasser",
+    "photovoltaik",
+    "schlafzimmer",
+    "niederschlag",
+    "feuchtigkeit",
+    "fortschritt",
+    "warmwasser",
+    "badezimmer",
+    "lautstarke",
+    "temperatur",
+    "reichweite",
+    "ventilator",
+    "wohnzimmer",
+    "feinstaub",
+    "druckbett",
+    "entladung",
+    "verbrauch",
+    "stromnetz",
+    "ladestand",
+    "restzeit",
+    "neustart",
+    "referenz",
+    "rucklauf",
+    "sollwert",
+    "trockner",
+    "heizbett",
+    "fahrzeug",
+    "draussen",
+    "batterie",
+    "leistung",
+    "zielwert",
+    "entlade",
+    "bauraum",
+    "zustand",
+    "endzeit",
+    "energie",
+    "vorlauf",
+    "schicht",
+    "feuchte",
+    "drinnen",
+    "schritt",
+    "ladung",
+    "fertig",
+    "aussen",
+    "gesamt",
+    "kammer",
+    "lufter",
+    "licht",
+    "lampe",
+    "spule",
+    "sonne",
+    "dauer",
+    "kuche",
+    "datei",
+    "regen",
+)
 _ENDS = frozenset({"duse", "bett", "zeit", "rest", "akku", "soll", "ziel"})  # the short ones only at its start or end
 # Too common to say which entity is meant when nothing else does.
 _QUANTITY = frozenset({"temperature", "time", "status", "power", "energy", "humidity", "battery", "moisture"})
 _FILLER = frozenset(
     {"value", "sensor", "the", "and", "von", "der", "die", "now", "today", "current", "level", "aktuell", "heute"}
 )
-_COMMON = frozenset({"temperature", "time", "status", "power", "energy", "light"}) | _FILLER
-# A value of a lock, an alarm or a door is the person's own choice, whatever else in the home is called alike.
-_GUARDED = frozenset(
-    {"lock", "locked", "unlock", "unlocked", "door", "garage", "alarm", "schloss", "tur", "tor", "haustur"}
-)
+# What a counter counts over: "Total solar energy" is never "Solar energy today".
+_PERIODS = frozenset({"total", "today", "yesterday", "week", "month", "year"})
+_COMMON = frozenset({"temperature", "time", "status", "power", "energy", "light"}) | _FILLER | _PERIODS - {"total"}
+# A value of a lock, an alarm or a door is the person's own choice, whatever it is called (connect_hints.guarded).
+_GUARDED_CLASSES = frozenset({"door", "garage_door", "lock", "opening"})
 _SAYS = frozenset({"fan", "light", "climate", "vacuum", "media_player"})  # a domain that is a word people use
 _THERMOSTATS = frozenset({"climate", "water_heater"})
 _DEGREES = frozenset({"°C", "°F", "K"})
@@ -97,7 +163,11 @@ _FORMULAS = (
     ("carbon", re.compile(r"\bco2\b")),
     ("dust", re.compile(r"\bpm(?:\b|_|\s?\d)")),
 )
-_BOTH = {"restzeit": {"left", "time"}}
+_BOTH = {
+    "restzeit": {"left", "time"},
+    "tagesverbrauch": {"today", "consumption"},
+    "tagesertrag": {"today", "yield"},
+}
 _TEXT = frozenset({"file", "title"})  # what they name is written, never counted
 _TIMED = frozenset({"time", "eta", "left"})
 _TIMES = frozenset({"ms", "s", "min", "h", "d"})
@@ -110,11 +180,27 @@ MARGIN = 2
 _KNOWN = frozenset(_CANON.values())
 
 
-def _at_an_end(stem: str, word: str) -> bool:
-    return word.startswith(stem) or word.endswith(stem)
+def _inside(word: str) -> set[str]:
+    """The known words a German compound is made of, the longest first and each letter once."""
+    out: set[str] = set()
+    left = word
+    for stem in _STEMS:
+        if stem in left:
+            out.add(_CANON[stem])
+            left = left.replace(stem, " ")
+    for part in left.split():
+        for stem in _ENDS:
+            if stem not in (part[: len(stem)], part[-len(stem) :]):
+                continue
+            # "Restfilament" is what is left; "Restart" and "Restaurant" are not.
+            rest = part.removeprefix("rest")
+            if stem != "rest" or part != left or rest in _CANON or any(map(rest.endswith, _ENDS)):
+                out.add(_CANON[stem])
+    return out
 
 
-def tokens(text: str | None) -> set[str]:
+@lru_cache(maxsize=16384)
+def tokens(text: str | None) -> frozenset[str]:
     """The words of a name, each as the one that stands for its like."""
     plain = unicodedata.normalize("NFKD", (text or "").lower()).encode("ascii", "ignore").decode()
     out: set[str] = {"eta"} if _CLOCK.search(plain) else set()
@@ -125,11 +211,11 @@ def tokens(text: str | None) -> set[str]:
             out |= _BOTH[word]
         elif word in _CANON:
             out.add(_CANON[word])
-        elif stems := {_CANON[s] for s in (*_STEMS, *_ENDS) if s in word and (len(s) > 4 or _at_an_end(s, word))}:
+        elif stems := _inside(word):
             out |= stems
         elif len(word) > 2:
             out.add(word)
-    return out
+    return frozenset(out)
 
 
 @dataclass(frozen=True)
@@ -140,6 +226,9 @@ class Entity:
     words: frozenset[str]
     device: str | None
     belongs: frozenset[str] = frozenset()  # its device's name: "Family Car" says whose battery it is
+    unit: str | None = None
+    kind: str | None = None  # its device class
+    number: bool = False
 
 
 @dataclass
@@ -152,10 +241,16 @@ class Suggestion:
     rated: dict[str, list[str]] = field(default_factory=dict)  # what fits each value, the best first
     devices: list[dict[str, Any]] = field(default_factory=list)
     ask: bool = False
-    unlike: dict[str, set[str]] = field(
-        default_factory=dict
-    )  # what is another kind of thing than the value: never proposed
+    asked: dict[str, tuple[dict[str, Any], Need]] = field(default_factory=dict)  # each value that was looked for
+    known: dict[str, Entity] = field(default_factory=dict)  # what was looked among, by id
     targets: set[str] = field(default_factory=set)  # the values that are something to reach, not a reading
+
+    def unlike(self, key: str, entity_id: str) -> bool:
+        """Whether an entity is another kind of thing than the value, or a guarded one: to be picked by hand only."""
+        if key not in self.asked:
+            return False
+        entity = self.known.get(entity_id)
+        return entity is None or wrong_kind(*self.asked[key], entity)
 
     def lacks(self, key: str, fits: list[Any]) -> dict[str, str]:
         """What to say where nothing of the right kind is there: "target" for a target value, "match" for any other."""
@@ -171,11 +266,15 @@ class Suggestion:
 
 
 def entities(hass: HomeAssistant) -> list[Entity]:
-    """Every entity something could be read from, without the safety ones."""
+    """Every entity something could be read from, without the safety ones and what is called like one. Built once for
+    a check: a home has thousands."""
     ents, devs = er.async_get(hass), dr.async_get(hass)
     out = []
     for st in hass.states.async_all():
-        if safety_of(st.entity_id, st.attributes.get("device_class")) is not None:
+        unit, cls = st.attributes.get("unit_of_measurement"), st.attributes.get("device_class")
+        if safety_of(st.entity_id, cls) is not None or cls in _GUARDED_CLASSES:
+            continue
+        if connect_hints.guarded(st.entity_id, st.name):
             continue
         ent = ents.async_get(st.entity_id)
         dev = devs.async_get(ent.device_id) if ent and ent.device_id else None
@@ -183,8 +282,10 @@ def entities(hass: HomeAssistant) -> list[Entity]:
         if dev and (called := dev.name_by_user or dev.name) and name.lower().startswith(called.lower()):
             name = name[len(called) :].strip() or name  # the device's one and only thing is called like it
         called = (dev.name_by_user or dev.name or "") if dev else ""
-        kind = tokens(st.domain) if st.domain in _SAYS else set()
-        out.append(Entity(st, frozenset(tokens(name) | kind), dev.id if dev else None, frozenset(tokens(called))))
+        words = tokens(name) | (tokens(st.domain) if st.domain in _SAYS else frozenset())
+        if st.domain == "number" and unit in _DEGREES:
+            words |= {"target"}  # a number a person sets is what is aimed at, never what is measured
+        out.append(Entity(st, words, dev.id if dev else None, tokens(called), unit, cls, _is_number(st.state)))
     return out
 
 
@@ -195,6 +296,8 @@ class Need:
 
     named: frozenset[str]
     said: frozenset[str]
+    periods: frozenset[str] = frozenset()
+    guarded: bool = False  # it names a lock, a door or an alarm
 
 
 def need_words(port: dict[str, Any]) -> Need:
@@ -202,13 +305,16 @@ def need_words(port: dict[str, Any]) -> Need:
     nothing ("t"), since what stands beside a value can belong to its neighbour."""
     key, near = tokens(port.get("key")), tokens(port.get("near"))
     named = tokens(port.get("name_hint")) | key
-    if not port.get("name_hint") and not key & _KNOWN:
+    beside = not port.get("name_hint") and not key & (_KNOWN - _FILLER)
+    if beside:
         named |= near
     if "target" in near and not port.get("name_hint"):
         named |= {"target"}  # "Soll {nozzle}": the measured one would look right and be wrong
     if "total" in near and not port.get("name_hint"):
         named |= {"total"}  # "Layer {layer} of {layers}": the present layer would read "118 of 118"
-    return Need(frozenset(named - _FILLER), frozenset((near | tokens(port.get("description"))) - named - _FILLER))
+    guarded = connect_hints.guarded(port.get("name_hint"), port.get("key"), port.get("near") if beside else None)
+    said = (near | tokens(port.get("description"))) - named - _FILLER
+    return Need(named - _FILLER, said, named & _PERIODS, guarded)
 
 
 def _unit_fits(port: dict[str, Any], st: State) -> int | None:
@@ -224,9 +330,16 @@ def _unit_fits(port: dict[str, Any], st: State) -> int | None:
     return None if want else 0  # a thermostat's or a cover's number is an attribute: the person picks it
 
 
+_AMOUNT = re.compile(r"[-+~]?\d[\d.,:]*[^\W\d_]{0,4}[%°/³²]*")
+_AT = re.compile(r"\d:\d\d")
+
+
 def is_text(sample: Any) -> bool:
-    """Whether a design's own example value is words ("Gear housing"), not a number, a clock or a dash."""
-    return isinstance(sample, str) and any(map(str.isalpha, sample)) and not any(map(str.isdigit, sample))
+    """Whether a design's own example value is words ("Gear housing", "Benchy v2"), not a number, a clock or a dash."""
+    if not isinstance(sample, str) or not any(map(str.isalpha, sample)) or _AT.search(sample):
+        return False
+    parts = sample[:80].split()
+    return not (len(parts) <= 4 and _AMOUNT.fullmatch(parts[0]))
 
 
 def wrong_kind(port: dict[str, Any], need: Need, entity: Entity) -> bool:
@@ -237,23 +350,28 @@ def wrong_kind(port: dict[str, Any], need: Need, entity: Entity) -> bool:
     aims = entity.state.domain in _THERMOSTATS and port.get("unit") in _DEGREES  # it knows both, and which is meant
     if not aims and ("target" in need.named) != ("target" in entity.words):
         return True
-    unit, kind = entity.state.attributes.get("unit_of_measurement"), entity.state.attributes.get("device_class")
+    unit, kind = entity.unit, entity.kind
+    if ("discharge" in need.named) != ("discharge" in entity.words):
+        return True  # what goes in is not what comes out
+    if need.periods and (counted := entity.words & _PERIODS) and not need.periods & counted:
+        return True
     if (kind == "battery" or "battery" in entity.words) and "battery" not in need.named:
         return True
     timed = unit in _TIMES or kind in _WHEN
-    if (is_text(port.get("sample")) or need.named & _TEXT) and (unit or timed or _is_number(entity.state.state)):
+    if (is_text(port.get("sample")) or need.named & _TEXT) and (unit or timed or entity.number):
         return True
     if timed and "time" in entity.words and port.get("unit") not in _TIMES and not need.named & _TIMED:
         return True
     if port.get("unit") in _TIMES or need.named & {"time", "eta"}:
         if timed:
             return False
-        return bool(unit) or _is_number(entity.state.state)
+        return bool(unit) or entity.number
     return False
 
 
 def score(port: dict[str, Any], need: Need, entity: Entity, about: frozenset[str] = frozenset()) -> int:
-    """How well an entity fits a value: 0 for not at all, STRONG and more for one that its words name. `about`: what
+    """How well an entity of the right kind (`wrong_kind`) fits a value: 0 for not at all, STRONG and more for one
+    that its words name. `about`: what
     the whole design is about ("Living room air"), which settles between rooms."""
     st = entity.state
     if not _safety_allowed(port, st) or port["domain"] not in ("*", st.domain):
@@ -270,7 +388,7 @@ def score(port: dict[str, Any], need: Need, entity: Entity, about: frozenset[str
         )
     if port.get("device_class") and st.attributes.get("device_class") != port["device_class"]:
         return 0
-    if wrong_kind(port, need, entity) or (unit := _unit_fits(port, st)) is None:
+    if (unit := _unit_fits(port, st)) is None:
         return 0
     if port.get("numeric") and st.state not in AWAY and not _numeric(port, need, st):
         return 0
@@ -367,12 +485,16 @@ def _alike(
 
 
 def suggest(
-    hass: HomeAssistant, ports: list[dict[str, Any]], device: str | None = None, about: str | None = None
+    hass: HomeAssistant,
+    ports: list[dict[str, Any]],
+    device: str | None = None,
+    about: str | None = None,
+    known: list[Entity] | None = None,
 ) -> Suggestion:
     """The entities for a design's values (`ports` that are read); `device`: the one the person chose for them;
-    `about`: what the design is called."""
-    live = [e for e in entities(hass) if e.state.state not in AWAY]
-    out = Suggestion()
+    `about`: what the design is called; `known`: the home's `entities`, when they are at hand."""
+    live = [e for e in (entities(hass) if known is None else known) if e.state.state not in AWAY]
+    out = Suggestion(known={e.state.entity_id: e for e in live})
     rated: dict[str, list[Rated]] = {}
     needs: dict[str, Need] = {}
     topic = frozenset(tokens(about)) - {"home"} - _COMMON - _QUANTITY
@@ -380,13 +502,16 @@ def suggest(
         if port["direction"] != "in":
             continue
         need = needs[port["key"]] = need_words(port)
-        if is_safety_port(port) or need.named & _GUARDED:
+        if is_safety_port(port) or need.guarded:
             out.open[port["key"]] = "your_choice"
             continue
         if "target" in need.named:
             out.targets.add(port["key"])
-        out.unlike[port["key"]] = {e.state.entity_id for e in live if wrong_kind(port, need, e)}
-        rated[port["key"]] = [(s, e) for e in live if (s := score(port, need, e, topic)) >= STRONG]
+        out.asked[port["key"]] = (port, need)
+        # Without a word in common none fits; only a thermostat's target needs no name.
+        near = [e for e in live if need.named & e.words or need.named & e.belongs or e.state.domain in _THERMOSTATS]
+        fits = [e for e in near if not wrong_kind(port, need, e)]
+        rated[port["key"]] = [(s, e) for e in fits if (s := score(port, need, e, topic)) >= STRONG]
         order = sorted(rated[port["key"]], key=lambda f: (-f[0], f[1].device != device, f[1].state.entity_id))
         out.rated[port["key"]] = [e.state.entity_id for _, e in order]
     per_device: dict[str, dict[str, Rated]] = {}
@@ -431,19 +556,19 @@ def suggest(
 
 
 def suggest_press(
-    hass: HomeAssistant, text: str, candidates: list[dict[str, Any]], devices: set[str | None]
+    known: dict[str, Entity], text: str, candidates: list[dict[str, Any]], devices: set[str | None]
 ) -> str | None:
     """The control a button's own words name ("Stopp" is the printer's "Stop print"), to be offered to the person and
     never filled in: what the button does has to be what the entity does, each of its words has to be in the entity's
-    name ("Home Z" is not "Home XY"), and only one may fit. Never a lock, an alarm or a door."""
+    name ("Home Z" is not "Home XY"), and only one may fit. Never a lock, an alarm or a door: `known`, the home's
+    `entities` by id, holds none."""
     plain = unicodedata.normalize("NFKD", (text or "").lower()).encode("ascii", "ignore").decode()
     asked = {_CANON.get(w, w) for w in re.findall(r"[a-z0-9]+", plain)}
     if not asked & ACTIONS:
         return None
-    names = {e.state.entity_id: e for e in entities(hass)}
     fits = []
     for c in candidates:
-        if c["safety"] or not (e := names.get(c["entity_id"])) or (devices and e.device not in devices):
+        if c["safety"] or not (e := known.get(c["entity_id"])) or (devices and e.device not in devices):
             continue
         bare = unicodedata.normalize("NFKD", e.state.name.lower()).encode("ascii", "ignore").decode()
         does = e.words | {_CANON.get(w, w) for w in re.findall(r"[a-z0-9]+", bare)}

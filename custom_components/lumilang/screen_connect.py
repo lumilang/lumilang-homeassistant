@@ -152,19 +152,18 @@ def _told(ports: list[dict[str, Any]], text: str) -> list[dict[str, Any]]:
 
 
 def _button_candidates(
-    hass: HomeAssistant, port: dict[str, Any], picked: set[str], hint: dict[str, Any], sends: set[bool]
+    offers: list[tuple[State, Any]], port: dict[str, Any], picked: set[str], hint: dict[str, Any], sends: set[bool]
 ) -> tuple[list[dict], str | None]:
     """The controls a button could run, `<entity>.<control>`: every entity that offers the wanted control now (any of
     its controls when the need names none), best fit first and none left out, for the person searches the whole list.
-    A button that sends no value (`sends` {False}) is offered no control that needs one. Picked by itself: a single
-    non-safety entity, or the one a value of the screen already reads; never one of an entity's words (a mode, a
-    source, an option), which the person chooses."""
+    `offers`: every entity with the controls it has now. A button that sends no value (`sends` {False}) is offered no
+    control that needs one. Offered as the one meant, and never filled in: a single non-safety entity, or the one a
+    value of the screen already reads; none that locks, opens or ends something, nor one of an entity's words (a mode,
+    a source, an option)."""
     domain, wanted = port["domain"], port.get("control")
-    states = hass.states.async_all(domain) if domain != "*" else hass.states.async_all()
     out = []
-    for st in states:
-        has = controls.offered(st)
-        if not has or (wanted and wanted not in has):
+    for st, has in offers:
+        if domain not in ("*", st.domain) or (wanted and wanted not in has):
             continue
         safety = controls.safety_of(st.entity_id, st.attributes.get("device_class")) is not None
         names = _runnable(st, [wanted] if wanted else has, sends)
@@ -186,7 +185,10 @@ def _button_candidates(
     safe = [c for c in out if not c["safety"]]
     near = [c for c in safe if c["entity_id"] in picked]
     one = near if len(near) == 1 else safe if len(safe) == 1 and domain != "*" else []
-    if connect_hints.risky(port["key"], hint):  # "Stop": what ends or deletes something is the person's own pick
+    # "Stop", "Gate": what ends or opens something is the person's own find.
+    if connect_hints.risky(port["key"], {**hint, "name_hint": port.get("name_hint")}) or any(
+        connect_hints.guarded(c["entity_id"], c["name"]) for c in one
+    ):
         one = []
     chooses = bool(one) and wanted in controls._choices(one[0]["entity_id"].partition(".")[0])
     auto = one[0]["controls"][0] if one and wanted and not chooses else None
@@ -317,6 +319,7 @@ def _entity_of(spec: Any) -> str | None:
 
 
 MAX_DEVICES = 6  # offered for "which one?"
+MAX_MATCHED = 128  # values and buttons of one design that are matched by their words; the rest are picked by hand
 
 
 def _first(hass: HomeAssistant, rated: list[str], found: list[dict[str, Any]], places: Places) -> list[dict[str, Any]]:
@@ -344,14 +347,15 @@ def check(
     device: str | None = None,
     asked: bool = False,
     start: dict[str, Any] | None = None,
+    leave: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """The sheet: each need with what could fill it and what is filled now, each button with its controls, what the
-    screen shows with the mapping as it is (live values, shaped), and what is wrong. A screen connected before gets no
-    button proposed that the person left out then (`propose_buttons`); nothing is proposed once the person has
-    changed the sheet (`propose` false), so a need or button they left out stays out. A device the person picked gets
-    the unit or scale the screen asks for. `device`: the one the person says most values come from;
+    screen shows with the mapping as it is (live values, shaped), and what is wrong. A button is only ever offered one,
+    and in a screen connected before only what its own words name (`propose_buttons`); no value is filled once the
+    person has changed the sheet (`propose` false), so a need they left out stays out. A device the person picked
+    gets the unit or scale the screen asks for. `device`: the one the person says most values come from;
     `asked`: the needs are the author's own list; `start`: what the design itself starts with, shown before
-    anything made up."""
+    anything made up; `leave`: the values the person disconnected, which are not filled again."""
     area, places = panel_area(hass, panel_id), Places(hass)
     key_hints, verb_hints = connect_hints.read(document)
     numeric = numeric_keys(document)
@@ -366,15 +370,18 @@ def check(
     own = {} if asked else connect_hints.own_state(document)
     reads = [p for p in ports if p["direction"] == "in" and p["key"] not in own]
     begins = start or {}
+    known = connect_match.entities(hass)  # once for the whole sheet
+    guessed: list[str] = []
     fit = connect_match.suggest(
         hass,
         [
             {**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric}
             | ({"sample": begins[p["key"]]} if p["key"] in begins else {})
-            for p in reads
+            for p in reads[:MAX_MATCHED]
         ],
         device,
         str(document.get("title") or document.get("id") or ""),
+        known,
     )
     for port in reads:
         found, auto = candidates(hass, port, area, places)
@@ -382,13 +389,16 @@ def check(
             found = _temperatures(hass, port, found, area, places)
         key = port["key"]
         found = _first(hass, fit.rated.get(key, []), found, places)
-        unlike = fit.unlike.get(key, set())
-        auto = fit.values.get(key) or (auto if auto not in unlike else None)
+        # The only entity of a kind the design itself names ("a light") fills it where no words do; never one that is
+        # guarded, one of several, or one for a value that is the person's choice.
+        only = port["domain"] != "*" and fit.open.get(key) == "no_match" and auto and not fit.unlike(key, auto)
+        auto = fit.values.get(key) or (auto if only else None)
         for c in found:
-            if c["entity_id"] in unlike:
+            if fit.unlike(key, c["entity_id"]):
                 c["unlike"] = True  # to be picked by hand, never offered
-        if key not in values and auto and (propose or device):
+        if key not in values and key not in leave and auto and (propose or device):
             values[key] = _fitted(hass, port, auto, key in numeric)
+            guessed.append(key)
         hint = key_hints.get(key, {})
         words = {k: hint[k] for k in ("control", "degrees") if hint.get(k)}
         needs.append(
@@ -406,20 +416,19 @@ def check(
     picked = {e for e in map(_entity_of, values.values()) if e}
     ents = er.async_get(hass)
     near = {ent.device_id for e in picked if (ent := ents.async_get(e)) and ent.device_id}  # what fills the screen
-    for port in (p for p in ports if p["direction"] == "out"):
+    offers = [(st, has) for st in hass.states.async_all() if (has := controls.offered(st))]
+    named = {e.state.entity_id: e for e in known}
+    for n, port in enumerate(p for p in ports if p["direction"] == "out"):
         hint = verb_hints.get(port["key"], {})
-        found, auto = _button_candidates(hass, port, picked, hint, sends.get(port["key"], set()))
-        if port["key"] not in buttons and auto and propose_buttons and propose:
-            buttons[port["key"]] = _control_shape(hass, port, auto)
+        found, auto = _button_candidates(offers, port, picked, hint, sends.get(port["key"], set()))
         if len(near) == 1:  # one device fills it: its own controls come first
             found.sort(key=lambda c: (e := ents.async_get(c["entity_id"])) is None or e.device_id not in near)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
-        if port["key"] not in buttons and (
-            offer := connect_match.suggest_press(
-                hass, str(port.get("name_hint") or hint.get("text") or ""), found, near
-            )
-        ):
-            words["suggested"] = offer
+        if port["key"] not in buttons and n < MAX_MATCHED:
+            text = str(port.get("name_hint") or hint.get("text") or "")
+            # Offered, never filled in: "Allow and show" allows what the person has put there.
+            if offer := connect_match.suggest_press(named, text, found, near) or (auto if propose_buttons else None):
+                words["suggested"] = offer
         found_buttons.append({**port, "candidates": found, **words})
     for key, verb in own.items():  # a lamp's switch follows the lamp its button was given
         name = _entity_of(buttons.get(verb)) if verb else None
@@ -434,23 +443,30 @@ def check(
     ]
     out_mapping = {"values": values, "controls": {k: v for k, v in buttons.items() if k in listed}}
     findings += _findings(hass, document, ports, out_mapping)
-    try:
-        bindings = parse_bindings(hass, _bindings(hass, document, ports, values))
-        shown = async_values(hass, bindings)
-    except (vol.Invalid, ConnectError):
-        shown = {}
+    shown = live_values(hass, document, ports, values)
     made_up = screen_samples.samples(document, "–") | (start or {})
     wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)  # its own state too
     return {
         "needs": needs,
         "devices": fit.devices[:MAX_DEVICES],
         "ask_device": fit.ask,
+        "guessed": guessed,
         "buttons": found_buttons,
         "mapping": out_mapping,
         "values": shown,
         "samples": {k: v for k, v in made_up.items() if k in wanted},
         "findings": findings,
     }
+
+
+def live_values(
+    hass: HomeAssistant, document: dict[str, Any], ports: list[dict[str, Any]], values: dict[str, Any]
+) -> dict[str, Any]:
+    """What the screen shows for the values as they are connected now; nothing is matched for it."""
+    try:
+        return async_values(hass, parse_bindings(hass, _bindings(hass, document, ports, values)))
+    except (vol.Invalid, ConnectError):
+        return {}
 
 
 def _findings(
@@ -764,6 +780,8 @@ def _own_start(document: dict[str, Any], noted: dict[str, Any]) -> dict[str, Any
         vol.Optional("mapping"): _MAPPING,
         vol.Optional("propose", default=True): bool,
         vol.Optional("device"): vol.All(str, vol.Length(max=64)),  # "Which printer?"
+        vol.Optional("leave", default=list): vol.All([str], vol.Length(max=1000)),  # disconnected by hand
+        vol.Optional("live", default=False): bool,  # only what the connected devices say now
     }
 )
 @websocket_api.require_admin
@@ -776,10 +794,24 @@ async def ws_connect_check(
         text, side, kept = await async_source(hass, msg.get("document"), msg.get("file"), msg.get("panel_id"))
         document, ports, source = read(text, msg.get("state", side.get("state")))
         mapping = msg.get("mapping") or kept
+        if msg["live"]:
+            values = live_values(hass, document, ports, mapping.get("values") or {})
+            connection.send_result(msg["id"], {"values": values})
+            return
         fresh, device = "connect" not in side, msg.get("device")
         noted = connect_notes.start(text)
         answer = check(
-            hass, document, ports, mapping, msg.get("panel_id"), fresh, msg["propose"], device, source == "needs", noted
+            hass,
+            document,
+            ports,
+            mapping,
+            msg.get("panel_id"),
+            fresh,
+            msg["propose"],
+            device,
+            source == "needs",
+            noted,
+            frozenset(msg["leave"]),
         )
         answer["kept"] = "connect" in side
         drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview

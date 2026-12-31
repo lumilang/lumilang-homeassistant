@@ -7,10 +7,10 @@ import type { Off, Place } from "./connectPlaces";
 export interface Part { key: string; title: string; open: boolean; place: Place; /** The button that leads to it, while a tap has to show it first. */ way?: Box }
 
 const ARROW = { up: "▲", down: "▼", left: "◀", right: "▶" } as const;
-/** An arrow at the edge of the glass towards a part that is not on it, with where it is in words; it moves nothing. */
+/** An arrow at the edge of the glass towards a part that is not on it, with where it is in words; it moves nothing. The line in the list says the same to a reader. */
 export function OffArrow({ off, now, words }: { off: Off; now?: number; words: string }) {
   const dir = off.why === "scroll" ? off.dir! : off.why === "page" ? ((off.page ?? 0) < (now ?? 0) ? "left" : "right") : null;
-  return <div class={`offarrow ${dir ?? "none"}`} role="status">{dir === "left" || dir === "up" ? `${ARROW[dir]} ${words}` : dir ? `${words} ${ARROW[dir]}` : words}</div>;
+  return <div class={`offarrow ${dir ?? "none"}`} aria-hidden="true">{dir === "left" || dir === "up" ? `${ARROW[dir]} ${words}` : dir ? `${words} ${ARROW[dir]}` : words}</div>;
 }
 
 /** Room around a part, and the least a small one is marked with: a thin number is still seen. */

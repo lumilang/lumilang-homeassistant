@@ -161,11 +161,18 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
     assert "door" not in mapping["values"], "a lock is chosen by hand only"
     (door,) = [n for n in got["needs"] if n["key"] == "door"]
     assert door["safety"] is True and [c["entity_id"] for c in door["candidates"]] == ["lock.front"]
-    assert mapping["controls"] == {
+    assert mapping["controls"] == {}, "a button is offered its control, never given it"
+    assert {b["key"]: b.get("suggested") for b in got["buttons"]} == {
         "lamp": "light.bedroom.toggle",
-        "lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]},
+        "lamp_set": "light.bedroom.brightness",
     }
     assert got["values"] == {"lamp_level": 50, "temp": 68}, "the preview's live values, as the screen shows them"
+
+
+async def test_live_values_come_without_matching(hass, house, client, monkeypatch):
+    monkeypatch.setattr(screen_connect.connect_match, "suggest", None)
+    got = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping={"values": VALUES}, live=True)
+    assert got["result"] == {"values": {"lamp_level": 128, "temp": 20.0}}
 
 
 async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, house, client):
@@ -279,6 +286,7 @@ async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, cl
 
 async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, client, calls, mqtt_mock):
     first = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]["mapping"]
+    first["controls"] = {"lamp": "light.bedroom.toggle", "lamp_set": "light.bedroom.brightness"}  # as the person picks
     wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
     assert wrong["error"]["code"] == "bad_mapping", "each listed button is allowed, or none"
     asked = {"values": first["values"], "controls": {"lamp_set": first["controls"]["lamp_set"]}}

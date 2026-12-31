@@ -398,8 +398,9 @@ async def test_a_buttons_words_offer_the_one_press_that_does_that(hass):
         )
         hass.states.async_set(ent.entity_id, "unknown", {"friendly_name": f"K2 Printer {name}"})
         found.append({"entity_id": ent.entity_id, "safety": False, "controls": [f"{ent.entity_id}.press"]})
+    known = {e.state.entity_id: e for e in connect_match.entities(hass)}
     offers = {
-        t: connect_match.suggest_press(hass, t, found, {dev.id}) for t in ("Pause", "Fortsetzen", "Stopp", "Home XY")
+        t: connect_match.suggest_press(known, t, found, {dev.id}) for t in ("Pause", "Fortsetzen", "Stopp", "Home XY")
     }
     assert offers == {
         "Pause": "button.k2_pause_resume_print.press",
@@ -408,8 +409,8 @@ async def test_a_buttons_words_offer_the_one_press_that_does_that(hass):
         "Home XY": "button.k2_home_xy.press",
     }
     for words in ("Drucken", "Home Z", "Home alle", "+", "Vorheizen PLA", ""):
-        assert connect_match.suggest_press(hass, words, found, {dev.id}) is None, words
-    assert connect_match.suggest_press(hass, "Stopp", [{**found[1], "safety": True}], {dev.id}) is None
+        assert connect_match.suggest_press(known, words, found, {dev.id}) is None, words
+    assert connect_match.suggest_press(known, "Stopp", [{**found[1], "safety": True}], {dev.id}) is None
 
 
 # (device, [(entity, its reading, unit, domain)]): a home the designs below were written without knowing.
@@ -513,3 +514,109 @@ async def test_a_target_is_the_thermostats_and_a_nozzles_target_is_not(hass):
         {**port, "key": "nozzle_set", "name_hint": "Nozzle target"},
     ]
     assert connect_match.suggest(hass, ports).values == {"target": "climate.living"}
+
+
+IN = {"direction": "in", "domain": "*", "required": False, "unit": None}
+
+
+def fills(hass, **port):
+    return connect_match.suggest(hass, [{**IN, "key": "v", **port}])
+
+
+@pytest.mark.parametrize(
+    "words", ["Garagentor", "Alarmanlage", "Türschloss", "Doors", "Siren", "Gate", "Haustür", "Garage door", "Hoftor"]
+)
+async def test_what_guards_the_home_is_the_persons_choice_by_any_name(hass, words):
+    device(hass, "Haus", ((words, "on", None),), "binary_sensor")
+    got = fills(hass, name_hint=words)
+    assert got.values == {} and got.open == {"v": "your_choice"}
+
+
+def test_what_only_sounds_like_a_guard_is_none():
+    for words in ("Clock", "Outdoor temperature", "Indoor", "Monitor", "Motor", "Sensor", "Temperatur", "Natur"):
+        assert not connect_hints.guarded(words), words
+
+
+@pytest.mark.parametrize("cls", ["door", "garage_door", "lock", "opening"])
+async def test_a_guarded_entity_fills_nothing_whatever_it_is_called(hass, cls):
+    hass.states.async_set("binary_sensor.front", "on", {"friendly_name": "Washer phase", "device_class": cls})
+    hass.states.async_set("sensor.front_door", "on", {"friendly_name": "Front door washer phase"})
+    assert fills(hass, name_hint="Washer phase").values == {}
+
+
+async def test_the_only_one_of_its_kind_is_no_answer_where_it_guards_or_there_are_several(hass):
+    port = {"key": "state", "domain": "binary_sensor"}
+    text = screen(label("{state}"), _needs={"format": 1, "ports": [port]})
+    hass.states.async_set("binary_sensor.front_door", "on", {"friendly_name": "Front door"})
+    out = sheet(hass, text)
+    assert out["mapping"]["values"] == {} and out["needs"][0]["candidates"][0]["unlike"]
+
+
+@pytest.mark.parametrize(
+    ("entity", "words"),
+    [("switch.garage_door", "Go"), ("switch.x", "Tor"), ("switch.y", "Beenden"), ("switch.z", "Clear all")],
+)
+async def test_a_button_is_never_filled_in_and_a_harmful_one_not_even_offered(hass, entity, words):
+    hass.states.async_set(entity, "off", {"friendly_name": "Relay"})
+    port = {"key": "go", "direction": "out", "domain": "switch", "control": "toggle", "name_hint": words}
+    text = screen(
+        {"type": "button", "id": "b", "text": "x", "on": {"tap": "go"}}, _needs={"format": 1, "ports": [port]}
+    )
+    out = sheet(hass, text)
+    assert out["mapping"]["controls"] == {} and "suggested" not in out["buttons"][0]
+
+
+async def test_a_counter_is_never_taken_for_another_period(hass):
+    device(hass, "Inverter", (("Solar energy today", "4", "kWh"),))
+    assert fills(hass, name_hint="Total solar energy", unit="kWh").values == {}
+    assert fills(hass, name_hint="Solar energy today", unit="kWh").values
+    hass.states.async_remove("sensor.inverter_0")
+    device(hass, "Roof", (("Total solar energy", "4000", "kWh"),))
+    assert fills(hass, name_hint="Solar energy today", unit="kWh").values == {}
+
+
+def test_a_name_with_a_number_in_it_is_a_text():
+    assert all(map(connect_match.is_text, ("Benchy v2", "Gear housing", "3DBenchy.gcode", "Part 12")))
+    assert not any(map(connect_match.is_text, ("42", "42 min", "1h 23m", "12:30", "Tue 14:30", "–", "3.5 kWh", 7)))
+
+
+async def test_a_word_inside_another_is_not_that_word(hass):
+    device(hass, "Akku", (("Discharge power", "300", "W"),))
+    device(hass, "Wand", (("Orange light", "5", None),))
+    assert fills(hass, name_hint="Charge power", unit="W").values == {}
+    assert fills(hass, name_hint="Range").values == {}
+    assert connect_match.tokens("Düsentemperatur") == {"nozzle", "temperature"}
+    assert connect_match.tokens("Entladeleistung") == {"discharge", "power"}
+    assert "left" not in connect_match.tokens("Restart") and "start" not in connect_match.tokens("router_restart")
+
+
+async def test_a_number_in_degrees_is_a_target(hass):
+    device(hass, "K2", (("Nozzle temperature", "215", "°C"),), "number")
+    assert fills(hass, name_hint="Nozzle temperature", unit="°C").values == {}
+    assert fills(hass, name_hint="Nozzle target temperature", unit="°C").values
+
+
+async def test_disconnected_by_hand_stays_so_and_what_was_filled_is_told(hass):
+    dev, _ = device(hass, "K2 Drucker")
+    out = sheet(hass, PRINTER)
+    assert set(out["guessed"]) == set(out["mapping"]["values"])
+    again = sheet(hass, PRINTER, device=dev, propose=False, leave=frozenset({"noz"}))
+    assert "noz" not in again["mapping"]["values"] and "bed" in again["mapping"]["values"]
+
+
+def test_a_long_label_is_read_at_once():
+    for text in (" " * 16_000 + "x", "{" + " " * 16_000 + "a", "{a" + " " * 16_000 + "!}", "{" + "a " * 8_000 + "}"):
+        start = time.perf_counter()
+        connect_hints.read(json.loads(screen(label(text), label("{v}"), label(text))))
+        assert time.perf_counter() - start < 1
+
+
+async def test_a_design_of_many_values_is_matched_at_once(hass):
+    for i in range(2_000):
+        name = f"Room {i} temperature {i % 7}"
+        hass.states.async_set(f"sensor.t{i}", "20", {"friendly_name": name, "unit_of_measurement": "°C"})
+    ports = [{**IN, "key": f"v{i}", "name_hint": f"Room {i} temperature", "unit": "°C"} for i in range(64)]
+    connect_match.tokens.cache_clear()
+    start = time.perf_counter()
+    connect_match.suggest(hass, ports)
+    assert time.perf_counter() - start < 1

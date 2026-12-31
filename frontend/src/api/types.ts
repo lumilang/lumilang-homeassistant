@@ -774,7 +774,7 @@ export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { dir
   /** The author's words for a person; why Home Assistant left it open. */ description?: string; group?: string; open?: "several" | "no_match" | "your_choice"; /** Nothing of the right kind is in this home. */ lacks?: "target" | "match" }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
 export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** What its words name: offered, never filled in. */ suggested?: string }
-export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; /** The values this answer filled. */ guessed?: string[]; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;
   findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
@@ -864,7 +864,9 @@ export interface Api {
   /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
   /** The links of the pictures of the cameras picked for a design, for its preview: at once and at each rotation. */
   connectPictures?(input: { document: string; cameras: Record<string, string>; size: [number, number] }, cb: (values: Record<string, unknown>) => void): Promise<() => void>;
-  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean; device?: string }): Promise<ConnectCheck>;
+  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean; device?: string; /** Values disconnected by hand. */ leave?: string[] }): Promise<ConnectCheck>;
+  /** Only what the connected devices say now. */
+  connectLive?(input: ConnectSource & { mapping: ConnectMapping }): Promise<{ values: Record<string, unknown> }>;
   /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
   connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[]; pictures?: boolean }): Promise<ConnectResult>;
   /** Open a screen file to edit it (no `text`), or make one change to the draft of it; nothing is written (HA-150). */

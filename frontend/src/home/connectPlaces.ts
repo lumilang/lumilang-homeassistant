@@ -168,12 +168,15 @@ export function stateShowing(uses: Uses, id: string, state: Record<string, unkno
   return Object.keys(want).length ? want : null;
 }
 
+/** Any text as itself in a pattern: a design's keys and values are anybody's. */
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** The parts whose tap can show a hidden one by setting `key`: not those of its own window ("Back" closes it), nor one that
  * sets just what hides it. */
 function openers(uses: Uses, id: string, key: string): string[] {
   const own = uses.layer.get(id);
   return (uses.sets.get(key) ?? []).filter((x) => x !== id && !(own && uses.layer.get(x) === own)
-    && !(uses.veils.get(id) ?? []).some((v) => new RegExp(`(^|[^\\w.])${key.replace(/[.]/g, "\\.")}\\s*==\\s*'?${String(uses.puts.get(`${x} ${key}`))}'?\\s*(\\}|\\|)`).test(v)));
+    && !(uses.veils.get(id) ?? []).some((v) => new RegExp(`(^|[^\\w.])${literal(key)}\\s*==\\s*'?${literal(String(uses.puts.get(`${x} ${key}`)))}'?\\s*(\\}|\\|)`).test(v)));
 }
 
 /** How far a word stands from a value; one right of or below it counts double: a caption mostly stands above or before. */

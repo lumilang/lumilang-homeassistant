@@ -16,7 +16,7 @@ import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
 import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo, type Off } from "./connectPlaces";
 import { OffArrow, PartsOverlay, points } from "./ConnectParts";
-import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
+import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words, toLine } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { Pager, pagerRoom } from "../ui/Pager";
 import { useAskPictures } from "../ui/AskPictures";
@@ -39,6 +39,9 @@ export function fitText(spec: ConnectValue | ConnectControl | undefined): string
   return s && s.length === 4 ? `${s[0]}–${s[1]} → ${s[2]}–${s[3]}` : "";
 }
 
+/** How often, at most, the sheet asks what its devices say now. */
+const LIVE_MS = 1000;
+
 export function ConnectSheet({ source, board, panels, onClose, onDone }: { source: ConnectSource | null; /** The glass a screen file is for, until a panel is picked. */ board?: Board; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
   const { t, api, boards, toast, hass } = useApp();
   const [text, setText] = useState("");
@@ -60,6 +63,10 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const [device, setDevice] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const byHand = useRef(new Set<string>());
+  /** The values Home Assistant filled in this sheet: only these make way for another device's. */
+  const guessed = useRef(new Set<string>());
+  const newest = useRef<ConnectMapping | null>(null);
+  newest.current = mapping;
   const form = useRef<HTMLDivElement>(null);
 
   // What the devices in use say now: the preview and each "Now" follow them while the sheet is open.
@@ -68,7 +75,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   useEffect(() => {
     if (!from || !api.connectCheck) return;
     let gone = false;
-    const input = { ...from, ...(panel && !from.panel_id ? { panel_id: panel } : {}), ...(mapping ? { mapping } : {}), propose: !touched, ...(device ? { device } : {}) };
+    const leave = [...byHand.current].filter((k) => mapping && !(k in mapping.values)); // disconnected by hand
+    const input = { ...from, ...(panel && !from.panel_id ? { panel_id: panel } : {}), ...(mapping ? { mapping } : {}), propose: !touched, ...(device ? { device } : {}), ...(leave.length ? { leave } : {}) };
     const key = JSON.stringify(input);
     const id = setTimeout(() => {
       asked.current = key;
@@ -76,16 +84,32 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         if (gone || asked.current !== key) return;
         setError(null);
         setCheck(c);
+        for (const k of c.guessed ?? []) guessed.current.add(k);
         if (device) setDevice(null);
         // HA's answer is the mapping: its picks, and the unit or scale it fits to a device the person chose.
         if (JSON.stringify(c.mapping) !== JSON.stringify(mapping)) setMapping(c.mapping);
       }).catch((e) => !gone && (setCheck(null), setError(e?.message ?? String(e))));
     }, CHECK_MS);
     return () => { gone = true; clearTimeout(id); };
-  }, [JSON.stringify(from), panel, JSON.stringify(mapping), touched, device, JSON.stringify(now)]);
+  }, [JSON.stringify(from), panel, JSON.stringify(mapping), touched, device]);
+
+  // A device that says something new changes what is shown, not what is connected: asked for by itself, at most once in
+  // LIVE_MS however often a meter speaks.
+  const nowKey = JSON.stringify(now), live = useRef<ReturnType<typeof setTimeout> | null>(null), lastNow = useRef(nowKey);
+  useEffect(() => () => { if (live.current) clearTimeout(live.current); }, []);
+  useEffect(() => {
+    if (lastNow.current === nowKey) return;
+    lastNow.current = nowKey;
+    if (!from || !api.connectLive || !check || live.current) return;
+    live.current = setTimeout(() => {
+      live.current = null;
+      const of = asked.current, held = newest.current;
+      if (held) api.connectLive!({ ...from, mapping: held }).then((c) => { if (asked.current === of) setCheck((was) => was && { ...was, values: c.values }); }, () => undefined);
+    }, LIVE_MS);
+  }, [nowKey]);
 
   /** A new document: what was mapped for the last one is dropped, and Home Assistant proposes again. */
-  const paste = (value: string) => { setText(value); setMapping(null); setTouched(false); setOpen(null); setChosen(null); byHand.current.clear(); };
+  const paste = (value: string) => { setText(value); setMapping(null); setTouched(false); setOpen(null); setChosen(null); byHand.current.clear(); guessed.current.clear(); };
   /** A `.lumi.json` or `.lumi.xml` file goes where pasted text would; one over the size a paste takes says so. */
   const readFile = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
@@ -95,14 +119,16 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     paste(await file.text());
   };
   const change = (f: (m: ConnectMapping) => ConnectMapping) => { setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
-  const pickValue = (key: string, entity: ConnectValue) => (byHand.current.add(key), change((m) => {
+  const pickValue = (key: string, entity: ConnectValue) => (byHand.current.add(key), guessed.current.delete(key), change((m) => {
     const values = { ...m.values };
     if (entity) values[key] = entity; else delete values[key];
     return { ...m, values };
   }));
-  /** Every value from one device: what the person picked by hand stays. */
+  /** Every value from one device: what the person picked by hand, now or when it was connected before, stays. */
   const pickDevice = (id: string) => {
-    change((m) => ({ ...m, values: Object.fromEntries(Object.entries(m.values).filter(([k]) => byHand.current.has(k))) }));
+    const old = new Set(guessed.current);
+    guessed.current.clear();
+    change((m) => ({ ...m, values: Object.fromEntries(Object.entries(m.values).filter(([k]) => !old.has(k))) }));
     setDevice(id); setChosen(id);
   };
   const pickButton = (key: string, control: string) => change((m) => {
@@ -342,7 +368,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         {fitText(mapping?.controls[b.key]) && <p class="muted">{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
         <p class="crow-key">{t("connect.key", { key: b.key })}</p>
       </div>
-    ), !now && b.suggested ? <button type="button" class="btn text crow-offer" onClick={() => pickButton(b.key, b.suggested!)}>
+    ), !now && b.suggested ? <button type="button" class="btn text crow-offer" onClick={(e) => { toLine(e); pickButton(b.key, b.suggested!); }}>
       {t("connect.take_offer", { name: `${nameOf(entityOf(b.suggested))} · ${controlLabel(t, b.suggested.slice(entityOf(b.suggested).length + 1))}` })}</button> : undefined);
   };
   const lit = hover ?? open, litOff = lit && !places.get(lit)?.boxes.length ? places.get(lit)?.off[0] : undefined;
@@ -394,11 +420,11 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   };
   // The best suggestion of the same unit or class for each open value: a name alone is no ground, safety ones are the
   // person's, and where two devices fit alike the person says which first.
-  const offer = check?.ask_device && !chosen ? [] : needs.filter((n) => !filled(n) && !n.safety).flatMap((n) => {
+  const offer = check?.ask_device && !chosen ? [] : needs.filter((n) => !filled(n) && !n.safety && n.open !== "your_choice" && !byHand.current.has(n.key)).flatMap((n) => {
     const c = n.candidates.find((c) => !c.unlike && c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
     return c ? [[n.key, c.entity_id] as const] : [];
   });
-  const useOffer = !!offer.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } }))}>{t("connect.use_suggested", { n: offer.length })}</button>;
+  const useOffer = !!offer.length && <button type="button" class="btn out" onClick={() => { for (const [k] of offer) guessed.current.add(k); change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } })); }}>{t("connect.use_suggested", { n: offer.length })}</button>;
   // A design of several pages: a group a page, the page the preview shows open, the others folded with their count.
   const written = (n: Line) => parts.uses.seq.get(parts.uses.shown.get(n.key)?.[0] ?? parts.uses.used.get(n.key)?.[0] ?? "") ?? 1e6;
   const byWritten = [...todo, ...done].sort((a, b) => written(a) - written(b)), called = pages ? pageNames(parts.uses, check?.document as any, pages) : new Map<number, string>();
@@ -455,7 +481,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
             </div>}
             {!needs.length && !buttons.length && <p class="muted">{t("adopt.no_ports")}</p>}
             {!!lines.length && pages && <>
-              <h3 class="sect" role="status">{openCount()}</h3>
+              <h3 class="sect"><span role="status">{openCount()}</span></h3>
               {!!done.length && <p class="muted">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n: done.length, total: lines.length })}</p>}
               {useOffer}
               {folds.map((f) => {
@@ -470,7 +496,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
             </>}
             {!pages && <>
             {!!todo.length && <>
-              <h3 class="sect" role="status">{openCount()}</h3>
+              <h3 class="sect"><span role="status">{openCount()}</span></h3>
               {useOffer}
               {todo.map(anyRow)}
             </>}

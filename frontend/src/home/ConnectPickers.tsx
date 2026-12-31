@@ -23,6 +23,9 @@ export function controlLabel(t: T, control: string): string {
 /** One thing a line can be connected to: `id` is what is kept, `text` what is said and searched. */
 export interface Choice { id: string; text: string; now?: string; likely?: boolean; safety?: boolean }
 
+/** The pressed one goes with the choice made: the line it belongs to has the focus then, not the top of the page. */
+export const toLine = (e: Event) => (e.currentTarget as HTMLElement).closest(".crow")?.querySelector<HTMLElement>(".crow-head")?.focus();
+
 /** The one way to choose, for a value and for a button: what fits well as a list, everything else by typing. What is
  * chosen stands on the line above and is not said again. */
 export function Pick({ choices, value, label, onChange }: { choices: Choice[]; value: string; label: string; onChange: (id: string) => void }) {
@@ -35,11 +38,11 @@ export function Pick({ choices, value, label, onChange }: { choices: Choice[]; v
     <div class="cpick">
       <input class="inp" type="search" aria-label={t("connect.search_for", { what: label })} placeholder={t(value ? "connect.search_other" : "connect.search")} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
       {!!found.length && <div class="cpick-list" role="group" aria-label={t(terms.length ? "connect.found" : "adopt.suggested", { n: found.length })}>
-        {found.slice(0, 30).map((c) => <button type="button" key={c.id} class="cpick-row" data-choice={c.id} onClick={() => { setFilter(""); onChange(c.id); }}>
+        {found.slice(0, 30).map((c) => <button type="button" key={c.id} class="cpick-row" data-choice={c.id} onClick={(e) => { toLine(e); setFilter(""); onChange(c.id); }}>
           <span>{c.text}{c.safety && <small> · {t("connect.asks")}</small>}</span>{c.now && <b>{c.now}</b>}</button>)}
       </div>}
       {!!terms.length && <span class="muted" role="status">{t("connect.found", { n: found.length })}</span>}
-      {value && <button type="button" class="btn text cpick-off" onClick={() => onChange("")}>{t("connect.disconnect")}</button>}
+      {value && <button type="button" class="btn text cpick-off" onClick={(e) => { toLine(e); onChange(""); }}>{t("connect.disconnect")}</button>}
     </div>
   );
 }

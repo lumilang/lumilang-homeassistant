@@ -105,6 +105,7 @@ export function wsApi(hass: () => Hass): Api {
     storeRemap: (input) => call<StoreRemap>("store/remap", input),
     connectPictures: (input, cb) => subscribe<{ values: Record<string, unknown> }>("screens/connect_pictures", (e) => cb(e.values), { ...input }),
     connectCheck: (input) => call<ConnectCheck>("screens/connect_check", { ...input }),
+    connectLive: (input) => call<{ values: Record<string, unknown> }>("screens/connect_check", { ...input, live: true }),
     connectScreen: (input) => call<ConnectResult>("screens/connect", { ...input }),
     editScreen: (input) => call<ScreenDraft>("screens/edit", { ...input }),
     saveScreen: (input) => call<ScreenDraft>("screens/edit_save", { ...input }),

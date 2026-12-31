@@ -164,9 +164,9 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values.fil.scale).toEqual([0, 100, 0, 750]));
   });
 
-  it("checks again when a device in use changes, so the preview follows it", async () => {
+  it("follows a device in use, also one that never stops speaking, and matches nothing again for it", async () => {
     const mapping: ConnectMapping = { values: { lamp_level: "light.bedroom" }, controls: {} };
-    const api: any = { connectCheck: vi.fn(async () => answer(mapping)), connectScreen: vi.fn() };
+    const api: any = { connectCheck: vi.fn(async () => answer(mapping)), connectLive: vi.fn(async () => ({ values: { lamp_level: 7 } })), connectScreen: vi.fn() };
     const view = (state: string) => {
       const hass = { states: { "light.bedroom": { entity_id: "light.bedroom", state, attributes: {} } } };
       const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass, boards: [] };
@@ -179,14 +179,54 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     rerender(view("on"));
     await new Promise((r) => setTimeout(r, 700));
     expect(api.connectCheck.mock.calls.length).toBe(before);
-    rerender(view("off"));
-    await waitFor(() => expect(api.connectCheck.mock.calls.length).toBeGreaterThan(before), { timeout: 2000 });
+    for (let i = 0; i < 12; i++) { rerender(view(String(i))); await new Promise((r) => setTimeout(r, 120)); }
+    expect(api.connectLive).toHaveBeenCalled();
+    expect(api.connectLive.mock.calls.length).toBeLessThan(4);
+    expect(api.connectCheck.mock.calls.length).toBe(before);
+    await waitFor(() => expect(document.querySelector('[data-row="lamp_level"] .val')!.textContent).toContain("7"));
   });
 
   it("says how a device's number is fitted", () => {
     expect(fitText("light.x")).toBe("");
     expect(fitText({ entity_id: "climate.x", attribute: "temperature", unit: "°F" })).toBe("°F");
     expect(fitText({ control: "light.x.brightness", scale: [0, 255, 0, 100] })).toBe("0–255 → 0–100");
+  });
+});
+
+describe("What the person decided stays (HA-145)", () => {
+  const need = (key: string, more: object = {}) => ({ key, direction: "in" as const, domain: "*", required: false, safety: false, picked: false, candidates: [{ entity_id: `sensor.${key}`, name: key, area: null, state: "1", unit: null, score: 5, why: ["unit"] as any }], ...more });
+  const sheet = (values: ConnectMapping["values"], guessed: string[], needs = [need("a"), need("b"), need("c")]) => {
+    let n = 0;
+    const api: any = { connectCheck: vi.fn(async (input: any) => ({ ...answer(input.mapping ?? { values, controls: {} }), needs, buttons: [], values: {}, guessed: n++ ? [] : guessed, ask_device: false, devices: [{ id: "d1", name: "One", n: 2 }, { id: "d2", name: "Two", n: 2 }] })) };
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass: { states: Object.fromEntries(["a", "b", "c"].map((k) => [`sensor.${k}`, { entity_id: `sensor.${k}`, state: "1", attributes: {} }])) }, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    return api;
+  };
+
+  it("keeps what an earlier connection had when another device is chosen, and leaves out what was disconnected", async () => {
+    const api = sheet({ a: "sensor.a", b: "sensor.b", c: "sensor.c" }, ["b", "c"]);
+    const row = await line("c");
+    fireEvent.click(await waitFor(() => { const b = row.querySelector(".cpick-off"); expect(b).toBeTruthy(); return b!; }));
+    expect(document.activeElement).toBe(row.querySelector(".crow-head"));
+    fireEvent.click(await screen.findByRole("button", { name: /Two/ }));
+    await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].device ?? api.connectCheck.mock.calls.at(-2)[0].device).toBe("d2"));
+    const asked = api.connectCheck.mock.calls.map((c: any) => c[0]).find((i: any) => i.device === "d2");
+    expect(asked.mapping.values).toEqual({ a: "sensor.a" });
+    expect(asked.leave).toEqual(["c"]);
+  });
+
+  it("never takes a value that is the person's own choice with the suggestions", async () => {
+    sheet({}, [], [need("a"), need("b", { open: "your_choice" })]);
+    expect(await screen.findByRole("button", { name: "Use the suggestions (1)" })).toBeTruthy();
+  });
+
+  it("reads a design's own words as words, never as a pattern", () => {
+    const evil = { root: { type: "col", id: "r", children: [
+      { type: "button", id: "go", text: "Go", on: { tap: { set: { k: "(a+)+$", "x.y": "*" } } } },
+      { type: "label", id: "l", text: "{v}", hidden: `{k == '${"a".repeat(40)}!'}` }] } };
+    const { document: d, uses } = tagged(evil as any), start = performance.now();
+    placesOf(uses, [{ name: "go", type: "button", x: 0, y: 0, w: 50, h: 20 }, { name: "l", type: "label", x: 0, y: 30, w: 50, h: 20, hidden: true }] as any, ["v"], 100, 100);
+    expect(d).toBeTruthy();
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });
 
