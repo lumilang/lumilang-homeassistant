@@ -5,14 +5,17 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { faultsIn, pictureOf, type Pages } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
-import { CutKey, LimitDialog, LimitWarning, ModelHint, useLimit } from "./AiLimit";
+import { BadAnswer, type Bad, LimitDialog, LimitWarning, ModelHint, useLimit } from "./AiLimit";
+import { refusalSaid } from "./AiSheet";
 import { MissingSheet, expose, type Found } from "./MissingSheet";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_unfinished: "change.failed.ai_unfinished", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_cut_off: "change.failed.ai_cut_off", ai_unfinished: "change.failed.ai_unfinished", ai_poor: "change.failed.ai_poor", ai_nothing: "change.failed.ai_nothing", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
+/** Which way out goes with it. */
+const BAD = { ai_cut_off: "cut", ai_unfinished: "cut", ai_poor: "poor", ai_nothing: "poor", ai_cannot: "poor", ai_failed: "service" } as const;
 const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", camera: "change.nolook.camera", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", picture_bad: "change.nolook.picture_bad", failed: "change.nolook.failed", cut_off: "change.nolook.cut_off", look_slow: "change.nolook.look_slow", not_json: "change.nolook.not_json", no_code: "change.nolook.no_code", wrong_code: "change.nolook.wrong_code", cannot: "change.nolook.cannot", refused: "change.nolook.refused" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
@@ -67,9 +70,9 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const [wish, setWish] = useState("");
   const [step, setStep] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
+  const [bad, setBad] = useState<Bad | null>(null);  // what kind of bad answer is said: its way out goes with it
   const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
-  const limit = useLimit(agent, cut || !!steps);
+  const limit = useLimit(agent, bad === "cut" || !!steps);
   const field = useRef<HTMLTextAreaElement>(null);
   /** Whether what is told after the drawing is about the output limit, so that the note gets the agent and offers the steps. */
   const about = useRef(false);
@@ -88,8 +91,8 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     if (key === "ai_gone") setGone(true);
     if (first.current) setGap({ found: { matches: [], absent: [] }, page: first.current });
     else if (missing?.matches.length) { setSaid(null); setGap({ found: missing }); return; }
-    setCut(key === "ai_cut_off" || key === "ai_unfinished");
-    setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
+    setBad(BAD[key as keyof typeof BAD] ?? null);
+    setSaid(key === "ai_failed" ? refusalSaid(vars, t) : t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
   const toldNow = () => [told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
   /** What the drawing lacks and the home may have; asked about once the drawing is there.  @req HA-292 */
@@ -103,7 +106,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   };
   const chosen = async (ids: string[] | null) => {
     const { page } = gap!;
-    if (!ids) { setGap(null); if (page) over(page); return; }
+    if (!ids) { setGap(null); if (page) over(page); else setSaid(t("change.failed.ai_cannot")); return; }
     try { await expose(hass, ids); } catch { setSaid(t("missing.failed")); return; }
     first.current = page ?? null;
     setGap(null);
@@ -116,8 +119,8 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: screenId });
       stop();
-      if (got && "page" in got) { hand(got.page); } else setSaid(t("change.failed.ai_poor"));
-    } catch { fail("ai_failed", { reason: "" }); }
+      if (got && "page" in got) { hand(got.page); } else { setBad("poor"); setSaid(t("change.failed.ai_poor")); }
+    } catch { fail("ai_failed"); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
   const answerLook = async (asked: { draft: string; round: number; code: string; pages?: Pages }) => {
@@ -130,7 +133,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   /** One ask. `mend`: a drawing that is there already and what the engine measured wrong in it, for the one time it is mended. */
   const ask = async (mend?: { screen: string; wish: string; faults: { say: string; texts: string[] }[] }) => {
     setSaid(null);
-    setCut(false);
+    setBad(null);
     setImproved(null);
     told.current = "";
     about.current = false;
@@ -170,12 +173,12 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           if (mine.done) return;
           stop();
           if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });
-          if (got && "page" in got) { hand(got.page); } else setSaid(t("change.failed.ai_poor"));
-        } catch { fail("ai_failed", { reason: "" }); }
+          if (got && "page" in got) { hand(got.page); } else { setBad("poor"); setSaid(t("change.failed.ai_poor")); }
+        } catch { fail("ai_failed"); }
       }, { type: "lumilang/draft/make", wish: asked, width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft: mend?.screen ?? draft, ...(mend ? { faults: mend.faults } : {}) }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
-    } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }
+    } catch (e: any) { console.warn("LumiLang: the AI could not be asked:", e?.message ?? e); fail("ai_failed"); }
   };
   const send = () => { if (limit?.small) setSteps("held"); else void ask(); };
   const none = known !== null && known.agents.length === 0;
@@ -200,20 +203,20 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
               </select>
             </div>
           )}
-          {!cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
+          {!said && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <ModelHint limit={limit} />
           <div class="fld">
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" ref={field} rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
           </div>
+          {step && <p class="fine" role="status">{step === "looking" && round ? t("change.step.looking", { n: round.round, of: round.of }) : t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
+          {said && <BadAnswer key={agent} said={said} bad={bad} limit={limit} onOpen={() => setSteps(true)} onClose={() => setSaid(null)} />}
           <p class="fine">{t("ai.guarded")}</p>
           <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => setLook((e.target as HTMLInputElement).checked)} /> {t("change.look")}</label>
           {look && <p class="fine">{t("change.look_note")}</p>}
-          {step && <p class="fine" role="status">{step === "looking" && round ? t("change.step.looking", { n: round.round, of: round.of }) : t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
           {improved && <p class="fine" role="status">{t("change.improved", { why: improved })}{told.current ? ` ${told.current}` : ""}</p>}
         </>
       )}
-      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
     {steps && <LimitDialog limit={limit} field={() => field.current} onSend={steps === "held" ? send : undefined} onClose={() => setSteps(false)} />}
   </>;

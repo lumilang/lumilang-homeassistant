@@ -262,7 +262,7 @@ describe("Change with AI", () => {
   it("says what went wrong and changes nothing", async () => {
     const { onDraft } = ask([{ failed: "ai_poor", with: {} }]);
     await wish("bigger");
-    expect(await screen.findByText(/did not make a drawing that could be used/)).toBeTruthy();
+    expect(await screen.findByText(/faults we could not mend\. Your old one is as it was/)).toBeTruthy();
     expect(onDraft).not.toHaveBeenCalled();
   });
 

@@ -243,7 +243,7 @@ async def test_a_faulty_answer_is_mended_once(asking):
     assert "emitted but not in controls: go" in ai.asked[1]
     with pytest.raises(draft.Failed) as err:
         await asking(Ai(answer(controls={}), "no idea"))
-    assert err.value.key == "ai_poor"
+    assert err.value.key == "ai_nothing"
 
 
 async def test_one_step_back_is_the_screen_as_it_was(home, asking):

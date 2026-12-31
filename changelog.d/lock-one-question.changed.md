@@ -1,0 +1,1 @@
+- **A lock on a panel is confirmed once:** its tile no longer asks before Home Assistant's own question. A lock that can also open the latch keeps its choice of *Unlock* and *Open*.

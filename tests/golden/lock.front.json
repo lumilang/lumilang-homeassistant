@@ -2,6 +2,14 @@
  "actions": {
   "t0.tap": [
    {
+    "else": [
+     {
+      "action": "lock.unlock",
+      "target": {
+       "entity_id": "lock.front"
+      }
+     }
+    ],
     "if": [
      {
       "condition": "template",
@@ -16,14 +24,6 @@
       }
      }
     ]
-   }
-  ],
-  "t0.unlock": [
-   {
-    "action": "lock.unlock",
-    "target": {
-     "entity_id": "lock.front"
-    }
    }
   ]
  },
@@ -212,7 +212,7 @@
    }
   },
   "components": {
-   "guard": {
+   "tile": {
     "params": {
      "icon": null,
      "lines": 1,
@@ -220,6 +220,7 @@
     },
     "root": {
      "align": "center",
+     "checked": "{on == 1}",
      "children": [
       {
        "align": "center",
@@ -272,12 +273,7 @@
      "class": "tile",
      "gap": "2mm",
      "on": {
-      "tap": {
-       "emit": "tap",
-       "set": {
-        "sheet": "{on}"
-       }
-      }
+      "tap": "tap"
      },
      "type": "row"
     }
@@ -289,92 +285,6 @@
    "g.time.valid": 0
   },
   "id": "ha_screen",
-  "layers": [
-   {
-    "anchor": "center",
-    "dismiss": "button",
-    "hidden": "{t0.sheet < 1}",
-    "id": "t0s",
-    "root": {
-     "children": [
-      {
-       "align": "center",
-       "children": [
-        {
-         "class": "name",
-         "text": "Unlock Front door?",
-         "type": "label",
-         "width": "fill"
-        },
-        {
-         "class": "feature",
-         "id": "t0s_x",
-         "on": {
-          "tap": {
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "",
-         "type": "button"
-        }
-       ],
-       "gap": "2mm",
-       "type": "row",
-       "width": "fill"
-      },
-      {
-       "align": "center",
-       "children": [
-        {
-         "class": "key",
-         "id": "t0s_n",
-         "on": {
-          "tap": {
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "Cancel",
-         "type": "button",
-         "width": "fill"
-        },
-        {
-         "class": "key",
-         "id": "t0s_y",
-         "on": {
-          "tap": {
-           "emit": "t0.unlock",
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "Unlock",
-         "type": "button",
-         "width": "fill"
-        }
-       ],
-       "gap": "2mm",
-       "type": "row",
-       "width": "fill"
-      }
-     ],
-     "gap": "1mm",
-     "padding": "1.5mm",
-     "style": {
-      "background-color": "surface-1",
-      "border-color": "muted",
-      "border-radius": "2.5mm",
-      "border-width": 1
-     },
-     "type": "col",
-     "width": "fill"
-    }
-   }
-  ],
   "lumilang": 1,
   "root": {
    "align": "center",
@@ -434,7 +344,7 @@
        "id": "t0",
        "lines": 2,
        "name": "Front door",
-       "type": "guard",
+       "type": "tile",
        "width": "33.2mm"
       }
      ],
@@ -460,7 +370,6 @@
   }
  },
  "state": {
-  "t0.busy": 0,
-  "t0.sheet": 0
+  "t0.busy": 0
  }
 }

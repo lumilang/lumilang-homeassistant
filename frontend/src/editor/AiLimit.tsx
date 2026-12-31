@@ -68,6 +68,32 @@ export function CutKey({ limit, onOpen }: { limit: Limit | null; onOpen: () => v
   return <button type="button" class="btn" onClick={onOpen}>{large(limit) ? t("ai.limit.what_now") : t("ai.limit.how")}</button>;
 }
 
+/** Why an answer brought nothing: it was cut off, it could not be used, or the AI's service gave none. */
+export type Bad = "cut" | "poor" | "service";
+
+/** What goes with the sentence about a bad answer (@req HA-185): the steps to longer answers where that is the reason;
+ * the AI's page in Home Assistant where its service gave none. */
+export function BadWay({ bad, limit, onOpen }: { bad: Bad | null; limit: Limit | null; onOpen: () => void }) {
+  const { t } = useApp();
+  if (bad === "cut") return <CutKey limit={limit} onOpen={onOpen} />;
+  if (bad === "service") return <a class="btn" href={limit?.settings ?? "/config/integrations/dashboard"} target="_blank" rel="noopener">{t("ai.limit.open")}</a>;
+  return null;
+}
+
+/** That sentence in a window, right below the field and brought into view: on a phone the window may be scrolled. */
+export function BadAnswer({ said, onClose, ...way }: { said: string; bad: Bad | null; limit: Limit | null; onOpen: () => void; onClose: () => void }) {
+  const { t } = useApp();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView?.({ block: "nearest" }); }, [said]);
+  return (
+    <div class="alert warn bad" role="alert" ref={box}>
+      <Icon name="alert-circle-outline" /><span>{said}</span>
+      <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={onClose}><Icon name="close" /></button>
+      <BadWay {...way} />
+    </div>
+  );
+}
+
 /** The steps: Home Assistant's own names for each switch and field, and its page. It stands beside the form, the message and
  * the dialog it is opened from, never inside; `field` gets the focus where the button that opened it is gone by then.
  * `onSend`: it was opened by Send, which sent nothing; it sends the wish once the limit allows it. */

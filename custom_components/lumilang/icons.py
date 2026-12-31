@@ -124,6 +124,7 @@ MDI: dict[str, str] = {
     "music": "music-notes",
     "play": "play",
     "pause": "pause",
+    "stop": "x",  # this font has no stop sign
     "bell": "bell",
     "doorbell": "bell",
     "calendar": "calendar",

@@ -22,7 +22,7 @@ function open(answer: string, designs = [kitchen], over: Partial<Api> = {}, pane
   const h: any = fakeHass({ callWS: async (m: any): Promise<any> => {
     if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.a", name: "A" }] };
     if (m.type === "lumilang/draft/devices") return { devices: Object.keys(h.states).map((entity) => ({ entity, name: entity })) };
-    if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answer } } } };
+    if (m.type === "lumilang/draft/ask") return { response: { speech: { plain: { speech: answer } } } };
     throw { code: "unknown_command", message: "Unknown command." };
   } });
   const api = { ...nativeApi({ designs, panels }), ...over }, saves = vi.spyOn(api, "updateDesign");

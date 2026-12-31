@@ -1,1 +1,0 @@
-- A design that names a camera as its picture (`{camera.front_door}`) now shows the camera's picture. Before, Home Assistant refused it. A picture that can't be shown is now named, with what to use instead.

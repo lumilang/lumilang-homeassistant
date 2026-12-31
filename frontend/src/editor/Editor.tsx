@@ -20,7 +20,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn, besides } from "./AiSheet";
+import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn, besides, roomOn } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
@@ -155,6 +155,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   /** The glass the preview is on when the user picked one; else the design's look decides. */
   const [glass, setGlass, glassRef] = useLive<"light" | "dark" | null>(null);
   const [oneToOne, setOneToOne] = useState(false);
+  const [pageAsked, setPageAsked] = useState(0);  // counts the presses on the page's name: its settings come into view
   const [mtab, setMtab] = useState<"devices" | "screen" | "tile">("screen");
   const [remote, setRemote, remoteRef] = useLive<{ key: string; c: Compiled } | null>(null);
   // The new page after the last (HA-3), drawn by the renderer as an empty page of the design is, from the browser's
@@ -513,11 +514,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The tile a camera is on: the one its key names while that is still this camera's, else the drawing that holds it.
   const holds = (x: Tile | undefined, camera: string) => !!x && (x.entity === camera || (isDrawing(x) && JSON.stringify(x).includes(JSON.stringify(camera))));
   const missing: (Finding & { who?: string })[] = noPicture.flatMap((m) => {
-    if (!m.camera) return [{ severity: "warning" as const, code: "camera_no_picture", message: t("picture.fault.refused", { reason: m.reason }) }];
+    if (!m.camera) return [{ severity: "warning" as const, code: "camera_no_picture", message: pictureWords({ slot: -1, state: "failed", code: "refused", reason: m.reason }, t) }];
     const named = m.index != null && holds(tilesNow[m.index], m.camera) ? m.index : tilesNow.findIndex((x) => holds(x, m.camera!));
     if (named >= 0 && offline.has(named)) return [];
     const tile = tilesNow[named], who = (tile?.entity === m.camera && tile.name) || friendlyName(hass, m.camera);
-    return [{ severity: "warning" as const, code: "camera_no_picture", ...(tile ? { index: named } : {}), who, message: `${who}: ${missingWords(m.reason, t)}` }];
+    return [{ severity: "warning" as const, code: "camera_no_picture", ...(tile ? { index: named } : {}), who, message: missingWords(m.reason, t, who) }];
   });
   const onGlass = missing.filter((f) => f.index == null || here(f.index));
   const unexplained: Finding[] = unnamed(pictureFaults, onGlass.length + [...offline].filter(here).length).map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
@@ -1276,14 +1277,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
-          <AiLine unseen={mode !== "edit"} name={design.name} board={board} placed={placedOn(design.pages, page)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} placed={placedOn(design.pages, page)} free={() => roomOn(design, page, board, hass)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages, wish) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: besides(d, pages, page, board, hass, wish) ?? withDraft(d.pages, pages, false) }) });
                 endName.current?.();
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
-                const next = fn(now), added = now.pages.some((p) => p.tiles.length), beside = added && next.pages.length === now.pages.length;
+                const next = fn(now), added = now.pages.some((p) => p.tiles.length), beside = added && (next.pages[page]?.tiles.length ?? 0) > (now.pages[page]?.tiles.length ?? 0), more = next.pages.length > now.pages.length;
                 beforeDraft.current = { page, pages: now.pages.length };
-                edit(fn, t(beside ? "ai.beside" : added ? "ai.added" : "ai.drafted"), undefined, false);
+                edit(fn, t(beside ? (more ? "ai.beside_more" : "ai.beside") : added ? "ai.added" : "ai.drafted"), undefined, false);
                 setDrafted(ops.serialize(next)); askFor(now, pages);
                 if (!beside) { setPage(added ? now.pages.length : 0); setSub(0); }
                 setSel(null);
@@ -1314,7 +1315,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             skipped={skipped?.removed.length ?? 0}
             onPage={followGlass}
             pager={mode === "edit"
-              ? { at: atScreen, count: screens.length - 1, label: where, why: t("editor.where.why"), onTurn: (step) => void turn(step), add: { label: t("editor.add_page"), onPress: addPageHere } }
+              ? { at: atScreen, count: screens.length - 1, label: where, why: t("editor.where.why"), onTurn: (step) => void turn(step), add: { label: t("editor.add_page"), onPress: addPageHere },
+                  open: page < design.pages.length ? { label: t("editor.page_settings"), onPress: () => { setSel(null); setMtab("tile"); setPageAsked((n) => n + 1); } } : undefined }
               : { at: Math.max(0, tried.indexOf(want)), count: tried.length, label: where, onTurn: tryStep }}
             tryTurn={tryTurn}
             pageLabel={(n) => { const at = compiled && designPageOf(compiled, design, n); return at ? whereOf(at.page, at.sub) : t("editor.page_n", { n: n + 1 }); }}
@@ -1430,6 +1432,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             page={page}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
             onPageTitle={(title) => { if (title !== (design.pages[page]?.title ?? "")) edit((d) => ops.renamePage(d, page, title)); }}
+            pageAsked={pageAsked}
             onPageDelete={() => { const pg = page; edit((d) => ops.deletePage(d, pg), t("editor.page_deleted", { title: pageTitle(pg) })); setPage(Math.max(0, pg - 1)); setSub(0); setSel(null); toast(t("editor.page_deleted", { title: pageTitle(pg) }), { label: t("editor.undo"), run: () => keys.current.undo() }); }}
             grid={g}
             onPanels={setPanelsFor}

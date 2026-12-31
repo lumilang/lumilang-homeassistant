@@ -1,1 +1,0 @@
-- An automation can set *Dim after* and *Off after* one right after the other. The second was refused or put the first back to its old time.
