@@ -9037,6 +9037,36 @@
     "review": "machine",
     "sha": "266d2bb00226"
   },
+  "missing.where": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b03c0d568b1b"
+  },
+  "missing.search": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "1f9d902158b9"
+  },
+  "missing.found": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b0ee315f4ac6"
+  },
+  "missing.nothing": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e30019165edd"
+  },
+  "missing.more": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "6eacbb57a039"
+  },
+  "missing.search_failed": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e98340b49405"
+  },
   "missing.also": {
     "by": "claude-opus-5-6",
     "review": "machine",

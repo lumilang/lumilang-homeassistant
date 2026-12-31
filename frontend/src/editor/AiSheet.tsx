@@ -360,7 +360,7 @@ export function useAsk(name: string, board: Board, agent: string) {
     const used = [...new Set(tiles.flatMap((x) => x.entity ?? []))];
     const found = await hass.callWS<Found>({ type: "lumilang/draft/missing", wish: what.trim().slice(0, 1000), kinds, used: used.slice(0, 300) }).catch(() => null);
     if (!live.current || run.current !== me) return null;
-    if (!found?.matches.length && !(pages && found?.absent.length)) return pages;
+    if (!found || !(found.matches.length || pages)) return pages;
     const choose = (f: Found) => new Promise<string[] | null>((done) => setGap({ found: f, drawn: !!pages, done: (ids) => { setGap(null); done(ids); } }));
     setSaid(null);
     for (let ids = await choose(found!); ids; ids = await choose(found!)) {

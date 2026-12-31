@@ -1345,6 +1345,14 @@ requirements:
     depends_on: [HA-174, HA-210]
     text: requirements/HA-292.md
 
+  - id: HA-293
+    title: "The list of devices to expose leaves none out: whatever fits or is searched for is there, and what is delicate stands unticked"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-292]
+    text: requirements/HA-293.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

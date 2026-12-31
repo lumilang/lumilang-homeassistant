@@ -97,7 +97,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const over = (page: Page) => { if (limit || about.current) onDraft(page, toldNow(), true); else onDraft(page, toldNow()); onClose(); };
   const hand = (page: Page) => {
     const found = lacks.current;
-    if (!first.current && found?.kinds?.length && (found.matches.length || found.absent.length)) setGap({ found, page }); else over(page);
+    if (!first.current && found?.kinds?.length) setGap({ found, page }); else over(page);
   };
   const chosen = async (ids: string[] | null) => {
     const { page } = gap!;

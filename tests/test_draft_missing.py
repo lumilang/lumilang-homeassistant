@@ -69,17 +69,45 @@ async def test_only_what_was_asked_for_is_offered(home, printer):  # noqa: F811
     assert look(home, ["light"], wish)["matches"] == []
     assert set(by_id(look(home, [], "the Workshop door lock"))) == {"lock.workshop"}  # it is named
     printer("lock", "door", "Printer door")
-    assert look(home, ["camera"], "a printer screen") == {"matches": [], "absent": []}
+    shared = by_id(look(home, ["camera"], "a printer screen"))  # of the used device, which a lock is part of
+    assert set(shared) == {"camera.printer_camera"} and shared["camera.printer_camera"]["tick"] is False
     assert by_id(look(home, ["camera"], wish))["camera.printer_camera"]["tick"] is False  # its device is named
 
 
-async def test_a_person_the_wish_names_is_never_offered(home, printer):  # noqa: F811
-    """Exposing them would tell the assistant where they are."""
-    for entity, name in {"person.anna": "Anna", "device_tracker.anna_phone": "Anna Phone"}.items():
-        home.states.async_set(entity, "home", {"friendly_name": name})
+async def test_what_tells_where_somebody_is_is_listed_and_never_ticked(home, printer):  # noqa: F811
+    for entity, name, more in (
+        ("person.anna", "Anna", {}),
+        ("device_tracker.anna_phone", "Anna Phone", {"source_type": "gps"}),
+        ("binary_sensor.study", "Study presence", {"device_class": "occupancy"}),
+    ):
+        home.states.async_set(entity, "home", {"friendly_name": name, **more})
         async_expose_entity(home, "conversation", entity, False)
-    wish = "a screen for Anna and Anna Phone with the workshop printer and its camera"
-    assert set(by_id(look(home, ["camera", "device"], wish))) == {"camera.printer_camera"}
+    wish = "Anna, Anna Phone and Study presence with the workshop printer and its camera"
+    found = by_id(look(home, ["camera", "device"], wish))
+    delicate = {"person.anna", "device_tracker.anna_phone", "binary_sensor.study"}
+    assert set(found) == delicate | {"camera.printer_camera"}
+    assert all(found[e]["where"] and not found[e]["tick"] for e in delicate)
+    assert found["camera.printer_camera"]["tick"]
+    printer("device_tracker", "gps", "Printer place")  # a device that knows its place reports it in its sensors too
+    home.states.async_set("device_tracker.printer_gps", "home", {"source_type": "gps"})
+    printer("sensor", "address", "Printer address")
+    assert by_id(look(home, ["sensor"]))["sensor.printer_address"]["tick"] is False
+
+
+async def test_a_search_finds_any_device_and_says_what_it_left(home, printer, monkeypatch):  # noqa: F811
+    printer("lock", "door", "Printer door")
+    home.states.async_set("person.anna", "home", {"friendly_name": "Anna"})
+    async_expose_entity(home, "conversation", "person.anna", False)
+    found = by_id(draft_missing.search(home, "WORKSHOP door"))  # by the device's name and its own
+    assert set(found) == {"lock.printer_door"} and found["lock.printer_door"]["tick"] is False
+    assert by_id(draft_missing.search(home, "ann"))["person.anna"]["where"] is True
+    every = draft_missing.search(home, "workshop")
+    assert "sensor.printer_state" not in by_id(every)  # exposed already
+    assert "button.printer_reset" in by_id(every) and every["more"] == 0
+    monkeypatch.setattr(draft_missing, "FOUND_MOST", 2)
+    some = draft_missing.search(home, "workshop")
+    assert len(some["matches"]) == 2 and some["more"] == len(every["matches"]) - 2
+    assert draft_missing.search(home, "  ") == {"matches": [], "more": 0}
 
 
 async def test_a_word_for_a_kind_is_no_name(home, printer):  # noqa: F811
@@ -145,7 +173,8 @@ async def test_only_an_administrator_gets_the_list_or_exposes(home, printer, ws,
         "entity_ids": ["camera.printer_camera"],
         "should_expose": True,
     }
-    for msg in (asked, share):
+    looked = {"type": f"{DOMAIN}/draft/missing", "wish": "", "search": "printer"}
+    for msg in (asked, looked, share):
         await client.send_json_auto_id(msg)
         got = await client.receive_json()
         assert got["error"]["code"] == "unauthorized" and "printer_camera" not in str(got)
@@ -153,6 +182,8 @@ async def test_only_an_administrator_gets_the_list_or_exposes(home, printer, ws,
     client = await ws()
     await client.send_json_auto_id(asked)
     assert by_id((await client.receive_json())["result"])["camera.printer_camera"]["tick"]
+    await client.send_json_auto_id(looked)
+    assert "camera.printer_camera" in by_id((await client.receive_json())["result"])
     assert not async_should_expose(home, "conversation", "camera.printer_camera")  # to list is not to expose
 
 

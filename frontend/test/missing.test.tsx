@@ -17,14 +17,14 @@ const FULL = JSON.stringify({ tiles: ["sensor.printer_state"] });
 const match = (entity: string, name: string, more = {}) => ({ entity, name, device: "Printer", guards: false, tick: true, ...more });
 const FOUND = { matches: [match("camera.printer", "Printer camera"), match("lock.printer", "Printer lock", { guards: true, tick: false })], absent: [{ kind: "button", device: "Printer", disabled: false }] };
 
-function open(answers: string[], found: any = FOUND, expose: () => unknown = () => null) {
+function open(answers: string[], found: any = FOUND, expose: () => unknown = () => null, search: (q: string) => unknown = () => ({ matches: [], more: 0 })) {
   const sent: any[] = [], drafts: any[] = [];
   const hass: any = { language: "en", states, entities: {}, devices: {}, areas: {}, callWS: async (m: any) => {
     sent.push(m);
     if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.a", name: "A" }] };
     if (m.type === "lumilang/draft/devices") return { devices: [{ entity: "sensor.printer_state", name: "Printer state" }] };
     if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answers.shift() } } } };
-    if (m.type === "lumilang/draft/missing") return found;
+    if (m.type === "lumilang/draft/missing") return m.search ? search(m.search) : found;
     if (m.type === "homeassistant/expose_entity") return expose();
     throw { code: "unknown_command", message: "Unknown command." };
   } };
@@ -91,6 +91,27 @@ describe("a device the assistant may not see", () => {
       expect(of("homeassistant/expose_entity")).toEqual([]);
       cleanup();
     }
+  });
+
+  it("finds any other device by its name, and exposes it only when it is ticked and the button is pressed", async () => {
+    const person = match("person.anna", "Anna", { device: null, where: true, tick: false });
+    const { of, wish } = open([DRAWN, FULL], { matches: [], absent: [] }, undefined, (q) => ({ matches: q === "ann" ? [person] : [], more: q === "ann" ? 3 : 0 }));
+    await wish();
+    const box = await screen.findByRole("dialog", { name: "Something is missing" });
+    const field = within(box).getByRole("searchbox", { name: "Search for another device" });
+    fireEvent.input(field, { target: { value: "zzz" } });
+    await waitFor(() => expect(box.textContent).toContain("Nothing found."));
+    fireEvent.input(field, { target: { value: "ann" } });
+    const tick = await within(box).findByRole("checkbox", { name: /Anna/ }) as HTMLInputElement;
+    expect(tick.checked).toBe(false);
+    expect(box.textContent).toContain("Shows where somebody is");
+    expect(box.textContent).toContain("3 more devices fit.");
+    fireEvent.click(tick);
+    fireEvent.input(field, { target: { value: "" } });
+    expect((within(box).getByRole("checkbox", { name: /Anna/ }) as HTMLInputElement).checked).toBe(true);  // kept without the search
+    expect(of("homeassistant/expose_entity")).toEqual([]);
+    fireEvent.click(within(box).getByRole("button", { name: "Expose and draw" }));
+    await waitFor(() => expect(of("homeassistant/expose_entity").map((m) => m.entity_ids)).toEqual([["person.anna"]]));
   });
 
   it("only says what is missing where nothing fits: no list and no button to expose", async () => {

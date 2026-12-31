@@ -23,7 +23,9 @@ ASSISTANT = "conversation"
 # The kinds an answer may say it lacks, as Home Assistant's domains; `device` is any other, which nothing is found for.
 KINDS = ("camera", "button", "switch", "light", "sensor", "device")
 DOMAINS = {"button": ("button", "input_button"), "sensor": ("sensor", "binary_sensor")}
-# Where somebody is: a name in the wish ("a screen for Anna") is no request to share it, so it is never offered.
+FOUND_MOST = 50  # rows of one search; how many more there are is said
+# What tells where somebody is stands in the list like all else, but never ticked: "a screen for Anna" asks for no such.
+PRESENCE = frozenset({"motion", "occupancy", "presence"})
 WHEREABOUTS = ("person", "device_tracker")
 GUARDS = frozenset(
     {"carbon_monoxide", "door", "garage_door", "gas", "lock", "opening", "safety", "smoke", "tamper", "window"}
@@ -87,11 +89,59 @@ def _in_room(entities: er.EntityRegistry, devices: dr.DeviceRegistry, room: str)
     return own + [e for e in held if e.area_id is None]
 
 
+def _where(state: State, siblings: list[State]) -> bool:
+    """Whether it tells where somebody is: a person, a tracker, presence in a room, and what a phone that knows its
+    place reports (the address it is at)."""
+    return (
+        state.domain in WHEREABOUTS
+        or state.attributes.get("device_class") in PRESENCE
+        or any(s.domain == "device_tracker" and s.attributes.get("source_type") == "gps" for s in siblings)
+    )
+
+
+def _row(hass: HomeAssistant, state: State) -> dict[str, Any]:
+    """An entity as the list shows it. `tick`: may stand ticked beforehand; never what guards the home or tells where
+    somebody is, nor a device's own settings."""
+    entities = er.async_get(hass)
+    entry = entities.async_get(state.entity_id)
+    device = dr.async_get(hass).async_get(entry.device_id) if entry and entry.device_id else None
+    siblings = er.async_entries_for_device(entities, device.id) if device else []
+    guards = _guards(hass, state, siblings)
+    where = _where(state, [s for e in siblings if (s := hass.states.get(e.entity_id))])
+    return {
+        "entity": state.entity_id,
+        "name": state.name,
+        "device": (device.name_by_user or device.name) if device else None,
+        "guards": guards,
+        "where": where,
+        "tick": not (guards or where or (entry and entry.entity_category)),
+    }
+
+
+def search(hass: HomeAssistant, text: str) -> dict[str, Any]:
+    """Every entity Assist may not see with all of these words in its name, its id, its device's or its room's name:
+    no kind is left out. `more`: how many the first `FOUND_MOST` leave."""  # @req HA-293
+    words = text.casefold().split()
+    entities, devices, areas = er.async_get(hass), dr.async_get(hass), ar.async_get(hass)
+    found = []
+    for state in hass.states.async_all() if words else ():
+        entry = entities.async_get(state.entity_id)
+        device = devices.async_get(entry.device_id) if entry and entry.device_id else None
+        area_id = (entry.area_id if entry else None) or (device.area_id if device else None)
+        room = areas.async_get_area(area_id) if area_id else None
+        said = (state.name, state.entity_id, (device.name_by_user or device.name) if device else "", room and room.name)
+        line = " ".join(s for s in said if s).casefold()
+        if all(w in line for w in words) and not async_should_expose(hass, ASSISTANT, state.entity_id):
+            found.append(state)
+    found.sort(key=lambda s: (s.name.casefold(), s.entity_id))
+    return {"matches": [_row(hass, s) for s in found[:FOUND_MOST]], "more": max(0, len(found) - FOUND_MOST)}
+
+
 def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> dict[str, Any]:
-    """`matches`: entities Assist may not see that could be what is missing: any the wish names, and the missing
-    kinds of the device it names, or, where it names none, on the devices the design uses and in the room it names. What
-    guards the home is there only if the wish names it or its device. `tick`: may stand ticked in the list; never what
-    guards the home, nor a device's own settings. `absent`: the missing kinds nothing was found of."""
+    """`matches`: entities Assist may not see that could be what is missing: any the wish names, and the missing kinds
+    of the device it names, or, where it names none, on the devices the design uses and in the room it names. Whatever
+    fits is there, also what guards the home or tells where somebody is. `absent`: the missing kinds nothing was found
+    of."""
     entities, devices = er.async_get(hass), dr.async_get(hass)
     seen = {s.entity_id for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)}
     asked = set()
@@ -100,51 +150,24 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             asked.add(device_id)
     near = asked or {entry.device_id for e in used & seen if (entry := entities.async_get(e)) and entry.device_id}
     rooms = set() if asked else _rooms(hass, wish)
-    said = {s.entity_id for s in hidden_named(hass, wish) if s.domain not in WHEREABOUTS}
-    found: dict[str, dict[str, Any]] = {}
-
-    def add(entity_id: str) -> None:
-        if (state := hass.states.get(entity_id)) is None or entity_id in found:
-            return
-        entry = entities.async_get(entity_id)
-        device = devices.async_get(entry.device_id) if entry and entry.device_id else None
-        siblings = er.async_entries_for_device(entities, device.id) if device else []
-        guards = _guards(hass, state, siblings)
-        if guards and entity_id not in said and not (device and device.id in asked):
-            return
-        found[entity_id] = {
-            "entity": entity_id,
-            "name": state.name,
-            "device": (device.name_by_user or device.name) if device else None,
-            "guards": guards,
-            "tick": not guards and not (entry and entry.entity_category),
-        }
-
-    absent = []
+    found = {s.entity_id: s for s in hidden_named(hass, wish)}
+    said, absent = set(found), []
     for kind in kinds:
         if kind == "device":
             continue
-        domains, off = DOMAINS.get(kind, (kind,)), False
-        any_ = any(split_entity_id(e)[0] in domains for e in said)
-        for device_id in near:
-            for entry in er.async_entries_for_device(entities, device_id, include_disabled_entities=True):
-                if entry.domain not in domains or entry.entity_id in seen:
-                    continue
-                if entry.disabled_by:
-                    off = True
-                elif hass.states.get(entry.entity_id):
-                    any_ = True
-                    add(entry.entity_id)
-        for entry in [e for room in rooms for e in _in_room(entities, devices, room)]:
-            if entry.domain in domains and entry.entity_id not in seen and hass.states.get(entry.entity_id):
-                any_ = True
-                add(entry.entity_id)
-        if (near or rooms) and not any_:
+        domains = DOMAINS.get(kind, (kind,))
+        fits = [e for d in near for e in er.async_entries_for_device(entities, d, include_disabled_entities=True)]
+        off = any(e.domain in domains and e.disabled_by and e.entity_id not in seen for e in fits)
+        fits += [e for room in rooms for e in _in_room(entities, devices, room)]
+        states = [hass.states.get(e.entity_id) for e in fits if e.domain in domains and not e.disabled_by]
+        new = {s.entity_id: s for s in states if s and s.entity_id not in seen}
+        found |= new
+        if (near or rooms) and not new and not any(split_entity_id(e)[0] in domains for e in said):
             only = devices.async_get(next(iter(near))) if len(near) == 1 and not rooms else None
             absent.append({"kind": kind, "device": (only.name_by_user or only.name) if only else None, "disabled": off})
-    for entity_id in said:
-        add(entity_id)
-    return {"matches": sorted(found.values(), key=lambda m: (m["guards"], m["name"], m["entity"])), "absent": absent}
+    rows = [_row(hass, s) for s in found.values()]
+    rows.sort(key=lambda m: (m["guards"] or m["where"], m["name"], m["entity"]))
+    return {"matches": rows, "absent": absent}
 
 
 @websocket_api.websocket_command(
@@ -152,11 +175,16 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
         vol.Required("type"): f"{DOMAIN}/draft/missing",
         vol.Required("wish"): vol.All(str, vol.Length(max=1000)),
         vol.Optional("kinds", default=list): vol.All([vol.In(KINDS)], vol.Length(max=len(KINDS))),
+        vol.Optional("search"): vol.All(str, vol.Length(max=100)),
         vol.Optional("used", default=list): vol.All([str], vol.Length(max=300)),
     }
 )
 @websocket_api.require_admin
 @callback
 def ws_missing(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """What could fill a design's gaps, for an administrator: it names entities Assist may not see."""
+    """What could fill a design's gaps, for an administrator: it names entities Assist may not see. With `search`, what
+    the person looks for in its place."""
+    if "search" in msg:
+        connection.send_result(msg["id"], search(hass, msg["search"]))
+        return
     connection.send_result(msg["id"], find(hass, msg["wish"], msg["kinds"], set(msg["used"])))
