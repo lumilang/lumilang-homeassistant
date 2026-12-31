@@ -540,9 +540,9 @@ async def test_only_a_value_in_degrees_reads_a_temperature(hass):  # HA-145
 
 async def test_a_long_row_of_labels_is_read_at_once(hass):  # HA-145
     labels = [{"type": "label", "text": f"Room {n} {{t{n}}}"} for n in range(8000)]
-    started = time.monotonic()
+    started = time.process_time()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "col", "children": labels}})
-    assert time.monotonic() - started < 2 and keys["t1"]["near"] == "Room 1"
+    assert time.process_time() - started < 2 and keys["t1"]["near"] == "Room 1"
 
 
 async def test_a_lamp_that_is_off_reads_zero_without_a_scale(hass):  # HA-145
@@ -577,12 +577,12 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
 
 async def test_a_long_label_is_read(hass):  # HA-145
     text = "Rooms " + " ".join(f"{{t{n}}} °C" for n in range(8000))
-    started = time.monotonic()
+    started = time.process_time()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "label", "id": "all", "text": text}})
-    assert time.monotonic() - started < 2
+    assert time.process_time() - started < 2
     root = {"type": "col", "children": [{"type": "label", "text": text}]}
     keys, _ = connect_hints.read({"lumilang": 1, "root": root})
-    assert time.monotonic() - started < 4 and keys["t7999"]["unit"] == "°C"
+    assert time.process_time() - started < 4 and keys["t7999"]["unit"] == "°C"
 
 
 def test_only_what_does_nothing_is_dimmed():  # HA-145
@@ -607,10 +607,10 @@ def test_components_nest_only_so_far(held):  # HA-145
     parts = [{"type": "again", "id": f"c{n}"} for n in range(held)]
     again = {"root": {"type": "col", "children": parts}}
     document = {"lumilang": 1, "id": "d", "components": {"again": again}, "root": parts[0]}
-    started = time.monotonic()
+    started = time.process_time()
     with pytest.raises(LumiLangError, match="nest deeper"):
         check_document(document)
-    assert time.monotonic() - started < 1
+    assert time.process_time() - started < 1
 
 
 def test_components_are_written_out_only_so_often():  # HA-145
