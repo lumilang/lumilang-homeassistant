@@ -6149,6 +6149,11 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
+  "editor.page_settings": {
+    "sha": "09fb4fa8f019",
+    "review": "machine",
+    "by": "claude"
+  },
   "editor.add_page": {
     "sha": "ae764a4a4d8b",
     "review": "machine",

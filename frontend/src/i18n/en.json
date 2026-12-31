@@ -1353,6 +1353,7 @@
   "installed.nowhere": "No panel shows it right now",
   "editor.screen_back": "Previous screen",
   "editor.screen_on": "Next screen",
+  "editor.page_settings": "Page settings",
   "editor.add_page": "Add page",
   "editor.page_added": "Added page {n}. Add devices to it from the list or with +.",
   "board.yours": "Your panels",

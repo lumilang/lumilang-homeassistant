@@ -21,6 +21,8 @@ export interface PagerProps {
   why?: string;
   /** Adds a page after the last: a key in the row on every page, and the key on the right at the last. */
   add?: { label: string; onPress: () => void };
+  /** Opens the page's own settings: its name is then the key for them.  @req HA-60 */
+  open?: { label: string; onPress: () => void };
   /** A line under the row, out of the flow: it moves nothing. */
   note?: ComponentChildren;
   /** Whether the keys keep their room; left out, where there is another page to go to. The row keeps the height it has with
@@ -47,6 +49,7 @@ export function Pager(p: PagerProps) {
   }, [p.at]);
   const turn = (step: -1 | 1) => { pressed.current = { step, at: performance.now() }; p.onTurn(step); };
   const name = p.names?.[p.at];
+  const at = p.label ?? (name ? t("editor.where.pages", { n: p.at + 1, of: p.count, page: name }) : t("pager.at", { n: p.at + 1, of: p.count }));
   return (
     <div class={`pager${p.small === undefined ? " auto" : p.small ? " small" : ""}${room ? "" : " lone"}${p.add || p.tall ? " adds" : ""}`} ref={box}>
       <div class="pager-in">
@@ -56,7 +59,7 @@ export function Pager(p: PagerProps) {
         {add && <button key="add" type="button" class="page-key on add" data-turn="1" aria-label={add.label} title={add.label} onClick={add.onPress}><Icon name="plus" /></button>}
       </div>
       {(p.count > 1 || p.label) && <div class="pager-at"><div class="pager-line">
-        <span class="pg-at" role="status" title={p.why}>{p.label ?? (name ? t("editor.where.pages", { n: p.at + 1, of: p.count, page: name }) : t("pager.at", { n: p.at + 1, of: p.count }))}</span>
+        <span class="pg-at" role="status" title={p.why}>{p.open ? <button type="button" class="pg-name" title={p.open.label} aria-label={`${at}. ${p.open.label}`} onClick={p.open.onPress}><span>{at}</span><Icon name="pencil" /></button> : at}</span>
         {/* At the last page the key on the right says it to a screen reader and the keyboard; this one stays, so the row keeps its shape. */}
         {p.add && <button type="button" class="page-add" aria-hidden={add ? true : undefined} tabIndex={add ? -1 : undefined} onClick={p.add.onPress}><Icon name="plus" />{p.add.label}</button>}
         {p.note && <div class="pager-note">{p.note}</div>}

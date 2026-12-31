@@ -155,6 +155,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   /** The glass the preview is on when the user picked one; else the design's look decides. */
   const [glass, setGlass, glassRef] = useLive<"light" | "dark" | null>(null);
   const [oneToOne, setOneToOne] = useState(false);
+  const [pageAsked, setPageAsked] = useState(0);  // counts the presses on the page's name: its settings come into view
   const [mtab, setMtab] = useState<"devices" | "screen" | "tile">("screen");
   const [remote, setRemote, remoteRef] = useLive<{ key: string; c: Compiled } | null>(null);
   // The new page after the last (HA-3), drawn by the renderer as an empty page of the design is, from the browser's
@@ -1295,7 +1296,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             skipped={skipped?.removed.length ?? 0}
             onPage={followGlass}
             pager={mode === "edit"
-              ? { at: atScreen, count: screens.length - 1, label: where, why: t("editor.where.why"), onTurn: (step) => void turn(step), add: { label: t("editor.add_page"), onPress: addPageHere } }
+              ? { at: atScreen, count: screens.length - 1, label: where, why: t("editor.where.why"), onTurn: (step) => void turn(step), add: { label: t("editor.add_page"), onPress: addPageHere },
+                  open: page < design.pages.length ? { label: t("editor.page_settings"), onPress: () => { setSel(null); setMtab("tile"); setPageAsked((n) => n + 1); } } : undefined }
               : { at: Math.max(0, tried.indexOf(want)), count: tried.length, label: where, onTurn: tryStep }}
             tryTurn={tryTurn}
             pageLabel={(n) => { const at = compiled && designPageOf(compiled, design, n); return at ? whereOf(at.page, at.sub) : t("editor.page_n", { n: n + 1 }); }}
@@ -1405,6 +1407,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             page={page}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
             onPageTitle={(title) => { if (title !== (design.pages[page]?.title ?? "")) edit((d) => ops.renamePage(d, page, title)); }}
+            pageAsked={pageAsked}
             onPageDelete={() => { const pg = page; edit((d) => ops.deletePage(d, pg), t("editor.page_deleted", { title: pageTitle(pg) })); setPage(Math.max(0, pg - 1)); setSub(0); setSel(null); toast(t("editor.page_deleted", { title: pageTitle(pg) }), { label: t("editor.undo"), run: () => keys.current.undo() }); }}
             grid={g}
             onPanels={setPanelsFor}
