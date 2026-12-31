@@ -94,6 +94,7 @@ from .tiles import (
     library_tile,
     on_card,
     pictured,
+    settle_camera,
     wait_keys,
     waited,
 )
@@ -136,6 +137,7 @@ CARDS = (
     "alarm_card",
     "alarm_card_code",
     "camera_card",
+    "camera_card_still",
     *(f"todo_{r}{t}" for r in (2, 5) for t in ("", "t")),
 )
 WHILE_CONDITIONS = ("state", "$", "expr")
@@ -1461,6 +1463,19 @@ def _filled(tiles: list[Tile], grid: Grid, lay: Lay) -> None:
     lay.filled[id(tiles[0])] = replace(grid, rows=rows, row_mm=share)
 
 
+def _seat_mm(t: Tile, kind: str, grid: Grid, lay: Lay, screen: list[Tile]) -> tuple[float, float]:
+    """A placed tile's width and height on the glass, as `_content` draws it."""
+    if id(t) in lay.leads:
+        return grid.width(grid.lead() or 1), grid.room_mm
+    if grid.focus:
+        return grid.width(grid.columns), grid.room_mm
+    if kind == "grid":
+        grid = lay.filled.get(id(screen[0]), grid)
+    columns, rows = lay.grown.get(id(t), (min(_span(t), grid.columns), t.rows))
+    high = grid.tall(rows)
+    return grid.width(columns), min(high, grid.room_mm - SCROLL_LANE) if kind == "carousel" else high
+
+
 def _cost(tile: Tile, components: dict[str, Any] = COMPONENTS) -> int:
     sheets = sum(count_nodes(x["root"], {}) + LAYER_WIDGETS for x in tile.layers)
     return count_nodes(tile.node, components) + sheets
@@ -1663,6 +1678,9 @@ def compile_spec(
     for _, ts, _ in pages:
         if ts and id(ts[0]) in fill:
             _filled(ts, grids["grid"], lay)
+    for _, ts, k in pages:
+        for t in ts if k != "bedside" else ():
+            settle_camera(t, *_seat_mm(t, k, grids[k], lay, ts), display.mm, display.dpi)
     every = [t for _, ts, _, _ in built for t in ts]
     for t in every:
         if t.goto is not None and display.touch:

@@ -108,18 +108,30 @@ def test_the_editor_draws_the_camera_tile_and_calls_an_offline_camera_a_problem(
         page.context.close()
 
 
-def test_try_it_opens_the_camera_full_screen_on_a_tap(stack, ha, chrome, cameras):  # noqa: F811
-    page = _editor(chrome, stack, cameras({"entity": "camera.fake_nursery"}))
+LOWER = (0.3, 0.6, 0.4, 0.25)  # empty under one 2x1 tile; the full-screen picture is there while it is open
+
+
+def test_a_tap_opens_the_camera_full_screen_and_a_tap_on_the_picture_closes_it(stack, ha, chrome, cameras):  # noqa: F811
+    page = _editor(chrome, stack, cameras({"entity": "camera.fake_nursery", "size": "2x1"}))
     try:
         page.get_by_role("button", name="Try it").click()
         page.wait_for_timeout(2000)
         keep(page, "camera-try.png")
-        glass = page.locator(".glass").first.bounding_box()  # the tile fills the page: its middle is on the tile
-        before_glass = page.screenshot(clip=glass)
-        tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] / 2)
-        page.wait_for_timeout(2000)
-        keep(page, "camera-try-full.png")
-        assert page.screenshot(clip=glass) != before_glass  # the tile became the full-screen sheet: its close key
+        canvas = page.locator(".glass canvas").first
+        glass = canvas.bounding_box()
+        assert colours(canvas, LOWER) < PICTURED
+        for _ in range(2):  # closed once, it opens again
+            # Both taps at one place, on the tile and on the open picture: neither acts twice, and the closing one does
+            # not reach the tile that lies under it.
+            tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * 0.3)
+            shows_the_scene(canvas, "the full-screen picture", LOWER)
+            page.wait_for_timeout(1500)
+            assert colours(canvas, LOWER) > PICTURED  # still open
+            keep(page, "camera-try-full.png")
+            tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * 0.3)
+            wait_for(lambda: colours(canvas, LOWER) < PICTURED, "the picture closed by the tap on it", 10)
+            page.wait_for_timeout(1500)
+            assert colours(canvas, LOWER) < PICTURED  # still closed
     finally:
         page.context.close()
 

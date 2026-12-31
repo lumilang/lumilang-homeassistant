@@ -20,7 +20,7 @@ from custom_components.lumilang import camera_feed, display as displays
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS, spec_of
 from custom_components.lumilang.spec import Context, compile_spec
-from custom_components.lumilang.tiles import Entity, default_kind, default_size
+from custom_components.lumilang.tiles import Entity, camera_opens, default_kind, default_size
 
 from .conftest import published
 from .test_spec import ENTITIES
@@ -80,7 +80,7 @@ def test_the_picture_is_asked_for_only_while_the_camera_has_one():
 
 
 def test_a_tap_opens_the_camera_full_screen_with_no_round_trip():
-    screen = _screen("480x480", "2x2")
+    screen = _screen("800x480", "2x2")
     node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
     root = screen["document"]["components"][node["type"]]["root"]
     assert root["on"]["tap"] == {"set": {"sheet": 1}}
@@ -89,6 +89,82 @@ def test_a_tap_opens_the_camera_full_screen_with_no_round_trip():
     assert big["camera"] == "camera.door" and big["fit"] == "contain" and big["pace"] == 1
     layer = next(n for n in screen["document"]["layers"] if n["id"] == "t0s")
     assert layer["hidden"] and any("t0.big" in str(n.get("src")) for n in _walk(layer))
+
+
+def _opens(screen: dict, tid: str = "t0") -> bool:
+    """Whether the tile opens full screen; a tile that does not has nothing left of it: no tap, layer, link or state."""
+    doc = screen["document"]
+    node = next(n for n in _walk(doc["root"]) if n.get("id") == tid)
+    tapped = any("on" in n for n in _walk(doc["components"][node["type"]]["root"]))
+    layered = any(n["id"] == f"{tid}s" for n in doc.get("layers", []))
+    left = {tapped, layered, f"{tid}.big" in screen["bindings"], f"{tid}.sheet" in screen["state"]}
+    assert len(left) == 1, left
+    return left.pop()
+
+
+CAM = {"entity": "camera.door"}
+FAN = {"entity": "switch.fan"}
+
+
+@pytest.mark.parametrize(
+    ("board", "spec", "opens"),
+    [
+        # The tile fills a landscape glass: the same picture in the same size.
+        ("800x480", {"pages": [{"fill": True, "tiles": [CAM]}]}, False),
+        ("800x480", {"layout": "focus", "tiles": [CAM]}, False),
+        ("320x240", {"tiles": [CAM]}, False),
+        # Clearly larger.
+        ("800x480", {"tiles": [CAM]}, True),
+        ("320x240", {"tiles": [CAM | {"size": "1x1"}]}, True),
+        ("320x240", {"tiles": [CAM | {"size": "2x1"}]}, True),
+        # As large, but the tile cuts off much: a strip, a half page, a square glass; not where it shows all of it.
+        ("800x480", {"layout": "hero", "tiles": [CAM, FAN]}, True),
+        ("800x480", {"layout": "split", "tiles": [CAM, FAN]}, True),
+        ("800x480", {"pages": [{"fill": True, "tiles": [CAM, FAN]}]}, True),
+        ("480x480", {"layout": "focus", "tiles": [CAM]}, True),
+        ("480x480", {"layout": "focus", "tiles": [CAM | {"fit": "contain"}]}, False),
+        ("480x480", {"layout": "focus", "tiles": [CAM | {"fit": "fill"}]}, False),
+    ],
+)
+def test_a_tile_opens_full_screen_only_where_that_shows_more(board, spec, opens):  # @req HA-170
+    assert _opens(compile_spec(spec, BOARDS[board], CTX_CAM)) is opens
+
+
+@pytest.mark.parametrize(
+    ("box", "fit", "opens"),
+    [
+        ((400, 225), "cover", True),  # 1.3 times it is 520 wide
+        ((401, 226), "contain", False),
+        ((520, 235), "cover", False),  # cuts 20 % of its height
+        ((520, 230), "cover", True),
+        ((520, 100), "fill", True),
+    ],
+)
+def test_what_counts_as_showing_more(box, fit, opens):  # @req HA-170
+    assert camera_opens(box, (520, 400), fit) is opens
+
+
+def test_a_glass_without_touch_has_no_full_screen_picture():  # @req HA-170
+    glass = displays.from_dict({"w": 800, "h": 480, "dpi": 133, "touch": False})
+    assert not _opens(compile_spec({"tiles": [CAM]}, glass, CTX_CAM))
+
+
+def test_a_tap_on_the_open_picture_or_its_reason_closes_it_and_the_x_stays():  # @req HA-170
+    layer = next(n for n in _screen("800x480")["document"]["layers"] if n["id"] == "t0s")
+    taps = [n for n in _walk(layer) if n.get("on")]
+    assert [n["id"] for n in taps] == ["t0s_x", "t0s_pic"]
+    assert all(n["on"] == {"tap": {"set": {"t0.sheet": 0}}} for n in taps)
+    picture, reason = taps[1]["children"]
+    assert picture["type"] == "image" and reason["children"]
+
+
+def test_the_covered_tile_has_no_link_and_its_fit_is_still_read():  # @req HA-170
+    for size in ("1x1", "2x1", "2x2"):
+        doc = _screen("800x480", size)["document"]
+        node = next(n for n in _walk(doc["root"]) if n.get("id") == "t0")
+        image = next(n for n in _walk(doc["components"][node["type"]]) if n.get("type") == "image")
+        assert image["src"] == "{sheet == 1 ? '' : pic}"
+        assert camera_feed.picture_styles(doc)["t0.pic"] == ("cover", None)
 
 
 def test_a_camera_that_is_offline_says_why_in_words():
@@ -198,7 +274,7 @@ async def test_the_panel_asks_for_the_picture_of_the_screen_it_shows_only(
     made = await hass.data[DESIGNS].async_create(
         {
             "name": "Cameras",
-            "spec": {"pages": [{"tiles": [{"entity": "camera.door"}]}, {"tiles": [{"entity": "switch.fan"}]}]},
+            "spec": {"pages": [{"tiles": [CAM | {"size": "2x1"}]}, {"tiles": [FAN]}]},
         }
     )
     await panel.async_show_design(made["id"])
@@ -273,7 +349,7 @@ async def test_the_compile_the_editor_asks_for_says_why_an_offline_camera_has_no
 
 def test_every_camera_tile_size_has_a_component_and_the_picture_node_reads_its_binding():
     for size, component in (("1x1", "camera_chip"), ("2x1", "camera_wide"), ("2x2", "camera_card")):
-        screen = _screen("480x480", size)
+        screen = _screen("800x480", size)
         node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
         assert node["type"] == component
         root = screen["document"]["components"][component]["root"]
@@ -331,7 +407,7 @@ async def test_the_editors_canvas_gets_a_link_now_and_at_each_rotation_and_none_
     await hass.config.async_update(internal_url="http://ha.local:8123")
     hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
     ws = await hass_ws_client(hass)
-    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}, {"entity": "camera.yard"}]}]}
+    design = {"pages": [{"tiles": [CAM | {"size": "2x1"}, {"entity": "camera.yard", "size": "1x1"}]}]}
     await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
     sub = (reply := await ws.receive_json())["id"]
     assert reply["success"]
@@ -402,7 +478,7 @@ async def test_the_editor_is_told_when_home_assistant_has_no_address_for_a_link(
     assert await async_setup_component(hass, DOMAIN, {})
     hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
     ws = await hass_ws_client(hass)
-    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}]}]}
     with patch.object(camera_feed, "base_url", side_effect=NoURLAvailableError):
         await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
         assert (await ws.receive_json())["success"]

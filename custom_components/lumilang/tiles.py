@@ -1542,14 +1542,17 @@ _AGENDA = {
 }
 
 
-def _art(src: str = "art", on: str = "art_on", toned: bool = True, blank: bool = False) -> dict[str, Any]:
+def _art(
+    src: str = "art", on: str = "art_on", toned: bool = True, blank: bool = False, link: Any = None
+) -> dict[str, Any]:
     """The chip, showing a player's cover in place of its glyph while it has one (`art_on`): HA's picture, fetched for
     the panel at the chip's size (camera_feed.py), clipped to the circle. One widget more than the chip. `blank`: an
-    empty link (the feed has no picture from the camera) shows the glyph too."""
+    empty link (the feed has no picture from the camera) shows the glyph too. `link`: what the
+    image shows, where that is not `src` as it is."""
     chip = _chip(toned=toned)
     cover = {
         "type": "image",
-        "src": {"$": src},
+        "src": link or {"$": src},
         "alt": {
             "param": "name"
         },  # the placeholder draws it while the cover loads: the player's name, not an English word
@@ -1566,7 +1569,8 @@ def _art(src: str = "art", on: str = "art_on", toned: bool = True, blank: bool =
 
 
 # A camera (HA-170): its picture in a frame over the name and the state, or, where there is no room for a frame, in the
-# chip's place; a tap opens it full screen. The frame shows the reason (`why`) while there is no picture (`pic_on` 0).
+# chip's place; a tap opens it full screen where that shows more (`camera_opens`), else the tile is its `_still` twin,
+# with no tap and no pressed look. The frame shows the reason (`why`) while there is no picture (`pic_on` 0).
 def _why(since: str) -> list[dict[str, Any]]:
     """Why there is no picture: when the last new one came (`since`, camera_feed.async_bind), else `why`."""
     line = {"type": "label", "class": "state", "width": "fill", "text-align": "center"}
@@ -1576,10 +1580,15 @@ def _why(since: str) -> list[dict[str, Any]]:
     ]
 
 
+# No link while the full-screen picture covers the tile: a hidden image is still fetched and keeps its frame, one with
+# no link does neither. The panel loads four pictures at a time, so the full-screen one takes the tile's place.
+_UNCOVERED = "{sheet == 1 ? '' : pic}"
+
+
 def _camera_frame() -> dict[str, Any]:
     picture = {
         "type": "image",
-        "src": {"$": "pic"},
+        "src": _UNCOVERED,
         "alt": {"param": "name"},  # the placeholder draws it while the first frame loads: the camera's name
         "fit": "cover",
         "radius": RADIUS,
@@ -1615,7 +1624,7 @@ COMPONENTS: dict[str, dict[str, Any]] = {
     },
     "camera_chip": {
         "params": _NAMED,
-        "root": _tile(_art("pic", "pic_on", toned=False, blank=True), _texts(), on={"tap": _OPEN}),
+        "root": _tile(_art("pic", "pic_on", toned=False, blank=True, link=_UNCOVERED), _texts(), on={"tap": _OPEN}),
     },
     "camera_wide": {"params": _NAMED, "root": _tile(_camera_wide(), _texts(), on={"tap": _OPEN})},
     # Tappable: a tap asks for the opposite of `on` (the panel sends !checked as the value).
@@ -1964,6 +1973,18 @@ def _round(component: dict[str, Any]) -> dict[str, Any] | None:  # @req HA-47
     return {**component, "root": {**chip, "class": ["chip", "round_key", *chip["class"][1:]], **tap}}
 
 
+def _unopened(v: Any) -> Any:
+    """A camera's component without its full-screen picture: no tap, and its own picture always linked."""
+    if isinstance(v, list):
+        return [_unopened(x) for x in v]
+    if not isinstance(v, dict):
+        return read("pic") if v == _UNCOVERED else v
+    return {k: _unopened(x) for k, x in v.items() if k != "on"}
+
+
+STILL = "_still"
+COMPONENTS |= {f"{n}{STILL}": _unopened(COMPONENTS[n]) for n in ("camera_card", "camera_chip", "camera_wide")}
+
 # Every one-row tile's round key, `<name>_round`.
 ROUNDS: dict[str, str] = {}
 for _name, _c in list(COMPONENTS.items()):
@@ -2006,6 +2027,7 @@ def _press(nid: str, text: str, tap: Any, cls: Any = "key") -> dict[str, Any]:
 # the scrim in every theme, mode and look, on RGB565; the corners are a tile's. A sheet over the whole glass is a page.
 SHEET_EDGE = {"background-color": "surface-1", "border-width": 1, "border-color": "muted", "border-radius": RADIUS}
 SHEET_FILL = {"background-color": "bg"}
+SHEET_PAD_MM, SHEET_GAP_MM, SHEET_KEY_MM = 1.5, 1.0, 9.0  # its padding, the gap between its parts, its close key
 
 
 def _sheet(b: Build, title: Any, *body: dict[str, Any], anchor: str = "bottom") -> Tile:
@@ -2027,8 +2049,8 @@ def _sheet(b: Build, title: Any, *body: dict[str, Any], anchor: str = "bottom") 
         "root": {
             "type": "col",
             "width": "fill",
-            "padding": "1.5mm",
-            "gap": "1mm",
+            "padding": f"{SHEET_PAD_MM:g}mm",
+            "gap": f"{SHEET_GAP_MM:g}mm",
             "children": [_row(title, close, width="fill"), *body],
             **({"height": "fill", "style": SHEET_FILL} if anchor == "fill" else {"style": SHEET_EDGE}),
         },
@@ -2982,6 +3004,12 @@ CAMERA_FULL_PACE = (
 )
 CAMERA_LINE_PX = 18  # a `label` line: its 14 px font and the leading under it (inferred, as the fonts are the panel's)
 CAMERA_WIDE_MM = 16.0  # the picture beside the name on a 2x1 tile, 16:9 in the row's height
+CAMERA_COMPONENTS = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}
+CAMERA_SHAPE = (16, 9)  # what a camera's picture is taken to be when a screen is compiled
+CAMERA_LARGER = 1.3  # full screen is worth a tap from this many times the tile's picture
+# ... or where the tile cuts off more than this share of it. A tile that fills a landscape glass cuts 12 to 19 %, and
+# full screen then shows the same picture in the same size; the next arrangement of a page cuts 24 % and more.
+CAMERA_CUT = 0.20
 
 
 def _camera_why(b: Build, sends: bool = False) -> str:
@@ -2996,26 +3024,62 @@ def _camera_why(b: Build, sends: bool = False) -> str:
     )
 
 
-def picture_box(b: Build, span: int, rows: int = 1) -> tuple[int, int]:
-    """The camera's picture in pixels, as the tile draws it: the feed answers at this box, so it is the node's size.
+def picture_box(size: str, width_mm: float, height_mm: float, dpi: int) -> tuple[int, int]:
+    """The camera's picture in pixels in a tile of this size, as the tile draws it: the feed answers at this box.
 
     1x1 the chip; 2x1 a 16 mm picture beside the name; wider, the tile's inside less the name and the state."""
-    px = b.dpi / 25.4
+    px = dpi / 25.4
     pad = TILE_PAD_MM
-    if b.size == "1x1":
+    if size == "1x1":
         return round(CHIP_MM * px), round(CHIP_MM * px)
-    height = rows * b.row_mm + (rows - 1) * b.gap_mm if not b.room_mm else b.room_mm
-    if b.size == "2x1":
-        return round(CAMERA_WIDE_MM * px), round((height - 2 * pad) * px)
+    if size == "2x1":
+        return round(CAMERA_WIDE_MM * px), round((height_mm - 2 * pad) * px)
     texts = 2 * CAMERA_LINE_PX + round(0.5 * px)  # the name over the state, with the gap between
-    return round((b.width_mm - 2 * pad) * px), max(1, round((height - 2 * pad) * px) - texts - round(1.0 * px))
+    return round((width_mm - 2 * pad) * px), max(1, round((height_mm - 2 * pad) * px) - texts - round(1.0 * px))
+
+
+def full_box(glass_mm: tuple[float, float], dpi: int) -> tuple[float, float]:
+    """The room of the full-screen picture in pixels: the glass less the sheet's padding, its close key and the gap."""
+    px = dpi / 25.4
+    return (glass_mm[0] - 2 * SHEET_PAD_MM) * px, (glass_mm[1] - 2 * SHEET_PAD_MM - SHEET_KEY_MM - SHEET_GAP_MM) * px
+
+
+def camera_opens(box: tuple[float, float], full: tuple[float, float], fit: str) -> bool:  # @req HA-170
+    """Whether the full-screen picture shows more than the tile's: clearly larger, or parts the tile cuts off. The
+    camera's proportions are not known when a screen is compiled: they are taken as 16:9."""
+    wide, high = CAMERA_SHAPE
+    whole = min(full[0] / wide, full[1] / high)
+    if fit == "fill":  # stretched to the box: larger in either direction
+        return max(whole * wide / box[0], whole * high / box[1]) >= CAMERA_LARGER
+    across, down = box[0] / wide, box[1] / high
+    drawn = min(across, down) if fit == "contain" else max(across, down)
+    cut = 0.0 if fit == "contain" else 1 - min(across, down) / drawn
+    return whole / drawn >= CAMERA_LARGER or cut > CAMERA_CUT
+
+
+def settle_camera(t: Tile, width_mm: float, height_mm: float, glass_mm: tuple[float, float], dpi: int) -> None:
+    """A placed camera tile, now that its size on the glass is known: without its full-screen picture where that shows
+    no more than the tile does. Any other tile, and a camera's on a dashboard card, stays."""
+    component, tid = t.node.get("type"), t.node.get("id")
+    size = {v: k for k, v in CAMERA_COMPONENTS.items()}.get(component)
+    if size is None or not t.layers:
+        return
+    if camera_opens(
+        picture_box(size, width_mm, height_mm, dpi), full_box(glass_mm, dpi), t.node.get("art_fit", "cover")
+    ):
+        return
+    t.node = t.node | {"type": f"{component}{STILL}"}
+    t.layers = []
+    t.bindings = {k: v for k, v in t.bindings.items() if k != f"{tid}.big"}
+    t.state = {k: v for k, v in t.state.items() if k not in (f"{tid}.sheet", f"{tid}.big_since")}
 
 
 def camera(b: Build, span: int) -> Tile:
-    """A camera: its picture in the tile, kept to what a panel can carry, and the same picture full screen on a tap."""
+    """A camera: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which closes
+    it too (`settle_camera` takes it away where it shows no more)."""
     e = b.entity.entity_id
     rows = 1 if b.size != "2x2" else 3 if b.rows_fit >= 3 else 2
-    width, height = picture_box(b, span, rows)
+    width, height = picture_box(b.size, b.width_mm, b.room_mm or rows * b.row_mm + (rows - 1) * b.gap_mm, b.dpi)
     gone = f"states('{e}') in ('unavailable', 'unknown')"
     word = _jinja_map(b.state_labels, "s")
     why = _camera_why(b)
@@ -3029,9 +3093,11 @@ def camera(b: Build, span: int) -> Tile:
             "as": "string",
         },
     }
-    component = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}[b.size]
+    component = CAMERA_COMPONENTS[b.size] + ("" if b.touch else STILL)
     tile = _fitted(b, Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): ""}))
     if b.card:  # a dashboard card opens Home Assistant's own dialog
+        tile.state[b.key("sheet")] = 0
+    if b.card or not b.touch:
         return tile
     full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
     link, since = b.key("big"), b.key("big_since")
@@ -3044,7 +3110,12 @@ def camera(b: Build, span: int) -> Tile:
     gone_col = {"type": "col", "width": "fill", "height": "fill", "align": "center", "justify": "center", "gap": "2mm"}
     glyph = {"type": "label", "class": "glyph", "text": icons.glyph("camera")}
     missing = gone_col | {"children": [glyph, *said], "hidden": check(link, "!=", "")}
-    sheet = _sheet(b, b.name, picture | {"hidden": check(link, "==", "")}, missing, anchor="fill")
+    # A tap on it, or on why there is none, closes it as the X does. A tap is a press that landed here and was
+    # lifted: the one that opened the sheet landed on the tile, the one that closes it is over before the tile is back.
+    shown = {"type": "col", "id": f"{b.tid}s_pic", "width": "fill", "height": "fill"}
+    shown |= {"class": "head", "on": {"tap": {"set": {b.key("sheet"): 0}}}}
+    shown["children"] = [picture | {"hidden": check(link, "==", "")}, missing]
+    sheet = _sheet(b, b.name, shown, anchor="fill")
     sheet.bindings[link] = full
     sheet.state[since] = ""
     return _add(tile, sheet)
