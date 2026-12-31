@@ -30,6 +30,8 @@ describe("continue with AI", () => {
     ["ready", [reader()], "Your AI is connected", null],
     ["none", [reader({ first_seen: null })], "No AI connected", "Connect AI"], // one that only waits is not connected
     ["access", [reader({ all: false })], "Your AI needs access to your designs", "Give access"],
+    ["ended", [reader({ ended: true, expires_at: 5 })], "Access ended", "Extend"], // its time is over: it reads nothing
+    ["ready beside an ended one", [reader({ id: "l0", ended: true, expires_at: 5 }), reader()], "Your AI is connected", null],
   ])("says whether an AI is connected: %s", async (_, assistants, says, action) => {
     const c = ctx(assistants), onClose = vi.fn();
     render(<App.Provider value={c}><AskAi file={FILE} panels={PANELS} onClose={onClose} /></App.Provider>);

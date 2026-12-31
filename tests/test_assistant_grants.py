@@ -32,6 +32,8 @@ T = f"{DOMAIN}/link"
 STORE = f"{DOMAIN}.links"
 ACCOUNT_KIND = proto.KIND_ACCOUNT
 
+WANTED = {"name": "Assistant A", "host": "a.example", "revoked": False}
+
 
 def listed(status: dict) -> dict[str, dict]:
     return {a["id"]: a for a in status["assistants"]}
@@ -263,10 +265,10 @@ async def test_an_assistant_of_a_replaced_home_moves_here_with_one_press(ws, has
     assert await cloud.arrive() == old  # it keeps the home it has: Connect alone moves nothing
     await until(lambda: hass.data[links.ASSISTANTS].grants[made["link_id"]].elsewhere)
     row = listed(await status(ws))[made["link_id"]]
-    assert row["elsewhere"] == {"name": "Assistant A"} and row["first_seen"] is None
+    assert row["elsewhere"] == WANTED and row["first_seen"] is None
     assert old in cloud.grants
     assert await hass.data[links.ASSISTANTS]._resync()  # a list read later says the same
-    assert listed(await status(ws))[made["link_id"]]["elsewhere"] == {"name": "Assistant A"}
+    assert listed(await status(ws))[made["link_id"]]["elsewhere"] == WANTED
     assert await ok(ws, type=f"{T}/move", link_id=made["link_id"]) == {"moved": True}
     row = listed(await status(ws))[made["link_id"]]
     assert row["name"] == "Assistant A" and row["first_seen"] and row["expires_at"] is None and not row["elsewhere"]

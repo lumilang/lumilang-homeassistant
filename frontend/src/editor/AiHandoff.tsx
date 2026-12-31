@@ -14,6 +14,7 @@ import { screenName } from "../home/PanelRow";
 import { Icon } from "../ui/Icon";
 import { countsText, Picture } from "./AssistHistory";
 import { Claim } from "./Claim";
+import { Asks, called, lifeText, Lifetime, LIFETIME } from "./Lifetime";
 import { LinkPanel, type MadeLink } from "./LinkSheet";
 import { ownPrompt } from "./ownPrompt";
 
@@ -35,11 +36,11 @@ export function wishDevice(hass: Hass, entities: string[] | undefined): string |
   return first ? friendlyName(hass, first) : null;
 }
 
-export type Phase = "loading" | "signed_out" | "never" | "waiting" | "home" | "editing" | "version" | "quiet" | "reconnect";
+export type Phase = "loading" | "signed_out" | "never" | "waiting" | "home" | "editing" | "version" | "quiet" | "reconnect" | "ended";
 
 /** The connections that can read designs: made with the account, taken by an assistant, reading everything. */
 const taken = (a: Assistant) => a.kind === "account" && a.first_seen !== null;
-const reads = (a: Assistant) => taken(a) && a.all !== false;
+const reads = (a: Assistant) => taken(a) && a.all !== false && !a.ended;
 
 /** The versions of `design` an assistant made as an edit of it, newest first. */
 export const versionsOf = (entries: AssistEntry[], design: HandoffDesign) =>
@@ -54,9 +55,11 @@ export const versionsOf = (entries: AssistEntry[], design: HandoffDesign) =>
 export function phaseOf(i: { status: LinkStatus | null; design: HandoffDesign; base: Record<string, number> | null; fresh: AssistEntry | null; now: number }): Phase {
   const { status, design, base, fresh, now } = i;
   if (!status) return "loading";
-  const open = status.assistants.filter(taken);
+  const open = status.assistants.filter((a) => taken(a) && !a.ended);
+  const waits = status.assistants.some((a) => a.kind === "account" && !taken(a));
   const readers = status.assistants.filter(reads);
   if (open.length && !readers.length) return "reconnect";
+  if (!readers.length && !waits && status.assistants.some((a) => a.ended)) return "ended";
   if (!readers.length) return status.signed_in ? "never" : "signed_out";
   if (fresh) return "version";
   if (!base) return "waiting"; // the prompt was only now shown: no call can be after it yet
@@ -158,6 +161,36 @@ function Prompt({ text, id = "df-handoff-prompt" }: { text: string; id?: string 
   );
 }
 
+/** Which assistant reads this home and until when, with Extend, also after its end, and End access. One made before there
+ * was a choice stays until the person ends it, and says so. */
+function Access({ it, onChanged }: { it: Assistant; onChanged: () => void }) {
+  const { api, t, hass } = useApp();
+  const [lifetime, setLifetime] = useState(LIFETIME);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (what: () => Promise<void>) => {
+    setBusy(true); setError(null);
+    try { await what(); } catch (e) { setError((e as Error)?.message || String(e)); }
+    setBusy(false); onChanged();
+  };
+  const name = called(t, it), time = it.expires_at === null ? "" : formatTime(hass, it.expires_at * 1000, { date: true });
+  return (
+    <div class={`handoff-access${it.ended ? " ended" : ""}`}>
+      <p role="status">{it.expires_at === null ? t("access.forever", { name }) : it.ended ? t("access.ended", { name, time }) : t("access.until", { name, time })}</p>
+      <div class="acts">
+        {it.expires_at !== null && (
+          <>
+            <Lifetime more value={lifetime} onChange={setLifetime} />
+            <button class={it.ended ? "btn" : "btn out"} disabled={busy} onClick={() => run(() => api.linkExtend!(it.id, lifetime))}>{t("access.extend")}</button>
+          </>
+        )}
+        <button class="btn text" disabled={busy} onClick={() => run(() => api.linkRevoke!(it.id))}>{t(it.ended ? "access.remove" : "access.end")}</button>
+      </div>
+      {error && <p class="muted" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 /** The connections, the trial link and what else is rare: opened only on request, so a closed card asks nothing. */
 function Details({ designId, onMade, made }: { designId: string; made: MadeLink | null; onMade: (m: MadeLink | null) => void }) {
   const { t } = useApp();
@@ -244,16 +277,17 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     if (ready && !base) setBase(Object.fromEntries(status!.assistants.filter(reads).map((a) => [a.id, waited.current.has(a.id) ? 0 : a.ops])));
   }, [ready]);
   useEffect(() => { if (status?.assistants.some((a) => a.kind === "account" && a.first_seen === null)) setWasWaiting(true); else if (ready) setWasWaiting(false); }, [status]);
-  // A connection that waits for its assistant: what is left of its ten minutes, and whether they ran out while this card watched.
+  // A connection that waits for its assistant: until when, and whether that ran out while this card watched.
   const claim = ready ? undefined : status?.assistants.find((a) => a.kind === "account" && a.first_seen === null);
   const [cancelled, setCancelled] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
   const expired = wasWaiting && !claim && !ready && !cancelled;
   const [step, setStep] = useState<number | null>(null);
   useEffect(() => {
     if (claim) { setCancelled(false); setStep(wasWaiting ? 3 : null); } else setStep(null); // a second try: the prompt is what is missing
   }, [claim?.id]);
-  const now = useClock((ready && !!base && !fresh) || !!claim);
-  const minutes = claim?.expires_at ? Math.max(1, Math.ceil((claim.expires_at - now) / 60)) : null;
+  const now = useClock(ready && !!base && !fresh);
+  const until = claim?.expires_at ? formatTime(hass, claim.expires_at * 1000, { date: true }) : null;
   // An assistant that has sent a version before has the address already; else adding it is the step to show.
   const at = step ?? (!claim ? 1 : entries?.length ? 3 : 2);
   const cancel = async () => {
@@ -261,6 +295,12 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     try { await api.linkRevoke!(claim!.id); } catch { /* the list says how it stands */ }
     read();
   };
+  const allow = async () => {
+    setAsked(null);
+    try { await api.linkMove!(claim!.id); } catch (e) { setAsked((e as Error)?.message || String(e)); }
+    read();
+  };
+  const lasts = lifeText(t, claim?.lifetime_s);
   const phase = phaseOf({ status, design, base: ready ? base : null, fresh, now });
   const text = ownPrompt(t, design, panel);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
@@ -269,7 +309,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   // a new one would wait for an assistant that never takes a second, and a failure leaves it as it was.
   const [leftAlone, setLeftAlone] = useState(false);
   const [widenNote, setWidenNote] = useState<string | null>(null);
-  const picked = status?.assistants.filter((a) => taken(a) && a.all === false) ?? [];
+  const picked = status?.assistants.filter((a) => taken(a) && !a.ended && a.all === false) ?? [];
   const widen = async (id: string) => {
     setWidenNote(null);
     try {
@@ -313,8 +353,8 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
       <>
         {expired && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{who ? t("handoff.wait_ended", { who }) : t("handoff.wait_ended_nameless")}</span></div>}
         <ol class="handoff-steps">
-          <Step n={1} state={claim ? "done" : state(1)} onOpen={() => setStep(1)} title={claim ? (minutes ? t("handoff.step1_left", { n: minutes }) : t("handoff.step1_done")) : t("handoff.step1")}>
-            {claim ? <><button class="btn text" onClick={cancel}>{t("common.cancel")}</button>{who && <p>{t("handoff.same_account", { who })}</p>}</>
+          <Step n={1} state={claim ? "done" : state(1)} onOpen={() => setStep(1)} title={claim ? (until && lasts ? t("handoff.step1_until", { time: until, lasts }) : t("handoff.step1_done")) : t("handoff.step1")}>
+            {claim ? <><Asks it={claim} onYes={allow} />{asked && <p class="muted" role="alert">{asked}</p>}<button class="btn text" onClick={cancel}>{t("common.cancel")}</button>{who && !claim.elsewhere && <p>{t("handoff.same_account", { who })}</p>}</>
               : <LinkPanel designId={design.id} howTo={false} path part="now" made={made} onMade={setMade} />}
           </Step>
           <Step n={2} state={state(2)} onOpen={() => setStep(2)} title={t("handoff.step2")}>
@@ -328,6 +368,8 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
         </ol>
       </>
     );
+  } else if (phase === "ended") {
+    body = null; // the line of each connection, below, says it and offers Extend
   } else if (phase === "reconnect") {
     body = leftAlone ? <p class="muted" role="status">{t("handoff.reconnect_left")}</p> : (
       <>
@@ -375,26 +417,32 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
         {phase !== "version" && kept && <p class="muted" role="status">{t("handoff.kept")}</p>}
         {phase !== "version" && dismissed && !kept && <p class="muted" role="status">{t("handoff.dismissed")}</p>}
         {phase !== "editing" && phase !== "version" && prompt}
-        <p class="muted handoff-consent">{t("handoff.consent")}</p>
+        <p class="muted handoff-consent">{t("handoff.consent")} {t("handoff.no_panel")}</p>
       </>
     );
   }
   const inner = (
     <div class="handoff-body">
       {body}
+      {status?.assistants.filter(taken).map((a) => <Access key={a.id} it={a} onChanged={read} />)}
       {phase !== "loading" && <Details designId={design.id} made={made} onMade={setMade} />}
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} onDone={() => { setGone((g) => new Set([...g, keeping])); setKept(keeping); setDismissed(false); }} />}
     </div>
   );
   if (sheet) return <section class={`handoff ${phase}`} data-phase={phase} aria-label={t("handoff.title")}>{inner}</section>;
+  // The latest end among those that read; none where one of them has no end.
+  const ends = status?.assistants.filter(reads).map((a) => a.expires_at) ?? [];
+  const last = ends.length && !ends.includes(null) ? Math.max(...(ends as number[])) : null;
   // The one line: the state in a few words, so that what needs the person is said without opening the card.
-  const [say, tone] = claim ? [minutes ? t("handoff.line.left", { n: minutes }) : t("handoff.line.waits"), "info"]
+  const [say, tone] = claim?.elsewhere ? [t("handoff.line.asks"), "warn"] : claim ? [until ? t("handoff.line.left", { time: until }) : t("handoff.line.waits"), "info"]
+    : phase === "ended" ? [t("handoff.line.ended"), "warn"]
     : expired ? [t("handoff.line.expired"), "warn"]
     : phase === "loading" ? ["", ""]
     : phase === "signed_out" || phase === "never" ? [t("handoff.line.none"), ""]
     : phase === "reconnect" ? [t("handoff.line.reconnect"), "warn"]
     : phase === "version" ? [t("handoff.line.version"), "info"]
-    : [t(phase === "editing" ? "handoff.line.editing" : "cai.live"), "ok"];
+    : phase === "editing" ? [t("handoff.line.editing"), "ok"]
+    : last ? [t("handoff.line.until", { time: formatTime(hass, last * 1000, { date: true }) }), "ok"] : [t("cai.live"), "ok"];
   return (
     <details class={`card cai-conn handoff ${phase}`} data-phase={phase} open={open}>
       {/* The whole line is the control, and it says in words what a press does. It stays in view while the open card scrolls. */}

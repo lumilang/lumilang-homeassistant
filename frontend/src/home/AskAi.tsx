@@ -21,14 +21,14 @@ export function AskAi({ file, panels, onClose }: { file: string; panels: Panel[]
     if (!api.subscribeLink) api.linkStatus?.().then((s) => alive && setStatus(s)).catch(() => {});
     return () => { alive = false; off?.(); };
   }, []);
-  const there = status?.assistants.filter((a) => a.first_seen) ?? [];
-  const say = there.some((a) => a.all) ? "ready" : there.length ? "access" : "none";
+  const there = status?.assistants.filter((a) => a.first_seen && !a.ended) ?? [];
+  const say = there.some((a) => a.all) ? "ready" : there.length ? "access" : status?.assistants.some((a) => a.ended) ? "ended" : "none";
   const on = panels.filter((p) => p.file === file).map((p) => p.name).join(", ");
   return (
     <Dialog title={t("ask_ai.title", { name: screenName(file) })} onClose={onClose} footer={<button class="btn text" onClick={onClose}>{t("common.close")}</button>}>
       {status && <p class="row wrap" role="status" data-ai={say}>
-        <span class={`chip ${say === "ready" ? "ok" : "warn"}`}>{t(`ask_ai.${say}`)}</span>
-        {say !== "ready" && <button class="btn out" onClick={() => { onClose(); navigate("/ai"); }}>{t(say === "none" ? "ask_ai.connect" : "ask_ai.allow")}</button>}
+        <span class={`chip ${say === "ready" ? "ok" : "warn"}`}>{t(say === "ended" ? "handoff.line.ended" : `ask_ai.${say}`)}</span>
+        {say !== "ready" && <button class="btn out" onClick={() => { onClose(); navigate("/ai"); }}>{t(say === "none" ? "ask_ai.connect" : say === "ended" ? "access.extend" : "ask_ai.allow")}</button>}
       </p>}
       <p>{t("ask_ai.lead")}</p>
       <Prompt text={filePrompt(t, file, on || undefined)} />
