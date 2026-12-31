@@ -162,12 +162,16 @@ export function besides(d: Design, draft: Page[], at: number, board: Board, hass
   const here = d.pages[at];
   if (!draft.length || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
   const has = new Set(here.tiles.flatMap((x) => x.entity ?? []));
-  const [first, ...later] = draft.map((p) => ({ ...p, tiles: freshOf([p], has).map((x) => movedHold(x, (n) => (draft.length === 1 ? n + at : undefined))) }));
+  const [first, ...later] = draft.map((p, i) => ({ ...p, i, tiles: freshOf([p], has) }));
   const put: Tile[] = [], rest: Tile[] = [];
   for (const x of first.tiles) (holds(d, [...put, x], at, board, hass) ? put : rest).push(x);
   if (!put.length) return null;
-  const pages = d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...put] } : p));
-  return [...pages, ...[{ ...first, tiles: rest }, ...later].filter((p) => p.tiles.length)];
+  const added = [{ ...first, tiles: rest }, ...later].filter((p) => p.tiles.length);
+  // A hold that opens a page of the answer (counted from 1): its first is the page shown, a later one has its new place, one that brought
+  // nothing new is gone.
+  const place = (n: number) => { const k = added.findIndex((p) => p.i === n - 1); return n === 1 ? at + 1 : k < 0 ? undefined : d.pages.length + k + 1; };
+  const moved = (tiles: Tile[]) => tiles.map((x) => movedHold(x, place));
+  return [...d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...moved(put)] } : p)), ...added.map(({ i: _, ...p }) => ({ ...p, tiles: moved(p.tiles) }))];
 }
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a

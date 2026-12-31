@@ -496,6 +496,18 @@ describe("what an answer brought, by page and code (HA-308)", () => {
     expect(after[1].title).toBe("Mehr");
   });
 
+  it("keeps a hold that opens a page of the answer, at the page's new place, and drops it only with the page", () => {
+    const tile = (entity: string, page?: number) => ({ entity, size: "1x1", ...(page ? { hold: { page } } : {}) });
+    const home = { ...mine, pages: [{ tiles: [{ entity: "light.x" }] }, ...mine.pages] } as any, n = roomOn(home, 1, board, hass);
+    const first = many.slice(0, n + 1).map((e, i) => tile(e, [2, 3, 1][i])), more = [tile("sensor.last", 1)];
+    const after = besides(home, [{ tiles: first }, { tiles: [tile("camera.k2")] }, { tiles: more }] as Page[], 1, board, hass, "Steuerung hinzufügen")!;
+    // The two pages there were, one for the rest, and the answer's third; its second brought only the camera that is there.
+    expect(after).toHaveLength(4);
+    expect(after[1].tiles.slice(1, 4).map((x) => x.hold)).toEqual([undefined, { page: 4 }, { page: 2 }]);
+    expect(after[3].tiles).toEqual([{ entity: "sensor.last", size: "1x1", hold: { page: 2 } }]);
+    expect(home.pages[0]).toBe(after[0]);
+  });
+
   it("names what was left out by code", () => {
     const got = readDraft('{"tiles": ["camera.k2", "fan.none", {"missing": "sensor", "name": "Chamber"}]}', states, devices, translator("en"));
     expect(leftOut(got.faults, got.pages, ["camera.k2"])).toEqual([
