@@ -97,7 +97,7 @@ def _follows(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
     state = hass.states.get(entry.entity_id)
     if source := state and state.attributes.get("source_type"):
         return source != "router"
-    return MAC.search(entry.unique_id) is None
+    return MAC.search(str(entry.unique_id)) is None  # some integrations register a number
 
 
 def _tells_where(hass: HomeAssistant, state: State, device_id: str | None) -> bool:

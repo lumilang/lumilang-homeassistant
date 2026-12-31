@@ -123,8 +123,9 @@ def offered(hass):
         {"attrs": {"source_type": "bluetooth_le"}},
         {"attrs": {}},  # away: Home Assistant leaves its attributes out
         {"disabled_by": OFF},
+        {"disabled_by": OFF, "unique": 4711},  # an integration that registers a number
     ],
-    ids=["gps", "hidden", "bluetooth", "unavailable", "disabled"],
+    ids=["gps", "hidden", "bluetooth", "unavailable", "disabled", "number"],
 )
 async def test_nothing_of_a_device_that_reports_its_place_is_offered(home, phone, tracker):  # noqa: F811
     phone("sensor", "town", "Anna Phone Town")
