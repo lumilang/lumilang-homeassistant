@@ -219,10 +219,10 @@ def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, c
         page = _editor(chrome, stack, cameras({"entity": "camera.fake_slow"}))
         try:
             wait_for(lambda: page.locator(".picture-fault").count(), "the reason on the glass", 90)
-            assert "No picture" in page.locator(".picture-fault").first.inner_text()
+            assert "Fake slow gives no picture right now" in page.locator(".picture-fault").first.inner_text()
             keep(page, "camera-editor-no-picture.png")
             page.get_by_text("1 issue").click()
-            page.get_by_text("No picture").first.wait_for(timeout=10_000)
+            page.get_by_text("gives no picture right now").first.wait_for(timeout=10_000)
             assert page.get_by_text("No issues").count() == 0
         finally:
             page.context.close()
