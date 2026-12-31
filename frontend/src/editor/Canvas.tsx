@@ -330,6 +330,7 @@ export function Canvas(p: CanvasProps) {
     columns: g.columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 25.4 / p.board.dpi, free,
     ink: !/^rgb/.test(p.board.color),
     focus: g.focus, layout: kind, first: p.firstIndex, n: pageLen, cells: true, selected: p.selected,
+    round: p.board.shape === "round",
     severity: Object.fromEntries([...p.findings].filter(([i]) => onDrawnPage(i)).map(([i, f]) => [i, f.severity])),
     moved: [...p.moved].filter(onDrawnPage),
     grip: !(p.selected != null && isDrawing(flat[p.selected])),

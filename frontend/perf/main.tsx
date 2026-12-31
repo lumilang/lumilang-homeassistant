@@ -49,12 +49,15 @@ const hass: any = {
   locale: { language: q.get("lang") ?? "en" },
   themes: { themes: {}, default_theme: "default", default_dark_theme: null, darkMode: !q.has("light") },
   connection: { subscribeMessage: async () => async () => {} },
-  // ?ai=ok|slow|error|none: the AI's line (perf/aifit.mjs): an assistant that answers with a draft, never answers, fails with a long message, or none set up.
+  // ?ai=ok|slow|error|none|low|cut: the AI's line (perf/aifit.mjs): an assistant that answers with a draft, never answers, fails with a long message,
+  // or none set up; one with a low token limit, and one whose answer was cut off by it.
   callWS: async (m: any) => {
     const ai = q.get("ai");
     if (ai && m.type === "conversation/agent/list") return { agents: ai === "none" ? [] : [{ id: "conversation.claude", name: "Claude" }] };
     if (ai && m.type === "lumilang/draft/devices") return { devices: Object.entries(states).map(([entity, s]: [string, any]) => ({ entity, name: s.attributes.friendly_name ?? entity })) };
+    if (m.type === "lumilang/draft/limit" && (ai === "low" || ai === "cut")) return { model: "claude-haiku-5-5", limit: 3000, small: true, name: "Claude conversation" };
     if (ai && m.type === "conversation/process") {
+      if (ai === "cut") return { response: { response_type: "error", data: { code: "unknown" }, speech: { plain: { speech: "Claude reached the output token limit before completing the response" } } } };
       if (ai === "slow") return new Promise(() => {});
       if (ai === "error") throw { code: "home_assistant_error", message: "The assistant could not be reached just now, the service answered with a long explanation that goes on and on so that the line has to hold it." };
       const id = Object.keys(states).find((k) => k.startsWith("switch.") || k.startsWith("fan.")) ?? Object.keys(states)[3];

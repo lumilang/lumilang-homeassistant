@@ -39,6 +39,14 @@ describe("marks over a compiled document", () => {
     });
   }
 
+  it("keeps an empty page's room free under the cells, so that the dots stay at the glass's foot (HA-60)", () => {
+    const { doc, laid, spec } = compile("dlc35010r", []);
+    const [base, over] = marked(doc, laid, spec, 0).root.children;
+    expect(base.children.map((k: any) => k.height)).toEqual([doc.root.children[0].height, "fill", doc.root.children[2].height]);
+    expect(JSON.stringify(base)).not.toContain(info.texts.empty);  // the cells stand where its text is
+    expect(over.children.map((k: any) => k.id === "cg")).toEqual([false, true, false]);
+  });
+
   it("draws places as outlines on a few-ink glass, never a see-through fill that comes out solid (HA-61, e-paper)", () => {
     const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }]);
     const see = (cls: Record<string, any>) => Object.entries(cls).filter(([k, v]) => k.startsWith("mk_") && v["background-color"] && (v["background-opacity"] ?? 100) < 100).map(([k]) => k);
@@ -47,6 +55,16 @@ describe("marks over a compiled document", () => {
     expect(see(ink)).toEqual([]);
     expect(ink.mk_slot).toEqual({ "border-color": colours.primary, "border-width": 2 });
     expect(ink.mk_cell_on["border-width"]).toBeGreaterThan(ink.mk_slot["border-width"]);
+  });
+
+  it("puts no line around a tile that fills the glass, and its finding in the glass's corner, off its values", () => {
+    const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }]);
+    const s = { ...spec, focus: true, cells: false, severity: { [laid.tiles[0].index]: "warning" as const } };
+    const [, over, corner] = marked(doc, laid, s, 0).root.children;
+    expect(JSON.stringify(over)).not.toMatch(/"mk_t"|mk_bad/);
+    expect(corner).toMatchObject({ align: "end", children: [{ text: "!", class: ["mk_bad_warning"] }] });
+    expect(marked(doc, laid, { ...s, round: true }, 0).root.children[2].align).toBe("center");
+    expect(JSON.stringify(marked(doc, laid, { ...s, selected: laid.tiles[0].index }, 0))).toContain("mk_sel"); // the one chosen still shows
   });
 
   it("leaves the document as it is when it has no root, or when the renderer took no marks", () => {

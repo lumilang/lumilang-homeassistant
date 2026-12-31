@@ -23,7 +23,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.lumilang import asking, at_home, relay_protocol as proto
+from custom_components.lumilang import asking, at_home
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.const import (
     CONF_ANNOUNCE,
@@ -46,7 +46,7 @@ from .conftest import ANNOUNCE, fire, published
 from .fake_store import ITEM, OLD_VERSION
 from .test_claim import C, link_for, serve_pad
 from .test_relay import cloud, ok, until, ws  # noqa: F401 - the fixtures
-from .test_studio import SCREEN, serve
+from .test_studio import SCREEN, send, serve, yes
 from .test_virtual import ID, issued
 
 DOC = "dn/lumilang/doc"
@@ -247,11 +247,8 @@ async def test_a_kept_screen_asks_and_the_same_one_live_from_outside_controls_no
     await cloud.connected.wait()
     live = {"id": SCREEN, "version": 1, "document": json.dumps(document), "state": {}, "values": {}, "theme": None}
     serve(cloud, lambda: {**live, "board": {"size": "480x320", "dpi": 165}, "actions": own["actions"]})
-    before = len(published(mqtt_mock, DOC))
-    asking_panel = asyncio.create_task(cloud.ask(proto.PANEL_SHOW, panel="disp-b2", screen=SCREEN, version=1))
-    await until(lambda: len(published(mqtt_mock, DOC)) > before)
-    fire(hass, "up/lumilang/report", {"t": "built", "id": "ai", "nodes": 1})
-    assert (await asking_panel)["ok"]
+    assert (await send(cloud))["ok"]
+    await yes(ws, hass, mqtt_mock, "ai")
     tap(hass, verb, "ai")
     await hass.async_block_till_done()
     assert not calls and not panel.asks.up  # it runs nothing, so there is nothing to ask
