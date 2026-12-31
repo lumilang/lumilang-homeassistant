@@ -5959,6 +5959,46 @@
     "review": "machine",
     "by": "claude"
   },
+  "panels.again": {
+    "sha": "5bac8d826b5c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_code": {
+    "sha": "ad56c87ece8f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_name": {
+    "sha": "9d22432c93cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_title": {
+    "sha": "43771f3cb224",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_pair": {
+    "sha": "989da04b0aaa",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_fine": {
+    "sha": "d2d6adf7dd03",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_disabled": {
+    "sha": "1f086e4a063a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_toast": {
+    "sha": "d4932ecb0e20",
+    "review": "machine",
+    "by": "claude"
+  },
   "panels.code": {
     "sha": "c61bceb4f305",
     "review": "machine",

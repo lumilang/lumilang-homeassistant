@@ -1061,8 +1061,8 @@
       "description": "**Warum:** das Panel hat diese Farben des Home-Assistant-Themes verschoben, bis Text und Markierungen auf seinem Bildschirm die Kontrastgrenzen erreichen: {walked}.\n\n**Lösung:** nichts nötig. Um die eigenen Farben des Themes zu behalten, gib ihm mehr Kontrast, etwa eine hellere `secondary-text-color` bei einem dunklen Theme. Diese Reparatur schließt sich selbst, sobald das Panel ein Theme unverändert übernimmt."
     },
     "panels_waiting": {
-      "title": "Panels, die auf das Hinzufügen warten: {count}",
-      "description": "**Warum:** sie haben sich am Broker gemeldet, aber Home Assistant betreibt sie erst, wenn sie hinzugefügt sind.\n\n**Lösung:** füge sie unter [Displays → Panels](/lumilang/panels) hinzu oder vergiss sie."
+      "title": "Panels, die auf dich warten: {count}",
+      "description": "**Warum:** sie haben sich gemeldet, aber Home Assistant betreibt ein neues Panel erst, wenn es hinzugefügt ist, und eins ohne Zugang erst wieder, wenn sein Code eingegeben ist.\n\n**Lösung:** füge sie unter [Displays → Panels](/lumilang/panels) hinzu, gib ihren Code ein oder vergiss sie."
     },
     "panel_away": {
       "title": "Von {panel} nichts gehört seit {since}",

@@ -1061,8 +1061,8 @@
       "description": "**Why:** the panel moved these colours of Home Assistant's theme until text and marks reached its contrast floors on its glass: {walked}.\n\n**Fix:** none is needed. To keep the theme's own colours, give it more contrast, such as a lighter `secondary-text-color` on a dark theme. This repair closes itself when the panel takes a theme unchanged."
     },
     "panels_waiting": {
-      "title": "Panels waiting to be added: {count}",
-      "description": "**Why:** they announced themselves on the broker, but Home Assistant does not run them until they are added.\n\n**Fix:** add or forget them under [Displays → Panels](/lumilang/panels)."
+      "title": "Panels waiting for you: {count}",
+      "description": "**Why:** they announced themselves, but Home Assistant does not run a new panel until it is added, nor one that lost its login until the code it shows is entered.\n\n**Fix:** add them, enter their code or forget them under [Displays → Panels](/lumilang/panels)."
     },
     "panel_away": {
       "title": "{panel} has not been heard from since {since}",

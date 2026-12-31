@@ -2015,12 +2015,12 @@
     "by": "legacy"
   },
   "issues.panels_waiting.title": {
-    "sha": "937bd6bacb32",
+    "sha": "7f604f7358d7",
     "review": "machine",
     "by": "claude"
   },
   "issues.panels_waiting.description": {
-    "sha": "ec2bb30b44f2",
+    "sha": "32b4d0f4eadb",
     "review": "machine",
     "by": "claude"
   },

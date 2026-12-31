@@ -265,6 +265,12 @@ export function mockApi(opts: {
       const f = found.find((x) => x.panel_id === panel_id);
       if (f?.code && code !== "123456") throw new ApiError("not_added", "The code did not match. Check the panel and type the code it shows now: after three wrong ones it shows a new one.", "pairing_code_wrong");
       if (!f || f.state !== "waiting") throw new ApiError("not_added", `${panel_id} can't be added: ${f?.reason ?? "not seen"}`);
+      if (f.again) {
+        found = found.filter((x) => x !== f);
+        panels = panels.map((p) => (p.panel_id === panel_id ? { ...p, status: "online" as const } : p));
+        panelsChanged();
+        return wait(`entry-${panel_id}`);
+      }
       const room = area_id ? opts.hass?.()?.areas?.[area_id]?.name : null;
       found = found.filter((x) => x !== f);
       panels.push({ panel_id, name: name || f.name || (room ? `${room} panel` : panel_id), area_id, status: "online", board: f.board ?? null, fw: f.fw, last_seen: f.last_seen });

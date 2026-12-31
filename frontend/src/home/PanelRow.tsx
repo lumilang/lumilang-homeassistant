@@ -64,7 +64,7 @@ export const shownLine = (t: T, design: string | undefined, room: string | undef
   design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_none");
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
-export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
+export function PanelRow({ p, designs, onChange, onCode, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onCode?: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
   const { t, hass, api, toast, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;
   const [keeping, setKeeping] = useState(false);
@@ -91,11 +91,13 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: 
           <span aria-hidden="true">·</span>
           <span>{shownLine(t, design, room)}</span>
         </span>
+        {onCode && <span class="row warn" role="status">{t("panels.again")}</span>}
         {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
         {!!p.connect?.idle && <span class="row warn" role="status">{t("connect.idle", { n: p.connect.idle })}</span>}
       </span>
       <span class="pacts">
+        {onCode && <button class="btn" onClick={onCode} aria-label={t("panels.again_name", { name: p.name })}>{t("panels.again_code")}</button>}
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
         {p.unconfirmed && api.keepScreen && <button class="btn" disabled={keeping} onClick={keep}>{t("panel.keep_screen")}</button>}
         {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}

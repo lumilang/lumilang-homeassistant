@@ -60,8 +60,11 @@ A panel announces itself when it connects. Home Assistant lists it at once:
    and a room. **Add** puts the room's devices on it as its first screen.
 3. The panel moves to *Added* and shows *Online* within a minute.
 
-While panels wait, a repair says "N panels are waiting to be added" and links
-to the Panels section; it goes away when none wait. HA's own *Discovered* cards
+While panels wait, a repair says "Panels waiting for you: N" and links
+to the Panels section; it goes away when none wait. An added panel that lost
+its login (*Forget server* on it, or a reset) counts too: its own row says it
+wants to pair again, and **Enter code** takes the code it shows. Its name, room
+and screen stay. HA's own *Discovered* cards
 under Devices & services do the same thing and stay in step.
 
 Panels that **cannot** be added are listed under *Can't be added*, each with
