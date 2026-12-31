@@ -561,6 +561,11 @@ def test_texts_that_lie_on_each_other_in_a_box_stand_under_each_other():
     assert got["type"] == "col" and len(got["children"]) == 3 and got["at"] == [85, 85]
     assert got["height"] == "hug", "as high as all of them, not as one"
     assert read({**box, "height": 200})["height"] == 200
+    frame = {"type": "box", "width": "fill", "height": 200, "children": [PICTURE, box]}
+    x, y = (kid := read(frame)["children"][1])["at"]
+    high = spec.drawn_size(kid, 133)[1]
+    assert x == 85 and y < 85 and y / 100 * 200 + high / 2 <= 200.5, "its last line is not cut"
+    assert read({**frame, "height": 400})["children"][1]["at"] == [85, 85]
     got = read({"type": "box", "width": 120, "height": 120, "align": "center", "children": [GAUGE, NAME, VALUE]})
     assert [k["type"] for k in got["children"]] == ["arc", "col"], "the ring stays under its texts"
     assert got["children"][1]["align"] == "center" and got["children"][1]["children"] == [NAME, VALUE]

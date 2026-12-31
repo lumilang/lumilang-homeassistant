@@ -447,6 +447,20 @@ def _apart(node: dict[str, Any], dpi: int) -> dict[str, Any]:
     return {**node, "children": out}
 
 
+def _apart_within(node: Any, room: float | None, dpi: int) -> Any:
+    """A box placed in one `room` px high, with its texts under each other: where that made it stick out at the top or
+    the bottom, it is moved in, for its last line would be cut."""
+    if not (isinstance(node, dict) and node.get("type") == "box" and isinstance(node.get("children"), list)):
+        return node
+    made, at = _apart(node, dpi), node.get("at")
+    if made is node or not room or not (isinstance(at, list) and len(at) == 2):
+        return made
+    y, half = _percent(at[1]), min(50.0, drawn_size(made, dpi)[1] / room * 50)
+    if isinstance(y, bool) or not isinstance(y, (int, float)) or half <= y <= 100 - half:
+        return made
+    return {**made, "at": [at[0], round(min(max(y, half), 100 - half), 1)]}
+
+
 PICTURE_LEAST, PICTURE_SHARE = 100, 0.6  # px, and the share of its height a picture keeps when it makes room
 
 
@@ -520,6 +534,8 @@ def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str], d
     if node.get("type") == "box" and not drawn:
         node = _apart(node, dpi)
     inside, about = drawn or node.get("type") == "shapes", _within(node, near, dpi)
+    if node.get("type") == "box" and not drawn:
+        node = {**node, "children": [_apart_within(k, about[1], dpi) for k in node["children"]]}
     kids = [_placed(k, own, about, inside, faults, dpi) for k, own in _rooms(node, _within(node, room, dpi), dpi)]
     return {**node, "children": kids}
 
