@@ -15,6 +15,7 @@ import { statusLine, useIssueTitle } from "../home/PanelRow";
 import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
+import { useKeyboard } from "../ui/useKeyboard";
 import type { Obj } from "../compile/py";
 import { toneVar } from "./Glass";
 import { isDrawing } from "../model/drawing";
