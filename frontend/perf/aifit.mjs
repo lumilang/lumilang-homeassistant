@@ -1,6 +1,6 @@
 /* HA-185 in headless Chromium: the AI's line, its add buttons and its answer have room in every state, and the glass
  * does not move between them. For each screen size, each language and each state (the line, a draft waiting, an
- * answer being waited for, an error, no AI set up, and the glass tried, with an empty page too) it measures where the blocks stand and fails on
+ * answer being waited for, an error, a wish typed, no AI set up, and the glass tried, with an empty page too) it measures where the blocks stand and fails on
  * any two that overlap, on a button or message that is cut by its slot, on anything past the page, and on the glass
  * standing anywhere else than it stood with the line alone.
  *
@@ -28,7 +28,7 @@ const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [3
 // Measured 2026-12-29 on this harness (the kitchen design, 480x320): 577.1 at 1280x860 and 1280x720, 478.4 at 1280x640, 331.1 at 390x844 and 390x640, 303.4 at 360x640.
 // Since 2026-12-31 the page keys stand beside the glass of a design with more than one screen, which this one has (HA-60): 506.8 at 1280x860 and 1280x720, 435.6 at 1280x640.
 const MIN_GLASS = { "1280x860": 500, "1280x720": 500, "1280x640": 430, "390x844": 245, "390x640": 245, "360x640": 215 };
-const STATES = ["line", "draft", "working", "error", "none", "try", "tryempty", "page", "tile"];
+const STATES = ["line", "typed", "draft", "working", "error", "none", "try", "tryempty", "page", "tile"];
 const SAY = { en: { send: "Send", try: "Try it", page: "Add page", wish: "the coffee machine" }, de: { send: "Senden", try: "Ausprobieren", page: "Seite hinzufügen", wish: "die Kaffeemaschine" } };
 const fails = [];
 const rect = async (loc) => (await loc.count()) ? loc.first().boundingBox() : null;
@@ -60,6 +60,7 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       await line.getByRole("button", { name: S.send }).click();
       await page.waitForTimeout(state === "working" ? 600 : 1500);
     }
+    if (state === "typed") { await line.getByRole("textbox").fill(S.wish); await page.waitForTimeout(400); }
     // Adding a page and picking a tile move nothing either (HA-240).
     if (state === "page") { await page.getByRole("button", { name: S.page, exact: true }).click(); await page.waitForTimeout(1200); }
     if (state === "tile") { await page.locator(".glass .tile.hit").first().click(); await page.waitForTimeout(800); }
@@ -89,8 +90,19 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       }
       for (const [q, b] of shown) if (b && !inside(b, state === "error" ? { ...R.slot, y: 0, height: R.slot.y + R.slot.height } : R.slot)) fail(`${q} (${JSON.stringify(b)}) is cut by its slot (${JSON.stringify(R.slot)})`);
       for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) if (hit(shown[i][1], shown[j][1])) fail(`${shown[i][0]} overlaps ${shown[j][0]}`);
+      // What goes to the AI is read whole while a wish is typed; in a low window it stands in the add buttons' place (HA-294).
+      if (state === "typed") {
+        const says = page.locator(".ailine .own-ai.named"), b = await rect(says);
+        if (!b) fail("what goes to the AI is not said");
+        else {
+          if (b.x < -0.5 || b.x + b.width > w + 0.5) fail("what goes to the AI is past the page's width");
+          if (await says.locator("span").evaluate((e) => e.scrollHeight - e.clientHeight) > 1) fail("what goes to the AI is cut");
+          for (const [q, o] of shown) if (hit(b, o) && await page.locator(q).first().isVisible()) fail(`what goes to the AI overlaps ${q}`);
+          if (hit(b, await rect(line.getByRole("textbox")))) fail("what goes to the AI covers the field");
+        }
+      }
       // the controls of the line itself
-      for (const el of await page.locator(".ailine input, .ailine button, .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
+      for (const el of await page.locator(".ailine input, .ailine button:not(.named button), .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
       glasses.set(state, R.glass);
     }
     await page.close();
