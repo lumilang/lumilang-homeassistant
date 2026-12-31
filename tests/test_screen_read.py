@@ -295,11 +295,8 @@ async def test_a_try_that_was_not_drawn_is_shown_by_its_problems_until_a_version
 
     assert await refused(first["id"], errors=3)
     now = await shown()
-    assert (
-        now["screen"]["id"] == one["id"]
-        and now["errors"] == 3
-        and now["problems"] == [{"message": "x" * 300, "code": "touch", "part": "TV"}]
-    )
+    assert now["screen"]["id"] == one["id"] and now["errors"] == 3
+    assert now["problems"] == [{"message": "x" * 300, "code": "touch", "part": "TV"}]
     assert not hass.data[HISTORY].entries  # it is no version
     await _added(hass, cloud, link, second)
     assert await shown()  # another design's version says nothing of this one
