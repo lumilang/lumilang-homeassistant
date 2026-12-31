@@ -3,6 +3,7 @@ drawing's own ground is the whole glass's.  @req HA-270"""
 
 import contextlib
 import json
+import time
 
 from homeassistant.setup import async_setup_component
 import pytest
@@ -113,6 +114,17 @@ def ring_in(root):
     return found[0]["width"], found[0].get("height")
 
 
+def test_a_deep_drawing_of_many_views_is_read_in_bounded_time():
+    asks = " && ".join(f"page!={n}" for n in range(250))
+    node = {"type": "col", "children": [{"type": "label", "text": "x"}] * 400}
+    for _ in range(10):
+        views = [{**node, "hidden": f"{{{asks}}}"}, {"type": "label", "text": "y", "hidden": "{page!=300}"}]
+        node = {"type": "col", "width": "fill", "height": "fill", "children": views}
+    began = time.monotonic()
+    draft_read.put_right({"root": node}, {"w": 800, "h": 480, "dpi": 133})
+    assert time.monotonic() - began < 2
+
+
 def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
     fill = {"width": "fill", "height": "fill"}
     ring = lambda **more: {"type": "arc", "value": {"$": "level"}, **{"width": "60%", **more}}  # noqa: E731
@@ -132,6 +144,10 @@ def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
         "text": "Oven",
     }  # a line of 20 px, as the page's own check takes it; its width is not known
     assert ring_in({"type": "col", **fill, "children": [label, ring(**fill), key]}) == (338, 338)
+    # A ring on one of two pages in a column has the page's room, not what the other page leaves.
+    pages = [{**ring(**fill), "hidden": "{page != 0}"}, {**key, "height": 400, "hidden": "{page != 1}"}]
+    assert ring_in({"type": "col", **fill, "gap": 10, "children": pages}) == (480, 480)
+    assert ring_in({"type": "col", **fill, "gap": 10, "children": [*pages, key]}) == (370, 370)
     assert ring_in(row(left, label)) == ("60%", None)  # and is drawn at the size it always had
 
 

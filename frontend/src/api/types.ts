@@ -625,14 +625,19 @@ export interface TrySession {
   emit: (leaf: string, payload: string) => Promise<void>;
   /** An entry's Try it (assist/try): yes to what a tap asked (`ask`), which then runs once. */
   confirm?: (token: string) => Promise<void>;
+  /** The editor's Try it (designs/try_act): no to what a tap asked, and whether taps act on the person's devices. */
+  decline?: (token: string) => Promise<void>;
+  act?: (on: boolean) => Promise<void>;
   stop: () => void;
 }
 
 /** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
-export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
+export const TRY_NOTES = ["status", "ran", "dead", "ask", "say"] as const;
 export type TryNote = (typeof TRY_NOTES)[number];
 /** What a tap that reaches a way into the home asks in Try it. */
-export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null }
+export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null;
+  /** The action reaches more than one device, or Home Assistant itself (asking.py `wide`); `device` is empty then. */
+  wide?: { all: boolean; where: string[] } }
 /** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
 export interface TryStatus {
   live: string[];
@@ -1005,8 +1010,9 @@ export interface Api {
    * tap is no reason. `handoff_from`: the panel whose preview moves to this one (it gets `{ended: "moved"}`).
    */
   livePreview(input: { design: Design; panel_id: string; page: number; force?: boolean; mine?: boolean; handoff_from?: string; glass?: Glass }, onEvent: (e: PreviewEvent) => void): Promise<LivePreview>;
-  /** onMessage gets the panel's dn/ leaves, `error`, and `would_run` (a JSON list): what a tap would have run on HA. */
-  tryIt(input: { design: Design; board: string; page: number; caps?: string[] }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+  /** onMessage gets the panel's dn/ leaves, `error`, `would_run` (a JSON list): what a tap would have run on HA, and, where
+   * taps act (`acts`), what became of one (`ran`, `ask`, `say`) and what the devices say after it (`true`). */
+  tryIt(input: { design: Design; board: string; page: number; caps?: string[]; acts?: boolean }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
 }
 
 /** A panel's answer to a screen it was sent (panel.py `async_show`): built, refused, or none in time. */

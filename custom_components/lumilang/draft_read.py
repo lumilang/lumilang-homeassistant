@@ -9,7 +9,7 @@ import math
 import re
 from typing import Any
 
-from .spec import DRAWN_GAP, _length, drawn_size
+from .spec import DRAWN_GAP, _length, _moments, drawn_size
 from .values import texts_named
 
 PLACES = 3  # in an answer where closing braces too many are dropped
@@ -320,10 +320,13 @@ def _round(node: dict[str, Any], room: Room, dpi: int) -> dict[str, Any]:
     return {**node, "width": side, "height": side}
 
 
-def _shares(kids: list[dict[str, Any]], key: str, whole: float, gap: float, dpi: int) -> tuple[float | None, bool]:
+def _shares(
+    kids: list[dict[str, Any]], key: str, whole: float, gap: float, dpi: int, known: dict[int, float | None]
+) -> tuple[float | None, bool]:
     """Along a row (`width`) or a column (`height`) of `whole` px: what each child that fills it has,
     None where a width is only known once it is drawn; and whether what is written fits. A ring in a column without a
-    height is as high as it is wide, up to what is left. A text's height is what the page's own check takes for it."""
+    height is as high as it is wide, up to what is left. A text's height is what the page's own check takes for it.
+    `known`: what each child takes, reckoned once for all the moments it shows in."""
     fill: list[float | None] = []  # the most each takes, where that is written
     left = whole - gap * (len(kids) - 1)
     for kid in kids:
@@ -332,19 +335,37 @@ def _shares(kids: list[dict[str, Any]], key: str, whole: float, gap: float, dpi:
             fill.append(_px(kid.get("width"), dpi) if ring else None)
             left -= 0 if kid.get("type") == "arc" else _margins(kid, key, dpi)  # a ring takes its own off
             continue
-        kid = _as_drawn(kid, dpi)
-        takes = _px(kid.get(key), dpi)
-        if takes is None and (part := _side(kid, key, whole)) is not None:
-            takes = part * whole / 100
-        if takes is None and key == "height":
-            takes = drawn_size(kid, dpi)[1]
-        if takes is None:
+        if id(kid) not in known:
+            as_drawn = _as_drawn(kid, dpi)
+            takes = _px(as_drawn.get(key), dpi)
+            if takes is None and (part := _side(as_drawn, key, whole)) is not None:
+                takes = part * whole / 100
+            if takes is None and key == "height":
+                takes = drawn_size(as_drawn, dpi)[1]
+            known[id(kid)] = None if takes is None else takes + _margins(as_drawn, key, dpi)
+        if (takes := known[id(kid)]) is None:
             return None, True
-        left -= takes + _margins(kid, key, dpi)
+        left -= takes
     while fill and (small := [f for f in fill if f is not None and f <= left / len(fill)]):
         left -= sum(small)
         fill = [f for f in fill if f is None or f not in small]
     return (max(0.0, left) / len(fill) if fill else None), left >= 0
+
+
+def _shares_shown(
+    flow: list[dict[str, Any]], key: str, whole: float, gap: float, dpi: int
+) -> list[tuple[float | None, bool]]:
+    """`_shares` of each child beside what shows with it: the pages of a drawing take no room from each other. Of the
+    moments one key makes the tightest counts, and of several keys the one that says most.  @req HA-171"""
+    order = lambda one: (one[1], -1.0 if one[0] is None else one[0])  # noqa: E731
+    known: dict[int, float | None] = {}
+    out = [_shares(flow, key, whole, gap, dpi, known)] * len(flow)
+    for moments in _moments({"children": flow}, flow):
+        shares = [({id(k) for k in some}, _shares(some, key, whole, gap, dpi, known)) for some in moments]
+        for n, kid in enumerate(flow):
+            if mine := [has for ids, has in shares if id(kid) in ids]:
+                out[n] = max(out[n], min(mine, key=order), key=order)
+    return out
 
 
 def _rooms(node: dict[str, Any], inner: Room, dpi: int) -> Iterator[tuple[Any, Room]]:
@@ -355,13 +376,14 @@ def _rooms(node: dict[str, Any], inner: Room, dpi: int) -> Iterator[tuple[Any, R
     gap = _px(given.get("gap", DRAWN_GAP), dpi)
     room = [None if r is None or pad is None or line is None else max(0.0, r - 2 * (pad + line)) for r in inner]
     along = {"row": 0, "col": 1}.get(str(node.get("type")))
-    key, share, fits = "height" if along else "width", None, True
+    key, shares = "height" if along else "width", iter(())
     if along is not None and (whole := room[along]) is not None and gap is not None:
         flow = [sized(k) for k in node["children"] if isinstance(k, dict) and "at" not in k]
-        share, fits = _shares(flow, key, whole, gap, dpi)
+        shares = iter(_shares_shown(flow, key, whole, gap, dpi))
     for kid in node["children"]:
         own = list(room)
         if along is not None and isinstance(kid, dict) and "at" not in kid:
+            share, fits = next(shares, (None, True))
             ring = kid.get("type") == "arc" and along == 1 and key not in kid
             mine = _px(kid.get("width"), dpi) if ring else None
             if kid.get(key) == "fill" or ring:  # a ring smaller than its share has what it takes
