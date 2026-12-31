@@ -110,6 +110,25 @@ def own_state(document: dict[str, Any]) -> dict[str, str | None]:
     return out
 
 
+def own_start(document: dict[str, Any]) -> dict[str, int]:
+    """0 for each number the design keeps itself and starts nowhere: one that is missing is neither 0 nor 1, so what
+    hides at 0 and what hides at 1 would both show at once."""
+    numbers: dict[str, bool] = {}
+    for prefix, tree, _ in _instances(document):
+
+        def visit(node: dict[str, Any], prefix: str = prefix) -> None:
+            on = node.get("on")
+            for act in on.values() if isinstance(on, dict) else []:
+                sets = act.get("set") if isinstance(act, dict) else None
+                for name, value in sets.items() if isinstance(sets, dict) else []:
+                    flip = isinstance(value, str) and re.fullmatch(rf"\{{\s*1\s*-\s*{re.escape(name)}\s*\}}", value)
+                    key = _scoped(prefix, name)
+                    numbers[key] = numbers.get(key, True) and bool(_number(value) or flip)
+
+        _walk(tree, visit)
+    return {key: 0 for key, number in numbers.items() if number}
+
+
 def _sign(text: Any) -> str:
     """A button that shows a sign only (`+`, `-`)."""
     return text.strip()[:8] if isinstance(text, str) and "{" not in text else ""

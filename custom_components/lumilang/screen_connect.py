@@ -17,7 +17,7 @@ from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
@@ -346,11 +346,15 @@ def check(
             }
         )
     picked = {e for e in map(_entity_of, values.values()) if e}
+    ents = er.async_get(hass)
+    near = {ent.device_id for e in picked if (ent := ents.async_get(e)) and ent.device_id}  # what fills the screen
     for port in (p for p in ports if p["direction"] == "out"):
         hint = verb_hints.get(port["key"], {})
         found, auto = _button_candidates(hass, port, picked, hint, sends.get(port["key"], set()))
         if port["key"] not in buttons and auto and propose_buttons and propose:
             buttons[port["key"]] = _control_shape(hass, port, auto)
+        if len(near) == 1:  # one device fills it: its own controls come first
+            found.sort(key=lambda c: (e := ents.async_get(c["entity_id"])) is None or e.device_id not in near)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
         found_buttons.append({**port, "candidates": found, **words})
     for key, verb in own.items():  # a lamp's switch follows the lamp its button was given
@@ -614,7 +618,7 @@ async def async_connect(
     if missing:
         raise ConnectError("bad_mapping", f"{', '.join(missing)}: needed")
     sidecar = {k: v for k, v in side.items() if k not in ("bindings", "connect", "store")}
-    sidecar["state"] = state if state is not None else side.get("state") or {}
+    sidecar["state"] = connect_hints.own_start(document) | (state if state is not None else side.get("state") or {})
     ported = {p["key"] for p in ports}  # a binding the sheet does not show (a template, a forecast) stays
     bindings = {**{k: b for k, b in (side.get("bindings") or {}).items() if k not in ported}, **bindings}
     if bindings:
@@ -701,9 +705,10 @@ async def ws_connect_check(
         )
         answer["kept"] = "connect" in side
         drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview
+        start = connect_hints.own_start(document)
         connection.send_result(
             msg["id"],
-            answer | {"document": drawn, "source": source, "state": side.get("state") or {}, "text": text},
+            answer | {"document": drawn, "source": source, "state": start | (side.get("state") or {}), "text": text},
         )
     except ConnectError as err:
         _send(connection, msg["id"], err)
