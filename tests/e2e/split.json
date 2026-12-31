@@ -10,6 +10,7 @@
     "tests/e2e/test_add_display.py",
     "tests/e2e/test_ai.py",
     "tests/e2e/test_alerts.py",
+    "tests/e2e/test_bars_fit.py",
     "tests/e2e/test_builder.py",
     "tests/e2e/test_camera.py",
     "tests/e2e/test_camera_tile.py",
