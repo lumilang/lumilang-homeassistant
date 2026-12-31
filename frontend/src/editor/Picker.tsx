@@ -9,6 +9,8 @@ import { matches, paletteItems } from "./Palette";
 import { PROPOSED, TILE } from "../setup/model";
 import type { Key } from "../i18n";
 
+const SHOWN = 60;
+
 /**
  * The palette's search in a popover at a spot: an empty cell ("+"), or [Change] in the inspector.
  * `domainFirst` puts the tile's own domain first; `fits` narrows to what the cell can take.
@@ -33,9 +35,8 @@ export function Picker({ anchor, onPick, onClose, domainFirst, query, fits, move
   const all = useMemo(() => paletteItems(hass, t), [hass.states, hass.entities, t]);
   const found = (word: string) => all.filter((i) => matches(i, word.trim(), (i.area && hass.areas?.[i.area]?.name) || null) && (!fits || fits(i.entityId)));
   const [q, setQ] = useState(() => (query && found(query).length ? query : ""));
-  const list = found(q)
-    .sort((a, b) => (domainFirst ? Number(b.domain === domainFirst) - Number(a.domain === domainFirst) : 0))
-    .slice(0, 60);
+  const hits = found(q).sort((a, b) => (domainFirst ? Number(b.domain === domainFirst) - Number(a.domain === domainFirst) : 0));
+  const list = hits.slice(0, SHOWN);
   const titles = useMemo(() => rowTitles(all.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [all]); // HA-211: from every row, so a name stays while the search narrows
   useEffect(() => {
     input.current?.focus();
@@ -82,6 +83,7 @@ export function Picker({ anchor, onPick, onClose, domainFirst, query, fits, move
             </div>
           );
         })}
+        {hits.length > SHOWN && <p class="muted" style={{ padding: "4px 8px" }}>{t("editor.more_match", { n: hits.length - SHOWN })}</p>}
       </div>
     </div>
   );

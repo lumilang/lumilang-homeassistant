@@ -184,6 +184,7 @@
   "editor.group.everything": "Everything",
   "editor.on_page": "On page {n}",
   "editor.no_match": "Nothing matches “{q}”.",
+  "editor.more_match": "{n, plural, one {# more. Type more of its name.} other {# more. Type more of its name.}}",
   "editor.no_match_filter": "Nothing under “{filter}” matches; here is every device that does.",
   "editor.checks.ok": "No issues",
   "editor.checks.n": "{n, plural, one {# issue} other {# issues}}",

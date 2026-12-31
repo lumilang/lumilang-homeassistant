@@ -9205,5 +9205,10 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "9b0672d5d499"
+  },
+  "editor.more_match": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b653984a21a0"
   }
 }
