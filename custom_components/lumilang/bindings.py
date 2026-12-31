@@ -104,6 +104,7 @@ _LOGGER = logging.getLogger(__name__)
 
 PICTURED = ("camera", "media_player")  # what camera_feed.py has a picture of
 AS_TYPES = ("auto", "bool", "number", "string", "state")
+PAPER_PACE = 5.0  # s between the pictures of an e-paper panel at the least
 FORECAST_EVERY = timedelta(minutes=30)  # a forecast changes slowly; this also turns "Today" over within the half hour
 FORECASTS = ("daily", "hourly")  # a forecast binding's `type`
 SOURCES: dict[str, Source] = {
@@ -583,7 +584,9 @@ class BindingSet:
         on_reason: Callable[[str, str | None], None]
         | None = None,  # why a camera's key has no picture (camera_feed.py)
         document: dict[str, Any] | None = None,  # its image elements say how each camera's picture sits
+        paper: bool = False,  # an e-paper glass: every picture is a slow repaint that wears it
     ) -> None:
+        self.paper = paper
         self.pictures = picture_styles(document)
         self.hass = hass
         self.on_reason = on_reason
@@ -662,7 +665,7 @@ class BindingSet:
             b.camera,
             box,
             fit if fit in FITS else b.fit,
-            b.pace or 0.0,
+            max(b.pace or 0.0, PAPER_PACE if self.paper else 0.0),
             rotated,
             fault=faults,
             on_reason=self.on_reason if faults else None,

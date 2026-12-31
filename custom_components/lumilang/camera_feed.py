@@ -2,8 +2,9 @@
 
 A binding gets a link that rotates; the panel fetches it with the box it draws and the format it decodes
 (`?w=&h=&fmt=raw|jpeg`). Panels that ask for the same picture at the same size share one fetch. A picture is fetched
-again when someone asks, as soon as the source can bear it (SLOW_FACTOR); a panel that holds the newest frame is held
-up to HOLD_SECONDS for the next one, else told by Retry-After when to ask. Nobody asking, nothing fetched.
+again when someone asks, as soon as the camera, its own pace and Home Assistant allow (`Slot.wait`); a panel that holds
+the newest frame is held up to HOLD_SECONDS for the next one, else told by Retry-After when to ask. Nobody asking,
+nothing fetched.
 
 A camera's picture is current only while new ones are confirmed (HA-170): one older than STALE_SECONDS is never served,
 and a source that keeps giving the same bytes that long counts as gone (some integrations answer with their last
@@ -76,7 +77,14 @@ FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encode
 SHAPE_SECONDS = 600.0  # a camera's proportions are read anew this often: a person may turn it or its picture
 SHAPE_SOON = 30.0  # ... and this soon after they were first read or changed, or could not be told
 SHAPE_DELAY = 2.5  # s after a picture: Home Assistant's stream gives the one just made again until its next keyframe
-SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
+MOST_FPS = 15  # pictures a second at most, however fast the camera and the panel are
+SLOW_FACTOR = 2  # a picture that took t s is fetched at most every SLOW_FACTOR * t s: a camera rests half the time
+WORK_FACTOR = 2  # ... and all pictures together are made in at most half of one processor's time
+# s: a camera that gave the same picture again is asked later and later, in this range, but at least REST_SHARE times
+# in the time its last new picture took to come.
+REST_LEAST, REST_MOST, REST_SHARE = 0.25, 2.0, 4
+BATTERY_PACE = 5.0  # s between the pictures of a camera on a battery, which wakes for each
+LEAST_SIDE = 8  # px: an integration without a picture may give a tiny blank one in its place
 FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
 FAULT_AFTER = 2  # fetches failed in a row before a tile is told it has no picture (HA-170)
 FAULT_SECONDS = 30.0  # a tile told so asks again after this long: a hidden picture asks for nothing
@@ -266,6 +274,8 @@ def _encode(
     raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float], formats: tuple[str, ...]
 ) -> dict[str, tuple[bytes, str]]:
     """Each format's body and strong ETag, from one decode. Blocking."""
+    if (shape := _shape(raw)) and max(shape[0]) < LEAST_SIDE:
+        raise Refused("no picture")
     picture = _picture(raw, box, fit, at)
     bodies = {fmt: FORMATS[fmt][0](picture) for fmt in formats}
     return {fmt: (body, f'"{hashlib.sha256(body).hexdigest()}"') for fmt, body in bodies.items()}
@@ -283,6 +293,16 @@ async def _snapshot(hass: HomeAssistant, entity_id: str, width: int | None = Non
     if not content:
         raise Refused("source unreachable")
     return content
+
+
+def on_battery(hass: HomeAssistant, entity_id: str) -> bool:
+    """Whether the camera's device says how full its battery is."""
+    registry = er.async_get(hass)
+    entry = registry.async_get(entity_id)
+    if entry is None or entry.device_id is None:
+        return False
+    beside = er.async_entries_for_device(registry, entry.device_id, include_disabled_entities=True)
+    return any("battery" in (e.device_class, e.original_device_class) for e in beside)
 
 
 def base_url(hass: HomeAssistant) -> str:
@@ -312,6 +332,12 @@ class Slot:
     bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
     fetched: float | None = None  # monotonic start of the last fetch
     took: float = 0.0  # s the last fetch and encode took
+    work: float = 0.0  # s of it that were Home Assistant's own: decoding, scaling and encoding
+    crowd: float = 0.0  # s the pictures asked for at the last fetch take to make, once each
+    given: bytes = b""  # the digest of what the source gave last
+    given_at: float = 0.0  # monotonic of when it was new
+    period: float = math.inf  # s from the picture before to that one
+    rest: float = 0.0  # s to wait because it gave that again
     cost: float = 0.0  # ... the last one that gave a picture: a time-out says nothing of the camera's own pace
     error: str | None = None
     failures: int = 0  # fetches failed in a row
@@ -323,7 +349,19 @@ class Slot:
         if self.fetched is None:
             return 0.0
         failing = min(FAILED_MAX_SECONDS, 2.0**self.failures) if self.failures else 0.0
-        return max(0.0, self.fetched + max(self.pace, SLOW_FACTOR * self.took, failing) - now)
+        making = WORK_FACTOR * max(self.work, self.crowd)
+        return max(
+            0.0, self.fetched + max(self.pace, 1 / MOST_FPS, SLOW_FACTOR * self.took, self.rest, making, failing) - now
+        )
+
+    def note(self, raw: bytes) -> None:
+        """Learn the camera's own pace from what it gave: a repeat, or a new picture."""
+        digest, now = hashlib.sha256(raw).digest(), monotonic()
+        if digest == self.given:
+            self.rest = max(REST_LEAST, min(REST_MOST, self.rest * 1.5, self.period / REST_SHARE))
+            return
+        self.period = now - self.given_at if self.given else math.inf
+        self.given, self.given_at, self.rest = digest, now, 0.0
 
     def due(self, now: float) -> bool:
         return self.task is None and self.wait(now) == 0.0
@@ -353,6 +391,7 @@ class _Raw:
     asked: Hint = (None, None)  # the size its source was asked for
     data: bytes | None = None
     at: float = 0.0  # monotonic start of the fetch that gave `data`
+    took: float = 0.0  # s it took
     task: asyncio.Task[bytes] | None = None
 
 
@@ -451,6 +490,8 @@ class CameraFeed:
             return None
         if self._live(entity_id):  # asked often enough to be confirmed within its limit, whatever the binding says
             pace = min(pace, STALE_MOST / 3)
+            if on_battery(self.hass, entity_id):
+                pace = max(pace, BATTERY_PACE)
         token = secrets.token_urlsafe(24)
         sizes = set() if sizes is None else sizes
         at = anchor(position) if fit in ("cover", "none") else CENTER  # nothing else cuts: one picture for all
@@ -478,7 +519,8 @@ class CameraFeed:
         return slot
 
     def _start(self, slot: Slot) -> asyncio.Task[None]:
-        slot.fetched = monotonic()
+        slot.fetched = now = monotonic()
+        slot.crowd = sum(s.work for s in self.slots.values() if s.fetched and now - s.fetched < HOLD_SECONDS)
         task = self.hass.async_create_background_task(self._fetch(slot), f"{DOMAIN} camera {slot.entity_id}")
         slot.task = None if task.done() else task  # an eager start may have finished it already
         return task
@@ -544,12 +586,13 @@ class CameraFeed:
             _LOGGER.debug("Camera %s: its proportions were not read: %s", entity_id, blanked(str(err)))
 
     async def _raw(self, slot: Slot) -> bytes:
-        """The source's picture for `slot`: one already under way, or one taken less than the slot's pace ago, is
-        shared by every size of the camera; else a new snapshot, large enough for every size (`_hint`)."""
+        """The source's picture for `slot`: one already under way, or one taken less than the slot's pace or the
+        camera's rest ago, is shared by every size of the camera; else a new snapshot, large enough for every size
+        (`_hint`)."""
         raw = self.raws.setdefault(slot.entity_id, _Raw())
         if raw.task is not None:
             return await asyncio.shield(raw.task)
-        if raw.data is not None and monotonic() - raw.at < slot.pace:
+        if raw.data is not None and monotonic() - raw.at < max(slot.pace, SLOW_FACTOR * raw.took):
             return raw.data
         raw.asked = self._hint(slot)
         raw.data, raw.at = None, monotonic()
@@ -558,6 +601,7 @@ class CameraFeed:
             try:
                 raw.data = await _snapshot(self.hass, slot.entity_id, *raw.asked)
                 now = monotonic()
+                raw.took = now - raw.at
                 seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
                 seen.note(raw.asked, raw.data, now)
                 if raw.asked == (None, None):
@@ -619,9 +663,11 @@ class CameraFeed:
             seen = self.seen.get(slot.entity_id)
             if seen and self._live(slot.entity_id) and monotonic() - seen.since >= self._limit(slot):
                 raise Refused(NO_NEW_PICTURE)
+            slot.note(raw)
             asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_SECONDS]
-            formats = tuple(sorted(asked or ["raw"]))
+            formats, began = tuple(sorted(asked or ["raw"])), monotonic()
             slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, slot.at, formats)
+            slot.work = monotonic() - began
         except TimeoutError:
             slot.error = "source timed out"
         except Refused as err:

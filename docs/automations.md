@@ -45,8 +45,9 @@ A camera tile of a screen spec takes `fit` (`cover`, the default: fills the tile
 adds the box it draws and the format it decodes (`?w=320&h=240&fmt=raw|jpeg`; each side 1 to 2048, at most
 1,048,576 pixels, else 400); without them it gets the binding's size as raw. `raw` is one LVGL RGB565 image, `jpeg`
 a baseline 4:2:0 JPEG at quality 75. Panels asking for the same camera at the same size share one fetch, made when
-someone asks, as often as the source bears (at most every four times the last fetch took, or the binding's `pace` in
-seconds where it asks for a slower picture). Every answer has an ETag; a panel that sends the newest one in
+someone asks, as often as the camera and Home Assistant bear (at most 15 times a second and never sooner than twice the time the last
+fetch took; a camera that repeats its picture is asked at the pace it really changes), or every `pace` seconds where the
+binding asks for a slower picture. Every answer has an ETag; a panel that sends the newest one in
 `If-None-Match` waits up to a second for the next frame, then gets a 304 whose `Retry-After` says when to ask again. The link is https when HA has it; otherwise a repair issue
 recommends HTTPS.
 
