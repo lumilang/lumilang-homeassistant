@@ -3,6 +3,7 @@ import type { Design, Glass, LivePreview, Panel, PreviewEvent } from "../api/typ
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
 import { statusLine } from "../home/PanelRow";
+import { wouldSay } from "./tryControl";
 import { reachable } from "../model/panels";
 
 
@@ -60,7 +61,7 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
   useEffect(() => stop, []);
 
   const onEvent = (e: PreviewEvent) => {
-    if (e.would_run) toast(t("editor.try.would_run", { steps: e.would_run.join("; ") }));
+    if (e.would_run?.length) toast(wouldSay(t, e.would_run));
     else if (e.tapped) toast(t("preview.tapped", { panel: name }));
     else if (e.error) toast(t("common.error", { reason: e.error }));
     else if (e.ended === "moved") return; // the preview went to another panel: the new session is the live one
