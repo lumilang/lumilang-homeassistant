@@ -82,6 +82,100 @@ async def test_a_person_the_wish_names_is_never_offered(home, printer):  # noqa:
     assert set(by_id(look(home, ["camera", "device"], wish))) == {"camera.printer_camera"}
 
 
+@pytest.fixture
+def phone(home):  # noqa: F811
+    """Anna's phone, with none of its entities shared but its battery."""
+    entry = MockConfigEntry(domain="mobile_app")
+    entry.add_to_hass(home)
+    made = dr.async_get(home).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("mobile_app", "a")}, name="Anna Phone"
+    )
+
+    def add(domain, key, name, platform="test", shared=False, unique=None, attrs=None, **more):
+        unique = unique or f"a1b2c3d4e5f6a7b8_{key}"
+        got = er.async_get(home).async_get_or_create(
+            domain, platform, unique, suggested_object_id=f"phone_{key}", device_id=made.id, **more
+        )
+        if not got.disabled_by:
+            home.states.async_set(got.entity_id, "on", {"friendly_name": name, **(attrs or {})})
+            async_expose_entity(home, "conversation", got.entity_id, shared)
+        return got.entity_id
+
+    add("sensor", "battery", "Anna Phone battery", shared=True)
+    return add
+
+
+OFF = er.RegistryEntryDisabler.USER
+HIDDEN = er.RegistryEntryHider.USER
+
+
+def offered(hass):
+    """What a list offers for a wish that names the phone, and for a design that uses its battery."""
+    both = [("a screen for Anna Phone", ()), ("a battery screen", ("sensor.phone_battery",))]
+    return {e for wish, used in both for e in by_id(look(hass, ["sensor", "camera"], wish, used))}
+
+
+@pytest.mark.parametrize(
+    "tracker",
+    [
+        {"attrs": {"source_type": "gps"}},
+        {"attrs": {"source_type": "gps"}, "hidden_by": HIDDEN},
+        {"attrs": {"source_type": "bluetooth_le"}},
+        {"attrs": {}},  # away: Home Assistant leaves its attributes out
+        {"disabled_by": OFF},
+        {"disabled_by": OFF, "unique": 4711},  # an integration that registers a number
+    ],
+    ids=["gps", "hidden", "bluetooth", "unavailable", "disabled", "number"],
+)
+async def test_nothing_of_a_device_that_reports_its_place_is_offered(home, phone, tracker):  # noqa: F811
+    phone("sensor", "town", "Anna Phone Town")
+    phone("sensor", "steps", "Anna Phone Steps", hidden_by=HIDDEN)
+    assert offered(home) == {"sensor.phone_town", "sensor.phone_steps"}  # nothing says yet that it is a phone
+    phone("device_tracker", "place", "Anna Phone", **tracker)
+    assert offered(home) == set()
+    assert not look(home, [], "Anna Phone Town", used=())["matches"]  # nor by its own name
+
+
+async def test_nothing_of_the_companion_app_is_offered_without_a_tracker(home, phone):  # noqa: F811
+    phone("sensor", "town", "Anna Phone Town", platform="mobile_app")
+    assert offered(home) == set()
+
+
+async def test_a_router_says_only_that_a_device_is_there(home, phone):  # noqa: F811
+    """A printer in the router's list is no phone, unless the tracker is a person's."""
+    phone("sensor", "town", "Anna Phone Town")
+    tracker = phone("device_tracker", "lan", "Anna Phone", unique="aa:bb:cc:dd:ee:ff", attrs={"source_type": "router"})
+    phone("device_tracker", "old", "Anna Phone", unique="aa:bb:cc:dd:ee:00", disabled_by=OFF)
+    assert offered(home) == {"sensor.phone_town"}
+    home.states.async_set("person.anna", "home", {"friendly_name": "Anna", "device_trackers": [tracker]})
+    assert offered(home) == set()
+
+
+async def test_nothing_of_a_phone_is_offered_for_its_room(home, phone):  # noqa: F811
+    town = phone("sensor", "town", "Anna Phone Town")
+    room = ar.async_get(home).async_create("Study")
+    er.async_get(home).async_update_entity(town, area_id=room.id)
+    assert set(by_id(look(home, ["sensor"], "a sensor in the Study", used=()))) == {town}
+    phone("device_tracker", "place", "Anna Phone", disabled_by=OFF)
+    assert look(home, ["sensor"], "a sensor in the Study", used=()) == {"matches": [], "absent": []}
+
+
+@pytest.mark.parametrize("sense", ["motion", "occupancy", "presence", "moving"])
+async def test_what_senses_somebody_is_not_ticked(home, printer, sense):  # noqa: F811
+    entity = printer("binary_sensor", "seen", "Printer seen")
+    home.states.async_set(entity, "off", {"friendly_name": "Printer seen", "device_class": sense})
+    assert by_id(look(home, ["sensor"]))[entity]["tick"] is False
+
+
+async def test_an_address_or_a_wifi_name_is_never_offered(home, phone):  # noqa: F811
+    phone("sensor", "geocoded_location", "Anna Phone Geocoded Location")
+    phone("sensor", "wi_fi_connection", "Anna Phone Wi-Fi Connection")
+    phone("sensor", "bssid", "Anna Phone BSSID")
+    phone("sensor", "renamed", "Anna Phone Where", attrs={"Locality": "Exampletown"})
+    got = look(home, ["sensor"], "a screen for Anna Phone", used=())
+    assert got == {"matches": [], "absent": []}  # and it is not said that the phone has no sensor
+
+
 async def test_a_word_for_a_kind_is_no_name(home, printer):  # noqa: F811
     home.states.async_set("camera.hall", "idle", {"friendly_name": "Camera"})
     async_expose_entity(home, "conversation", "camera.hall", False)
