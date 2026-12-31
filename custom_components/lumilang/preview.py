@@ -58,16 +58,6 @@ class PreviewSession(TrySession):
         self._moved = False
         self._idle_unsub: Callable[[], None] | None = None
 
-    @property
-    def slow(self) -> bool:  # type: ignore[override]
-        return self.panel.slow_pictures
-
-    @callback
-    def pace(self) -> None:
-        """The panel came to bear fewer pictures, or more, while it shows this."""
-        if self._bindings:
-            self._bindings.async_slow(self.slow)
-
     @callback
     def _publish(self, leaf: str, payload: str) -> None:
         if not self.closed and leaf != DN_THEME:  # a built-in look stays the panel's (the colours are in the doc)

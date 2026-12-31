@@ -28,7 +28,7 @@ A tile reads its entity as Home Assistant's own card does: in HA's words for the
 | number, input_number | a bar within its range; the value at its step's decimals |
 | vacuum, timer | start/pause and their other keys |
 | scene, script, button, input_button | a tap runs it |
-| camera | the camera's picture, in a frame over the name (2×2; 1×1 in the chip's place, 2×1 beside the name), new ones as fast as the camera, Home Assistant and the panel manage while the screen is shown; a tap opens it full screen where that shows more (at least 1.3 times as large, or the tile cuts off more than a fifth of it), and a tap on the picture or the X closes it; with none, the reason: the camera is offline, not found or sends no picture. The editor's canvas, Try it, the browser panel and a dashboard card show the same picture, and say why when a picture did not load (HA-170) |
+| camera | the camera's picture, in a frame over the name (2×2; 1×1 in the chip's place, 2×1 beside the name), a new one every 5 s while the screen is shown on a panel; a tap opens it full screen at 1 s where that shows more (at least 1.3 times as large, or the tile cuts off more than a fifth of it), and a tap on the picture or the X closes it; with none, the reason: the camera is offline, not found or sends no picture. The editor's canvas, Try it, the browser panel and a dashboard card show the same picture, and say why when a picture did not load (HA-170) |
 | sensor, binary_sensor, person and the rest | the reading; a huge or tiny number keeps its unit (*123.5 TWh*) |
 
 Not yet on the tile: volume on a 2x1 media tile, and a light's own colour on its icon.
