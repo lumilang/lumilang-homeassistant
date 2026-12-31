@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
 
-export interface Limit { model: string | null; limit: number | null; small: boolean }
+export interface Limit { model: string | null; limit: number | null; small: boolean; /** Ollama's context where it is too small for the use, and what that needs. */ context?: number; needs?: number; /** It is what the integration sends while nobody chose one. */ default_limit?: boolean; /** Its maker sells the model as a small one; null: not known. */ small_model?: boolean | null; /** Home Assistant's page with this agent's settings. */ settings?: string | null }
 
 /** The documentation's steps for each AI integration, in the person's language (lumilang-web `HaAi.astro`). */
 export const limitDocs = (language?: string) => `https://lumilang.ai${language?.startsWith("de") ? "/de" : ""}/home-assistant/ai/#token-limit`;

@@ -1424,6 +1424,14 @@ requirements:
     depends_on: [HA-82, HA-110, HA-300]
     text: requirements/HA-305.md
 
+  - id: HA-308
+    title: "A wish to add something to a page means the devices on it, fills its free places first, and says what came of it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-185, HA-290, HA-294]
+    text: requirements/HA-308.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -20,7 +20,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn, besides } from "./AiSheet";
+import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn, besides, roomOn } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
@@ -1276,14 +1276,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
-          <AiLine unseen={mode !== "edit"} name={design.name} board={board} placed={placedOn(design.pages, page)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} placed={placedOn(design.pages, page)} free={() => roomOn(design, page, board, hass)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages, wish) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: besides(d, pages, page, board, hass, wish) ?? withDraft(d.pages, pages, false) }) });
                 endName.current?.();
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
-                const next = fn(now), added = now.pages.some((p) => p.tiles.length), beside = added && next.pages.length === now.pages.length;
+                const next = fn(now), added = now.pages.some((p) => p.tiles.length), beside = added && (next.pages[page]?.tiles.length ?? 0) > (now.pages[page]?.tiles.length ?? 0), more = next.pages.length > now.pages.length;
                 beforeDraft.current = { page, pages: now.pages.length };
-                edit(fn, t(beside ? "ai.beside" : added ? "ai.added" : "ai.drafted"), undefined, false);
+                edit(fn, t(beside ? (more ? "ai.beside_more" : "ai.beside") : added ? "ai.added" : "ai.drafted"), undefined, false);
                 setDrafted(ops.serialize(next)); askFor(now, pages);
                 if (!beside) { setPage(added ? now.pages.length : 0); setSub(0); }
                 setSel(null);

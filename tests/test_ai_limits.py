@@ -49,10 +49,46 @@ def agent(hass, platform, domain, data, model="Made-up model 1"):
 )
 async def test_the_limit_is_the_set_one_or_the_integrations_default(hass, platform, domain, data, limit, small):
     entity = agent(hass, platform, domain, data)
-    assert ai_limits.limit_of(hass, entity) == {"model": "Made-up model 1", "limit": limit, "small": small}
+    got = ai_limits.limit_of(hass, entity)
+    assert (got["model"], got["limit"], got["small"]) == ("Made-up model 1", limit, small)
+    assert got["default_limit"] is ("max_tokens" not in data)
+    assert got["settings"].startswith(f"/config/integrations/integration/{platform}#config_entry=")
 
 
-@pytest.mark.parametrize("platform", ["cloud", "ollama", "open_router", "somebodys_ai"])
+@pytest.mark.parametrize(
+    ("model", "small"),
+    [
+        ("claude-haiku-4-5", True),
+        ("Claude Haiku 5.5", True),
+        ("gpt-5-mini", True),
+        ("gpt-5-nano", True),
+        ("gemini-3-flash-lite", True),
+        ("llama3.2:3b", True),
+        ("qwen3:8b", True),
+        ("qwen3:0.6b", True),
+        ("gemini-3-pro", None),
+        ("gemini-3-flash", None),
+        ("claude-sonnet-5-6", None),
+        ("llama3.3:70b", None),
+        ("gpt-oss:120b", None),
+        ("qwen3:32b", None),
+        (None, None),
+    ],
+)
+def test_a_model_is_called_small_only_by_its_makers_name(model, small):
+    assert ai_limits.small_model(model) is small
+
+
+@pytest.mark.parametrize(
+    ("domain", "num_ctx", "needs"),
+    [("ai_task", 8192, 16000), ("conversation", 4096, 6000), ("conversation", 8192, None)],
+)
+async def test_a_local_model_says_its_context_where_a_request_does_not_fit(hass, domain, num_ctx, needs):
+    got = ai_limits.limit_of(hass, agent(hass, "ollama", domain, {"num_ctx": num_ctx}, "llama3.2:3b"))
+    assert (got["limit"], got["small"], got["small_model"], got.get("needs")) == (None, False, True, needs)
+
+
+@pytest.mark.parametrize("platform", ["cloud", "somebodys_ai"])
 async def test_a_limit_that_cannot_be_read_is_not_guessed(hass, platform):
     entity = agent(hass, platform, "ai_task", {"num_ctx": 4096})
     assert ai_limits.limit_of(hass, entity) == ai_limits.UNKNOWN
@@ -63,7 +99,8 @@ async def test_the_editor_reads_the_limit_over_the_websocket(hass, ws):  # noqa:
     entity = agent(hass, "anthropic", "ai_task", {}, model=None)
     client = await ws(hass)
     await client.send_json_auto_id({"type": "lumilang/draft/limit", "agent": entity})
-    assert (await client.receive_json())["result"] == {"model": None, "limit": 3000, "small": True}
+    got = (await client.receive_json())["result"]
+    assert (got["model"], got["limit"], got["small"], got["default_limit"]) == (None, 3000, True, True)
 
 
 @pytest.mark.parametrize(
