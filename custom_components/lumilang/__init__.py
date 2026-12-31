@@ -53,6 +53,7 @@ from . import (
     store_install,
     store_publish,
     store_shares,
+    trying,
     virtual,
     wake,
     websocket,
@@ -238,6 +239,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket.async_setup(hass)
     home_settings.async_setup(hass)
     card.async_setup(hass)
+    trying.async_setup(hass)
     draft.async_setup(hass)
     account.async_setup(hass)
     await fingerprint.async_setup(hass, (config.get(DOMAIN) or {}).get("identify_url"))

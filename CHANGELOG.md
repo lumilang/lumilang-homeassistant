@@ -2,6 +2,25 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## 0.4.10 — 2026-12-31
+
+### Changed
+- *Change design* → *Pick devices for it* on a panel starts from what the panel shows, in its colours. Before, it asked for the panel again, began with an empty screen and could turn a dark panel white. On a computer, the search and the devices now stand beside the panel's picture for wide panels too, not below it.
+
+### Added
+- **Put a design on your dashboard**: a design's menu on the Displays page now has *Add to a dashboard…*. Choose the dashboard and view, or let it make a new one. In Home Assistant's card list the card is called *LumiLang* now, and the search also finds it by *display*, *panel*, *design* and *screen*.
+
+### Fixed
+- While a tile is resized in the editor, the screen stays the real one: the tile is drawn at the size it would take and
+  its neighbours where they would land, with their values, icons and camera pictures. Before, every tile turned into an
+  empty box with its name.
+- When your AI cannot do a second wish, the editor now says so at the field, also while an earlier draft is not saved yet.
+  Before, nothing seemed to happen.
+- HACS and the Marketplace no longer offer the development branch as a version of LumiLang: it has no download, so choosing it only gave an error.
+- On a phone the menu ⋮ of the design editor is on the screen again: version 0.4.9 had pushed it off the edge, and with it the history, the themes and editing with your own AI. *Ask AI* and *Share* are icons there.
+- **Share** no longer opens a page that does not exist while sharing is closed on lumilang.ai: it is greyed, says why when you press it, and sends nothing. It comes back by itself once sharing opens.
+  Version 0.4.9 stored the design privately in your LumiLang account when you pressed *Share*. To delete it, open lumilang.ai/studio, sign in, choose *More* at the design under *My screens*, then *Delete*. It is erased after 30 days.
+
 ## 0.4.9 — 2026-12-31
 
 ### Changed

@@ -120,12 +120,12 @@ class _Bus:
         return getattr(self._bus, name)
 
     def async_fire(self, event_type: Any, *args: Any, **kwargs: Any) -> None:
-        self._allowed(f"event {event_type}")
-        self._bus.async_fire(event_type, *args, **kwargs)
+        if self._allowed(f"event {event_type}", kwargs.get("context")):
+            self._bus.async_fire(event_type, *args, **kwargs)
 
     def async_fire_internal(self, event_type: Any, *args: Any, **kwargs: Any) -> None:
-        self._allowed(f"event {event_type}")
-        self._bus.async_fire_internal(event_type, *args, **kwargs)
+        if self._allowed(f"event {event_type}", kwargs.get("context")):
+            self._bus.async_fire_internal(event_type, *args, **kwargs)
 
 
 NAME_FOR = 5.0  # seconds a service's name may take to look up before the question names the service itself
@@ -135,16 +135,24 @@ class CardAsks(asking.Asks):  # @req HA-103
     """A panel's rules for a card: each call a press makes is checked as it is made, against the person's rights and
     for what opens the home. The question is Home Assistant's own dialog on the page that pressed."""
 
-    def __init__(self, hass: HomeAssistant, card: CardSession) -> None:
+    def __init__(self, hass: HomeAssistant, card: ActingSession) -> None:
         super().__init__(hass, card)  # type: ignore[arg-type]
         self._card = card
-        self.hass.bus = _Bus(hass.bus, self._administrators)
+        self.hass.bus = _Bus(hass.bus, self._may_fire)
         self._said_yes: dict[str, set[str]] = {}  # tap -> the devices it was allowed to move
         self._naming = False  # a question is being put together: a press now is dropped as while one stands
 
     @property
     def up(self) -> bool:
         return self._open is not None or self._naming
+
+    def _may_fire(self, what: str, context: Context | None) -> bool:
+        self._administrators(what)
+        return True
+
+    def _over(self, tap: str) -> bool:
+        """Whether this press may do nothing more and ask nothing more."""
+        return tap in self._refused or self._card.closed or self._card.stopped
 
     def _administrators(self, what: str) -> None:
         if not self._card.user.is_admin:
@@ -188,10 +196,19 @@ class CardAsks(asking.Asks):  # @req HA-103
             self._refused.add(tap)
         return asking.Unconfirmed("not_confirmed", service=service)
 
-    async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
+    async def _async_ask(
+        self,
+        entity_id: str,
+        service: str,
+        data: dict[str, Any],
+        reached: set[str],
+        tap: str,
+        more: dict[str, Any] | None = None,
+    ) -> bool:
+        """`more`: what the question says beside, or instead of, what is known of the entity."""
         card, loop = self._card, self._real.loop
         async with self._turn:
-            if tap in self._refused or card.closed or card.stopped:  # nobody is there to be asked
+            if self._over(tap):  # nobody is there to be asked
                 return False
             word, position = asking.word_of(service), data.get("position")
             if word is None and isinstance(position, int | float):
@@ -206,7 +223,7 @@ class CardAsks(asking.Asks):  # @req HA-103
                     what = service
                 finally:
                     self._naming = False
-            if tap in self._refused or card.closed or card.stopped:  # it ended while the name was looked up
+            if self._over(tap):  # it ended while the name was looked up
                 return False
             question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
             cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
@@ -216,12 +233,14 @@ class CardAsks(asking.Asks):  # @req HA-103
                         "id": question.token,
                         "does": word or "other",
                         "what": what,
+                        "service": service,
                         "name": card.name_of(entity_id),
                         "also": sorted(card.name_of(e) for e in reached - {entity_id}),
                         "n": round(position) if word == "position" else None,
                         "seconds": int(asking.ASK_FOR),
                         # Said only while the card is edited: what the press does to the real home.
                         "opens": asking.opening(self._real, entity_id, service, data),
+                        **(more or {}),
                     }
                 )
                 return await question.answer
@@ -244,7 +263,146 @@ class CardAsks(asking.Asks):  # @req HA-103
         self._said_yes.pop(context.id, None)
 
 
-class CardSession(TrySession):
+class ActingSession(TrySession):
+    """A screen whose presses act, as the person looking: every call passes `CardAsks` first. A card (HA-110), and a
+    design tried in the editor (trying.py, HA-34)."""
+
+    asks_as: type[CardAsks] = CardAsks
+    who = "card"  # what a press's own actions read as `panel_id`
+
+    def _acts_for(self, user: Any) -> None:
+        self.user = user
+        self.asks = self.asks_as(self.hass, self)
+        self._running: set[asyncio.Task[None]] = set()
+        self._runs: Counter[Any] = Counter()  # script -> its presses not over yet
+        self.setpoints = setpoints.Setpoints(self.hass)  # a run of setpoint taps goes to the device once
+
+    @callback
+    def _event(self, event: dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    @callback
+    def say(self, key: str, **placeholders: Any) -> None:
+        """A sentence for the person, in their own language: the card holds the texts."""
+        self._event({"say": key, "with": placeholders})
+
+    @callback
+    def ask(self, question: dict[str, Any]) -> None:
+        self._event({"confirm": {k: v for k, v in question.items() if k != "service"}})
+
+    def may_read(self, entity_id: str) -> bool:
+        return self.user.permissions.check_entity(entity_id, POLICY_READ)
+
+    def may_control(self, entity_id: str) -> bool:
+        return self.user.permissions.check_entity(entity_id, POLICY_CONTROL)
+
+    @callback
+    def _halt(self) -> None:
+        """Nothing more is asked, and no held press goes out."""
+        self.setpoints.stop()
+        self.asks.end()
+
+    @callback
+    def async_close(self) -> None:
+        self._halt()
+        super().async_close()
+
+    @callback
+    def _stop_screen(self) -> None:
+        """What a press started goes on to its end, though the page goes or draws anew: "open, wait, stop" stops."""
+        done, self._actions = self._actions, {}
+        for script in done.values():
+            self._let_go(script)
+        super()._stop_screen()
+
+    @callback
+    def _let_go(self, script: Any) -> None:
+        """Home Assistant keeps every script until it is unloaded, and this card with it."""
+        if script in self._actions.values() or self._runs[script]:
+            return
+        if unload := getattr(script, "async_unload", None):
+            self.hass.async_create_task(unload())
+            return
+        # Home Assistant 2026.2 keeps a list and no way out of it. Its last one stays: each time it finds the list
+        # empty it adds one more listener for its own end.
+        kept = self.hass.data.get("helpers.script")
+        if isinstance(kept, list) and len(kept) > 1:
+            kept[:] = [one for one in kept if one["instance"] is not script]
+
+    @property
+    def _acts_on(self) -> HomeAssistant:
+        return self.asks.hass  # type: ignore[no-any-return]
+
+    def _act(self, verb: str, script: Any, variables: dict[str, Any]) -> None:
+        if self.asks.up:  # a question stands: the press before this one is not over
+            return
+        if setpoints.is_setpoint(
+            verb, variables.get("value")
+        ):  # a run of + and - taps: the first at once, then the last
+            self.setpoints.hold(verb, lambda: self._launch(script, variables))
+        else:
+            self._launch(script, variables)
+
+    def _launch(self, script: Any, variables: dict[str, Any]) -> asyncio.Task[None]:
+        task = self.hass.async_create_task(self._run(script, variables | {"panel_id": self.who}))
+        self._running.add(task)
+        task.add_done_callback(self._running.discard)
+        return task
+
+    def name_of(self, entity_id: str) -> str:
+        st = self.hass.states.get(entity_id)
+        return st.name if st and self.may_read(entity_id) else _named(entity_id) if entity_id else ""
+
+    @callback
+    def confirm(self, token: str) -> None:
+        """The person said yes: once, in time, and only to what was asked."""
+        if not self.asks.answered(token):
+            self.say("too_late")
+
+    async def _run(self, script: Any, variables: dict[str, Any]) -> None:
+        context, after = Context(user_id=self.user.id), 0.0
+        self._runs[script] += 1
+        self.begun(context)
+        try:
+            await script.async_run(variables, context)
+            after = TRUE_AGAIN_S
+            self.done(context)
+        except asking.Unconfirmed as err:  # said already, or the person said no
+            _LOGGER.debug("card: %s", err)
+        except Unauthorized:
+            self.say("not_allowed_here")
+        except Exception as err:  # a script's own failure, whatever it is, is the press's
+            _LOGGER.debug("card: a press failed: %s", err)
+            self.failed(err, context)
+        finally:
+            self.asks.forget(context)
+            self._runs[script] -= 1
+            self._let_go(script)
+        async_call_later(self.hass, after, self._true_again)
+
+    @callback
+    def begun(self, context: Context) -> None:
+        """A press starts: its calls carry this context."""
+
+    @callback
+    def done(self, context: Context) -> None:
+        """A press ran to its end; what it moved shows by itself."""
+
+    @callback
+    def failed(self, err: Exception, context: Context) -> None:
+        self.say("press_failed")
+
+    @callback
+    def _true_again(self, _now: Any) -> None:
+        """What the devices say, over what a finger left on the card: a refused press must not look done."""
+        if self.closed or self._bindings is None:
+            return
+        read = {b.key for b in self._bindings.bindings if b.entity or (b.template and _reads(b.template))}
+        if values := {k: v for k, v in self.state.items() if k in read}:
+            self._event({"true": json.dumps(values)})
+
+
+class CardSession(ActingSession):
     """One card on one person's page."""
 
     def __init__(
@@ -256,7 +414,6 @@ class CardSession(TrySession):
     ) -> None:
         self.connection, self.msg_id = connection, msg["id"]
         self._energy: Any = None  # Home Assistant's Energy preferences, once a screen shows today's energy
-        self.user = connection.user
         ref = {**msg["glass"], "dpi": DPI}
         super().__init__(
             hass, spec, ref, None, self._leaf, connection.context(msg), lambda m: self._event({"error": m})
@@ -264,13 +421,10 @@ class CardSession(TrySession):
         self.caps = frozenset(msg["caps"])
         self.colours = msg.get("theme")
         self.own_colours = bool(msg.get("own_colours"))
-        self.asks = CardAsks(hass, self)
+        self._acts_for(connection.user)
         self._tiles: dict[str, str] = {}
         self._watch: list[Any] = []
         self._again: Any = None
-        self._running: set[asyncio.Task[None]] = set()
-        self._runs: Counter[Any] = Counter()  # script -> its presses not over yet
-        self.setpoints = setpoints.Setpoints(hass)  # a run of setpoint taps goes to the device once
 
     # --- out ---------------------------------------------------------------------------
 
@@ -283,22 +437,7 @@ class CardSession(TrySession):
     def _leaf(self, leaf: str, payload: str) -> None:
         self._event({"leaf": leaf, "payload": payload})
 
-    @callback
-    def say(self, key: str, **placeholders: Any) -> None:
-        """A sentence for the person, in their own language: the card holds the texts."""
-        self._event({"say": key, "with": placeholders})
-
-    @callback
-    def ask(self, question: dict[str, Any]) -> None:
-        self._event({"confirm": question})
-
     # --- what this person may see ------------------------------------------------------
-
-    def may_read(self, entity_id: str) -> bool:
-        return self.user.permissions.check_entity(entity_id, POLICY_READ)
-
-    def may_control(self, entity_id: str) -> bool:
-        return self.user.permissions.check_entity(entity_id, POLICY_CONTROL)
 
     @property
     def _reads_all(self) -> bool:
@@ -450,43 +589,14 @@ class CardSession(TrySession):
     def stop(self) -> None:
         """Nothing of the screen is sent, asked or pressed until it is shown again, nor of one still being compiled."""
         self.stopped = True
-        self.setpoints.stop()
         self._unfollow()
-        self.asks.end()
+        self._halt()
         self._stop_screen()
 
     @callback
     def async_close(self) -> None:
-        self.setpoints.stop()
         self._unfollow()
-        self.asks.end()
         super().async_close()
-
-    @callback
-    def _stop_screen(self) -> None:
-        """What a press started goes on to its end, though the page goes or draws anew: "open, wait, stop" stops."""
-        done, self._actions = self._actions, {}
-        for script in done.values():
-            self._let_go(script)
-        super()._stop_screen()
-
-    @callback
-    def _let_go(self, script: Any) -> None:
-        """Home Assistant keeps every script until it is unloaded, and this card with it."""
-        if script in self._actions.values() or self._runs[script]:
-            return
-        if unload := getattr(script, "async_unload", None):
-            self.hass.async_create_task(unload())
-            return
-        # Home Assistant 2026.2 keeps a list and no way out of it. Its last one stays: each time it finds the list
-        # empty it adds one more listener for its own end.
-        kept = self.hass.data.get("helpers.script")
-        if isinstance(kept, list) and len(kept) > 1:
-            kept[:] = [one for one in kept if one["instance"] is not script]
-
-    @property
-    def _acts_on(self) -> HomeAssistant:
-        return self.asks.hass  # type: ignore[no-any-return]
 
     # --- a press -------------------------------------------------------------------------
 
@@ -498,60 +608,6 @@ class CardSession(TrySession):
                 self._event({"more": self._tiles[tile]})
             return
         await super()._async_emit(payload)
-
-    def _act(self, verb: str, script: Any, variables: dict[str, Any]) -> None:
-        if self.asks.up:  # a question stands: the press before this one is not over
-            return
-        if setpoints.is_setpoint(
-            verb, variables.get("value")
-        ):  # a run of + and - taps: the first at once, then the last
-            self.setpoints.hold(verb, lambda: self._launch(script, variables))
-        else:
-            self._launch(script, variables)
-
-    def _launch(self, script: Any, variables: dict[str, Any]) -> asyncio.Task[None]:
-        task = self.hass.async_create_task(self._run(script, variables | {"panel_id": "card"}))
-        self._running.add(task)
-        task.add_done_callback(self._running.discard)
-        return task
-
-    def name_of(self, entity_id: str) -> str:
-        st = self.hass.states.get(entity_id)
-        return st.name if st and self.may_read(entity_id) else _named(entity_id) if entity_id else ""
-
-    @callback
-    def confirm(self, token: str) -> None:
-        """The person said yes: once, in time, and only to what was asked."""
-        if not self.asks.answered(token):
-            self.say("too_late")
-
-    async def _run(self, script: Any, variables: dict[str, Any]) -> None:
-        context, after = Context(user_id=self.user.id), 0.0
-        self._runs[script] += 1
-        try:
-            await script.async_run(variables, context)
-            after = TRUE_AGAIN_S
-        except asking.Unconfirmed as err:  # said already, or the person said no
-            _LOGGER.debug("card: %s", err)
-        except Unauthorized:
-            self.say("not_allowed_here")
-        except Exception as err:  # a script's own failure, whatever it is, is the press's
-            _LOGGER.debug("card: a press failed: %s", err)
-            self.say("press_failed")
-        finally:
-            self.asks.forget(context)
-            self._runs[script] -= 1
-            self._let_go(script)
-        async_call_later(self.hass, after, self._true_again)
-
-    @callback
-    def _true_again(self, _now: Any) -> None:
-        """What the devices say, over what a finger left on the card: a refused press must not look done."""
-        if self.closed or self._bindings is None:
-            return
-        read = {b.key for b in self._bindings.bindings if b.entity or (b.template and _reads(b.template))}
-        if values := {k: v for k, v in self.state.items() if k in read}:
-            self._event({"true": json.dumps(values)})
 
 
 def _reads(template: Template) -> bool:

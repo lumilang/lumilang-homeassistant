@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type Sharing, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -116,6 +116,7 @@ export function wsApi(hass: () => Hass): Api {
     sharePreview: (source, ports, replacements) => call<PublishPreview>("assist/ports", { source, ...(ports ? { ports } : {}), ...(replacements ? { replacements } : {}) }),
     sharedBefore: async (source) => (await call<{ before: SharedBefore | null }>("store/shared_before", { source })).before,
     shareWords: async (words) => (await call<{ leaks: WordsLeak[] }>("store/share_words", { ...words })).leaks,
+    sharing: async (pressed) => (await call<{ sharing: Sharing | null }>("store/sharing", { pressed })).sharing,
     sharePublish: (input) => call<PublishResult>("store/publish", { ...input }),
     shareResult: (submission) => call<{ status: string; share_url: string | null }>("store/share_result", { submission }),
     shareWorksWith: async (ask) => (await call<{ works_with: WorksWithEntry[] }>("store/works_with", { ...ask })).works_with,
@@ -235,9 +236,13 @@ export function wsApi(hass: () => Hass): Api {
     tryIt: async (input, onMessage) => {
       // try_emit finds the session by this name: the websocket library doesn't expose a subscription's id.
       const session = `ed-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
-      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[]; true?: string; with?: Record<string, string> } & Partial<Record<TryNote, unknown>>>(
         (m) => {
-          if (m.error) onMessage("error", m.error);
+          const note = TRY_NOTES.find((k) => m[k] !== undefined);
+          if (m.say) onMessage("say", JSON.stringify({ key: m.say, with: m.with ?? {} }));
+          else if (m.true) onMessage("true", m.true);
+          else if (note) onMessage(note, JSON.stringify(m[note]));
+          else if (m.error) onMessage("error", m.error);
           else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
           else if (m.leaf != null && m.payload != null) onMessage(m.leaf, m.payload);
         },
@@ -246,6 +251,9 @@ export function wsApi(hass: () => Hass): Api {
       );
       return {
         emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        act: (on) => call<void>("designs/try_act", { session, on }),
+        confirm: (token) => call<void>("designs/try_act", { session, confirm: token }),
+        decline: (token) => call<void>("designs/try_act", { session, decline: token }),
         stop: () => void unsub().catch(() => {}),
       };
     },
