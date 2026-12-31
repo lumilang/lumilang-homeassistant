@@ -6,6 +6,7 @@ import asyncio
 import copy
 import json
 import os
+from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, EntityCategory
@@ -14,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.setup import async_setup_component
+from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 import voluptuous as vol
@@ -23,7 +25,6 @@ from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import (
     BASE_FORMAT,
     DESIGNS,
-    HISTORY_MAX,
     DesignConflict,
     DesignNotFound,
     DesignStore,
@@ -34,6 +35,7 @@ from custom_components.lumilang.designs import (
 from custom_components.lumilang.display import CATALOGUE
 from custom_components.lumilang.files import FILES
 from custom_components.lumilang.spec import SpecError, expand
+from custom_components.lumilang.versions import FOLDER, HISTORY_MAX
 from custom_components.lumilang.websocket import TrySession
 
 from .conftest import published
@@ -139,18 +141,93 @@ async def test_every_save_is_a_version_kept_to_the_cap_and_counted(hass, hass_st
     made = await store.async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
     for n in range(HISTORY_MAX + 4):
         await store.async_update(made["id"], {"name": f"Kitchen {n}"})
-    history = store.history(made["id"])
+    history = await store.async_history(made["id"])
     assert (history["kept"], history["saves"], history["dropped"], history["max"]) == (
         HISTORY_MAX, HISTORY_MAX + 5, 5, HISTORY_MAX,
     )  # fmt: skip
     assert history["versions"][0]["rev"] == HISTORY_MAX + 5 and history["versions"][-1]["rev"] == 6
     assert (history["versions"][0]["pages"], history["versions"][0]["tiles"]) == (1, 2)
     with pytest.raises(VersionNotFound):
-        store.version(made["id"], 1)  # dropped past the cap: said, not silently replaced by another
+        await store.async_version(made["id"], 1)  # dropped past the cap: said, not silently replaced by another
     hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)  # HA stopping: what waited to be written is
     await hass.async_block_till_done()
-    stored = hass_storage[f"{DOMAIN}.design_history"]["data"]["designs"][made["id"]]
-    assert (len(stored["versions"]), stored["saves"]) == (HISTORY_MAX, HISTORY_MAX + 5)
+    again = DesignStore(hass)  # after a restart
+    await again.async_load()
+    assert await again.async_history(made["id"]) == history
+
+
+def _files(hass) -> dict[str, int]:
+    """The files of saved versions, and when each was written."""
+    return {p.name: p.stat().st_mtime_ns for p in Path(hass.config.path(*FOLDER)).iterdir()}
+
+
+async def test_an_unchanged_save_is_no_version_and_one_design_is_written_alone(hass):
+    """@req HA-304 Planted: every save kept, one file for all. Watched: two equal rows, the other design's file new."""
+    store = DesignStore(hass)
+    await store.async_load()
+    one = await store.async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
+    two = await store.async_create({"name": "Hall", "spec": {"pages": PAGES}})
+    other = f"{two['id']}.json.xz"
+    before = _files(hass)[other]
+    same = await store.async_update(one["id"], {"name": "Kitchen"})
+    history = await store.async_history(one["id"])
+    assert ([v["rev"] for v in history["versions"]], history["saves"]) == ([same["rev"]], 1)
+    assert _files(hass)[other] == before
+    await store.async_delete(one["id"])
+    assert list(_files(hass)) == [other]
+
+
+def _stored_as_0_4_10(hass_storage, revs, saves):
+    fields = {"name": "Kitchen", "board": None, "area_id": None, "spec": {"pages": PAGES}}
+    at = "2026-01-02T00:00:00+00:00"
+    design = {"id": "d0000001", "format": 3, **fields, "rev": revs[-1], "created": at, "updated": at}
+    versions = [{"rev": n, "saved": at, **fields, "name": f"Kitchen {n}"} for n in revs]
+    old = {"versions": versions, "saves": saves}
+    for key, data in (("designs", {"d0000001": design}), ("design_history", {"d0000001": old, "dgone": old})):
+        name = f"{DOMAIN}.{key}"
+        hass_storage[name] = {"version": 1, "minor_version": 1, "key": name, "data": {"designs": data}}
+
+
+async def test_the_history_of_0_4_10_is_taken_over_also_after_a_way_back(hass, hass_storage):
+    """@req HA-304 Planted: the old store not read, or its count lost. Watched: an empty history."""
+    _stored_as_0_4_10(hass_storage, range(11, 61), 60)
+    store = DesignStore(hass)
+    await store.async_load()
+    history = await store.async_history("d0000001")
+    assert (history["kept"], history["saves"], history["dropped"]) == (50, 60, 10)
+    assert f"{DOMAIN}.design_history" not in hass_storage
+    assert list(_files(hass)) == ["d0000001.json.xz"]
+    _stored_as_0_4_10(hass_storage, range(61, 64), 3)  # 0.4.10 again for three saves, then this release
+    store = DesignStore(hass)
+    await store.async_load()
+    history = await store.async_history("d0000001")
+    assert (history["kept"], history["saves"], history["dropped"]) == (53, 63, 10)
+    assert (await store.async_version("d0000001", 11))["name"] == "Kitchen 11"
+
+
+async def test_the_old_store_stays_while_its_versions_cannot_be_written(hass, hass_storage):
+    """@req HA-304 Planted: removed all the same. Watched: the versions gone."""
+    _stored_as_0_4_10(hass_storage, range(1, 4), 3)
+    with patch("custom_components.lumilang.versions.write_utf8_file", side_effect=WriteError("full")):
+        store = DesignStore(hass)
+        await store.async_load()
+        saved = await store.async_update("d0000001", {"name": "Hall"})
+    assert saved["name"] == "Hall" and f"{DOMAIN}.design_history" in hass_storage
+    store = DesignStore(hass)
+    await store.async_load()
+    assert len((await store.async_history("d0000001"))["versions"]) == 3
+
+
+async def test_a_damaged_file_is_put_aside_not_written_over(hass, caplog):
+    """@req HA-304 Planted: written over. Watched: no trace of the earlier versions."""
+    store = DesignStore(hass)
+    await store.async_load()
+    made = await store.async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
+    path = Path(hass.config.path(*FOLDER)) / f"{made['id']}.json.xz"
+    path.write_bytes(b"torn")
+    await store.async_update(made["id"], {"name": "Hall"})
+    assert path.with_suffix(".damaged").read_bytes() == b"torn" and "cannot be read" in caplog.text
+    assert [v["rev"] for v in (await store.async_history(made["id"]))["versions"]] == [2, 1]
 
 
 async def test_a_restore_is_a_new_save_and_can_itself_be_undone(hass):
@@ -160,7 +237,7 @@ async def test_a_restore_is_a_new_save_and_can_itself_be_undone(hass):
     await store.async_update(made["id"], {"spec": {"pages": [{"tiles": []}]}})
     back = await store.async_restore(made["id"], 1, base_rev=2)
     assert (back["rev"], back["spec"]["pages"][0]["tiles"][0]["entity"]) == (3, "light.kitchen")
-    assert [v["rev"] for v in store.history(made["id"])["versions"]] == [3, 2, 1]
+    assert [v["rev"] for v in (await store.async_history(made["id"]))["versions"]] == [3, 2, 1]
     undone = await store.async_restore(made["id"], 2)
     assert undone["spec"]["pages"] == [{"tiles": []}]
     with pytest.raises(DesignConflict):
@@ -175,13 +252,13 @@ async def test_a_design_saved_before_history_keeps_the_version_its_first_save_re
                                          "data": {"designs": {"d0000001": design}}}  # fmt: skip
     store = DesignStore(hass)
     await store.async_load()
-    assert store.history("d0000001")["versions"] == []
+    assert (await store.async_history("d0000001"))["versions"] == []
     await store.async_update("d0000001", {"spec": {"pages": [{"tiles": []}]}})
-    history = store.history("d0000001")
+    history = await store.async_history("d0000001")
     assert [v["rev"] for v in history["versions"]] == [8, 7] and history["dropped"] == 0
     await store.async_delete("d0000001")
     with pytest.raises(DesignNotFound):
-        store.history("d0000001")
+        await store.async_history("d0000001")
 
 
 async def test_copy_layout_takes_the_tiles_and_keeps_name_board_and_look(hass):

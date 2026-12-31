@@ -845,7 +845,7 @@
       "message": "Im Ziel ist kein LumiLang-Panel."
     },
     "no_version": {
-      "message": "„{name}“ hat Version {rev} nicht mehr: Nur die letzten 50 Speicherungen bleiben erhalten."
+      "message": "„{name}“ hat Version {rev} nicht mehr: Nur die letzten 100 Speicherungen bleiben erhalten."
     },
     "copy_layout_self": {
       "message": "Ein Design kann das Layout nicht von sich selbst übernehmen: Wähle ein anderes Design."

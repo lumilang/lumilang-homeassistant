@@ -1456,6 +1456,13 @@ requirements:
     projects: [ha]
     depends_on: [HA-46, HA-110]
     text: requirements/HA-310.md
+  - id: HA-304
+    title: "A design keeps its last 100 versions, without slowing a save or filling the backups"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-304.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

@@ -848,7 +848,7 @@
       "message": "The target holds no LumiLang panel."
     },
     "no_version": {
-      "message": "“{name}” no longer keeps version {rev}: only its last 50 saves are kept."
+      "message": "“{name}” no longer keeps version {rev}: only its last 100 saves are kept."
     },
     "copy_layout_self": {
       "message": "A design cannot copy the layout from itself: pick another design."

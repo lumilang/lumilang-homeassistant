@@ -31,6 +31,7 @@ from .files import FILES
 from .library import LIBRARY
 from .messages import KeyedError
 from .spec import SPEC_SCHEMA
+from .versions import HISTORY_MAX, Versions
 
 _LOGGER = logging.getLogger(__name__)
 DESIGNS: HassKey[DesignStore] = HassKey(f"{DOMAIN}_designs")
@@ -50,13 +51,16 @@ RESERVED = ("room", "configured")  # the names of a panel's built-in screens
 FIELDS = ("name", "board", "area_id", "spec")
 MAX_YAML = 256 * 1024
 MAX_PAGES, MAX_TILES = 20, 240  # well past any glass; they bound what one save costs
-# Saved versions kept per design (display-fleet-ha #247): the oldest goes past it, and the history says how many did.
-HISTORY_MAX = 50
 # What "Copy layout from…" takes from the other design: its tiles and how they are arranged, not its name, board,
 # room, title or look.
 LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty")
 # The spec keys the editor shows beside `pages` and passes back unchanged.
 SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to", "library", "pictures")
+
+
+def _version(design: dict[str, Any]) -> dict[str, Any]:
+    """A design as its history keeps it."""
+    return {"rev": design["rev"], "saved": design["updated"], **copy.deepcopy({k: design[k] for k in FIELDS})}
 
 
 def board_ref(value: Any) -> str | dict[str, Any]:
@@ -170,9 +174,7 @@ class DesignStore:
         self._store = _Store(hass, STORE_VERSION, f"{DOMAIN}.designs", minor_version=STORE_MINOR)
         self._designs: dict[str, dict[str, Any]] = {}
         self._seeded = False
-        # Each design's saved versions, oldest first, at most HISTORY_MAX, and how many saves it had in all.
-        self._history_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.design_history")
-        self._history: dict[str, dict[str, Any]] = {}
+        self._versions = Versions(hass)
         self._listeners: list[Callable[[set[str]], None]] = []
 
     async def async_load(self) -> None:
@@ -180,8 +182,11 @@ class DesignStore:
         stored = await self._store.async_load() or {}
         self._designs = stored.get("designs", {})
         self._seeded = bool(stored.get("seeded")) or bool(self._designs)
-        history = await self._history_store.async_load() or {}
-        self._history = {k: v for k, v in history.get("designs", {}).items() if k in self._designs}
+        old: Store[dict[str, Any]] = Store(self.hass, 1, f"{DOMAIN}.design_history")  # all designs' in one, to 0.4.10
+        if (history := await old.async_load()) is not None:
+            theirs = {k: v for k, v in history.get("designs", {}).items() if k in self._designs}
+            if await self._versions.async_take_over(theirs):
+                await old.async_remove()
         changed = set()
         for design_id, design in self._designs.items():
             before = copy.deepcopy(design)
@@ -193,12 +198,6 @@ class DesignStore:
                 changed.add(design_id)
         if changed:
             await self._store.async_save(self._data())
-        before = copy.deepcopy(self._history)
-        for entry in self._history.values():  # a saved version restored later is as current as the design is
-            for version in entry.get("versions", []):
-                lower_raw_tiles(version["spec"])
-        if self._history != before:
-            self._history_store.async_delay_save(self._history_data, 1)
         self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_entity_registry)
 
     async def async_seed(self, theme: str | None = None) -> dict[str, Any] | None:
@@ -293,8 +292,9 @@ class DesignStore:
             "created": now,
             "updated": now,
         }
-        self._record(self._designs[design_id])
+        made = self._designs[design_id]
         await self._async_changed({design_id})
+        await self._versions.async_add(design_id, _version(made))
         return self.get(design_id) or {}
 
     async def async_update(
@@ -311,8 +311,6 @@ class DesignStore:
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
         now = dt_util.utcnow().isoformat()
-        if design_id not in self._history:
-            self._record(current)  # saved before there was a history: the version this save replaces is the first
         self._designs[design_id] = {
             **current,
             **valid,
@@ -320,16 +318,17 @@ class DesignStore:
             "rev": current["rev"] + 1,
             "updated": now,
         }
-        self._record(self._designs[design_id])
+        saved = self._designs[design_id]
         await self._async_changed({design_id}, delay=True)
+        # `current` too: a design saved before there was a history has the version this save replaces as its first
+        await self._versions.async_add(design_id, _version(current), _version(saved))
         return self.get(design_id) or {}
 
     async def async_delete(self, design_id: str) -> None:
         self._require(design_id)
         del self._designs[design_id]
-        if self._history.pop(design_id, None) is not None:
-            self._history_store.async_delay_save(self._history_data, 1)
         await self._async_changed({design_id})
+        await self._versions.async_remove(design_id)
 
     async def async_duplicate(self, design_id: str, name: str | None = None) -> dict[str, Any]:
         source = self._require(design_id)
@@ -362,21 +361,10 @@ class DesignStore:
 
     # --- history (display-fleet-ha #247) ---------------------------------------------------------------------
 
-    def _history_data(self) -> dict[str, Any]:
-        return {"designs": self._history}
-
-    def _record(self, design: dict[str, Any]) -> None:
-        """`design` as saved is a version; past HISTORY_MAX the oldest goes, counted in `saves`."""
-        entry = self._history.setdefault(design["id"], {"versions": [], "saves": 0})
-        version = {"rev": design["rev"], "saved": design["updated"], **copy.deepcopy({k: design[k] for k in FIELDS})}
-        entry["versions"] = [*(v for v in entry["versions"] if v["rev"] != design["rev"]), version][-HISTORY_MAX:]
-        entry["saves"] += 1
-        self._history_store.async_delay_save(self._history_data, 1)
-
-    def history(self, design_id: str) -> dict[str, Any]:
+    async def async_history(self, design_id: str) -> dict[str, Any]:
         """The design's saved versions, newest first, as the editor lists them; `dropped`: saves no longer kept."""
         self._require(design_id)
-        entry = self._history.get(design_id, {"versions": [], "saves": 0})
+        entry = await self._versions.async_read(design_id)
         versions = [
             {
                 "rev": v["rev"],
@@ -397,18 +385,19 @@ class DesignStore:
             "dropped": max(0, entry["saves"] - kept),
         }
 
-    def version(self, design_id: str, rev: int) -> dict[str, Any]:
+    async def async_version(self, design_id: str, rev: int) -> dict[str, Any]:
         """One saved version's fields (name, board, area_id, spec)."""
         current = self._require(design_id)
-        for v in self._history.get(design_id, {}).get("versions", []):
+        for v in (await self._versions.async_read(design_id))["versions"]:
             if v["rev"] == rev:
-                return copy.deepcopy({k: v[k] for k in FIELDS})
+                lower_raw_tiles(v["spec"])  # as current as the design is
+                return {k: v[k] for k in FIELDS}
         raise VersionNotFound("no_version", name=current["name"], rev=rev)
 
     async def async_restore(self, design_id: str, rev: int, base_rev: int | None = None) -> dict[str, Any]:
         """Put a saved version back, as a new save: the version it replaces stays in the history, so it is undone the
         same way."""
-        return await self.async_update(design_id, self.version(design_id, rev), base_rev)
+        return await self.async_update(design_id, await self.async_version(design_id, rev), base_rev)
 
     async def async_copy_layout(self, design_id: str, from_id: str, base_rev: int | None = None) -> dict[str, Any]:
         """Take another design's tiles and arrangement (LAYOUT_KEYS), keeping this one's name, board, room, title and
