@@ -356,10 +356,12 @@ export interface ScreenDraft {
   /** With an opened or saved file: what a save is checked against, and the versions to put back. */
   base?: string;
   versions?: { id: string; at: string }[];
+  /** With an opened or saved file: how many of its buttons nobody allowed yet. */
+  idle?: number;
 }
 
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
-export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** Its size in px. */ glass?: { w: number; h: number }; /** It carries a `script`. */ code?: boolean }
+export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** Its size in px. */ glass?: { w: number; h: number }; /** It carries a `script`. */ code?: boolean; /** How many of its buttons nobody allowed yet. */ idle?: number }
 
 /** Why a panel the broker shows can't be added by hand (seen.py). */
 export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";
@@ -749,7 +751,7 @@ export type ConnectControl = string | { control: string; scale?: number[]; step?
 export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
 export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
-export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string }
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** The control its own name is: offered, never filled in. */ suggested?: string }
 export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;

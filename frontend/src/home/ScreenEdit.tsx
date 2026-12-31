@@ -113,8 +113,9 @@ export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect
     setBusy(true);
     setError(null);
     try {
-      take(await api.saveScreen!({ file, text: draft.text, base: opened.base!, added: draft.added }));
-      toast(t("screen.saved", { name }));
+      const saved = await api.saveScreen!({ file, text: draft.text, base: opened.base!, added: draft.added });
+      take(saved);
+      toast(saved.idle ? t("screen.saved_idle", { name, n: saved.idle }) : t("screen.saved", { name }));
       onSaved?.();
     } catch (e: any) { setError(reason(e)); } finally { setBusy(false); }
   };
@@ -171,6 +172,9 @@ export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect
                 <button role="tab" aria-selected={tab === x} aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`screen.${x}`)}</button>
               ))}
             </div>
+            {!!opened?.idle && !dirty && <div class="alert warn" role="status" data-idle><Icon name="alert-circle-outline" />
+              <span class="grow"><b>{t("connect.idle", { n: opened.idle })}</b><br />{t("screen.idle_how")}</span>
+              {onConnect && <button class="btn" onClick={onConnect}>{t("connect.allow_open")}</button>}</div>}
             {draft.problem && <div class="alert err" role="alert">{t("screen.problem", { reason: draft.problem })}</div>}
             {tab === "parts" ? <>
               <ul class="plain" data-parts>

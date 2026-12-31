@@ -26,11 +26,11 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, connect_hints, controls, screen_text
+from . import assistant_document, connect_hints, controls, kept_screen, screen_text
 from .bindings import async_values, parse_bindings
 from .calls import async_problems
 from .const import DOMAIN
-from .files import FILES, SIDECAR, SIDECAR_SCHEMA
+from .files import FILES, SIDECAR, SIDECAR_SCHEMA, ScreenFile
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .store_install import NAME
 from .store_ports import unmapped_state
@@ -415,6 +415,9 @@ async def async_restore(hass: HomeAssistant, file: str, version: str) -> dict[st
 async def _async_opened(hass: HomeAssistant, file: str) -> dict[str, Any]:
     folder, text, side_text, side = await _open(hass, file)
     out = await _view(hass, text, side, {"values": {}, "controls": {}})
+    if out["document"] is not None:  # the buttons that do nothing until the person allows them
+        screen = ScreenFile(file, document=_parse(text)[0], sidecar=SIDECAR_SCHEMA(copy.deepcopy(side)))
+        out["idle"] = kept_screen.waiting(hass, screen)
     out["base"] = _digest(text, side_text)
     out["versions"] = await hass.async_add_executor_job(versions, folder, file)
     return out

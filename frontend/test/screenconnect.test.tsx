@@ -57,6 +57,24 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(closed).toHaveBeenCalled();
   });
 
+  it("offers the action a button names in words, and allows it only once it is taken (HA-144)", async () => {
+    const api = mount();
+    const given = api.connectCheck.getMockImplementation()!;
+    api.connectCheck.mockImplementation(async (input: any) => {
+      const a: any = await given(input);
+      const controls = input.mapping?.controls ?? {};
+      return { ...a, buttons: a.buttons.map((b: any) => ({ ...b, suggested: "light.bedroom.toggle" })), mapping: { ...a.mapping, controls } };
+    });
+    cleanup();
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass: HASS, boards: [] } as any}><ConnectSheet source={{ file: "screen.lumi.json", panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    const offer = await screen.findByRole("button", { name: /^Suggestion: use Bedroom light/ });
+    expect(screen.getByRole("button", { name: "Show on Bedroom" })).toBeTruthy(); // nothing is allowed yet
+    fireEvent.click(offer);
+    fireEvent.click(await screen.findByRole("button", { name: "Allow and show" }));
+    await waitFor(() => expect(api.connectScreen).toHaveBeenCalled());
+    expect(api.connectScreen.mock.calls[0][0].allow).toEqual(["lamp"]);
+  });
+
   it("a button set to Not allowed is neither allowed nor proposed again", async () => {
     const api = mount();
     await screen.findByRole("button", { name: "Allow and show" });

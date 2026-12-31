@@ -432,6 +432,7 @@ async def test_a_changed_screen_under_the_same_name_gains_no_control(ws, hass, c
     await panel.async_show_file(file)
     for verb in ("light.sofa.off", "cover.window_blind.open"):
         await tap(hass, verb)
+        panel.asks.end()  # the panel said why it did nothing; a finger closes that first
     assert not ran(calls)
     await tap(hass, "light.sofa.toggle")  # what was agreed to still runs
     assert ran(calls) == [("light.toggle", {"entity_id": "light.sofa"})]
@@ -505,6 +506,7 @@ async def test_a_device_picked_in_the_repair_may_do_what_it_offers_then(ws, hass
     hass.states.async_set("light.lamp", "on", {"supported_color_modes": ["brightness"], "brightness": 9})
     await tap(hass, "light.lamp.brightness_up")  # it could not be dimmed when it was picked
     assert not ran(calls)
+    panel.asks.end()  # the panel said why it did nothing; a finger closes that first
     await tap(hass, "light.lamp.on")
     assert len(ran(calls)) == 1
 
@@ -761,6 +763,7 @@ async def test_the_panels_stored_copy_allows_what_was_agreed_to_and_no_more(ws, 
     await panel._async_show_stored(stored, None, False, True)
     await tap(hass, "switch.heater.on")
     assert not ran(calls)
+    panel.asks.end()  # the panel said why it did nothing; a finger closes that first
     await tap(hass, "light.sofa.toggle")
     assert len(ran(calls)) == 1
     await panel._async_show_stored({**stored, "controls": True}, None, False, True)  # says not which

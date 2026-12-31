@@ -13,7 +13,7 @@ import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { PortRow } from "../store/PortRow";
 import { Dialog } from "../ui/Dialog";
-import { ButtonPicker, ReadPicker, words } from "./ConnectPickers";
+import { ButtonPicker, ReadPicker, words, controlLabel } from "./ConnectPickers";
 import { useAskPictures } from "../ui/AskPictures";
 
 /** The most a paste or file is read, so a huge one cannot freeze the page; the design itself is measured without its
@@ -169,6 +169,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       <div class="port-row" key={b.key} data-button={b.key}>
         <div class="row wrap"><b>{title}</b><code class="muted">{b.key}</code>{pick?.safety && <span class="chip warn">{t("connect.asks")}</span>}</div>
         <ButtonPicker button={b} value={now} label={title} onChange={(c) => pickButton(b.key, c)} />
+        {!now && b.suggested && <button type="button" class="btn text port-offer" onClick={() => pickButton(b.key, b.suggested!)}>
+          {t("connect.take_offer", { name: `${hass?.states[entityOf(b.suggested)]?.attributes.friendly_name ?? entityOf(b.suggested)} · ${controlLabel(t, b.suggested.slice(entityOf(b.suggested).length + 1))}` })}</button>}
         {fitText(mapping?.controls[b.key]) && <p class="muted" style={{ margin: 0 }}>{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
       </div>
     );

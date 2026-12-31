@@ -102,7 +102,7 @@ export function PanelRow({ p, designs, onChange, onCode, onRemove, onConnect, on
         {onCode && <button class="btn" onClick={onCode} aria-label={t("panels.again_name", { name: p.name })}>{t("panels.again_code")}</button>}
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
         {p.unconfirmed && api.keepScreen && <button class="btn" disabled={keeping} onClick={keep}>{t("panel.keep_screen")}</button>}
-        {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
+        {onConnect && p.connect && <button class={`btn ${p.connect.waiting || p.connect.idle ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
         {onEdit && <button class="btn text" onClick={onEdit}>{t("screen.edit")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
         {!onCode && <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>}

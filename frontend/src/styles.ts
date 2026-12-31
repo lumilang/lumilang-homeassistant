@@ -928,6 +928,7 @@ textarea.inp.code { font-size: 12.5px; }
 @media (max-width: 760px) { .adopt { grid-template-columns: 1fr; } }
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .port-row select.inp { min-width: 0; flex: 1 1 220px; }
+.port-row .port-offer { justify-self: start; max-width: 100%; height: auto; min-height: 40px; white-space: normal; text-align: start; }
 .port-row .port-filter { max-width: 220px; }
 .connect-open { color: var(--warning-color); }
 .connect-samples { font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }

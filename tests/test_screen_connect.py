@@ -16,13 +16,17 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import parse_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
 import voluptuous as vol
 
 from custom_components.lumilang import connect_hints, controls, screen_connect, screen_samples, studio
 from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.files import FILES, SCREENS_DIR
 from custom_components.lumilang.lumilang import LumiLangError, check_document
 from custom_components.lumilang.relay import RelayError
 
@@ -545,13 +549,13 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
     doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
     nodes = {n.get("id") or n.get("text"): n for row in doc["root"]["children"] for n in row["children"]}
     faded = {"opacity": 40}
-    assert nodes["door"]["style"] == faded and nodes["more"]["style"] == faded, "a button nobody allowed"
+    assert nodes["door"]["style"] == nodes["more"]["style"] == connect_hints.OFF, "a button nobody allowed"
     assert nodes["Heating {set_temp} °C"]["style"] == faded, "a value nothing feeds"
     assert "style" not in nodes["dim"] and "style" not in nodes["{lamp_level} %"], "what is connected is as designed"
     before = len(ran(calls))
     await tap(hass, "entrance.unlock", doc="lounge")
     asked = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
-    assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before
+    assert asked["id"] == "ha.ask" and "Allow it in Home Assistant" in json.dumps(asked) and len(ran(calls)) == before
     await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
     (row,) = [r for r in (await client.receive_json())["result"]["panels"] if r["panel_id"] == "disp-b2"]
     assert row["connect"] == {"waiting": 0, "idle": 2}, "Displays counts the buttons shown dimmed"
@@ -580,7 +584,7 @@ def test_only_what_does_nothing_is_dimmed():  # HA-145
     assert ["style" in n for n in drawn[:3]] == [False, False, True]
     assert dead == {"no", "k1.go", "k3.go"}
     assert drawn[4]["type"] == "key" and drawn[3]["type"] == drawn[5]["type"] != "key", "alike share a copy"
-    assert out["components"][drawn[3]["type"]]["root"]["style"] == {"opacity": 40}
+    assert out["components"][drawn[3]["type"]]["root"]["style"] == connect_hints.OFF
     assert document["components"] == {"key": key} and "style" not in key["root"]
 
 
@@ -756,3 +760,100 @@ async def test_a_refusal_is_sent_as_a_key_with_its_numbers_for_the_page_to_say(h
     gone = await ws(client, "connect_check", panel_id="nobody")
     assert gone["error"]["translation_key"] == "connect_no_panel"
     assert gone["error"]["translation_placeholders"] == {"panel": "nobody"}
+
+
+# --- a button that names its control itself ----------------------------------------------------
+
+NAMED = {
+    "lumilang": 1,
+    "id": "printer",
+    "root": {
+        "type": "col",
+        "children": [
+            {"type": "button", "id": "pause", "text": "Pause", "on": {"tap": "button.k2_pause.press"},
+             "style": {"color": "on-accent", "background-color": "accent", "font": "title"},
+             "while": [{"state": "pressed", "background-color": "accent"}]},
+            {"type": "button", "id": "door", "text": "Open", "on": {"tap": "lock.k2_door.unlock"}},
+            {"type": "button", "id": "bell", "text": "Bell", "on": {"tap": "ring"}},
+        ],
+    },
+}  # fmt: skip
+CLAIM = {"source": "link", "at": "2026-01-01T00:00:00", "actions": "design"}
+
+
+async def put(hass, sidecar: dict | None = None) -> None:
+    hass.states.async_set("button.k2_pause", "unknown", {"friendly_name": "K2 pause"})
+    hass.states.async_set("lock.k2_door", "locked", {"friendly_name": "K2 door"})
+    folder = Path(hass.config.path("lumilang", "screens"))
+
+    def write() -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "printer.lumi.json").write_text(json.dumps(NAMED), encoding="utf-8")
+        if sidecar:
+            (folder / "printer.lumi.yaml").write_text(json.dumps(sidecar), encoding="utf-8")
+
+    await hass.async_add_executor_job(write)
+    await hass.data[FILES].async_poll()
+
+
+@pytest.mark.parametrize("claimed", [False, True])
+async def test_a_button_that_names_its_control_waits_for_the_person(  # @req HA-144
+    hass, full_home, client, mqtt_mock, claimed
+):
+    presses = async_mock_service(hass, "button", "press")
+    await put(hass, {"claim": {**CLAIM, "controls": {}}} if claimed else None)
+    panel = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await panel.async_show_file("printer.lumi.json")
+    # It looks off and stays readable; a verb of the design's own may be an automation's.
+    pause, door, bell = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])["root"]["children"]
+    assert pause["style"] == {"font": "title", **connect_hints.OFF} and "while" not in pause
+    assert door["style"] == connect_hints.OFF and "style" not in bell
+    await tap(hass, "button.k2_pause.press", doc="printer")
+    assert "Allow and show" in published(mqtt_mock, "dn/lumilang/doc")[-1][0] and not presses
+    # Displays, the designs and the editor count the same.
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+    rows = (await client.receive_json())["result"]["panels"]
+    assert [r["connect"]["idle"] for r in rows if r["panel_id"] == "disp-b2"] == [2]
+    assert (await ws(client, "list"))["result"]["screens"][0]["idle"] == 2
+    assert (await ws(client, "edit", file="printer.lumi.json"))["result"]["idle"] == 2
+    # The sheet offers what the name says, for the lock too, and fills in neither.
+    sheet = (await ws(client, "connect_check", file="printer.lumi.json", panel_id="disp-b2"))["result"]
+    offered = {b["key"]: b.get("suggested") for b in sheet["buttons"]}
+    assert offered["button.k2_pause.press"] == "button.k2_pause.press"
+    assert offered["lock.k2_door.unlock"] == "lock.k2_door.unlock"
+    assert sheet["mapping"]["controls"] == {}
+    allow = {"button.k2_pause.press": "button.k2_pause.press"}
+    sent = await ws(
+        client, "connect", file="printer.lumi.json", panel_id="disp-b2", name="printer",
+        mapping={"values": {}, "controls": allow}, allow=list(allow),
+    )  # fmt: skip
+    assert sent["success"], sent
+    await tap(hass, "button.k2_pause.press", doc="printer")
+    assert [c.data["entity_id"] for c in presses] in (["button.k2_pause"], [["button.k2_pause"]])
+    assert panel.idle == {"lock.k2_door.unlock", "ring"}
+
+
+async def test_what_was_agreed_on_keeping_is_listed_and_can_be_taken_back(hass, full_home, client, mqtt_mock):
+    """@req HA-144 @req HA-82"""
+    presses = async_mock_service(hass, "button", "press")
+    agreed = {"button.k2_pause.press": {"entity_id": "button.k2_pause"}}
+    await put(hass, {"claim": {**CLAIM, "controls": agreed}})
+    panel = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await panel.async_show_file("printer.lumi.json")
+    assert panel.idle == {"lock.k2_door.unlock"}
+    sheet = (await ws(client, "connect_check", file="printer.lumi.json", panel_id="disp-b2"))["result"]
+    assert sheet["mapping"]["controls"] == {"button.k2_pause.press": "button.k2_pause.press"}
+    sent = await ws(
+        client, "connect", file="printer.lumi.json", panel_id="disp-b2", name="printer",
+        mapping={"values": {}, "controls": {}}, allow=[],
+    )  # fmt: skip
+    assert sent["success"], sent
+    await tap(hass, "button.k2_pause.press", doc="printer")
+    assert not presses and "button.k2_pause.press" in panel.idle
+
+
+async def test_a_named_control_this_home_lacks_is_not_suggested(hass, full_home, client):  # @req HA-144
+    await put(hass)
+    hass.states.async_remove("button.k2_pause")
+    sheet = (await ws(client, "connect_check", file="printer.lumi.json", panel_id="disp-b2"))["result"]
+    assert {b["key"]: b.get("suggested") for b in sheet["buttons"]}["button.k2_pause.press"] is None

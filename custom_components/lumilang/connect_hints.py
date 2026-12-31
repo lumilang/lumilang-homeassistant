@@ -218,7 +218,10 @@ def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, con
     return score + 3 * fits if score or fits else 0
 
 
-DIMMED = 40  # the opacity of a part that does nothing or reads nothing
+DIMMED = 40  # the opacity of a part without words that does nothing, and of one that reads nothing
+# A button nobody allowed yet: an outline without its colours, so that it is clearly off and its words stay readable.
+OFF = {"background-color": "surface-1", "border-color": "outline", "border-width": 2, "color": "muted"}
+OFF_KEEPS = ("font", "border-radius")  # of its own look
 COPIES = 65_536  # characters of dimmed component copies a document may gain; past them an instance stays as it is
 
 
@@ -291,8 +294,12 @@ def mark(
         elif lines and reads <= (gone or {}).keys() and not root and not children:
             unfed = True  # a bar or a dial has no words: dimmed, its device is named by the texts that read it
         if (idle or unfed) and not root and not children:
-            style = node.get("style")
-            node["style"] = {**(style if isinstance(style, dict) else {}), "opacity": DIMMED}
+            style = node["style"] if isinstance(node.get("style"), dict) else {}
+            if idle and isinstance(text, str) and text.strip():
+                node["style"] = {k: style[k] for k in OFF_KEEPS if k in style} | OFF
+                node.pop("while", None)  # no answer to a finger, and no colour of a device it does not control
+            else:
+                node["style"] = {**style, "opacity": DIMMED}
         for child in children if isinstance(children, list) else []:
             visit(child, prefix, False)
 

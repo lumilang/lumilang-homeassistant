@@ -94,7 +94,8 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
         raise ConnectError("bad_document", str(err)) from err
     if isinstance(raw, dict) and NEEDS in raw:
         try:
-            return document, parse_bindings_file(raw[NEEDS]), "needs"
+            ports = parse_bindings_file(raw[NEEDS])
+            return document, [*ports, *_named(document, ports)], "needs"
         except PortsError as err:
             raise ConnectError("bad_needs", f"/{NEEDS}{err.path}" if err.path else err.code) from err
     ports = legacy_ports(document, state or {})
@@ -109,7 +110,30 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
         ports.append(
             {"key": v, "direction": "out", "domain": "*", "required": False, **({"range": span} if span else {})}
         )
-    return document, ports, "document"
+    return document, [*ports, *_named(document, ports)], "document"
+
+
+def _named(document: dict[str, Any], ports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The buttons that name the control they are for (`button.printer_pause.press`): each waits for the person like any
+    other; what it names is a suggestion (`_named_control`)."""  # @req HA-144
+    taken = {p["key"] for p in ports}
+    verbs = sorted(v for v in emit_verbs(document) if controls.is_name(v) and v not in taken)
+    return [{"key": v, "direction": "out", "domain": "*", "required": False} for v in verbs]
+
+
+def _outs(ports: list[dict[str, Any]]) -> set[str]:
+    return {p["key"] for p in ports if p["direction"] == "out"}
+
+
+def _named_control(hass: HomeAssistant, verb: str) -> str | None:
+    """The control a button's own name is, by the device's id; None where this home has no such device or control."""
+    if not controls.is_name(verb):
+        return None
+    try:
+        found = controls.find(hass, verb)
+    except controls.NoControl:
+        return None
+    return f"{found.state.entity_id}.{verb.split('.', 2)[2]}"
 
 
 def _button_candidates(
@@ -321,6 +345,8 @@ def check(
         if port["key"] not in buttons and auto and propose_buttons and propose:
             buttons[port["key"]] = _control_shape(hass, port, auto)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
+        if port["key"] not in buttons and (offer := _named_control(hass, port["key"])):
+            words["suggested"] = offer
         found_buttons.append({**port, "candidates": found, **words})
     listed = {p["key"] for p in ports if p["direction"] == "out"}
     findings = [
@@ -494,6 +520,19 @@ def _write(folder: Path, stem: str, suffix: str, text: str | None, sidecar: str,
     return doc.name
 
 
+def _agreed(hass: HomeAssistant, side: dict[str, Any], document: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The buttons that run since the screen was kept (HA-82), as the sheet shows an allowed one."""
+    agreed = (side.get("claim") or {}).get("controls")
+    if not isinstance(agreed, dict):
+        return {}
+    out = {}
+    for verb, name in controls.names_in(document, side.get("state")).items():
+        control = _named_control(hass, name) if name in agreed else None
+        if control and controls.identity(hass, _entity_of(control) or "") == agreed[name]:  # still the same device
+            out[verb] = {"control": control}
+    return out
+
+
 async def async_source(
     hass: HomeAssistant, document: str | None, file: str | None, panel_id: str | None
 ) -> tuple[str, dict[str, Any], dict[str, Any]]:
@@ -510,7 +549,7 @@ async def async_source(
         text = await hass.async_add_executor_job((_folder(hass) / file).read_text, "utf-8")
         side = screen.sidecar or {}
         values = {k: _value_of(b) for k, b in (side.get("bindings") or {}).items() if _value_of(b) is not None}
-        allowed = (side.get("connect") or {}).get("controls") or {}
+        allowed = _agreed(hass, side, screen.document) | ((side.get("connect") or {}).get("controls") or {})
         buttons = {v: {k: c[k] for k in CONTROL_FIELDS if k in c} for v, c in allowed.items()}
         return (
             text,
@@ -581,6 +620,10 @@ async def async_connect(
     if bindings:
         sidecar["bindings"] = bindings
     inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
+    if isinstance((claim := side.get("claim") or {}).get("controls"), dict):
+        # The sheet lists what was agreed to when the screen was kept: a button left out there runs no longer.
+        shown = {n for v, n in controls.names_in(document, side.get("state")).items() if v in _outs(ports)}
+        sidecar["claim"] = {**claim, "controls": {n: d for n, d in claim["controls"].items() if n not in shown}}
     sidecar["connect"] = {"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed}
     readable = await async_readable(hass, document)
     try:
