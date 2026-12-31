@@ -1475,6 +1475,8 @@
   "connect.fold_done": "{n} connected",
   "connect.value_unit": "Value in {unit}",
   "connect.body_touch": "Tap a line to see its place on the screen, or tap the screen to open its line. The design file never names your devices.",
+  "connect.lacks_target": "No target value was found for this. Search below if you know the right one.",
+  "connect.lacks_match": "Nothing was found that fits this. Search below if you know the right one.",
   "connect.in_window": "in a window that opens",
   "connect.text_picture": "Text below the picture",
   "connect.text_bar": "Text above the bar",

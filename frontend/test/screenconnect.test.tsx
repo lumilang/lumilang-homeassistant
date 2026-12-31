@@ -326,4 +326,16 @@ describe("The list by page (HA-145)", () => {
     await line("file");
     expect(screen.queryByText("Reads")).toBeNull();
   });
+  it("does not present a measured value for a target: it says that none was found and leaves it to the search", async () => {
+    const measured = { entity_id: "sensor.noz", name: "Nozzle", area: null, state: "219", unit: "°C", score: 5, why: ["unit"] as any, unlike: true };
+    const hass: any = { ...HASS, states: { ...HASS.states, "sensor.noz": { entity_id: "sensor.noz", state: "219", attributes: { friendly_name: "Nozzle actual", unit_of_measurement: "°C" } } } };
+    const api: any = { connectCheck: vi.fn(async () => ({ ...answer({ values: {}, controls: {} }), document: doc, buttons: [], values: {}, needs: [{ key: "layer", direction: "in" as const, domain: "*", required: false, safety: false, picked: false, lacks: "target", candidates: [measured] }] })), connectPictures: vi.fn(async () => () => {}) };
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    await line("layer");
+    expect(screen.getByText(/No target value was found/)).toBeTruthy();
+    expect(document.querySelector('[data-choice="sensor.noz"]')).toBeNull();
+    expect(screen.queryByText(/Use the suggestions/)).toBeNull();
+    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "actual" } });
+    await waitFor(() => expect(document.querySelector('[data-choice="sensor.noz"]')).toBeTruthy());
+  });
 });

@@ -56,7 +56,7 @@ export function buttonChoices(t: T, hass: Hass | undefined, button: ConnectButto
 /** Every entity a value could be read from: Home Assistant's best first, then the rest by name. */
 export function valueChoices(hass: Hass | undefined, need: ConnectNeed): Choice[] {
   const all = Object.values(hass?.states ?? {}).filter((s) => need.domain === "*" || s.entity_id.split(".")[0] === need.domain);
-  const best = new Map(need.candidates.filter((c) => c.state !== "unavailable" && c.state !== "unknown").map((c, i) => [c.entity_id, i]));
+  const best = new Map(need.candidates.filter((c) => !c.unlike && c.state !== "unavailable" && c.state !== "unknown").map((c, i) => [c.entity_id, i]));
   return all.map((s) => {
     const name = friendlyName(hass!, s.entity_id), room = roomOf(hass!, s.entity_id), unit = s.attributes.unit_of_measurement;
     return { id: s.entity_id, likely: best.has(s.entity_id), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: `${String(s.state).slice(0, 20)}${unit ? ` ${unit}` : ""}` };

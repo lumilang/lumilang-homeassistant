@@ -30,7 +30,7 @@ from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .spec import SpecError
 from .store_browse import panel_area
 from .store_install import NAME, InstallError, async_allowed, slug
-from .store_ports import MAX_CANDIDATES, Places, PortsError, candidates, is_safety_port, legacy_ports, parse_bindings_file
+from .store_ports import AWAY, MAX_CANDIDATES, Places, PortsError, candidates, is_safety_port, legacy_ports, parse_bindings_file
 from .websocket import _loaded, async_panels_changed
 from .write_out import async_readable
 
@@ -361,6 +361,7 @@ def check(
                 "picked": key in values,
                 "near": hint.get("near", ""),
                 **({"open": fit.open[key]} if key in fit.open and key not in values else {}),
+                **fit.lacks(key, [c for c in found if c["state"] not in AWAY and not c.get("unlike")]),
             }
         )
     picked = {e for e in map(_entity_of, values.values()) if e}

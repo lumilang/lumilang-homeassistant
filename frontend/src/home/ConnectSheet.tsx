@@ -296,6 +296,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         {n.safety && <p class="muted" role="note">{t("adopt.safety_manual")}</p>}
         {share ? <ShareOf now={`${hass?.states[entity]?.state} %`} unit={n.unit!} spec={spec} shows={shows} onChange={(v) => pickValue(n.key, v)} />
           : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
+        {n.lacks && !entity && <p class="muted" role="note">{t(`connect.lacks_${n.lacks}`)}</p>}
         <Pick choices={valueChoices(hass, n)} value={entity} label={title} onChange={(eid) => pickValue(n.key, eid)} />
         {spec && n.domain !== "camera" && <ReadPicker entity={entity} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
         {typeof samples[n.key] === "number" && <p class="muted" data-sample={n.key}>{t("connect.sample_here", { what: String(samples[n.key]) })}</p>}

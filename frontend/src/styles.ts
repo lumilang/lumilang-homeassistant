@@ -924,7 +924,8 @@ textarea.inp.code { font-size: 12.5px; }
 .parts .dim { fill: black; opacity: .5; pointer-events: none; }
 .parts .part { fill: transparent; stroke: none; cursor: pointer; }
 .parts .part:hover { fill: color-mix(in srgb, var(--primary-color) 14%, transparent); }
-.parts .part.lit { fill: color-mix(in srgb, var(--primary-color) 28%, transparent); }
+.parts .part.lit { fill: color-mix(in srgb, var(--primary-color) 26%, transparent); }
+.parts .part.small { fill: transparent; }
 .parts .corner { fill: none; stroke: white; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .parts .corner.under { stroke: black; stroke-width: 3.5px; stroke-opacity: .75; }
 .parts.picked .corner { opacity: .2; }

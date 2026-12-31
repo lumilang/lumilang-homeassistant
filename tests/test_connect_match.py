@@ -167,12 +167,15 @@ PRINTS = (
 async def test_a_target_is_never_filled_with_what_is_measured(hass, name, readings):
     _, ids = device(hass, name, readings)
     text = screen(label("Düse {nozzle}°C"), label("Soll {nozzle_set}°C"), label("{p}%", id="p"), label("Fortschritt"))
-    values = sheet(hass, text)["mapping"]["values"]
-    assert ids["Nozzle Temperature"] in str(values["nozzle"])
+    got = sheet(hass, text)
+    values, needs = got["mapping"]["values"], {n["key"]: n for n in got["needs"]}
+    assert ids["Nozzle Temperature"] in str(values["nozzle"]) and "lacks" not in needs["nozzle"]
     if "Nozzle Target" in ids:
-        assert ids["Nozzle Target"] in str(values["nozzle_set"])
+        assert ids["Nozzle Target"] in str(values["nozzle_set"]) and "lacks" not in needs["nozzle_set"]
     else:
         assert "nozzle_set" not in values, "an empty line, never the measured one"
+        assert needs["nozzle_set"]["lacks"] == "target", "and it is said that no target was found"
+        assert all(c.get("unlike") for c in needs["nozzle_set"]["candidates"])
 
 
 @pytest.mark.parametrize("words", ["Fertig um {eta}", "Done at {eta}", "Endet um {x}", "Restzeit {rest}", "Uhrzeit {when}"])

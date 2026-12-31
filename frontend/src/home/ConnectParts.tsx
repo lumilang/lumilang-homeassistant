@@ -39,6 +39,8 @@ export function PartsOverlay({ parts, lit, w, h, onLit, onPick }: { parts: Part[
     const a = Math.min(arm, b.w / 3, b.h / 3), R = b.x + b.w, B = b.y + b.h;
     return `M${b.x} ${b.y + a}V${b.y}H${b.x + a}M${R - a} ${b.y}H${R}V${b.y + a}M${R} ${B - a}V${B}H${R - a}M${b.x + a} ${B}H${b.x}V${B - a}`;
   };
+  // A line of text keeps its own colours: ring and label mark it, only a larger part is tinted.
+  const small = (b: Box) => b.h < h * 0.13;
   const all = parts.flatMap((p) => boxesOf(p).map((b) => ({ p, b: around(b, w, h) })));
   // The name stands above the ring, else below it, never on the value; a part as high as the glass has it in the list only.
   const first = [...on].sort((a, b) => a.y - b.y)[0], room = 0.17;
@@ -54,7 +56,7 @@ export function PartsOverlay({ parts, lit, w, h, onLit, onPick }: { parts: Part[
       {on.map((b) => <g class="ring"><rect class="edge" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} /><rect class="line" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} /></g>)}
       {/* the largest first, so a number inside a ring is the one a press meets */}
       {all.sort((x, y) => y.b.w * y.b.h - x.b.w * x.b.h).map(({ p, b }) => (
-        <rect class={`part${p.open ? " open" : ""}${p.key === lit ? " lit" : ""}`} data-part={p.key} x={b.x} y={b.y} width={b.w} height={b.h} rx={r}
+        <rect class={`part${p.open ? " open" : ""}${p.key === lit ? " lit" : ""}${small(b) ? " small" : ""}`} data-part={p.key} x={b.x} y={b.y} width={b.w} height={b.h} rx={r}
           onPointerEnter={(e) => points(e) && onLit(p.key)} onPointerLeave={(e) => points(e) && onLit(null)} onClick={() => onPick(p.key)}><title>{p.title}</title></rect>
       ))}
     </svg>

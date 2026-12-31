@@ -105,6 +105,11 @@ class Suggestion:
     devices: list[dict[str, Any]] = field(default_factory=list)
     ask: bool = False
     unlike: dict[str, set[str]] = field(default_factory=dict)  # what is another kind of thing than the value: never proposed
+    targets: set[str] = field(default_factory=set)  # the values that are something to reach, not a reading
+
+    def lacks(self, key: str, fits: list[Any]) -> dict[str, str]:
+        """What to say where nothing of the right kind is there: "target" for a target value, "match" for any other."""
+        return {} if fits else {"lacks": "target" if key in self.targets else "match"}
 
     def counts(self) -> dict[str, Any]:
         """How many are filled and why the others are open, for a place that may not learn the home's devices."""
@@ -210,6 +215,8 @@ def suggest(hass: HomeAssistant, ports: list[dict[str, Any]], device: str | None
             out.open[port["key"]] = "your_choice"
             continue
         words = need_words(port)
+        if "target" in words:
+            out.targets.add(port["key"])
         out.unlike[port["key"]] = {e.state.entity_id for e in live if wrong_kind(port, words, e)}
         rated[port["key"]] = [(s, e) for e in live if (s := score(port, words, e)) >= STRONG]
         order = sorted(rated[port["key"]], key=lambda f: (-f[0], f[1].device != device, f[1].state.entity_id))

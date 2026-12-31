@@ -1475,6 +1475,8 @@
   "connect.fold_done": "{n} verbunden",
   "connect.value_unit": "Wert in {unit}",
   "connect.body_touch": "Tippe auf eine Zeile, dann siehst du die Stelle auf dem Bildschirm. Tippe auf den Bildschirm, dann geht die Zeile auf. Die Designdatei nennt deine Geräte nie.",
+  "connect.lacks_target": "Dafür wurde kein Sollwert gefunden. Wenn du den richtigen kennst, such ihn hier.",
+  "connect.lacks_match": "Dafür wurde nichts Passendes gefunden. Wenn du das Richtige kennst, such es hier.",
   "connect.in_window": "in einem Fenster, das aufgeht",
   "connect.text_picture": "Text unter dem Bild",
   "connect.text_bar": "Text über dem Balken",
