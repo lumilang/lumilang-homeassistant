@@ -9,8 +9,7 @@ import type { Board } from "../api/types";
 import { ApiError, type Account, type PublishPort, type PublishPreview, type PublishResult, type ShareSource, type WordsLeak, type WorksWithEntry } from "../api/types";
 import { useApp } from "../context";
 import { SIGN_IN_POLL_MS, webAddress } from "../editor/SignIn";
-import { GlassShot, useShot } from "../setup/draw";
-import { snapshotsFor } from "../setup/Snapshots";
+import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "./Markdown";
@@ -154,8 +153,8 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   const wordy = (field: WordsLeak["field"]) => wrong.filter((x) => x.field === field).map((x) => <p class="alert err" role="alert" data-wrong={field}><Icon name="alert-circle-outline" /><span>{t("sharing.words", { where: t(WHERE[field]), why: t(whyKey(x.why)) })}</span></p>);
 
   const glass = boards.find((b) => preview?.boards.includes(`${b.w}x${b.h}`)) ?? board ?? boards[0];
-  const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
-  const drawn = useShot(snaps, JSON.stringify([preview?.document ?? null, preview?.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: preview.state, page: 0 } : null, crop: "glass" }), !!preview);
+  useHeld(glass);
+  const drawn = useShot(null, JSON.stringify([glass?.id, preview?.document ?? null, preview?.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: preview.state, page: 0 } : null, crop: "glass" }), !!preview, glass && { api, board: glass });
 
   const edit = (i: number, change: Partial<PublishPort>) => setPorts((ps) => ps!.map((p, j) => (j === i ? { ...p, ...change } : p)));
   const addTag = () => {

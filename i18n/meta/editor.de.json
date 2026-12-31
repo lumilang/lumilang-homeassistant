@@ -7298,6 +7298,11 @@
     "review": "machine",
     "by": "claude"
   },
+  "screen.no_preview": {
+    "sha": "4b8bacd8a13f",
+    "review": "machine",
+    "by": "claude"
+  },
   "board.yours_browser": {
     "sha": "9621eee60730",
     "review": "machine",

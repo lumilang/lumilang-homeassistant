@@ -1,13 +1,12 @@
 /* Editing a screen somebody imported (HA-150): its parts can be removed and renamed, a device added, and its text
  * changed as written. The file stays the screen; only the parts touched change, nothing reaches a panel before Save,
  * and the version a save replaces can be put back. Devices of what is there are changed in the Connect sheet. */
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Panel, ScreenAdded, ScreenDraft, ScreenFile, ScreenOp, ScreenPart } from "../api/types";
 import { CodeField } from "../codeeditor/CodeField";
 import { useApp } from "../context";
 import { boardById } from "../model/boards";
-import { GlassShot, useShot } from "../setup/draw";
-import { snapshotsFor } from "../setup/Snapshots";
+import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { ConnectSheet } from "./ConnectSheet";
@@ -128,9 +127,10 @@ export function ScreenEdit({ file, panels, onClose, onSaved, onConnect }: {
 
   const on = panels.find((p) => p.file === file);
   const glass = boardById(boards, on?.board ?? panels[0]?.board);
-  const snaps = useMemo(() => snapshotsFor(api, glass), [glass.id]);
+  useHeld(glass);
   const shown = draft?.document ? draft : null;
-  const drawn = useShot(snaps, JSON.stringify([shown?.text ?? "", shown?.state ?? {}]), async () => ({ screen: shown ? { document: shown.document as any, state: shown.state as any, page: 0 } : null, crop: "glass" }), !!shown);
+  const drawn = useShot(null, JSON.stringify([glass.id, shown?.text ?? "", shown?.state ?? {}]), async () => ({ screen: shown ? { document: shown.document as any, state: shown.state as any, page: 0 } : null, crop: "glass" }), !!shown, { api, board: glass });
+  const undrawn = !drawn.shot && (shown ? drawn.fresh : !!draft);
 
   const friendly = (id: string): string => (hass.states[id]?.attributes?.friendly_name as string | undefined) ?? id;
   const title = (p: ScreenPart): string => (p.clock ? t("screen.clock") : p.text || (p.devices.length ? p.devices.map(friendly).join(", ") : p.type));
@@ -212,6 +212,7 @@ export function ScreenEdit({ file, panels, onClose, onSaved, onConnect }: {
           <section class="adopt-preview" aria-label={t("adopt.preview")}>
             <h3 class="sect">{t("adopt.preview")}</h3>
             <div class="gl"><GlassShot board={glass} px={Math.min(1, 300 / glass.w)} drawn={drawn} label={t("adopt.preview")} /></div>
+            {undrawn && <p class="muted" role="status">{t("screen.no_preview")}</p>}
           </section>
         </div>
       )}

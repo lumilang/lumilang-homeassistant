@@ -1533,6 +1533,7 @@
   "screen.discard_title": "Discard your changes?",
   "screen.discard_body": "The screen stays as it was last saved.",
   "screen.discard": "Discard",
+  "screen.no_preview": "No preview",
   "settings.title": "Settings",
   "settings.every": "These settings are for every panel of this home.",
   "settings.save": "Save",
