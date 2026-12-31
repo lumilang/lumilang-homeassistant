@@ -19,6 +19,9 @@ open an issue to arrange it.
 - A change a person can see adds `changelog.d/<slug>.<kind>.md` (`added`, `changed`, `fixed`, ...; `none` with a reason
   when nothing shows) and does not edit CHANGELOG.md: the release writes the files into it
   ([changelog.d](changelog.d/README.md)). `displays.js` and `editor.js` are built, not committed: `scripts/build_frontend.sh`.
+- A tag `vX.Y.Z` publishes a pre-release, the beta channel. It becomes the stable release by hand and as it is, with the
+  same version and the same zip: `gh release edit vX.Y.Z --prerelease=false --latest`. Do not run the workflow of that
+  tag again afterwards: it would mark the release as a pre-release again.
 - Requirement ids in `@req <ID>` markers are this repository's `requirements.yml`, or lumilang-interfaces' for shared ones.
 - What you contribute is licensed as the rest of the repository, AGPL-3.0-only (LICENSE); third-party code keeps its
   own licence and is listed in NOTICE, so a pull request that adds some adds its row there.
