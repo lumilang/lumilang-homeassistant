@@ -275,7 +275,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
   .setup-dev .th-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45dvh; z-index: 10; padding: 12px 16px; background: var(--card-background-color); box-shadow: var(--df-shadow); border-radius: 16px 16px 0 0; } }
 
 /* editor */
-.ed { display: grid; grid-template-columns: 280px minmax(0, 1fr) 320px; min-height: 0; flex: 1; }
+/* The side columns give way first, so the glass keeps its width with the page keys beside it (HA-240); the least of the three together is TABS_BELOW (Editor.tsx). */
+.ed { display: grid; grid-template-columns: minmax(244px, 280px) minmax(460px, 1fr) minmax(306px, 320px); min-height: 0; flex: 1; }
 .pane { min-height: 0; overflow: auto; background: var(--primary-background-color); }
 .pal { border-right: 1px solid var(--divider-color); padding: 16px 12px; }
 .insp { border-left: 1px solid var(--divider-color); padding: 16px; }
