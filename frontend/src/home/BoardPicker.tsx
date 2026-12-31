@@ -6,7 +6,7 @@ import { thumbScale } from "../editor/Glass";
 import type { CompilerInfo } from "../compile/index";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 import type { HassEntityState } from "../hass";
-import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardOfPanel as panelBoard, customBoard, customId, glassOf, glassWords, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
+import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardById, boardOfPanel as panelBoard, customBoard, customId, glassOf, glassWords, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
 import { newTile } from "../model/tiles";
 import { demoStates } from "../setup/demo";
 import { gridFor } from "../model/layout";
@@ -85,8 +85,9 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const custom = customBoard(customId(fixed), fixed);
   // A name is never refused (HA-56): the default is free, and a typed one that is taken says what it will be saved as.
   // Without a name or a room it says the glass's size, until Finish knows what was put on it.
-  const glassAt = pick === CUSTOM ? custom : list.find((b) => b.id === pick) ?? custom;
-  const fallback = freeName((area && hass.areas?.[area]?.name) || t("board.name_default", { size: inches(glassAt).toFixed(1) }), taken);
+  const glassAt = pick === CUSTOM ? custom : list.find((b) => b.id === pick) ?? boardById(boards, pick);
+  const tab = tabs.find((pn) => pn.panel_id === panelId); // a browser's inches are not known, its name is
+  const fallback = freeName((area && hass.areas?.[area]?.name) || tab?.name || t("board.name_default", { size: inches(glassAt).toFixed(1) }), taken);
   const saved = name.trim() ? freeName(name, taken) : fallback;
   const next = (ai?: boolean) => onNext({ name: saved, board: pick === CUSTOM ? custom.id : pick, area_id: area, panel_id: panelId, auto: !name.trim() && !area, ...(ai === true ? { ai } : {}) });
   const pickModel = (id: string) => { setPick(id); setPanelId(null); };

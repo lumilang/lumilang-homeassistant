@@ -1,5 +1,5 @@
 /* The AI's own line under the design: always there, with a send button; the answer comes back as a draft to keep or
- * undo. It adds pages and never replaces; the sheet behind "Ask AI" is where replacing is chosen. Without an AI set up
+ * undo. It adds and never replaces; the sheet behind "Ask AI" is where replacing is chosen. Without an AI set up
  * it stays and says how to get one. Room is left for handing the design to the person's own assistant (a notice that
  * names it beside the line), which is not built here.  @req HA-185 */
 import type { ComponentChildren } from "preact";
@@ -8,23 +8,25 @@ import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
 import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
-import { OwnAi, useAgents, useAsk } from "./AiSheet";
+import { AiSends, OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
+export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
   /** Gets the line and the `aside` (draft, answer, error) to put in the add buttons' place, so that nothing grows. */
   children: (ai: { line: ComponentChildren; aside: ComponentChildren }) => ComponentChildren;
   /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
   unseen?: boolean;
   name: string;
   board: Board;
+  /** The entities on the page shown: the rest of their devices goes to the AI with a wish. */
+  placed?: string[];
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
-  /** Which devices that answer can open, unlock or disarm, as a sentence; empty for none. */
+  /** Which devices an answer brought that can open, unlock or disarm, as a sentence: they wait for a yes. Empty for none. */
   opens?: string;
-  onDraft: (pages: Page[]) => void;
+  onDraft: (pages: Page[], wish: string) => void;
   onKeep: () => void;
   onUndo: () => void;
   /** Where a person sets up their own assistant (MCP); absent where the integration has no such page. */
@@ -33,7 +35,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, cut, waited, cancel, clear, missing } = useAsk(name, board, agent);
+  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent, placed);
   const [steps, setSteps] = useState(false);
   const limit = useLimit(agent, cut || steps);
   const input = useRef<HTMLInputElement>(null);
@@ -41,10 +43,11 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim() || busy || none || !agent) return;
-    const pages = await ask(text);
-    if (pages) { setText(""); onDraft(pages); }
+    const pages = await ask(text, undefined, true);
+    if (pages) { setText(""); onDraft(pages, text); }
   };
-  // The newest word first: the wait, then why the last wish brought nothing, then a draft that still waits to be kept.
+  // The newest word first: the wait, then why the last question brought nothing, then the draft that waits to be kept. It
+  // stood before the answer once, and a second wish seemed to do nothing.  @req HA-185
   // While the answer is awaited the strip says how long, with the way to stop: in the add keys' place, so that nothing grows.
   const aside = unseen ? null : busy ? (
     <div class="alert" role="status">
@@ -58,17 +61,19 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       <span class="grow">{said}</span>
       {cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
+      {/* The wish is still in the field and can be sent again as it is, to another AI too: what goes along stands here. */}
+      {!none && text.trim() && <AiSends wish={text} placed={placed} />}
     </div>
-  ) : drafted ? (
+  ) : drafted || opens ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
       <Icon name="creation" />
-      <span class="grow">{[opens, t("ailine.draft")].filter(Boolean).join(" ")}</span>
-      <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
-      <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
+      <span class="grow">{[opens, t(opens ? "ailine.ask" : "ailine.draft")].filter(Boolean).join(" ")}</span>
+      {drafted && <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>}
+      <button type="button" class="btn" onClick={onKeep}>{t(opens ? "ailine.allow" : "ailine.keep")}</button>
     </div>
   ) : null;
   const line = (
-    <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
+    <form class={`ailine${unseen ? " unseen" : ""}${drafted || opens ? " waits" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
         <Icon name="creation" />
         <input id={AI_LINE} ref={input} type="text" value={text} aria-label={t("ailine.label")} placeholder={t("ailine.label")} autocomplete="off"
@@ -101,8 +106,8 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
         </div>
       )}
       {!none && !cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
-      {!none && onOwn && <OwnAi onOpen={onOwn} />}
+      {!none && (text.trim() && !busy && !said ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
-  return <>{children({ line, aside })}{missing}{steps && <LimitDialog limit={limit} field={() => input.current} onClose={() => setSteps(false)} />}</>;
+  return <>{children({ line, aside })}{steps && <LimitDialog limit={limit} field={() => input.current} onClose={() => setSteps(false)} />}</>;
 }
