@@ -78,6 +78,8 @@ _ALIKE = (
     ("home", "homing", "referenz", "house", "haus"),
     ("file", "filename", "datei", "dateiname", "druckdatei"),
     ("title", "titel"),
+    ("model", "modell"),
+    ("used", "verbraucht", "benutzt"),
     ("eta", "finish", "finishes", "endzeit", "endet"),
 )
 _CANON = {word: group[0] for group in _ALIKE for word in group}
@@ -149,12 +151,17 @@ _FILLER = frozenset(
 # What a counter counts over: "Total solar energy" is never "Solar energy today".
 _PERIODS = frozenset({"total", "today", "yesterday", "week", "month", "year"})
 _COMMON = frozenset({"temperature", "time", "status", "power", "energy", "light"}) | _FILLER | _PERIODS - {"total"}
-# A value of a lock, an alarm or a door is the person's own choice, whatever it is called (connect_hints.guarded).
-_GUARDED_CLASSES = frozenset({"door", "garage_door", "lock", "opening"})
+# A value of a lock, an alarm or a door is the person's own choice, whatever it is called.
+# A binary sensor without a class, or with one that is not here, may be a door by any name: it is offered, never filled.
+_HARMLESS = frozenset(
+    {"battery", "battery_charging", "cold", "connectivity", "heat", "light", "moisture", "motion", "occupancy", "plug"}
+    | {"power", "presence", "problem", "running", "sound", "update", "vibration"}
+)
 _SAYS = frozenset({"fan", "light", "climate", "vacuum", "media_player"})  # a domain that is a word people use
 _THERMOSTATS = frozenset({"climate", "water_heater"})
 _DEGREES = frozenset({"°C", "°F", "K"})
 _HEATING = frozenset({"target", "temperature", "heating", "heizung", "thermostat", "room", "raum"})
+_WHOLE = frozenset({"total", "used"})  # in one name only, it is another amount
 _TELLS = frozenset({"total", "left"})  # in one name only, they mean another thing: "Total layers" is not the layer
 # "Fertig um", "Done at": a time of day, though the word alone means the progress.
 _CLOCK = re.compile(r"\b(?:fertig|done|ready|finished|finishes|complete|ends?|endet)\s+(?:um|gegen|at|by)\b")
@@ -169,6 +176,7 @@ _BOTH = {
     "tagesertrag": {"today", "yield"},
 }
 _TEXT = frozenset({"file", "title"})  # what they name is written, never counted
+_CALLED = frozenset({"model", "name"})
 _TIMED = frozenset({"time", "eta", "left"})
 _TIMES = frozenset({"ms", "s", "min", "h", "d"})
 _WHEN = frozenset({"timestamp", "date", "duration"})
@@ -246,11 +254,13 @@ class Suggestion:
     targets: set[str] = field(default_factory=set)  # the values that are something to reach, not a reading
 
     def unlike(self, key: str, entity_id: str) -> bool:
-        """Whether an entity is another kind of thing than the value, or a guarded one: to be picked by hand only."""
-        if key not in self.asked:
-            return False
+        """Whether an entity is another kind of thing than the value."""
         entity = self.known.get(entity_id)
-        return entity is None or wrong_kind(*self.asked[key], entity)
+        return key in self.asked and entity is not None and wrong_kind(*self.asked[key], entity)
+
+    def by_hand(self, key: str, entity_id: str) -> bool:
+        """Whether an entity is only ever the person's own pick: a guarded one, or any for a guarded value."""
+        return key not in self.asked or entity_id not in self.known
 
     def lacks(self, key: str, fits: list[Any]) -> dict[str, str]:
         """What to say where nothing of the right kind is there: "target" for a target value, "match" for any other."""
@@ -266,24 +276,27 @@ class Suggestion:
 
 
 def entities(hass: HomeAssistant) -> list[Entity]:
-    """Every entity something could be read from, without the safety ones and what is called like one. Built once for
-    a check: a home has thousands."""
+    """Every entity that may fill a value by itself: none of a safety kind, no cover, no binary sensor of an unknown
+    or guarded class, and nothing called like one, by its own name or its device's. Built once for a check: a home has
+    thousands."""
     ents, devs = er.async_get(hass), dr.async_get(hass)
     out = []
     for st in hass.states.async_all():
         unit, cls = st.attributes.get("unit_of_measurement"), st.attributes.get("device_class")
-        if safety_of(st.entity_id, cls) is not None or cls in _GUARDED_CLASSES:
+        if safety_of(st.entity_id, cls) is not None or st.domain == "cover":
             continue
-        if connect_hints.guarded(st.entity_id, st.name):
+        if st.domain == "binary_sensor" and cls not in _HARMLESS:
             continue
         ent = ents.async_get(st.entity_id)
         dev = devs.async_get(ent.device_id) if ent and ent.device_id else None
         name = st.name
+        if connect_hints.guarded(st.entity_id, name, dev and dev.name_by_user, dev and dev.name):
+            continue
         if dev and (called := dev.name_by_user or dev.name) and name.lower().startswith(called.lower()):
             name = name[len(called) :].strip() or name  # the device's one and only thing is called like it
         called = (dev.name_by_user or dev.name or "") if dev else ""
         words = tokens(name) | (tokens(st.domain) if st.domain in _SAYS else frozenset())
-        if st.domain == "number" and unit in _DEGREES:
+        if st.domain in ("number", "input_number") and unit in _DEGREES:
             words |= {"target"}  # a number a person sets is what is aimed at, never what is measured
         out.append(Entity(st, words, dev.id if dev else None, tokens(called), unit, cls, _is_number(st.state)))
     return out
@@ -330,7 +343,9 @@ def _unit_fits(port: dict[str, Any], st: State) -> int | None:
     return None if want else 0  # a thermostat's or a cover's number is an attribute: the person picks it
 
 
-_AMOUNT = re.compile(r"[-+~]?\d[\d.,:]*[^\W\d_]{0,4}[%°/³²]*")
+_AMOUNT = re.compile(r"[-+~]?\d[\d.,:]*(?:[^\W\d_]{0,3}|/)[%°/³²]*(?:[CFh])?")
+_BESIDE = frozenset({"h", "std", "min", "sek", "sec", "s", "d", "of", "von", "left", "rest", "uhr", "am", "pm", "/"})
+_BESIDE_UNITS = frozenset(u.lower() for u in connect_hints.UNITS)
 _AT = re.compile(r"\d:\d\d")
 
 
@@ -338,8 +353,9 @@ def is_text(sample: Any) -> bool:
     """Whether a design's own example value is words ("Gear housing", "Benchy v2"), not a number, a clock or a dash."""
     if not isinstance(sample, str) or not any(map(str.isalpha, sample)) or _AT.search(sample):
         return False
-    parts = sample[:80].split()
-    return not (len(parts) <= 4 and _AMOUNT.fullmatch(parts[0]))
+    parts = sample[:80].lower().split()
+    said = [p for p in parts if not _AMOUNT.fullmatch(p) and p.rstrip(".") not in _BESIDE | _BESIDE_UNITS]
+    return bool(said) or not _AMOUNT.fullmatch(parts[0])
 
 
 def wrong_kind(port: dict[str, Any], need: Need, entity: Entity) -> bool:
@@ -358,6 +374,8 @@ def wrong_kind(port: dict[str, Any], need: Need, entity: Entity) -> bool:
     if (kind == "battery" or "battery" in entity.words) and "battery" not in need.named:
         return True
     timed = unit in _TIMES or kind in _WHEN
+    if need.named and need.named <= _CALLED and (unit or timed or entity.number):
+        return True  # "Model" is a name, whatever number is called so
     if (is_text(port.get("sample")) or need.named & _TEXT) and (unit or timed or entity.number):
         return True
     if timed and "time" in entity.words and port.get("unit") not in _TIMES and not need.named & _TIMED:
@@ -398,6 +416,8 @@ def score(port: dict[str, Any], need: Need, entity: Entity, about: frozenset[str
         about & entity.belongs - _COMMON
     )
     telling = own - _COMMON
+    if (need.named ^ entity.words) & _WHOLE or "left" in need.named - entity.words:
+        return min(unit + len(own), STRONG - 1)  # "Filament total" is not "Filament used": offered, not filled
     if telling:
         odd = len((need.named ^ entity.words) & _TELLS)
         return max(

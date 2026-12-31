@@ -118,7 +118,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     if (file.size > MAX_PASTE) { setError(t("connect.file_big", { name: file.name, kb: Math.ceil(file.size / 1024), limit: MAX_PASTE / 1024 })); return; }
     paste(await file.text());
   };
-  const change = (f: (m: ConnectMapping) => ConnectMapping) => { setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
+  const change = (f: (m: ConnectMapping) => ConnectMapping) => { asked.current = ""; /* an answer under way knows nothing of this */ setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
   const pickValue = (key: string, entity: ConnectValue) => (byHand.current.add(key), guessed.current.delete(key), change((m) => {
     const values = { ...m.values };
     if (entity) values[key] = entity; else delete values[key];
@@ -421,7 +421,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   // The best suggestion of the same unit or class for each open value: a name alone is no ground, safety ones are the
   // person's, and where two devices fit alike the person says which first.
   const offer = check?.ask_device && !chosen ? [] : needs.filter((n) => !filled(n) && !n.safety && n.open !== "your_choice" && !byHand.current.has(n.key)).flatMap((n) => {
-    const c = n.candidates.find((c) => !c.unlike && c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
+    const c = n.candidates.find((c) => !c.unlike && !c.by_hand && c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
     return c ? [[n.key, c.entity_id] as const] : [];
   });
   const useOffer = !!offer.length && <button type="button" class="btn out" onClick={() => { for (const [k] of offer) guessed.current.add(k); change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } })); }}>{t("connect.use_suggested", { n: offer.length })}</button>;
@@ -505,6 +505,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
               {groups.length < 2 ? done.map(anyRow) : groups.map((g) => <section key={g}><h4 class="muted">{g || t("connect.group_rest")}</h4>{done.filter((n) => groupOf(n) === g).map(anyRow)}</section>)}
             </>}
             </>}
+            {!!check.more_buttons && <p class="muted" role="note">{t("connect.more_buttons", { n: check.more_buttons })}</p>}
             {!!buttons.length && <p class="muted" role="note">{t("connect.only_these")}</p>}
             {!!check.findings.length && (
               <ul class="plain adopt-findings" aria-live="polite">

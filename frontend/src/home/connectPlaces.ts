@@ -25,6 +25,9 @@ const wordy = (s: string) => s.length <= 40 && !/\d/.test(s) && (s.match(/\p{L}/
 /** A unit as people write it, alone or with "Ist": no caption. */
 const unitish = (s: string) => /^\s*(°\s?[CF]|%|Std\.?|Min\.?|Sek\.?|hrs|hours|min|k?Wh?|kg)(\s+(ist|soll|actual|target|now|set))?\s*$/i.test(s);
 
+/** A condition with single spaces: a run of them is anybody's, and slow to look through. */
+const plain = (text: string) => text.replace(/\s+/g, " ");
+
 /** The document with an id on every node, and which of them show or send what. */
 export function tagged(document: Json): Tagged {
   const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), veils: new Map(), sets: new Map(), taps: new Set(), layer: new Map(), kin: new Map(), heads: new Map(), rows: new Map(), seq: new Map(), said: new Map(), puts: new Map(), spot: new Map() };
@@ -50,10 +53,23 @@ export function tagged(document: Json): Tagged {
     return all.length && all.every(Boolean) ? all[0] : "";
   };
   /** The nearest caption before `child` among a container's parts: how a person reads a card. */
-  const before = (v: Obj, child: Obj): string => {
+  const before = (v: Obj, child: Obj): string => rowOf(v.children).get(child)?.head ?? "";
+  /** What each part of a container has before and beside it, read once: a drawing may hold thousands. */
+  const rows = new WeakMap<Json[] & object, Map<Json, { at: number; head: string; nth?: number }>>();
+  const rowOf = (all: Json | undefined): Map<Json, { at: number; head: string; nth?: number }> => {
+    if (!Array.isArray(all)) return new Map();
+    const known = rows.get(all);
+    if (known) return known;
+    const out = new Map<Json, { at: number; head: string; nth?: number }>(), like = new Map<string, Json[]>();
     let last = "";
-    for (const c of Array.isArray(v.children) ? v.children : []) { if (c === child) return last; last = titleOf(c) || last; }
-    return "";
+    all.forEach((c, at) => {
+      if (!out.has(c)) out.set(c, { at, head: last });
+      last = titleOf(c) || last;
+      if (isObj(c) && Array.isArray(c.children)) { const k = `${String(c.type)} ${c.children.length}`; like.set(k, [...(like.get(k) ?? []), c]); }
+    });
+    for (const l of like.values()) if (l.length > 2) l.forEach((c, i) => { out.get(c)!.nth = i + 1; });
+    rows.set(all, out);
+    return out;
   };
   const around: { id: string; v: Obj; row?: number }[] = [];
   const say = (text: string) => {
@@ -81,12 +97,11 @@ export function tagged(document: Json): Tagged {
     const row = around.find((a) => a.row)?.row;
     if (row) uses.rows.set(id, row);
     if (typeof v.text === "string" && v.text.includes("{")) say(v.text);
-    const beside = around[0]?.v.children, i = Array.isArray(beside) ? beside.indexOf(v) : -1, next = (d: number) => JSON.stringify((beside as Json[])?.[i + d] ?? null);
+    const beside = around[0]?.v.children, i = rowOf(beside).get(v)?.at ?? -1, next = (d: number) => JSON.stringify((beside as Json[])?.[i + d] ?? null);
     if (i >= 0 && v.type === "label") { if (/"type":"image"/.test(next(-1)) && !/"src":"mdi:/.test(next(-1))) uses.spot.set(id, "picture"); else if (/^\{[^]*"type":"bar"/.test(next(1))) uses.spot.set(id, "bar"); }
-    const up = around[0]?.v.children, like = Array.isArray(up) ? up.filter((c) => isObj(c) && c.type === v.type && Array.isArray(c.children) && c.children.length === (Array.isArray(v.children) ? v.children.length : -1)) : [];
-    around.unshift({ id, v, row: like.length > 2 ? like.indexOf(v) + 1 || undefined : undefined });
+    around.unshift({ id, v, row: rowOf(around[0]?.v.children).get(v)?.nth });
     veils.push(...by);
-    if (by.length) written.push(v.hidden as string);
+    if (by.length) written.push(plain(v.hidden as string));
     if (veils.length) { uses.hides.set(id, [...new Set(veils)]); uses.veils.set(id, [...written]); }
     // A tap may name what it sends in short: "tap": "axis.home".
     if (isObj(v.on)) Object.values(v.on).forEach((a) => typeof a === "string" && !a.includes("{") && add(uses.shown, a, id));
@@ -120,7 +135,7 @@ export function tagged(document: Json): Tagged {
     if (!isObj(l) || !isObj(l.root)) return l;
     const by = typeof l.hidden === "string" ? keysIn(l.hidden) : [];
     veils.push(...by);
-    if (by.length) written.push(l.hidden as string);
+    if (by.length) written.push(plain(l.hidden as string));
     const out = { ...l, root: walk(l.root, "", false) };
     veils.length -= by.length;
     if (by.length) written.pop();

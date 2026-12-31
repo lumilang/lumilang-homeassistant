@@ -169,6 +169,16 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
     assert got["values"] == {"lamp_level": 50, "temp": 68}, "the preview's live values, as the screen shows them"
 
 
+async def test_what_was_left_empty_stays_so_when_it_is_opened_again(hass, house, client):
+    mapping = {"values": {"temp": VALUES["temp"]}, "controls": {}}
+    ports = [{**p, **({"required": False} if p.get("direction") != "out" else {})} for p in NEEDS["ports"]]
+    text = json.dumps({**DOC, "_needs": {"format": 1, "ports": ports}})
+    assert (await ws(client, "connect_check", document=text))["result"]["guessed"], "Home Assistant could fill it"
+    await ws(client, "connect", document=text, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+    again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    assert set(again["mapping"]["values"]) == {"temp"} and again["guessed"] == []
+
+
 async def test_live_values_come_without_matching(hass, house, client, monkeypatch):
     monkeypatch.setattr(screen_connect.connect_match, "suggest", None)
     got = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping={"values": VALUES}, live=True)

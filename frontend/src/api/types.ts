@@ -733,7 +733,7 @@ export interface StoreItemDetail {
   account: boolean;
 }
 export type WhyMatch = "domain" | "device_class" | "unit" | "area" | "name";
-export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[]; /** Another kind of thing than the value (a measured one for a target): never offered. */ unlike?: boolean }
+export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[]; /** Another kind of thing than the value (a measured one for a target): never offered. */ unlike?: boolean; /** A door, or what may be one: offered by itself, never taken with others. */ by_hand?: boolean }
 export interface StorePort {
   key: string;
   direction: "in" | "out";
@@ -774,7 +774,7 @@ export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { dir
   /** The author's words for a person; why Home Assistant left it open. */ description?: string; group?: string; open?: "several" | "no_match" | "your_choice"; /** Nothing of the right kind is in this home. */ lacks?: "target" | "match" }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
 export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** What its words name: offered, never filled in. */ suggested?: string }
-export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; /** The values this answer filled. */ guessed?: string[]; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; /** The values this answer filled. */ guessed?: string[]; /** Buttons of the design past the most that are listed. */ more_buttons?: number; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;
   findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }

@@ -527,9 +527,60 @@ def fills(hass, **port):
     "words", ["Garagentor", "Alarmanlage", "Türschloss", "Doors", "Siren", "Gate", "Haustür", "Garage door", "Hoftor"]
 )
 async def test_what_guards_the_home_is_the_persons_choice_by_any_name(hass, words):
-    device(hass, "Haus", ((words, "on", None),), "binary_sensor")
+    device(hass, "Haus", ((words, "on", None),), "sensor")
     got = fills(hass, name_hint=words)
     assert got.values == {} and got.open == {"v": "your_choice"}
+
+
+NAMES = ("Door1", "Tür2", "Türsensor", "Türkontakt", "Schließanlage", "Deadbolt", "Portail", "Puerta", "Voordeur")
+
+
+@pytest.mark.parametrize("words", [*NAMES, "Porte d'entrée", "Дверь", "Window left", "Contact 4"])
+async def test_a_binary_sensor_without_a_harmless_class_is_never_filled_in(hass, words):
+    hass.states.async_set("binary_sensor.x1", "on", {"friendly_name": words})
+    text = screen(
+        label("{state}"), _needs={"format": 1, "ports": [{"key": "state", "domain": "*", "name_hint": words}]}
+    )
+    out = sheet(hass, text)
+    assert out["mapping"]["values"] == {}
+    assert all(c["by_hand"] for c in out["needs"][0]["candidates"])
+
+
+async def test_a_harmless_binary_sensor_fills_what_is_called_like_it(hass):
+    hass.states.async_set("binary_sensor.x1", "on", {"friendly_name": "Washer problem", "device_class": "problem"})
+    assert fills(hass, name_hint="Washer problem").values == {"v": "binary_sensor.x1"}
+
+
+async def test_a_cover_and_what_belongs_to_a_lock_fill_nothing(hass):
+    hass.states.async_set("cover.a", "open", {"friendly_name": "Blinds", "current_position": 40})
+    hass.states.async_set("cover.b", "open", {"friendly_name": "Einfahrt", "device_class": "shutter"})
+    device(hass, "Front door lock", (("Entrance status", "open", None), ("Phase", "idle", None)))
+    for words in ("Blinds", "Einfahrt", "Entrance status", "Phase"):
+        assert fills(hass, name_hint=words).values == {}, words
+
+
+@pytest.mark.parametrize(
+    ("words", "unit", "there"),
+    [
+        ("Bedroom temperature", "°C", ("Freezer temperature", "-18", "°C")),
+        ("Solar energy", "kWh", ("Grid energy", "4", "kWh")),
+        ("Filament total", "g", ("Filament used", "4", "g")),
+        ("Total solar energy", "kWh", ("Solar energy", "4", "kWh")),
+        ("Model", None, ("Model", "7", None)),
+    ],
+)
+async def test_the_only_one_of_a_kind_is_no_answer_for_something_else(hass, words, unit, there):
+    device(hass, "Thing", (there,))
+    port = {"key": "v1", "domain": "sensor", "name_hint": words, **({"unit": unit} if unit else {})}
+    out = sheet(hass, screen(label("{v1}"), _needs={"format": 1, "ports": [port]}))
+    assert out["mapping"]["values"] == {}
+
+
+async def test_the_only_lamp_fills_one_line_not_two(hass):
+    hass.states.async_set("light.sofa", "on", {"friendly_name": "Sofa"})
+    ports = [{"key": k, "domain": "light"} for k in ("one", "two")]
+    out = sheet(hass, screen(label("{one}"), label("{two}"), _needs={"format": 1, "ports": ports}))
+    assert list(out["mapping"]["values"].values()) == ["light.sofa"]
 
 
 def test_what_only_sounds_like_a_guard_is_none():
@@ -540,6 +591,7 @@ def test_what_only_sounds_like_a_guard_is_none():
 @pytest.mark.parametrize("cls", ["door", "garage_door", "lock", "opening"])
 async def test_a_guarded_entity_fills_nothing_whatever_it_is_called(hass, cls):
     hass.states.async_set("binary_sensor.front", "on", {"friendly_name": "Washer phase", "device_class": cls})
+    hass.states.async_set("binary_sensor.none", "on", {"friendly_name": "Washer phase"})
     hass.states.async_set("sensor.front_door", "on", {"friendly_name": "Front door washer phase"})
     assert fills(hass, name_hint="Washer phase").values == {}
 
@@ -549,7 +601,7 @@ async def test_the_only_one_of_its_kind_is_no_answer_where_it_guards_or_there_ar
     text = screen(label("{state}"), _needs={"format": 1, "ports": [port]})
     hass.states.async_set("binary_sensor.front_door", "on", {"friendly_name": "Front door"})
     out = sheet(hass, text)
-    assert out["mapping"]["values"] == {} and out["needs"][0]["candidates"][0]["unlike"]
+    assert out["mapping"]["values"] == {} and out["needs"][0]["candidates"][0]["by_hand"]
 
 
 @pytest.mark.parametrize(
@@ -576,7 +628,7 @@ async def test_a_counter_is_never_taken_for_another_period(hass):
 
 
 def test_a_name_with_a_number_in_it_is_a_text():
-    assert all(map(connect_match.is_text, ("Benchy v2", "Gear housing", "3DBenchy.gcode", "Part 12")))
+    assert all(map(connect_match.is_text, ("Benchy v2", "Gear housing", "3DBenchy.gcode", "Part 12", "12 Monkeys")))
     assert not any(map(connect_match.is_text, ("42", "42 min", "1h 23m", "12:30", "Tue 14:30", "–", "3.5 kWh", 7)))
 
 
@@ -590,8 +642,9 @@ async def test_a_word_inside_another_is_not_that_word(hass):
     assert "left" not in connect_match.tokens("Restart") and "start" not in connect_match.tokens("router_restart")
 
 
-async def test_a_number_in_degrees_is_a_target(hass):
-    device(hass, "K2", (("Nozzle temperature", "215", "°C"),), "number")
+@pytest.mark.parametrize("domain", ["number", "input_number"])
+async def test_a_number_in_degrees_is_a_target(hass, domain):
+    device(hass, "K2", (("Nozzle temperature", "215", "°C"),), domain)
     assert fills(hass, name_hint="Nozzle temperature", unit="°C").values == {}
     assert fills(hass, name_hint="Nozzle target temperature", unit="°C").values
 
@@ -604,11 +657,34 @@ async def test_disconnected_by_hand_stays_so_and_what_was_filled_is_told(hass):
     assert "noz" not in again["mapping"]["values"] and "bed" in again["mapping"]["values"]
 
 
-def test_a_long_label_is_read_at_once():
-    for text in (" " * 16_000 + "x", "{" + " " * 16_000 + "a", "{a" + " " * 16_000 + "!}", "{" + "a " * 8_000 + "}"):
-        start = time.perf_counter()
-        connect_hints.read(json.loads(screen(label(text), label("{v}"), label(text))))
-        assert time.perf_counter() - start < 1
+MANY = "+".join(f"a{i}" for i in range(10_000))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        " " * 64_000 + "x",
+        "{" + " " * 64_000 + "a",
+        "{a" + " " * 64_000 + "!}",
+        "{" + "a " * 32_000 + "}",
+        "{" + MANY + "}",
+        "{" + MANY.replace("+", " ? ") + "}",
+        "".join(f"{{a{i}}} °C " for i in range(5_000)),
+    ],
+    ids=["spaces", "open", "inner", "names", "sum", "choices", "values"],
+)
+async def test_a_long_text_is_read_at_once(hass, text):
+    start = time.perf_counter()
+    sheet(hass, screen(label("{v}"), label(text)))
+    assert time.perf_counter() - start < 2
+
+
+async def test_only_so_many_buttons_are_listed_and_the_rest_are_counted(hass):
+    held = [{"type": "button", "id": f"b{i}", "text": "x", "on": {"tap": f"go{i}"}} for i in range(100)]
+    comps = {"many": {"root": {"type": "box", "children": held}}}
+    text = screen(*({"type": "many", "id": f"m{i}"} for i in range(20)), components=comps)
+    out = sheet(hass, text)
+    assert len(out["buttons"]) == 100 and out["more_buttons"] == 1_900
 
 
 async def test_a_design_of_many_values_is_matched_at_once(hass):

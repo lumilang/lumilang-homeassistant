@@ -77,13 +77,16 @@ def _itself(holder: str) -> bool:
     return len(plain) <= 2 * SHORT and bool(_ITSELF.match(plain))
 
 
-# What locks, closes or guards a home, by any of its names, also inside a German compound ("Garagentor"): "clock",
-# "outdoor", "motor" and "monitor" are none.
+# What locks, closes or guards a home, by its name, also inside a German compound ("Garagentor") and before a number
+# ("Door1"): "clock", "outdoor", "motor" and "monitor" are none. Names come in every language, so this is only the
+# second net: what a binary sensor or a cover is, its class says (connect_match.entities).
+_PART = r"(?:s|en|sensor|kontakt|contact|status|state|antrieb|steuerung|motor|schlie(?:ss|ß)er|(?:ö|oe)ffner|opener)"
 _GUARDS = re.compile(
-    r"(?<!\w)(?:(?:un|dead|pad|door|smart)?lock(?:s|ed|ing)?|gates?|openers?|(?:dis)?armed|disarm|burglar|intrusion"
-    r"|(?:un)?scharf|\w*tamper\w*|\w*garagen?\w*|\w*alarm\w*|\w*siren\w*|\w*einbruch\w*|\w*(?:ver|ent)riegel\w*"
-    r"|\w*schl(?:o|ö|oe)(?:ss|ß)\w*|\w*(?<!out)(?<!in)doors?|\w*t(?:ü|ue)r(?:en|schlie(?:ss|ß)er|(?:ö|oe)ffner)?"
-    r"|(?:hof|einfahrts?|roll|schiebe|garten)?tor(?:e|(?:ö|oe)ffner)?)(?!\w)"
+    r"(?<![^\W\d_])(?:(?:un|dead|pad|door|smart)?(?:lock|bolt)(?:s|ed|ing)?|gates?|openers?|(?:dis)?armed|disarm"
+    r"|burglar|intrusion|(?:un)?scharf|puertas?|cerradura|porta|portail|porte|portone|serrure|\w*deur|entrance|einfahrt"
+    r"|\w*tamper\w*|\w*garagen?\w*|\w*alarm\w*|\w*siren\w*|\w*einbruch\w*|\w*(?:ver|ent)?riegel\w*"
+    rf"|\w*schl(?:o|ö|oe|ie)(?:ss|ß)\w*|\w*(?<!out)(?<!in)door{_PART}?|\w*t(?:ü|ue)r{_PART}?"
+    rf"|(?:hof|einfahrts?|roll|schiebe|garten)?tor(?:e|{_PART})?)(?![^\W\d_])"
 )
 
 
@@ -359,6 +362,7 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
             if isinstance(text, str):
                 before = _before(text)
                 for holder in _HOLDER.finditer(text):
+                    itself = _itself(holder[0])
                     for name in _shown(holder[0]):
                         key, after = _scoped(prefix, name), text[holder.end() :]
                         rest = _HOLDER.split(after, maxsplit=2)
@@ -366,7 +370,6 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                             after = rest[1]
                         found = _UNIT.match(after)
                         # A calculated number's unit is not the value's: `{round(fil/10)}%` leaves fil in grams.
-                        itself = _itself(holder[0])
                         key_hint(
                             key,
                             unit=(found[1] if itself else None) if found else beside,

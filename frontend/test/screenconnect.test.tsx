@@ -219,6 +219,27 @@ describe("What the person decided stays (HA-145)", () => {
     expect(await screen.findByRole("button", { name: "Use the suggestions (1)" })).toBeTruthy();
   });
 
+  it("keeps a pick made while an answer was under way", async () => {
+    let late: (c: ConnectCheck) => void = () => {};
+    const needs = [need("a"), need("b")], of = (input: any) => ({ ...answer(input.mapping ?? { values: {}, controls: {} }), needs, buttons: [], values: {} });
+    const api: any = { connectCheck: vi.fn(async (input: any) => (input.mapping?.values.a && !input.mapping.values.b ? new Promise<ConnectCheck>((r) => { late = () => r({ ...of(input), mapping: { values: { a: { entity_id: "sensor.a", unit: "h" } }, controls: {} } }); }) : of(input))) };
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass: { states: Object.fromEntries(["a", "b"].map((k) => [`sensor.${k}`, { entity_id: `sensor.${k}`, state: "1", attributes: {} }])) }, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    const pick = async (k: string) => { const row = await line(k); fireEvent.click(await waitFor(() => { const b = row.querySelector(`[data-choice="sensor.${k}"]`); expect(b).toBeTruthy(); return b!; })); };
+    await pick("a");
+    await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping?.values.a).toBe("sensor.a"));
+    await pick("b");
+    late({} as any);
+    await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values).toEqual({ a: "sensor.a", b: "sensor.b" }));
+  });
+
+  it("reads thousands of labels and long runs of spaces at once", () => {
+    const spaces = `{a ==${" ".repeat(60_000)}b c}`, children = Array.from({ length: 4000 }, (_, i) => ({ type: "label", id: `l${i}`, text: i % 2 ? `{v${i}}` : i === 2 ? "Second" : "Other", ...(i ? {} : { hidden: spaces }) }));
+    const start = performance.now(), { uses } = tagged({ root: { type: "col", id: "r", children } } as any);
+    stateShowing(uses, "l0", {}, null);
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(uses.heads.get("l3")).toEqual(["Second"]);
+  });
+
   it("reads a design's own words as words, never as a pattern", () => {
     const evil = { root: { type: "col", id: "r", children: [
       { type: "button", id: "go", text: "Go", on: { tap: { set: { k: "(a+)+$", "x.y": "*" } } } },
