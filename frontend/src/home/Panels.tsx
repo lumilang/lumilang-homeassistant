@@ -160,8 +160,6 @@ export function AddDialog({ f, onClose, onBack, onDone, note }: { f: FoundPanel;
   return (
     <Dialog title={f.name || !KEY_ID.test(f.panel_id) ? t(f.again ? "panels.again_title" : "panels.add_title", { name: label }) : t("guide.open")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onBack ?? onClose}>{t(onBack ? "guide.back" : "common.cancel")}</button>
-    <Dialog title={t(f.again ? "panels.again_title" : "panels.add_title", { name: label })} onClose={onClose} footer={<>
-      <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
       <button class="btn" disabled={busy || !ready} onClick={add}>{t(f.again ? "panels.again_pair" : "panels.add")}</button>
     </>}>
       {f.code && (
