@@ -5,6 +5,7 @@
  * finished, stopped or thinking: no signal says so. What the assistant does arrives by push (link/subscribe,
  * assist/subscribe), not by asking again.
  * Keep writes a screen file next to the design; the design itself is not written, and the card says so. */
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Assistant, AssistEntry, Design, LinkStatus, Panel } from "../api/types";
 import { useApp } from "../context";
@@ -28,13 +29,10 @@ export interface HandoffDesign { id: string; name: string; rev: number | null;
   /** The entity ids on the design's tiles, in order: the example wish names real devices of it, never invented ones. */
   entities?: string[] }
 
-/** The devices an example wish names: the first one the design shows, and a temperature (else any) sensor of the home it does not show yet. */
-export function wishDevices(hass: Hass, entities: string[] | undefined): { a: string; b: string | null } | null {
+/** The device the example wish names: the first one the design shows; without one there is no example. */
+export function wishDevice(hass: Hass, entities: string[] | undefined): string | null {
   const first = entities?.find((e) => hass.states[e]);
-  if (!first) return null;
-  const sensors = Object.keys(hass.states).filter((e) => e.startsWith("sensor.") && !entities!.includes(e));
-  const temp = sensors.find((e) => hass.states[e].attributes?.device_class === "temperature") ?? sensors[0];
-  return { a: friendlyName(hass, first), b: temp ? friendlyName(hass, temp) : null };
+  return first ? friendlyName(hass, first) : null;
 }
 
 export type Phase = "loading" | "signed_out" | "never" | "waiting" | "home" | "editing" | "version" | "quiet" | "reconnect";
@@ -71,12 +69,12 @@ export function phaseOf(i: { status: LinkStatus | null; design: HandoffDesign; b
   return editing ? "editing" : "home";
 }
 
-/** The sentence to paste: the owner's wording, with the panel left out where the design has none and the design's id
- * where another design has the same name (`screens.read` accepts an id as a name). */
-export function promptOf(t: T, design: HandoffDesign, panel: string | null, twice: boolean): string {
-  const name = design.name;
-  if (panel) return twice ? t("handoff.prompt_id", { name, panel, id: design.id }) : t("handoff.prompt", { name, panel });
-  return twice ? t("handoff.prompt_nopanel_id", { name, id: design.id }) : t("handoff.prompt_nopanel", { name });
+/** What to paste. Names stand on lines of their own, without quotation marks: a name that ends in an inch sign (4.0") reads
+ * broken inside them. The panel is left out where the design has none, and the design's id is added where another design has
+ * the same name (`screens.read` accepts an id as a name). */
+export function promptOf(t: T, design: Pick<HandoffDesign, "id" | "name">, panel: string | null, twice: boolean): string {
+  const name = twice ? t("handoff.with_id", { name: design.name, id: design.id }) : design.name;
+  return [t("handoff.prompt"), t("handoff.prompt_design", { name }), ...(panel ? [t("handoff.prompt_panel", { name: panel })] : [])].join("\n");
 }
 
 /** The clock in seconds, read again every few seconds while `on`: a quiet period begins without any event. */
@@ -144,7 +142,7 @@ function Prompt({ text, id = "df-handoff-prompt" }: { text: string; id?: string 
   const { t } = useApp();
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
-  const box = useRef<HTMLQuoteElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const copy = async () => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
@@ -160,34 +158,64 @@ function Prompt({ text, id = "df-handoff-prompt" }: { text: string; id?: string 
   };
   return (
     <div class="handoff-prompt">
-      <q ref={box} id={id}>{text}</q>
+      <div class="text" ref={box} id={id}>{text}</div>
       <button class="btn" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("handoff.copy")}</button>
       {manual && <p class="muted" role="status">{t("link.copy_manual")}</p>}
     </div>
   );
 }
 
-/** What a trial link and the account sign-in need is in the old panel: opened only on request, so a closed card asks nothing. */
+/** The connections, the trial link and what else is rare: opened only on request, so a closed card asks nothing. */
 function Details({ designId, onMade, made }: { designId: string; made: MadeLink | null; onMade: (m: MadeLink | null) => void }) {
   const { t } = useApp();
   const [open, setOpen] = useState(false);
   return (
     <details class="handoff-details" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>{t("handoff.details")}</summary>
-      {open && <LinkPanel designId={designId} howTo made={made} onMade={onMade} />}
+      <summary>{t("path.more")}</summary>
+      {open && <LinkPanel designId={designId} howTo={false} path part="more" made={made} onMade={onMade} />}
     </details>
+  );
+}
+
+/** Whether the page's card is open: what the person chose last on this browser, else only where the page has nothing else. */
+const FOLD_KEY = "lumilang.handoff.open";
+function useFold(alone: boolean): [boolean, () => void] {
+  const [chosen, setChosen] = useState<boolean | null>(() => {
+    try { const v = localStorage.getItem(FOLD_KEY); return v === null ? null : v === "1"; } catch { return null; }
+  });
+  const open = chosen ?? alone;
+  return [open, () => {
+    setChosen(!open);
+    try { localStorage.setItem(FOLD_KEY, open ? "0" : "1"); } catch { /* storage blocked: not remembered */ }
+  }];
+}
+
+/** One step: its line, and what to do under it while it is the open one. */
+function Step({ n, title, state, onOpen, children }: { n: number; title: string; state: "done" | "open" | "shut"; onOpen?: () => void; children?: ComponentChildren }) {
+  return (
+    <li class={state === "done" ? "done" : state === "open" ? "next" : ""}>
+      <span class="n" aria-hidden="true">{state === "done" ? <Icon name="check" /> : n}</span>
+      {state === "done" ? <div class="handoff-done">{title}{children}</div> : (
+        <details open={state === "open"}>
+          <summary onClick={(e) => { e.preventDefault(); onOpen?.(); }}>{title}</summary>
+          {children}
+        </details>
+      )}
+    </li>
   );
 }
 
 /**
  * The card. `panels`: the names of the panels the design is assigned to (a choice where there are several; the prompt
  * leaves the panel out where there is none). `onVersions`: opens the list of every version (the editor's dialog); the
- * page of versions has no use for it. `onPage`: the page "Design with AI (MCP)" carries the address and the per-assistant steps
- * below the card, so the card leaves them out and hands its link status up (`onStatus`) for the page's address.
+ * page of versions has no use for it. `sheet`: in the editor's dialog, always open; on the page it folds to one line that says
+ * the state, open by itself only where the page has nothing else (`alone`). `pick`: the page's choice of design.
  */
-export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = false, onStatus }: { design: HandoffDesign; panels: string[]; onVersions?: () => void; onPage?: boolean; sheet?: boolean; onStatus?: (s: LinkStatus) => void }) {
+export function AiHandoff({ design, panels, onVersions, sheet = false, alone = true, pick, onStatus }: { design: HandoffDesign; panels: string[]; onVersions?: () => void; sheet?: boolean; alone?: boolean; pick?: ComponentChildren; onStatus?: (s: LinkStatus) => void }) {
   const { api, t, hass } = useApp();
+  const [open, toggle] = useFold(alone);
   const [status, read] = useLink();
+  useEffect(() => { setKept(null); setDismissed(false); }, [design.id]); // the page picks another design in the same card
   useEffect(() => { if (status) onStatus?.(status); }, [status]);
   const { entries, arrived } = useVersions();
   const [panel, setPanel] = useState<string | null>(panels[0] ?? null);
@@ -223,8 +251,23 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
     if (ready && !base) setBase(Object.fromEntries(status!.assistants.filter(reads).map((a) => [a.id, waited.current.has(a.id) ? 0 : a.ops])));
   }, [ready]);
   useEffect(() => { if (status?.assistants.some((a) => a.kind === "account" && a.first_seen === null)) setWasWaiting(true); else if (ready) setWasWaiting(false); }, [status]);
-  const waitingOnClock = ready && !!base && !fresh;
-  const now = useClock(waitingOnClock);
+  // A connection that waits for its assistant: what is left of its ten minutes, and whether they ran out while this card watched.
+  const claim = ready ? undefined : status?.assistants.find((a) => a.kind === "account" && a.first_seen === null);
+  const [cancelled, setCancelled] = useState(false);
+  const expired = wasWaiting && !claim && !ready && !cancelled;
+  const [step, setStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (claim) { setCancelled(false); setStep(wasWaiting ? 3 : null); } else setStep(null); // a second try: the prompt is what is missing
+  }, [claim?.id]);
+  const now = useClock((ready && !!base && !fresh) || !!claim);
+  const minutes = claim?.expires_at ? Math.max(1, Math.ceil((claim.expires_at - now) / 60)) : null;
+  // An assistant that has sent a version before has the address already; else adding it is the step to show.
+  const at = step ?? (!claim ? 1 : entries?.length ? 3 : 2);
+  const cancel = async () => {
+    setCancelled(true);
+    try { await api.linkRevoke!(claim!.id); } catch { /* the list says how it stands */ }
+    read();
+  };
   const phase = phaseOf({ status, design, base: ready ? base : null, fresh, now });
   const text = promptOf(t, design, panel, twice);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
@@ -243,57 +286,59 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
     }
     read();
   };
+  // The account the AI has to be signed in to as well: two accounts can carry one name, so its email is named where it is known.
+  const me = status?.signed_in, who = me ? (me.email && me.name ? `${me.name} (${me.email})` : me.email ?? me.name) : null;
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
-  // The prompt is there in every state, so a person sees what they will say; one example shows what a wish can be.
-  const wish = hass ? wishDevices(hass, design.entities) : null;
-  const example = wish ? `${text} ${wish.b ? t("handoff.wish", { a: wish.a, b: wish.b }) : t("handoff.wish_one", { a: wish.a })}` : null;
-  const prompts = (
+  const wish = hass ? wishDevice(hass, design.entities) : null;
+  const which = (pick || panels.length > 1) && (
+    <div class="handoff-which">
+      {pick}
+      {panels.length > 1 && (
+        <label>{t("assist.panel")}
+          <select value={panel ?? ""} onChange={(e) => setPanel((e.target as HTMLSelectElement).value)}>
+            {panels.map((p) => <option value={p}>{p}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+  const prompt = (
     <>
       <Prompt text={text} />
-      {example && <><p class="muted">{t("handoff.example_lead")}</p><Prompt text={example} id="df-handoff-example" /></>}
+      {wish && <p class="muted">{t("handoff.wish", { a: wish })}</p>}
+      {twice && <p class="muted" role="note">{t("handoff.twice")}</p>}
     </>
   );
-  const prompt = prompts;
   const guide = `https://lumilang.ai/${(hass?.language ?? "en").startsWith("de") ? "de/" : ""}home-assistant/ai/`;
-  const connectedHere = !!status?.assistants.some((a) => a.kind === "account" && a.first_seen === null);
-  const setup = phase === "signed_out" || phase === "never"; // the path has its own consent line and More options
   let body;
   if (phase === "loading") body = <p class="muted" aria-busy="true">{t("common.loading")}</p>;
   else if (phase === "signed_out" || phase === "never") {
-    // The whole way, in the order it is done: connect here, add LumiLang in the assistant, paste the prompt (which may be copied now).
+    // One thing to do at a time: the step to take now is open, the others are their line; any of them opens on a press.
+    const state = (n: number) => (at === n ? ("open" as const) : ("shut" as const));
     body = (
-      <ol class="handoff-steps">
-        <li class={connectedHere ? "done" : "next"}>
-          <span class="n" aria-hidden="true">{connectedHere ? <Icon name="check" /> : "1"}</span>
-          <div>
-            <p><b>{t(connectedHere ? "handoff.step1_done" : phase === "signed_out" ? "handoff.step1_signin" : "handoff.step1")}</b></p>
-            {wasWaiting && phase === "never" && !status?.assistants.some((a) => a.kind === "account") && <p role="status">{t("handoff.wait_ended")}</p>}
-            <LinkPanel designId={null} howTo={false} path addressBelow made={made} onMade={setMade} />
-          </div>
-        </li>
-        <li class={connectedHere ? "next" : ""}>
-          <span class="n" aria-hidden="true">2</span>
-          <div>
-            <p><b>{t(onPage ? "handoff.step2_below" : "handoff.step2")}</b></p>
-            {!onPage && <AddressLine address={status?.address ?? ""} />}
-          </div>
-        </li>
-        <li>
-          <span class="n" aria-hidden="true">3</span>
-          <div>
-            <p><b>{t("handoff.step3")}</b> <span class="muted">{t("handoff.step3_first")}</span></p>
-            {prompts}
-          </div>
-        </li>
-      </ol>
+      <>
+        {expired && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{who ? t("handoff.wait_ended", { who }) : t("handoff.wait_ended_nameless")}</span></div>}
+        <ol class="handoff-steps">
+          <Step n={1} state={claim ? "done" : state(1)} onOpen={() => setStep(1)} title={claim ? (minutes ? t("handoff.step1_left", { n: minutes }) : t("handoff.step1_done")) : t("handoff.step1")}>
+            {claim ? <><button class="btn text" onClick={cancel}>{t("common.cancel")}</button>{who && <p>{t("handoff.same_account", { who })}</p>}</>
+              : <LinkPanel designId={design.id} howTo={false} path part="now" made={made} onMade={setMade} />}
+          </Step>
+          <Step n={2} state={state(2)} onOpen={() => setStep(2)} title={t("handoff.step2")}>
+            <p>{t("handoff.step2_how")} <a class="handoff-guide" href={guide} target="_blank" rel="noopener noreferrer">{t("handoff.guide")}<Icon name="open-in-new" /></a></p>
+            <AddressLine address={status?.address ?? ""} />
+          </Step>
+          <Step n={3} state={state(3)} onOpen={() => setStep(3)} title={t("handoff.step3")}>
+            {which}
+            {prompt}
+          </Step>
+        </ol>
+      </>
     );
   } else if (phase === "reconnect") {
     body = leftAlone ? <p class="muted" role="status">{t("handoff.reconnect_left")}</p> : (
       <>
-        <div class="alert warn" role="status">
-          <Icon name="alert-circle-outline" /><span class="grow">{t("handoff.reconnect")}</span>
-        </div>
+        <p role="status">{t("handoff.reconnect")}</p>
         <div class="acts">
           {picked.map((a) => <button class="btn" onClick={() => widen(a.id)}>{picked.length > 1 && a.name ? t("handoff.reconnect_do_for", { name: a.name }) : t("handoff.reconnect_do")}</button>)}
           <button class="btn out" onClick={() => setLeftAlone(true)}>{t("handoff.reconnect_keep")}</button>
@@ -304,26 +349,19 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
   } else {
     body = (
       <>
-        <p class={`handoff-state ${phase}`} role="status"><span class="dot" aria-hidden="true" />{{
+        <p class={`handoff-state ${phase}`} role="status"><span class="dot" aria-hidden="true" /><span>{{
           waiting: t("handoff.waiting"),
           home: t("handoff.home"),
-          editing: t("handoff.editing", { name: design.name }),
-          version: t("handoff.version", { n: number }),
+          editing: t("handoff.editing"),
+          version: fresh ? <>{t("handoff.version", { n: number })} <span class="muted">{when} · {countsText(fresh, t)}</span></> : null,
           quiet: t("handoff.quiet"),
-        }[phase]}</p>
-        {phase === "waiting" && <p class="muted">{t("handoff.paste")}</p>}
-        {phase === "home" && <p class="muted">{t("handoff.home_more")}</p>}
-        {phase === "editing" && <p class="muted">{t("handoff.working")}</p>}
-        {phase === "quiet" && <p class="muted">{t("handoff.quiet_more")}</p>}
+        }[phase]}</span></p>
+        {which}
         {phase === "version" && fresh && (
           <div class="handoff-version">
             <div class="handoff-pic"><Picture entry={fresh} /></div>
             <div class="grow">
-              <p><b>{t("handoff.version_line", { n: number, time: when })}</b> · {countsText(fresh, t)}</p>
-              <p class="muted">{t("handoff.working")}</p>
-              {diverged && (
-                <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("handoff.diverged")} {t("handoff.diverged_loss")}</span></div>
-              )}
+              <p>{diverged ? <>{t("handoff.diverged")} {t("handoff.diverged_loss")}</> : t("handoff.unchanged")}</p>
               <div class="acts">
                 {diverged ? (
                   <>
@@ -338,44 +376,48 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
                 )}
                 {onVersions && <button class="btn text" onClick={onVersions}>{t("handoff.all_versions")}</button>}
               </div>
-              <p class="muted">{t("handoff.unchanged")}</p>
             </div>
           </div>
         )}
         {phase !== "version" && kept && <p class="muted" role="status">{t("handoff.kept")}</p>}
         {phase !== "version" && dismissed && !kept && <p class="muted" role="status">{t("handoff.dismissed")}</p>}
         {phase !== "editing" && phase !== "version" && prompt}
-        {twice && <p class="muted" role="note">{t("handoff.twice", { name: design.name })}</p>}
+        <p class="muted handoff-consent">{t("handoff.consent")}</p>
       </>
     );
   }
-  return (
-    <section class={`${sheet ? "" : "card "}handoff ${phase}`} data-phase={phase} aria-label={t("handoff.title")}>
-      {!(sheet && panels.length <= 1) && <div class="handoff-head">
-        {sheet ? <span class="grow" /> : <h3 class="grow">{t("handoff.title")}</h3>}
-        {panels.length > 1 && (
-          <select aria-label={t("assist.panel")} value={panel ?? ""} onChange={(e) => setPanel((e.target as HTMLSelectElement).value)}>
-            {panels.map((p) => <option value={p}>{p}</option>)}
-          </select>
-        )}
-      </div>}
-      {phase !== "loading" && <p class="handoff-guide"><a href={guide} target="_blank" rel="noopener noreferrer">{t("handoff.guide")}<Icon name="open-in-new" /></a></p>}
-      <p class="muted">{panel ? t("handoff.target", { name: design.name, panel }) : t("handoff.target_nopanel", { name: design.name })}</p>
+  const inner = (
+    <div class="handoff-body">
       {body}
-      {!setup && (
-        <>
-          <p class="muted handoff-consent">{t("handoff.consent")}</p>
-          <Details designId={design.id} made={made} onMade={setMade} />
-        </>
-      )}
+      {phase !== "loading" && <Details designId={design.id} made={made} onMade={setMade} />}
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} onDone={() => { setGone((g) => new Set([...g, keeping])); setKept(keeping); setDismissed(false); }} />}
-    </section>
+    </div>
+  );
+  if (sheet) return <section class={`handoff ${phase}`} data-phase={phase} aria-label={t("handoff.title")}>{inner}</section>;
+  // The one line: the state in a few words, so that what needs the person is said without opening the card.
+  const [say, tone] = claim ? [minutes ? t("handoff.line.left", { n: minutes }) : t("handoff.line.waits"), "info"]
+    : expired ? [t("handoff.line.expired"), "warn"]
+    : phase === "loading" ? ["", ""]
+    : phase === "signed_out" || phase === "never" ? [t("handoff.line.none"), ""]
+    : phase === "reconnect" ? [t("handoff.line.reconnect"), "warn"]
+    : phase === "version" ? [t("handoff.line.version"), "info"]
+    : [t(phase === "editing" ? "handoff.line.editing" : "cai.live"), "ok"];
+  return (
+    <details class={`card cai-conn handoff ${phase}`} data-phase={phase} open={open}>
+      {/* The whole line is the control, and it says in words what a press does. It stays in view while the open card scrolls. */}
+      <summary onClick={(e) => { e.preventDefault(); const line = e.currentTarget as HTMLElement; toggle(); line.focus({ preventScroll: true }); if (open) requestAnimationFrame(() => line.scrollIntoView?.({ block: "nearest" })); }}>
+        <Icon name="robot-outline" />
+        <span class="grow handoff-name"><span>{t("handoff.line")}</span>{say && <span class={`chip ${tone}`} role="status">{say}</span>}</span>
+        <span class="btn out big handoff-toggle">{t(open ? "common.close" : "handoff.open")}<Icon name="chevron-down" /></span>
+      </summary>
+      {inner}
+    </details>
   );
 }
 
-/** The page's head: the person picks the design (and, in the card, the panel), no longer the first design of the list.
- * Nothing shows where there is no design yet: the page then leads with how to ask for a first one. */
-export function AiHandoffPick({ onPage = false, onStatus }: { onPage?: boolean; onStatus?: (s: LinkStatus) => void }) {
+/** The page's card: the person picks the design, no longer the first design of the list. Nothing shows where there is no
+ * design yet: the page then leads with how to ask for a first one. */
+export function AiHandoffPick({ alone, onStatus }: { alone: boolean; onStatus?: (s: LinkStatus) => void }) {
   const { api } = useApp();
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
@@ -390,17 +432,14 @@ export function AiHandoffPick({ onPage = false, onStatus }: { onPage?: boolean; 
   const { t } = useApp();
   if (!designs?.length) return null;
   const design = designs.find((d) => d.id === picked) ?? designs[0];
+  const pick = designs.length > 1 && (
+    <label>{t("handoff.pick")}
+      <select id="df-handoff-design" value={design.id} onChange={(e) => setPicked((e.target as HTMLSelectElement).value)}>
+        {designs.map((d) => <option value={d.id}>{d.name}</option>)}
+      </select>
+    </label>
+  );
   return (
-    <div class="handoff-pick">
-      {designs.length > 1 && (
-        <div class="fld">
-          <label for="df-handoff-design">{t("handoff.pick")}</label>
-          <select id="df-handoff-design" value={design.id} onChange={(e) => setPicked((e.target as HTMLSelectElement).value)}>
-            {designs.map((d) => <option value={d.id}>{d.name}</option>)}
-          </select>
-        </div>
-      )}
-      <AiHandoff key={design.id} onPage={onPage} onStatus={onStatus} design={{ id: design.id, name: design.name, rev: design.rev ?? null, entities: (design.pages ?? []).flatMap((p) => (p.tiles ?? []).flatMap((x) => (x.entity ? [x.entity] : []))) }} panels={panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name)} />
-    </div>
+    <AiHandoff alone={alone} pick={pick} onStatus={onStatus} design={{ id: design.id, name: design.name, rev: design.rev ?? null, entities: (design.pages ?? []).flatMap((p) => (p.tiles ?? []).flatMap((x) => (x.entity ? [x.entity] : []))) }} panels={panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name)} />
   );
 }

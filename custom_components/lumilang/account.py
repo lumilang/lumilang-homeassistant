@@ -166,6 +166,8 @@ class Account:
         self.hass, self.entry = hass, entry
         self.client = Client(hass, entry.data[CONF_URL])
         self.state = UNREACHABLE  # until the service has confirmed the sign-in; set up is no proof of it
+        # In memory only: shown to administrators, never stored, logged or in diagnostics.
+        self.email: str | None = None
         self._lock = asyncio.Lock()
 
     @property
@@ -208,6 +210,8 @@ class Account:
                 _LOGGER.info("account service %s: %s", self.client.base, err.code)
         else:
             self.state = SIGNED_IN
+            email = me.get("email")  # an older service leaves it out
+            self.email = email if isinstance(email, str) and email else None
             if (name := me.get(CONF_NAME)) and name != self.entry.data.get(CONF_NAME):
                 self.hass.config_entries.async_update_entry(
                     self.entry, title=name, data={**self.entry.data, CONF_NAME: name}
@@ -221,6 +225,7 @@ class Account:
         return {
             "entry_id": self.entry.entry_id,
             "name": self.entry.data.get(CONF_NAME),
+            "email": self.email,
             "state": self.state,
             "base": self.client.base,  # where a shared design is confirmed (HA-281)
         }

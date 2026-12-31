@@ -157,7 +157,7 @@ describe("Connect your own AI", () => {
   it("names one of this home's designs in the card's prompt, so it can be pasted as it is (HA-148, HA-176)", async () => {
     const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
     mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
-    expect(await screen.findByText("Edit the LumiLang design “abc” for me. Use the LumiLang connector.")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abc"));
   });
 
   it("has one lead on the waiting page: the card where the home has a design, else the line; the steps once, the address once (HA-173, HA-176)", async () => {
@@ -185,6 +185,18 @@ describe("Connect your own AI", () => {
     expect(assistSaveDismiss).toHaveBeenCalledWith("a");
     fireEvent.click(screen.getByText("Review and save"));
     await waitFor(() => expect(claimReview).toHaveBeenCalledWith({ entry_id: "a" }));
+  });
+
+  it("has no second card for the connection where the home has a design: it is under More options of the card (HA-176)", async () => {
+    const { push } = mount(status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" } }), FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
+    await push([entry({ id: "a" })]);
+    await screen.findByText("Versions");
+    await waitFor(() => expect(document.querySelector(".handoff")).toBeTruthy());
+    expect(screen.queryByText("Connection")).toBeNull();
+    const card = document.querySelector("details.handoff")!;
+    await waitFor(() => expect(card.textContent).toContain("https://")); // the server's address
+    fireEvent.click(screen.getByText("More options"));
+    expect(card.contains(await screen.findByText("Try it without an account"))).toBe(true);
   });
 
   it("opens the Connection card with versions there and no assistant, and keeps it open after a trial link", async () => {
@@ -397,13 +409,14 @@ describe("what to do next, in every state (HA-173)", () => {
     await screen.findByText("Things to ask");
     const list = document.querySelector(".cai-asks")!;
     expect([...list.querySelectorAll("q")].map((q) => q.textContent)).toEqual(expect.arrayContaining([
-      expect.stringMatching(/^Design a home screen for my .+ with the living room lights and the outside temperature\.$/),
-      "Make the clock bigger, and the numbers easy to read from across the room.",
+      expect.stringMatching(/^Use the LumiLang MCP server to design a home screen for my .+ with the living room lights and the outside temperature\.$/),
+      "Use the LumiLang MCP server to make the clock bigger, and the numbers easy to read from across the room.",
     ]));
-    expect(document.body.textContent).not.toContain("Please edit my design “abc” for me.");
+    expect(list.textContent).not.toContain("Design: abc");
+    for (const q of list.querySelectorAll("q")) expect(q.textContent).toMatch(/^Use the LumiLang MCP server to /);
     const row = [...list.querySelectorAll(".cai-prompt")].find((r) => r.textContent!.includes("clock bigger"))!;
     fireEvent.click(row.querySelector("button")!);
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Make the clock bigger, and the numbers easy to read from across the room."));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to make the clock bigger, and the numbers easy to read from across the room."));
     expect(row.querySelector("button")!.textContent).toBe("Copied");
   });
 
@@ -439,12 +452,11 @@ describe("what to do next, in every state (HA-173)", () => {
     const own = Object.entries(de as Record<string, string>).filter(([k]) => /^(cai\.(start|go|ex|more|prompt|panel_glass)|assist\.keep$|claim\.(title|keep)$)/.test(k));
     expect(own.length).toBeGreaterThan(40);
     for (const [k, v] of own) {
-      if (k.startsWith("cai.prompt") && k !== "cai.prompt_edit") continue; // "Startbildschirm": what the glass shows
+      if (k === "cai.prompt") continue; // "Startbildschirm": what the glass shows
       if (k.startsWith("cai.panel_glass")) { expect(v).toContain("Design"); continue; } // the glass itself is the Bildschirm
       expect([k, /Bildschirm|Display|Entwurf/.test(v)]).toEqual([k, false]);
     }
     expect(de["assist.keep"]).toBe("Als Design behalten…");
-    expect(de["cai.prompt_edit"]).toBe("Bitte bearbeite mein Design „{name}“ für mich.");
   });
 });
 

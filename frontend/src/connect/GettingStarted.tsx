@@ -5,6 +5,7 @@
  * request that built this says which have been). @req HA-173 */
 import { useState } from "preact/hooks";
 import { useApp } from "../context";
+import { promptOf } from "../editor/AiHandoff";
 import { Icon } from "../ui/Icon";
 import type { Phase } from "./ConnectAi";
 
@@ -60,7 +61,7 @@ export function Setup({ address }: { address: string | null }) {
 /** Requests to start with, each with its Copy button. */
 export function Examples({ board, mine }: { board: string; mine: string | null }) {
   const { t } = useApp();
-  const asks = [t("cai.prompt", { board }), t("cai.ex.bigger"), t("cai.ex.heating"), t("cai.ex.light_dark"), ...(mine ? [t("cai.prompt_edit", { name: mine })] : [])];
+  const asks = [t("cai.prompt", { board }), t("cai.ex.bigger"), t("cai.ex.heating"), t("cai.ex.light_dark"), ...(mine ? [promptOf(t, { id: "", name: mine }, null, false)] : [])];
   return (
     <section class="cai-examples" aria-labelledby="df-cai-ex">
       <h2 id="df-cai-ex" class="cai-h">{t("cai.ex.title")}</h2>

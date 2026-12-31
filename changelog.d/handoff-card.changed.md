@@ -1,0 +1,1 @@
+- The card *Edit with your own AI* on the page *Design with AI (MCP)* folds to one line that says its state, with *Open* and *Close* in words, and stays as you left it. It shows one step at a time, says how many minutes are left and which LumiLang account your AI needs, and every prompt to copy now names the LumiLang MCP server.
