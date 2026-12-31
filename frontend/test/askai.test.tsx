@@ -90,7 +90,7 @@ describe("a draft beside what the page has", () => {
     expect(at(d(one), "bigger", [{ tiles: [{ entity: "sensor.a", size: "2x1" }] }] as Page[])).toBeNull();
     expect(at(d(one), "a new page with the camera")).toBeNull();
     expect(at(d(one), "Die Kamera auf einer zweiten Seite")).toBeNull();
-    expect(at(d(one), "camera", [...camera, ...camera])).toBeNull();
+    expect(at(d(one), "zwei Seiten mit der Kamera")).toBeNull();
   });
 });
 
@@ -488,6 +488,13 @@ describe("what an answer brought, by page and code (HA-308)", () => {
     const h = happenedOf(mine.pages, after, noFacts());
     expect(h.added[0]).toMatchObject({ page: 1, slot: 2, entity_id: "button.k2_part0", kind: "device" });
     expect(h.moved_to_page).toBe(2);
+  });
+
+  it("fills the page also where the AI split its answer into pages itself, as Haiku does", () => {
+    const n = roomOn(mine, 0, board, hass), tile = (entity: string) => ({ entity, size: "1x1" });
+    const after = besides(mine, [{ tiles: many.slice(0, n).map(tile) }, { title: "Mehr", tiles: many.slice(n).map(tile) }] as Page[], 0, board, hass, "füge Steuerung hinzu")!;
+    expect(after.map((p) => p.tiles.length)).toEqual([1 + n, many.length - n]);
+    expect(after[1].title).toBe("Mehr");
   });
 
   it("names what was left out by code", () => {

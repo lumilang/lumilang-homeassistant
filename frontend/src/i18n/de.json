@@ -931,7 +931,7 @@
   "missing.hint": "Der Assistent hatte dafür kein Gerät. Bis du eines auswählst, zeigt das Panel diesen Platzhalter.",
   "ai.only_new": "Die Seite zeigt schon: {shown}. Wünscht die Person keine eigene Seite, antworte mit einer Seite, die nur enthält, was sie hinzufügen möchte; lass alles weg, wonach sie nicht gefragt hat.",
   "ai.same_device": "Nennt die Person kein Gerät, meint sie das, zu dem diese gehören. Seine anderen Teile sind: {parts}. „Steuerung“ sind seine Tasten, Schalter, Lichter, Lüfter und Einstellungen; bring alle, die man am Panel benutzt, die nützlichsten zuerst.",
-  "ai.free": "Die Seite hat {n} freie Plätze; eine Kachel 1x1 braucht einen. Deine ersten Kacheln füllen sie, gib ihnen also die Größe 1x1; was nicht passt, kommt auf die nächste Seite.",
+  "ai.free": "Die Seite hat {n} freie Plätze; eine Kachel 1x1 braucht einen. Deine ersten Kacheln füllen sie, gib ihnen also die Größe 1x1; was nicht passt, kommt von selbst auf eine neue Seite. Antworte also immer mit einer Seite.",
   "ai.nothing_new": "Die KI hat nichts Neues gefunden: Was sie nennt, ist schon auf dieser Seite. Nenne das Teil, das dazu soll, zum Beispiel „Lüfter“.",
   "ai.beside_more": "Der Vorschlag des Assistenten füllt diese Seite, der Rest ist auf einer neuen Seite hinter deinen. Rückgängig nimmt ihn zurück.",
   "ai.present": "Das Design hat jetzt diese Seiten, im selben JSON: {pages}. Ändere sie, wie die Person es wünscht, und behalte alles, was sie nicht erwähnt.",

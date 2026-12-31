@@ -114,7 +114,7 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
 }
 
 /** A wish that asks for a page of its own: "a new page with ...", "auf einer zweiten Seite". */
-const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})/iu;
+const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})|(?<!\p{L})(pages|seiten)(?!\p{L})/iu;
 
 const cutTiles = (l: LaidPage[]) => l.flatMap((p) => p.tiles).filter((x) => x.short).length;
 /** Whether page `at` holds these tiles too, on as many screens as before and none cut smaller. */
@@ -138,17 +138,18 @@ const freshOf = (draft: Page[], has: Set<string>) => draft.flatMap((p) => p.tile
 
 /** The design's pages with a draft beside what page `at` shows: its tiles take the free places in their order, and what
  * finds none goes on a page after the person's own. What the page has already is not put there twice. Null where the
- * draft needs pages of its own: it has several, nothing of it fits, it brings nothing new, or the wish asks for one.
+ * draft needs pages of its own: nothing of its first page fits, that brings nothing new, or the wish asks for one.
  * @req HA-294 HA-308 */
 export function besides(d: Design, draft: Page[], at: number, board: Board, hass: Hass, wish: string): Page[] | null {
   const here = d.pages[at];
-  if (draft.length !== 1 || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
-  const fresh = freshOf(draft, new Set(here.tiles.flatMap((x) => x.entity ?? []))).map((x) => movedHold(x, (n) => n + at));
+  if (!draft.length || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
+  const has = new Set(here.tiles.flatMap((x) => x.entity ?? []));
+  const [first, ...later] = draft.map((p) => ({ ...p, tiles: freshOf([p], has).map((x) => movedHold(x, (n) => (draft.length === 1 ? n + at : undefined))) }));
   const put: Tile[] = [], rest: Tile[] = [];
-  for (const x of fresh) (holds(d, [...put, x], at, board, hass) ? put : rest).push(x);
+  for (const x of first.tiles) (holds(d, [...put, x], at, board, hass) ? put : rest).push(x);
   if (!put.length) return null;
   const pages = d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...put] } : p));
-  return rest.length ? [...pages, { ...draft[0], tiles: rest }] : pages;
+  return [...pages, ...[{ ...first, tiles: rest }, ...later].filter((p) => p.tiles.length)];
 }
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a
