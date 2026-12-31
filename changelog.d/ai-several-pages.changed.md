@@ -1,1 +1,1 @@
-- **A design by AI has several pages when the wish has several jobs.** Ask for a 3D printer, a kitchen or a whole heating system, and the design has two to four pages with a key to each instead of everything on one. A wish with one job stays one page.
+- **Design with AI makes several pages for a wish with several jobs.** For a panel's page such as a 3D printer or a kitchen, the AI is now asked for two to four pages with a key to each instead of everything on one. A wish with one job, and a dashboard card, stay one page.

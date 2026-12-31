@@ -101,6 +101,8 @@ async def test_pages_in_one_box_are_built_and_reckoned_one_at_a_time(home):  # n
     pages = answer(children=[box, bar], state={"page": 0})
     built = draft.build(home, pages, allowed(home), glass=DLC)
     assert draft.overflow(tile_of(built)["node"], DLC) == 0  # two pages of 180 px: only one shows
+    both = answer(children=[{**KEY, "id": f"go{n}", "height": 180} for n in (0, 1)])
+    assert draft.overflow(tile_of(draft.build(home, both, allowed(home), glass=DLC))["node"], DLC) > 0  # on one page
     text = json.dumps(built)
     assert '"{page != 1}"' in text and '"page": 1' in text  # the pages and their keys reach the document
 

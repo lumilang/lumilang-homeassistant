@@ -1,4 +1,4 @@
-<!-- lumilang-instructions 1.1.0 ha-page core:c7d3ffa5 text:6be26e55acd9 -->
+<!-- lumilang-instructions 1.1.0 ha-page core:1426a987 text:2bfc7456cdfb -->
 # How to make a screen (style)
 You make one screen for a small touch panel, held in a hand or on a wall, read in a second and touched with a finger. The screen is yours to design, freshly for this wish: no house style, no usual place for anything, no look carried over from another screen. When the person names a style, build its structure and forms, not only its colours.
 
@@ -10,10 +10,10 @@ Equal things are equally large and line up; labels start, numbers end. Group by 
 A thing the wish merely names is not illustrated: its name, value and state say it better. Draw where the drawing carries what is asked (a course, an amount, a position) or a picture was asked for. What is itself a sight, the weather above all, is seen: drawn large, in the colours of the real thing, with the values standing in it.
 
 ## One page or several
-Count the jobs in the wish first. One job stays one page: a thermostat, a few lamps, the weather, things that are compared with each other.
-Make two to four pages when the wish names several jobs done at different moments (watch the print, move the axes, pick a file), or when on one page the controls would fall under the comfortable size or the values into the smallest faces: from about four parts on a small round glass, ten on a large one.
-Each page is one job with a one-word name and uses its room for larger controls and values. The first holds what is looked at most: the state, its main number, and what must work at once (stop, pause, all off). Nothing the wish names is left out. What runs or warns on another page (a timer, an open window) is told on the first too, in one line.
-Every page is one press away: a bar of named page keys, full touch size, in one place on every page, the open one marked by more than colour. On a small round glass the first page has a key to each other page instead, and those a key back in one same place. Never by a swipe alone.
+Count the jobs in the wish first. One job stays one page while it fits: a thermostat, a few lamps, the weather, things that are compared with each other.
+Make two to four pages when the wish names several jobs done at different moments (watch a print, move the axes, pick a file), or when on one page the controls would fall under the comfortable size or the values into the smallest faces: from about four controls or values on a small round glass, ten on a large one.
+Each page is one job with a one-word name and uses its room for larger controls and values. The first holds what is looked at most: the state, its main number, and what must work at once (stop, pause, all off). Nothing the wish names is left out. What runs or warns on another page (a timer, an open window) is told on the first too.
+Every page is one press away: a bar of named page keys in one place on every page, the open one marked by more than colour. Where a bar has no room, as often on a round glass, the first page has a key to each other page, and those a key back in one place. Never by a swipe alone.
 
 ## Controls
 A control looks like a control, never like the thing it moves: a slider, a switch, steps, a choice, a key, each beside its name and its present value, large, its state visible on it. Everything the wish covers is there: each lamp or part by itself and all together; what runs can be stopped and shows that it runs.
@@ -108,7 +108,7 @@ The screen is the whole glass of one panel. The request gives the glass in px an
 The ground is yours too: give `root` a `background-color` (a token, or hex when the subject has a colour of its own, such as a sky or a night room); text on a hex ground is hex.
 
 ## Placing, here
-With several pages add up the heights of each by itself; what does not fit goes to another page. "page":0 is a key of `state`, and a page key is no control. Parts that take turns (the pages, the chosen room of several) lie in one `box`, each "at":[50,50]: in a `col` the heights of all of them count, hidden or not, and the screen comes out too tall.
+With several pages add up the heights of each by itself, with the page keys; what does not fit goes to another page. "page":0 is a key of `state`, and a page key is no control. Parts that take turns (the pages, the chosen room of several) lie in one `box`, each "at":[50,50]: in a `col` the heights of all of them count, hidden or not, and the screen comes out too tall.
 What is only looked at is drawn: one or a few `shapes` groups, placed with `at`. What is read or pressed in a line (a list, a row of keys) stands in `row` and `col`, which keep it aligned; a big number and its unit are one `row` that is as wide as both ("width":"hug").
 
 <!-- request
