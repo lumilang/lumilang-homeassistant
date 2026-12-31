@@ -911,9 +911,9 @@ export interface Api {
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */
   subscribeFleet(cb: (fleet: Fleet) => void): Promise<() => void>;
-  /** Adds a waiting panel; its config entry id. */
   /** What a person types on a panel that finds nothing, and what keeps it from finding this Home Assistant. */
   panelReach?(): Promise<Reach>;
+  /** Adds a waiting panel; its config entry id. */
   addPanel(input: { panel_id: string; name?: string | null; area_id?: string | null; code?: string; connection?: "https" | "http" }): Promise<string>;
   about(): Promise<About>;
   /** The linked account, null when none (linking is optional); absent: the integration predates it. */

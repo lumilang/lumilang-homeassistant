@@ -96,6 +96,7 @@ async def test_the_others_are_the_ones_announced_here_but_not_this_one(hass, bro
     join = hass.data[discovery_lan.LAN]
     await until(lambda: join.announced)
     known = {"a": {"id": join.server_id, "name": "Home"}, "b": {"id": "other", "name": "Holiday home"}, "c": None}
+    known |= {f"x{n}": {"id": f"x{n}", "name": "x" * 60} for n in range(9)}
 
     class Browser:
         def __init__(self, _zc, _service, handlers) -> None:
@@ -118,4 +119,4 @@ async def test_the_others_are_the_ones_announced_here_but_not_this_one(hass, bro
         "homeassistant.components.zeroconf.async_get_async_instance",
         AsyncMock(return_value=SimpleNamespace(zeroconf=0)),
     )
-    assert await join.async_others() == ["Holiday home"]
+    assert await join.async_others() == ["Holiday home", "x" * 40]

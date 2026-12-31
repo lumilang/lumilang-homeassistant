@@ -73,6 +73,7 @@ REFRESH = timedelta(minutes=5)  # how soon a changed address or certificate is a
 MAX_PENDING = 8  # panels waiting for their code; a newcomer takes the place of one that left, never of one still here
 MAX_PENDING_PER_ADDRESS = 2
 NO_ADDRESS = "no_panel_address"  # nothing on the home network a panel could dial
+MAX_OTHERS = 4  # looked at, this one included: any device here may announce a name, of any length
 OTHERS_WITHIN = 2.0  # s other Home Assistants have to answer
 LAN: HassKey[LanJoin] = HassKey(f"{DOMAIN}_lan")
 SIGNAL_WAITING = f"{DOMAIN}_lan_waiting"  # a panel began or stopped waiting for its code
@@ -231,7 +232,7 @@ class LanJoin:
             if await info.async_request(zc, OTHERS_WITHIN * 1000):
                 text = info.decoded_properties
                 if (one := text.get("id")) and one != self.server_id:
-                    found[one] = text.get("name") or "Home Assistant"
+                    found[one] = (text.get("name") or "Home Assistant")[:40]
 
         names: set[str] = set()
         zc = (await zeroconf.async_get_async_instance(self.hass)).zeroconf
@@ -242,7 +243,7 @@ class LanJoin:
             await asyncio.sleep(OTHERS_WITHIN)
         finally:
             await browser.async_cancel()
-        await asyncio.gather(*(read(zc, name) for name in names))
+        await asyncio.gather(*(read(zc, name) for name in sorted(names)[:MAX_OTHERS]))
         return sorted(found.values())
 
     async def async_withdraw(self, _event: Any = None) -> None:
