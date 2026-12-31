@@ -583,6 +583,11 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
   .ailine .own-ai:not(.named) { display: none !important; }
+  /* What goes to the AI stands in the add keys' place while a wish is typed, so that the glass stays; after an answer that brought nothing it is back with the next letter. */
+  .ailine:not(.waits) { position: relative; }
+  .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; min-height: 40px; }
+  .ailine.said .own-ai.named { display: none; }
+  section.center:has(.ailine:not(.waits):not(.said) .own-ai.named) :is(.addrow, .selkeys) { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
