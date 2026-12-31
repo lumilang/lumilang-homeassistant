@@ -187,6 +187,8 @@
     "size_use": "The sheet's button.",
     "size_shown": "A small note over a scaled screen.",
     "size_full": "A button that goes full screen.",
+    "size_full_end": "The same menu entry while the panel is full screen: it leaves full screen.",
+    "intro_admin": "Shown instead of the button that makes this browser a panel, to an account that is not an administrator.",
     "does_unlatch": "One thing a press can do with a device, in the list after ed_does.",
     "does_disarm": "One thing a press can do with a device, in the list after ed_does.",
     "does_arm_home": "One thing a press can do with a device, in the list after ed_does.",
