@@ -132,6 +132,10 @@ def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
         "text": "Oven",
     }  # a line of 20 px, as the page's own check takes it; its width is not known
     assert ring_in({"type": "col", **fill, "children": [label, ring(**fill), key]}) == (338, 338)
+    # A ring on one of two pages in a column has the page's room, not what the other page leaves.
+    pages = [{**ring(**fill), "hidden": "{page != 0}"}, {**key, "height": 400, "hidden": "{page != 1}"}]
+    assert ring_in({"type": "col", **fill, "gap": 10, "children": pages}) == (480, 480)
+    assert ring_in({"type": "col", **fill, "gap": 10, "children": [*pages, key]}) == (370, 370)
     assert ring_in(row(left, label)) == ("60%", None)  # and is drawn at the size it always had
 
 
