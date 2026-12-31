@@ -457,6 +457,96 @@ describe("the editor", () => {
     expect(document.querySelector(".drop-note")).toBeNull();
   }, 20000);
 
+  for (const [pointerType, browser] of [["mouse", true], ["touch", true], ["mouse", false]] as const) it(`draws the design at the size a held grip is at, whole, and letting go changes no tile of it (${pointerType}, ${browser ? "the browser's compile" : "the integration's"})`, async () => {
+    const bundle = `file://${__dirname}/fake-bundle/`;
+    const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
+    const { D } = await import("../src/compile/data");
+    const { compileDesign } = await import("../src/compile/index");
+    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
+    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
+    const compile = vi.fn(async (d: any, id: any, opts: any = {}) => compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled);
+    const api: Api = { ...base, kind: "ws", compile: compile as any, compiler: browser ? async () => info : undefined, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }) };
+    render(<Harness api={api} hass={hass} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.click(tiles()[0]);
+    await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
+    // What the renderer is sent: the compiled screen, and the marks laid over it.
+    const base0 = () => JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0];
+    const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
+    await still();
+    const before = base0(), w = parseFloat(tiles()[0].style.width);
+    const to = (x: number, y: number) => act(async () => { fireEvent.pointerMove(window, { pointerId: 3, pointerType, clientX: x, clientY: y }); });
+    const hold = () => act(async () => { fireEvent.pointerDown(document.querySelector(".tile.sel .handle")!, { pointerId: 3, button: 0, pointerType, clientX: 300, clientY: 300 }); });
+    await hold();
+    await to(300 + w, 300);
+    await still();
+    const wide = base0();
+    expect(wide).not.toEqual(before);
+    expect(JSON.stringify(wide)).toContain("Ceiling"); // its tiles as they are, not boxes
+    expect(JSON.stringify(wide)).toContain("Coffee");
+    expect(document.querySelector(".size-note")?.textContent).toContain("2×1");
+    // Back and forth: a size worked out once is not worked out again.
+    const asked = compile.mock.calls.length;
+    await to(300, 300); await still();
+    expect(base0()).toEqual(before);
+    await to(300 + w, 300); await still();
+    expect(compile.mock.calls.length).toBe(asked);
+    const from = sent.length;
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 3, pointerType, clientX: 300 + w, clientY: 300 }); });
+    await still();
+    const docs = sent.slice(from).filter(([l]: [string]) => l === "lumilang/doc").map(([, x]: [string, string]) => JSON.parse(x).root.children[0]);
+    expect(docs.length).toBeGreaterThan(0);
+    for (const d of docs) expect(d).toEqual(wide); // no other picture between the drag's last and the edit's
+    expect(document.querySelector(".size-note")).toBeNull();
+    // Escape puts the screen back as it was.
+    await hold();
+    await to(300 - w, 300);
+    await still();
+    expect(base0()).not.toEqual(wide);
+    await act(async () => { fireEvent.keyDown(window, { key: "Escape" }); });
+    await still();
+    expect(base0()).toEqual(wide);
+  }, 20000);
+
+  it("a grip held while the integration's answer comes, or an edit is undone, never brings the older screen back", async () => {
+    const bundle = `file://${__dirname}/fake-bundle/`;
+    const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
+    const { D } = await import("../src/compile/data");
+    const { compileDesign } = await import("../src/compile/index");
+    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
+    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
+    let hold: Promise<void> | null = null;
+    const api: Api = { ...base, kind: "ws", previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }), compiler: undefined,
+      compile: (async (d: any, id: any, opts: any = {}) => { await hold; return compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled; }) as any };
+    render(<Harness api={api} hass={hass} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.click(tiles()[0]);
+    await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
+    const glass = () => JSON.stringify(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0]);
+    const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
+    const grip = (type: "pointerDown" | "pointerUp") => act(async () => { fireEvent[type](type === "pointerDown" ? document.querySelector(".tile.sel .handle")! : window, { pointerId: 3, button: 0, pointerType: "mouse", clientX: 300, clientY: 300 }); });
+    await still();
+    const narrow = glass();
+    let answer!: () => void;
+    hold = new Promise((ok) => (answer = ok));
+    fireEvent.keyDown(tiles()[0], { key: "ArrowRight", shiftKey: true });
+    await still();
+    await grip("pointerDown");
+    await act(async () => { answer(); });
+    await still();
+    const wide = glass();
+    expect(wide).not.toBe(narrow);
+    await grip("pointerUp");
+    await still();
+    expect(glass()).toBe(wide);
+    await grip("pointerDown");
+    fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)"));
+    await still();
+    await grip("pointerUp");
+    await still();
+    expect(glass()).toBe(narrow);
+  }, 20000);
+
   it("moves, resizes, removes and undoes from the keyboard alone", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);

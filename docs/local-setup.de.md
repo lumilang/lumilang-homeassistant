@@ -30,8 +30,9 @@ Internet wurde er noch nicht auf einem echten Board ausprobiert. Der eigene Port
 
 ## 1. Die Integration installieren
 
-Dies ist eine frühe Vorschau. Das Installieren und Hinzufügen eines Panels wird bei jeder Änderung mit einem simulierten
-Panel getestet; auf echten Boards wurde es bisher kaum ausprobiert. Der Store mit fertigen Designs ist noch nicht offen.
+Das Installieren und Hinzufügen eines Panels wird bei jeder Änderung mit einem simulierten Panel getestet. Sag uns auf
+[GitHub](https://github.com/lumilang/lumilang-homeassistant/issues), wie es mit deinem Board klappt: Dein Feedback macht
+LumiLang für alle besser. Der Store mit fertigen Designs ist noch nicht offen.
 Wie deine eigene KI Designs macht, steht in [ai.de.md](ai.de.md).
 
 - Home Assistant 2026.11 oder neuer: Einstellungen → *Marketplace* → Repository per Link hinzufügen, mit

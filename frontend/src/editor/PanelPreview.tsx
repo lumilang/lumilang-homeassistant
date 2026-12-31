@@ -270,7 +270,7 @@ export function PanelPreview(p: PreviewProps) {
   // What the renderer took of the marks (marks.ts LEVELS: a document too big for it is sent again with fewer), sticky
   // for the screen; the pointer's marks, kept for the next document; and a refusal to answer after the frame.
   const level = useRef(0);
-  const sizingShown = useRef(false); // a resize's marks are lighter than the screen's at rest: they start the ladder again
+  const sizingShown = useRef(false); // a resize drag draws other sizes of the screen: what they need is not the screen's own level
   // The level the page's screen at rest was last drawn at: an edit's next screen starts there, not at all the marks, so a
   // dense page the renderer takes with fewer marks is not rendered twice an edit (HA-1).
   const rest = useRef({ page: -1, level: 0 });
@@ -469,8 +469,13 @@ export function PanelPreview(p: PreviewProps) {
             if (w && drawing >= w.seq && meter.tree) {
               // The screen just sent, on the glass with its outlines in one task: its tiles where this very frame put them.
               if (f) put(f);
+              // The renderer lays a camera's picture in with the frame after a document's first: both before the browser paints.
+              if (f && Object.values((w.s as { bindings?: Record<string, { camera?: unknown } | null> }).bindings ?? {}).some((b) => b?.camera)) {
+                const g = await panel.frame(0);
+                if (g) put(g);
+              }
               const boxes = boxesOf(meter.tree());
-              pending.current = null; // only once the boxes are in hand: a tree() that throws is asked again next frame
+              if (pending.current === w) pending.current = null; // only once the boxes are in hand: a tree() that throws is asked again next frame
               if (!sizingShown.current) rest.current = { page: w.laid.page, level: level.current };
               latest.current.onDrawn?.(w.s, w.laid, boxes, level.current);
               dfPerf()?.drawn?.(w.s, boxes); // perf/run.mjs
@@ -545,7 +550,7 @@ export function PanelPreview(p: PreviewProps) {
     if (!r || !w) return;
     const { s, laid } = w;
     const sizing = latest.current.marks?.sizing != null;
-    if (newScreen.current || sizing !== sizingShown.current) level.current = sizing || rest.current.page !== laid.page ? 0 : rest.current.level;
+    if (newScreen.current || sizing !== sizingShown.current) level.current = rest.current.page !== laid.page ? 0 : rest.current.level;
     newScreen.current = false;
     sizingShown.current = sizing;
     if (r.busy()) { held.current = { s, laid }; return; }
@@ -692,18 +697,18 @@ export function PanelPreview(p: PreviewProps) {
     };
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if ((e.target as Element | null)?.closest?.(".handle")) return; // the grip's stroke is the resize's alone: it scrolls nothing and turns no page
       rect = box();
       const [x, y] = at(e);
       const rec = new EdgeStroke(geometry.current);
       rec.feed(x, y, true, e.timeStamp);
       const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle, .part");
-      // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, a grip is the
-      // grip's, and a control or a sideways scroller under the finger keeps its drag.
+      // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;
       // Try it asks the renderer whether a control took the press; Edit layout sends it none, so goes by the boxes.
       const nodes = meter?.tree?.() ?? [];
-      const owned = !!(e.target as Element | null)?.closest?.(".handle") || (e.pointerType === "mouse" && onTarget) || (p.session ? scrollsSideways : ownsDrag)(nodes, x, y);
+      const owned = (e.pointerType === "mouse" && onTarget) || (p.session ? scrollsSideways : ownsDrag)(nodes, x, y);
       press.current?.then?.(); // a release still waiting goes first
       const pan = nav.prev || nav.next ? new PagePan(geometry.current) : null;
       pan?.feed(x, y, true, e.timeStamp, owned);

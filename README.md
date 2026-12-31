@@ -76,7 +76,7 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/screens/README.md#energy"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/energy-night-1.webp">
     <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/energy-day-1.webp" width="412" alt="Where your power goes. The sun gives 900 W and the grid 500 W; the home uses 1.4 kW, of which 760 W go to the heat pump and 480 W to the washer."></picture></a>
-  <a href="https://lumilang.ai/home-assistant/#ha-cards-title"><picture>
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.md"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/dashboard-night-1.webp">
     <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/dashboard-day-1.webp" width="412" alt="On your dashboard too. A dashboard card in Home Assistant with the ceiling light at 71 % and the heating set to 21.5 degrees; beside it a round panel with the same light."></picture></a>
   <a href="#add-a-panel"><picture>
@@ -89,11 +89,16 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
 A panel is a board with a screen and a microcontroller like the ESP32, usually with touch, or a browser tab. Some e-paper
 panels only show. Automations can change what a panel shows or bring the doorbell's camera to it
 ([steps, and what does not work yet](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md#doorbell)). Dashboard cards need no
-panel.
+panel ([how to add one](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.md)).
 
-**This is an early preview.** Installing it and adding a panel is tested on every change with a simulated panel; it has
-hardly been tried on real boards yet. The photo shows one of them, a 7.5 inch e-paper panel with a weather screen. The
-store of ready-made designs is not open yet. If you want something finished, wait for a later release.
+**LumiLang is growing fast, and your feedback makes it better for everyone.** Please report bugs on
+[GitHub](https://github.com/lumilang/lumilang-homeassistant/issues) or in the
+[Home Assistant forum](https://community.home-assistant.io/c/third-party/15). Trouble with a board? The
+[setup page](https://lumilang.ai/install/) has its own support: *Ask for support* sends us your words with what the setup
+recorded, and you can add pictures.
+
+Installing LumiLang and adding a panel is tested on every change with a simulated panel. The photo shows a real one, a
+7.5 inch e-paper panel with a weather screen. The store of ready-made designs is not open yet.
 
 ## What you need
 
@@ -144,13 +149,20 @@ rm lumilang.zip
 
 ### Try new versions early
 Every new version comes out as a pre-release first. You are only offered it if you ask for it, and it may still have
-faults. It works in the Marketplace and in HACS, once LumiLang is installed there:
-1. *Settings → Devices & services → Devices*: open the *LumiLang* that belongs to the Marketplace or HACS, not a panel.
-2. Show its disabled entities, open *Pre-release* and enable it. It appears as a switch about half a minute later.
-3. Turn the switch on. A pre-release is then offered like any other update.
+faults. In the Marketplace:
+1. *Settings → Marketplace → Installed*, open *LumiLang*.
+2. *⋮ → Include pre-releases*, then *Include*.
+3. *Update* is there as soon as a pre-release is out. Restart Home Assistant when it asks you to.
 
-When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, turn the
-switch off: you keep the version you have until a newer stable one comes out.
+<img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/include-pre-releases.png" width="700" alt="LumiLang's page in the Marketplace with its menu open. Include pre-releases stands below Install another version.">
+
+When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, choose
+*⋮ → Exclude pre-releases*: you keep the version you have until a newer stable one comes out. To go back at once, choose
+*⋮ → Install another version*, pick the version and restart. A design that uses something new may not show on a panel
+until you update again.
+
+In HACS it is a switch, off and hidden at first: *Settings → Devices & services → HACS*, open the device *LumiLang*, show
+its disabled entities and enable *Pre-release*. Half a minute later, turn the switch on.
 
 ### Add a panel
 Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
@@ -196,6 +208,10 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
   list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
+- The *Share* sheet lists the integrations a design works with. For each one that did not come with Home Assistant it asks
+  github.com whether its repository is public, and sends nothing but that address.
+- Whether sharing is open is asked at the same service, without naming you or your home: when a LumiLang page opens if an account is
+  linked, otherwise only when you press *Share*.
 - Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser.
 
 ## Read more
@@ -205,6 +221,7 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - [See what each kind of device does on a tile](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md)
 - [Make your own designs and themes](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md)
 - [Send screens and alerts from automations](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md)
+- [Put a design on your dashboard](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/dashboard.de.md))
 - [Let your own AI make a design](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md))
 - [Link a LumiLang account](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/account.md)
 - [Build a panel of your own](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/protocol.md): topics, and [virtual panels](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/api.md)

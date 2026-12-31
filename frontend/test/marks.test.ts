@@ -42,7 +42,7 @@ describe("marks over a compiled document", () => {
   it("draws places as outlines on a few-ink glass, never a see-through fill that comes out solid (HA-61, e-paper)", () => {
     const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }]);
     const see = (cls: Record<string, any>) => Object.entries(cls).filter(([k, v]) => k.startsWith("mk_") && v["background-color"] && (v["background-opacity"] ?? 100) < 100).map(([k]) => k);
-    expect(see(marked(doc, laid, spec, 0).classes)).toEqual(expect.arrayContaining(["mk_slot", "mk_cell_on", "mk_bar", "mk_veil"]));
+    expect(see(marked(doc, laid, spec, 0).classes)).toEqual(expect.arrayContaining(["mk_slot", "mk_cell_on", "mk_bar", "mk_lift"]));
     const ink = marked(doc, laid, { ...spec, ink: true }, 0).classes;
     expect(see(ink)).toEqual([]);
     expect(ink.mk_slot).toEqual({ "border-color": colours.primary, "border-width": 2 });
@@ -65,19 +65,23 @@ describe("marks over a compiled document", () => {
     expect(overlay(marked(doc, laid, s, 2)).children).toHaveLength(laid.tiles.length);
   });
 
-  it("draws the resize preview as the screen would be laid: veiled, one mirror of each tile, the target apart", () => {
-    const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }, { entity: "switch.coffee" }]);
-    const sizing = { index: 0, laid, shifted: [1], names: { 0: "A", 1: "B" }, tag: "2 × 1", bad: false };
-    const out = marked(doc, laid, { ...spec, selected: 0, sizing }, 0);
-    expect(out.root.children).toHaveLength(3);
-    expect(out.root.children[1].class).toEqual(["mk_veil"]);
-    const cg = out.root.children[2].children.find((k: any) => k.id === "cg");
-    expect(cg.children.filter((k: any) => k.id).map((k: any) => k.id)).toEqual(["m0", "m1"]);
-    expect(JSON.stringify(marked(doc, laid, { ...spec, selected: 0, sizing: { ...sizing, bad: true } }, 0))).toContain("mk_size_bad");
-    // On a filled screen the outlines take the rows the resize leaves, not those drawn now.
-    const heights = (rows?: number) => JSON.stringify(marked(doc, laid, { ...spec, selected: 0, sizing: { ...sizing, laid: { ...laid, ...(rows ? { rows } : {}) } } }, 0));
-    expect(heights(1)).not.toBe(heights());
-    expect(heights(1)).toContain(`"height":"${Math.round((spec.roomMm - spec.pxMm) * 100) / 100}mm"`);
+  it("keeps every tile whole under a resize drag, on the densest page too, and marks only the held one (HA-22)", () => {
+    const switches = fx.states.filter((x: any) => /^(switch|light|script|scene)\./.test(x.entity_id)).map((x: any) => ({ entity: x.entity_id, size: "1x1" }));
+    const many = Array.from({ length: 30 }, (_, i) => switches[i % switches.length]);
+    for (const [board, tiles] of [["dlc35010r", [{ entity: "light.kitchen" }, { entity: "switch.coffee" }]], ["esp32_8048s070c", many]] as [string, any][]) {
+      const { doc, laid, spec } = compile(board, tiles);
+      if (tiles === many) expect(laid.tiles.length).toBe(24);
+      const at = (sizing: MarkSpec["sizing"], level = 0) => marked(doc, laid, { ...spec, selected: 0, sizing }, level);
+      const rest = at(null), held = at({ index: 0, tag: "2×1", bad: false, leaves: false });
+      for (let level = 0; level < LEVELS; level++) expect(at({ index: 0, tag: "2×1", bad: true, leaves: false }, level).root.children[0]).toEqual(doc.root);
+      expect(at({ index: 0, tag: "", bad: false, leaves: false }, LEVELS)).toBe(doc);
+      // The same marks as the screen at rest, so letting go changes none; the words are the canvas's (HitTile).
+      expect(overlay(held).children.slice(1)).toEqual(overlay(rest).children.slice(1));
+      expect(JSON.stringify(held)).not.toContain("2×1");
+      const cls = (sizing: MarkSpec["sizing"]) => JSON.stringify(overlay(at(sizing)).children[0].class);
+      expect(cls({ index: 0, tag: "", bad: true, leaves: false })).toContain("mk_size_bad");
+      expect(cls({ index: 0, tag: "", bad: false, leaves: true })).toContain("mk_leaves");
+    }
   });
 
   it("gives the pointer's marks as state, and a cell a number that says where it is", () => {

@@ -36,9 +36,10 @@
     "by": "legacy"
   },
   "card_description": {
-    "sha": "49a5d55361f3",
+    "sha": "9c31cc101e3b",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "retry": {
     "sha": "942087cc2d41",
