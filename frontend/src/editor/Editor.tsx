@@ -12,7 +12,7 @@ import { boardById, boardOfPanel, glassWords, panelsOffGlass, shownOn } from "..
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
 import { designPageOf, flatIndex, fromFlat, gridFor, gridOfRows, localCompile, movedUp, pagesOf, placesFreely, seated, sizeFits, sizesGrid } from "../model/layout";
-import { resizeFate } from "../model/resize";
+import { resizeFate, type ResizeFate } from "../model/resize";
 import { domainOf, newTile, sizeSpan, tileSize } from "../model/tiles";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -160,7 +160,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [drag, setDrag] = useState<Drag | null>(null);
   const [replacing, setReplacing] = useState<number | null>(null);
   // A resize drag: `size` the tile would take (the last the glass accepts), `want` the size under the pointer (maybe refused).
-  const [sizing, setSizing] = useState<{ index: number; size: Size; want: Size } | null>(null);
+  const [sizing, setSizing, sizingRef] = useLive<{ index: number; size: Size; want: Size } | null>(null);
+  // What each size does to the screen the drag began on: compiled once per size, however long the grip is held.
+  const fates = useRef(new Map<Size, ResizeFate>());
+  const picturesRef = useRef<(s: Screen) => Screen>((s) => s); // a screen with the camera links it has now (HA-170)
   const [pick, setPick] = useState<Pick | null>(null);
   const [clockGone, setClockGone] = useState(false);
   const [showFindings, setShowFindings] = useState(false);
@@ -360,6 +363,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (laidFor.current.key !== lk) laidFor.current = { key: lk, c: ownCompile(d, 0) };
     return laidFor.current.c;
   };
+  const compileOpts = (d: Design, pg: number) => {
+    const caps = boardOf(d).caps;
+    return { ...(pg >= 0 ? { page: pg, preview: true, glass: (haLookOf(d) && glassRef.current) || undefined } : {}), ...(caps?.length ? { caps } : {}) };
+  };
   const requestTrail = (d: Design) => {
     const k = keyOf(d);
     if (trailRef.current?.key === k) return;
@@ -382,8 +389,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (pageRef.current >= d.pages.length) return requestTrail(d);
     const b = boardOf(d);
     const k = keyOf(d);
-    const glassFor = (haLookOf(d) && glassRef.current) || undefined;
-    const own = (pg: number) => ownCompile(d, pg);
     // The page's placement: from the browser's compile (the answer's placement), else an answer to this design, else
     // the editor's own layout. The same request twice stops here, before compiling a page.
     placement(d);
@@ -391,21 +396,21 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const basis = laidFor.current.c ?? (r?.key === k && r.c.layout?.length ? r.c : localCompile(d, b, hass));
     const want = shownOf(basis, d, pageRef.current, subRef.current).page;
     const emu = want >= 0;
-    const caps = b.caps?.length ? { caps: b.caps } : {};
-    const opts = emu ? { page: want, preview: true, glass: glassFor, ...caps } : caps;
+    const opts = compileOpts(d, want);
     const rk = JSON.stringify([k, opts]);
     if (rk === asked.current.key) return;
     const seq = ++asked.current.seq;
     asked.current.key = rk;
     const first = laidFor.current.c;
-    const mine = first && emu && want !== first.screen?.page ? own(want) : first;
+    const mine = first && emu && want !== first.screen?.page ? ownCompile(d, want) : first;
     const draw = (c: Compiled) => {
       asked.current.shown = seq;
       setRemote({ key: k, c });
       if (!c.screen || !c.layout?.length) return;
       setGood({ board: d.board, c });
       const laid = c.layout.find((l) => l.page === c.screen!.page);
-      if (emu && laid) preview.current?.show(c.screen, laid);
+      // While a grip is held the glass shows the size it is at; this screen is drawn again once it is let go.
+      if (emu && laid && !sizingRef.current) preview.current?.show(picturesRef.current(c.screen), laid);
     };
     if (mine && emu) draw(mine);
     // On the glass of the panel showing it (shownOn), as that panel compiles it; the design keeps its own board.
@@ -474,8 +479,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
   const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
   const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
-  // HA-170: the camera pictures of the screen shown, as links for this browser.
-  const { overlay: withPictures, missing: noPicture } = usePictures(api, design, board.id, compiled?.screen?.page ?? page, (compiled?.screen as { bindings?: Record<string, unknown> } | null | undefined)?.bindings);
+  // HA-170: the camera pictures of the screen shown, as links for this browser. Until an edit's own screen is compiled it is
+  // the last one: asked for anew at every edit, a picture would go from the glass for a moment.
+  const pictured = answer ? answer.screen : (lastGood && lastGood.board === design?.board ? lastGood.c : compiled)?.screen;
+  const { overlay: withPictures, missing: noPicture } = usePictures(api, design, board.id, pictured?.page ?? page, (pictured as { bindings?: Record<string, unknown> } | null | undefined)?.bindings);
+  picturesRef.current = withPictures;
   // Each camera without a picture, by name and why. One the list already calls unavailable or missing is not said twice.
   const pageStart = (design?.pages ?? []).slice(0, page).reduce((n, p) => n + p.tiles.length, 0), pageEnd = pageStart + (design?.pages[page]?.tiles.length ?? 0);
   const here = (i: number | null | undefined) => i != null && i >= pageStart && i < pageEnd;
@@ -625,23 +633,44 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return f.message; // a check this release doesn't know: the integration's own words
   };
   const sizes = sizesGrid(design, board, g);
+  const fateOf = (index: number, size: Size, screen: LaidPage): ResizeFate | null => {
+    const had = fates.current.get(size);
+    if (had) return had;
+    const at = fromFlat(design, index);
+    if (!at) return null;
+    const f = resizeFate(design, board, hass, at, index, size, screen, (d) => ownCompile(d, screen.page));
+    const all = fates.current.set(size, f);
+    // No compile of the browser's own (a kept library, an icon it has no outline of): the integration's, drawn as it comes.
+    if (!f.compiled.screen && api.kind !== "mock") {
+      api.compile(f.design, board.id, compileOpts(f.design, screen.page)).then((c) => {
+        const laid = c.layout?.find((l) => l.page === c.screen?.page);
+        if (all !== fates.current || !c.screen || !laid || c.screen.page !== screen.page) return;
+        all.set(size, { ...f, ...resizeFate(design, board, hass, at, index, size, screen, () => c) });
+        bump((n) => n + 1);
+      }).catch(() => { /* the screen as it is, with the words */ });
+    }
+    return f;
+  };
   const fits = (index: number, s: Size) => sizeFits(compiled, sizes, index, s).ok;
   const good = lastGood?.board === design.board ? lastGood.c : null;
+  const still = good?.screen ? { screen: good.screen, laid: good.layout.find((l) => l.page === good.screen!.page) ?? { page: good.screen.page, tiles: [] } } : null;
+  // A resize drag: the glass shows the design as the size would leave it, compiled as the edit on release compiles it, so
+  // letting go changes nothing on it. A tile that leaves the screen stays in view until then, on the screen as it is.
+  const fate = sizing && still ? fateOf(sizing.index, sizing.size, still.laid) : null;
+  const leaves = !!fate && fate.away.includes(sizing!.index);
   const shown = trailing && trail ? { screen: trail.screen, laid: trail.laid }
-    : good?.screen ? { screen: good.screen, laid: good.layout.find((l) => l.page === good.screen!.page) ?? { page: good.screen.page, tiles: [] } } : null;
+    : fate?.compiled.screen && !leaves ? { screen: fate.compiled.screen, laid: fate.laid } : still;
   const drawn = shown && { ...shown, screen: withPictures(shown.screen) };
-  const moved = movedUp(compiled);
-  // A resize drag's preview: where the tile and its neighbours land, and the words for it (or why the glass refuses the size).
+  const moved = movedUp(fate?.compiled.screen && !leaves ? fate.compiled : compiled);
+  // The words for a resize: what it does to the other tiles, or why the glass refuses the size.
   const sizingMark = ((): MarkSpec["sizing"] => {
-    const at = sizing && drawn ? fromFlat(design, sizing.index) : null;
-    if (!sizing || !drawn || !at) return null;
-    const fate = resizeFate(design, board, hass, at, sizing.index, sizing.size, drawn.laid, (d) => ownCompile(d, 0));
+    if (!sizing || !fate) return null;
     const why = sizeFits(compiled, sizes, sizing.index, sizing.want);
     const size = sizing.size.replace("x", "×");
     const away = fate.away.filter((i) => i !== sizing.index).length;
-    const tag = why.ok ? (fate.away.includes(sizing.index) ? t("editor.size.itself", { size }) : away ? t("editor.size.away", { size, n: away }) : fate.shifted.length ? t("editor.size.moves", { size, n: fate.shifted.length }) : size)
+    const tag = why.ok ? (leaves ? t("editor.size.itself", { size }) : away ? t("editor.size.away", { size, n: away }) : fate.shifted.length ? t("editor.size.moves", { size, n: fate.shifted.length }) : size)
       : why.why === "wide" ? t("editor.size.wide") : t("editor.size.tall", { rows: why.rows, fit: why.fit });
-    return { index: sizing.index, laid: fate.laid, shifted: fate.shifted, names: Object.fromEntries(fate.laid.tiles.map((lt) => [lt.index, nameOf(flat[lt.index])])), tag, bad: !why.ok };
+    return { index: sizing.index, tag, bad: !why.ok, leaves };
   })();
 
   /** One undo step: `fn` of the latest design. */
@@ -948,17 +977,25 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     let last = start;
     beginDrag(e, {
       immediate: true,
-      onStart: () => setSizing({ index, size: start, want: start }),
+      onStart: () => {
+        fates.current = new Map(still && good ? [[start, { design, compiled: good, laid: still.laid, shifted: [], away: [] }]] : []);
+        setSizing({ index, size: start, want: start });
+      },
       onMove: (x, y) => {
         const cols = Math.max(1, Math.min(2, c0 + Math.round((x - x0) / ((own.columnMm + 2) * s))));
         const rows = Math.max(1, Math.min(2, r0 + Math.round((y - y0) / ((own.rowMm + 2) * s))));
         const want = sizeFrom(cols, rows);
         if (fits(index, want)) last = want;
-        setSizing((z) => (z && z.size === last && z.want === want ? z : { index, size: last, want }));
+        const z = sizingRef.current;
+        if (z?.size !== last || z.want !== want) setSizing({ index, size: last, want });
       },
       onEnd: (_x, _y, cancelled) => {
+        const f = fates.current.get(last);
         setSizing(null);
-        if (!cancelled) resize(index, last);
+        if (cancelled) return;
+        // What the glass shows is the edited design's screen: it stays while the edit's own compile is on its way.
+        if (f?.compiled.screen && !f.away.includes(index)) setGood({ board: design.board, c: f.compiled });
+        resize(index, last);
       },
     });
   };

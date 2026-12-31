@@ -267,7 +267,7 @@ export function PanelPreview(p: PreviewProps) {
   // What the renderer took of the marks (marks.ts LEVELS: a document too big for it is sent again with fewer), sticky
   // for the screen; the pointer's marks, kept for the next document; and a refusal to answer after the frame.
   const level = useRef(0);
-  const sizingShown = useRef(false); // a resize's marks are lighter than the screen's at rest: they start the ladder again
+  const sizingShown = useRef(false); // a resize drag draws other sizes of the screen: what they need is not the screen's own level
   // The level the page's screen at rest was last drawn at: an edit's next screen starts there, not at all the marks, so a
   // dense page the renderer takes with fewer marks is not rendered twice an edit (HA-1).
   const rest = useRef({ page: -1, level: 0 });
@@ -537,7 +537,7 @@ export function PanelPreview(p: PreviewProps) {
     if (!r || !w) return;
     const { s, laid } = w;
     const sizing = latest.current.marks?.sizing != null;
-    if (newScreen.current || sizing !== sizingShown.current) level.current = sizing || rest.current.page !== laid.page ? 0 : rest.current.level;
+    if (newScreen.current || sizing !== sizingShown.current) level.current = rest.current.page !== laid.page ? 0 : rest.current.level;
     newScreen.current = false;
     sizingShown.current = sizing;
     if (r.busy()) { held.current = { s, laid }; return; }

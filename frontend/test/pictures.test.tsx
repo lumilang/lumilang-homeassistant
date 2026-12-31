@@ -39,6 +39,28 @@ describe("the editor's canvas draws the camera picture (HA-170)", () => {
     expect(stop).toHaveBeenCalled(); // the links end with the editor
   });
 
+  it("keeps a camera's link until the new ones come when its tile changes size, and never gives it to another camera (HA-22)", async () => {
+    const pushes: ((v: Record<string, unknown>) => void)[] = [], stops: ReturnType<typeof vi.fn>[] = [];
+    const api = { subscribePictures: vi.fn(async (_i: unknown, cb: (v: Record<string, unknown>) => void) => { pushes.push(cb); stops.push(vi.fn()); return stops.at(-1)!; }) };
+    const { seen, rerender } = mount(api, BINDINGS);
+    await waitFor(() => expect(pushes).toHaveLength(1));
+    const wide = { "t0.pic": { ...BINDINGS["t0.pic"], width: 300 } }, other = { "t0.pic": { ...BINDINGS["t0.pic"], camera: "camera.yard" } };
+    const link = (bindings: unknown) => seen.overlay!({ ...SCREEN, bindings } as Screen).values!["t0.pic"];
+    pushes[0]({ "t0.pic": "https://ha.example/a" });
+    await waitFor(() => expect(link(BINDINGS)).toBe("https://ha.example/a"));
+    expect(link(wide)).toBe("https://ha.example/a"); // the size a drag shows, before it is made
+    expect(link(other)).toBeUndefined();
+    rerender(wide);
+    await waitFor(() => expect(pushes).toHaveLength(2));
+    expect(link(wide)).toBe("https://ha.example/a");
+    expect(stops[0]).not.toHaveBeenCalled(); // its link still answers
+    pushes[1]({ "t0.pic": "https://ha.example/b" });
+    await waitFor(() => expect(link(wide)).toBe("https://ha.example/b"));
+    expect(stops[0]).toHaveBeenCalledTimes(1);
+    cleanup();
+    expect(stops[1]).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for nothing while the screen binds no camera, and starts again when one is added", async () => {
     const api = { subscribePictures: vi.fn(async () => () => {}) };
     const { rerender } = mount(api, { "t0.txt": { template: "{{ 1 }}" } });

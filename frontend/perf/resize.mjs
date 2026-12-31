@@ -1,9 +1,9 @@
 /* @req HA-22 */
-/* In headless Chromium, on the pinned renderer: while a tile's grip is dragged, the renderer draws the tile's
- * target span and where each tile of the screen would land (the preview's `m<index>` boxes), and once the pointer is
- * released the tiles are where the preview said, on every size the drag reaches. A size the glass refuses previews the tile
- * where it stays, and stays. The preview is compared with the committed result, both the renderer's, so it goes red when
- * the two stop agreeing. Reports the preview's and the edit's renderer nodes and the time a snap takes to draw.
+/* In headless Chromium, on the pinned renderer: while a tile's grip is dragged, the glass shows the screen as that size would leave
+ * it, its tiles drawn whole; once the pointer is released the tiles are where the drag showed them and look the same, on
+ * every size the drag reaches and on the densest page a 7" holds. A tile that would leave the screen stays in view while it
+ * is held, on the screen as it is; a size the glass refuses changes no tile and says why. The drag is compared with the
+ * committed result, box by box and pixel by pixel, so it goes red when the two stop agreeing. Reports the renderer's nodes.
  *
  *   node perf/resize.mjs [--bundle <dir>] [--phone] [--tol <mm>] [--look <prefix>]      (after `vite build --config perf/vite.config.ts`)
  * --look: screenshots (perf/out/<prefix>-<case>-<selected|drag>.png) of a selected tile and of a drag in progress, no checks. */
@@ -22,6 +22,10 @@ const BOARDS = JSON.parse(readFileSync(join(HERE, "../src/compile/data.json"), "
 const CASES = [
   { design: "kitchen", board: "dlc35010r", label: "3.5in-kitchen", tiles: 3 },
   { design: "stress30", board: "esp32_8048s070c", label: "7in-stress30", tiles: 3 },
+  { design: "stress30&ones", board: "esp32_8048s070c", label: "7in-24-tiles", tiles: 2 },
+  { design: "stress30&layout=scroll", board: "esp32_8048s070c", label: "7in-scroll", tiles: 1 },
+  { design: "stress30&layout=focus", board: "esp32_8048s070c", label: "7in-one-at-a-time", tiles: 1, refuses: true },
+  { design: "panel_look", board: "esp32_2432s024", label: "2.4in", tiles: 1, refuses: true },
 ];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
 const server = createServer((req, res) => {
@@ -44,6 +48,15 @@ const tree = (page) => page.evaluate(() => {
   const nodes = c?._panel?.tree?.() ?? [];
   return { nodes: nodes.length, boxes: Object.fromEntries(nodes.filter((n) => n.name).map((n) => [n.name, [n.x, n.y, n.w, n.h]]).reverse()) };
 });
+/** The glass's pixels inside each tile's box, its outline apart (the pointer lights one). */
+const looks = (page) => page.evaluate(() => {
+  const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render"), k = c._density ?? 1, ctx = c.getContext("2d");
+  return Object.fromEntries((c._meter ?? c._panel).tree().filter((n) => /^t\d+$/.test(n.name ?? "")).map((n) => {
+    const x = Math.max(0, n.x), y = Math.max(0, n.y), w = Math.min(c.width / k, n.x + n.w) - x - 10, h = Math.min(c.height / k, n.y + n.h) - y - 10;
+    return [n.name, w > 0 && h > 0 ? Array.from(ctx.getImageData((x + 5) * k, (y + 5) * k, w * k, h * k).data) : []];
+  }));
+});
+const differ = (a, b) => (a.length !== b.length ? 1 : a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 24 ? 1 : 0), 0) / (a.length || 1));
 const rect = async (loc) => { const r = await loc.boundingBox(); return r && { x: r.x, y: r.y, w: r.width, h: r.height }; };
 const settle = async (page, ms = 450) => { await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => ok()))); await page.waitForTimeout(ms); };
 
@@ -90,7 +103,7 @@ for (const c of CASES) {
       await hold((g.b[2] + (2 / 25.4) * dpi) * px, 0);
       const mid = await tree(page);
       console.log(`${tag}: renderer nodes ${g.t.nodes} selected, ${mid.nodes} dragging`);
-      if (process.env.BOXES) console.log(JSON.stringify(Object.fromEntries(Object.entries(mid.boxes).filter(([k]) => /^[mt]\d+$/.test(k)).map(([k, b]) => [k, b.map(Math.round)]))));
+      if (process.env.BOXES) console.log(JSON.stringify(Object.fromEntries(Object.entries(mid.boxes).filter(([k]) => /^t\d+$/.test(k)).map(([k, b]) => [k, b.map(Math.round)]))));
       await glass.screenshot({ path: join(HERE, "out", `${LOOK}-${tag}-drag.png`) });
       if (PHONE) await page.screenshot({ path: join(HERE, "out", `${LOOK}-${tag}-drag-page.png`) });
       await page.keyboard.press("Escape");
@@ -112,17 +125,29 @@ for (const c of CASES) {
           await pick(i);
           await hold(dx * one.cols * px, dy * one.rows * px);
           const mid = await tree(page);
-          const target = mid.boxes[`m${i}`];
-          if (!target) { errs.push(`${label}: no preview while dragging`); await page.keyboard.press("Escape"); await page.mouse.up(); continue; }
-          const preview = Object.fromEntries(Object.entries(mid.boxes).filter(([k]) => /^m\d+$/.test(k)));
+          const note = page.locator(S(".glass .size-note"));
+          if (!(await note.count())) { errs.push(`${label}: no preview while dragging`); await page.keyboard.press("Escape"); await page.mouse.up(); continue; }
+          const preview = Object.fromEntries(Object.entries(mid.boxes).filter(([k]) => /^t\d+$/.test(k)));
+          const during = await looks(page), refused = await page.locator(S(".glass .tile.hit.refused")).count();
+          if (c.refuses && name !== "smaller" && !refused) errs.push(`${label}: a size this glass has no room for is not refused`);
+          // Drawn whole: what a tile is made of is on the glass (an empty box with its name has one colour and one text).
+          const flat = Object.entries(during).filter(([, d]) => d.length && new Set(d.filter((_, k) => k % 4 === 0)).size < 4).map(([k]) => k);
+          if (flat.length) errs.push(`${label}: ${flat.join(",")} drawn as empty boxes`);
           await page.mouse.up();
           await settle(page);
-          const done = await tree(page);
+          const done = await tree(page), after = await looks(page);
+          if (await note.count()) errs.push(`${label}: the size's note stays after the release`);
+          if (done.boxes[`t${i}`]) for (const k of Object.keys(during)) {
+            if (k === `t${i}` || !after[k]) continue; // the held tile has its grip filled
+            const off = differ(during[k], after[k]);
+            if (off > 0.002) errs.push(`${label}: ${k} looks other after the release (${(off * 100).toFixed(1)} % of it)`);
+          }
+          if (c.refuses && JSON.stringify(done.boxes[`t${i}`]) !== JSON.stringify(before.b)) errs.push(`${label}: a refused size changed the tile`);
           // A tile that no longer fits the screen goes to the next: the preview then keeps the screen as it is.
           const reference = done.boxes[`t${i}`] ? done.boxes : before.t.boxes;
           const tilesOf = (boxes, re) => Object.keys(boxes).filter((k) => re.test(k)).map((k) => k.slice(1)).sort();
-          const shown = tilesOf(preview, /^m\d+$/), landed = tilesOf(reference, /^t\d+$/);
-          const off = (k) => Math.max(...[0, 1, 2, 3].map((n) => Math.abs(mmOf(preview[`m${k}`][n] - reference[`t${k}`][n]))));
+          const shown = tilesOf(preview, /^t\d+$/), landed = tilesOf(reference, /^t\d+$/);
+          const off = (k) => Math.max(...[0, 1, 2, 3].map((n) => Math.abs(mmOf(preview[`t${k}`][n] - reference[`t${k}`][n]))));
           const worst = Math.max(0, ...shown.filter((k) => landed.includes(k)).map(off));
           report.push({ label, nodesDuring: mid.nodes, nodesAfter: done.nodes, previewed: shown.length, off: worst });
           if (shown.join() !== landed.join()) errs.push(`${label}: the preview shows tiles ${shown.join(",")}, the screen has ${landed.join(",")}`);

@@ -460,6 +460,7 @@ export function Canvas(p: CanvasProps) {
               title={live?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
               clipped={live?.clipped.has(lt.index)}
               fixed={isDrawing(tile)}
+              sizing={p.sizing?.index === lt.index ? { ...p.sizing, left: b.x + b.w / 2 <= g.wMm / 2 } : undefined}
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}
               onPointerDown={(e) => p.onTileDown(lt.index, e)}
               // Selects on a click that wasn't the end of a drag.
@@ -482,7 +483,7 @@ export function Canvas(p: CanvasProps) {
             />
           );
         })}
-        {p.mode === "edit" && p.selected != null && !editing && (() => {
+        {p.mode === "edit" && p.selected != null && !editing && !p.sizing && (() => {
           // The selected tile's name is marked as one that can be changed: a dotted line under it, a click edits there.
           const nb = live?.names.get(p.selected), tile = flat[p.selected];
           const on = placed.find(({ lt }) => lt.index === p.selected);

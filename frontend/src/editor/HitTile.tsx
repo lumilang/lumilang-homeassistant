@@ -35,16 +35,19 @@ export interface HitTileProps {
   onRename?: () => void;
   renameLabel?: string;
   offered?: string;
+  /** The tile's grip is held: what the size under the pointer does, in words on its upper edge, where the other controls stand at rest. */
+  sizing?: { tag: string; bad: boolean; leaves: boolean; left: boolean };
   /** The pointer or keyboard focus is over the tile (or left it). */
   onHover: (on: boolean, keyboard: boolean) => void;
 }
 
 /** A tile of Edit layout: the panel's renderer draws it and its marks; this is the transparent target for pointer, keyboard and screen reader. */
 export function HitTile(p: HitTileProps) {
-  const { box, s } = p;
+  const { box, s, sizing } = p;
+  const controls = p.selected && !sizing;
   return (
     <div
-      class={p.selected ? "tile hit sel" : "tile hit"}
+      class={`tile hit${p.selected ? " sel" : ""}${sizing?.bad ? " refused" : sizing?.leaves ? " leaves" : ""}`}
       data-index={p.index}
       data-offered={p.offered ? "true" : undefined}
       role="button"
@@ -63,15 +66,16 @@ export function HitTile(p: HitTileProps) {
       onBlur={() => p.onHover(false, true)}
     >
       {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
-      {p.selected && !p.clipped && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+      {p.selected && (!p.clipped || sizing) && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+      {sizing && <span class={`size-note${sizing.left ? "" : " right"}`} role="status">{sizing.tag}</span>}
       {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
           button near it, so on a small key (a bedside one) a tap to select would remove. On a short tile it would cover the grip.
           There, Delete and the inspector's Remove. */}
-      {p.selected && p.onRename && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
+      {controls && p.onRename && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
         <button class={p.offered ? "tile-pen offer" : "tile-pen"} type="button" aria-label={p.renameLabel} title={p.renameLabel}
           onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRename!(); }}><Icon name="pencil" />{p.offered && <span>{p.offered}</span>}</button>
       )}
-      {p.selected && p.onRemove && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
+      {controls && p.onRemove && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
         <button class="tile-x" type="button" aria-label={p.removeLabel} title={p.removeLabel}
           onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>
       )}
