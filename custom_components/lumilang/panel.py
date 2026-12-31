@@ -46,6 +46,7 @@ from . import (
     control,
     controls,
     display as displays,
+    drawn_for,
     firmware,
     legacy,
     lumilangopt,
@@ -239,7 +240,7 @@ class PanelData:
 
 
 # Who made a screen and what was agreed for it: kept with it wherever it is shown again.
-_KEPT_MARKS = ("unconfirmed", "assistant", "stopped", "controls", "runs", "pictures")
+_KEPT_MARKS = ("unconfirmed", "assistant", "stopped", "controls", "runs", "pictures", "colours")
 
 
 class DisplayPanel(DataUpdateCoordinator[PanelData]):
@@ -1037,12 +1038,23 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return custom.shown(theme_id)
         return self.theme_message(look)
 
-    async def _async_send_theme(self, look: str | None = None, style: str | None = None) -> None:
+    def colours_payload(self, screen: dict[str, Any]) -> str:
+        """The `dn/lumilang/theme` payload `screen` is shown in: the colours a document was drawn in, where that is
+        known, else its look's or the panel's own setting. An e-paper glass wears no colours it was drawn in."""
+        if (worn := screen.get("colours")) and not self.display.paper:
+            return json.dumps(looks.for_panel(worn, self.theme_tokens), separators=(",", ":"))
+        spec = screen.get("spec")
+        return self.theme_payload(self._look_of(spec), self._style_of(spec))
+
+    async def _async_send_theme(self, screen: dict[str, Any] | None = None) -> None:
         """Publish the look's theme, retained, when it changed; an empty retain gives the panel its own. A Glass page
         whose mode changed with it is drawn again: its cards are a mode's (styles.py)."""
-        look, style = look or self.look, style or self.style
-        payload = self.theme_payload(look, style)
-        if self._drawn_mode is not None and style == styles.GLASS and self.theme_mode(look, style) != self._drawn_mode:
+        shown = screen is None  # one on its way was compiled for its colours, and the one still up must not come back
+        screen = (self.screen or {}) if screen is None else screen
+        look, style = self._look_of(screen.get("spec")), self._style_of(screen.get("spec"))
+        payload = self.colours_payload(screen)
+        glass = shown and self._drawn_mode is not None and style == styles.GLASS
+        if glass and self.theme_mode(look, style) != self._drawn_mode:
             self._recompile()
         if payload == self._theme_sent:
             return
@@ -1779,6 +1791,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 "runs": (side.get("claim") or {}).get("runs"),
                 "connect": (side.get("connect") or {}).get("controls"),
                 "unbound": sorted(set(inputs) - set(side.get("bindings") or {})),
+                **({"colours": worn} if (worn := drawn_for.colours(self.hass, screen)) else {}),
             },
             file=name,
             automatic=automatic,
@@ -2180,8 +2193,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return None
         doc, idle = self._marked(doc, extra or {}, set(actions or {}), gone)
         republish = republish and (previous != doc or self.screen is not shown)
-        if spec := (extra or {}).get("spec"):  # its look goes with it, once it is known to go
-            await self._async_send_theme(self._look_of(spec), self._style_of(spec))
+        # Its colours go with it, once it is known to go: never those of the screen before it.  @req HA-298
+        await self._async_send_theme(extra or {})
         acts = ACTIONS_SCHEMA(actions or {})
         verbs = declared_verbs(doc)
         glass = self._glass(doc)  # with an alert up, its layer goes on the new screen too (#32)

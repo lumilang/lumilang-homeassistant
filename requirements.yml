@@ -1345,6 +1345,14 @@ requirements:
     depends_on: [HA-174, HA-210]
     text: requirements/HA-292.md
 
+  - id: HA-298
+    title: "A design is on the panel in the colours its preview was drawn in, never in those of the design before it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-82, HA-164]
+    text: requirements/HA-298.md
+
   - id: HA-300
     title: "A person who made a design finds the way to put it on a Home Assistant dashboard"
     status: next

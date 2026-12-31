@@ -260,6 +260,9 @@ class DocumentPreview(_Document, PreviewSession):
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
         self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
 
+    def _worn(self) -> str:
+        return self.panel.colours_payload({"colours": self.entry_theme} if self.entry_theme else {})
+
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         self._touch()
         await super().async_show(page, design_page)
