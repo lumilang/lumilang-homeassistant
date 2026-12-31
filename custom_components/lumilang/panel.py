@@ -1049,10 +1049,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     async def _async_send_theme(self, screen: dict[str, Any] | None = None) -> None:
         """Publish the look's theme, retained, when it changed; an empty retain gives the panel its own. A Glass page
         whose mode changed with it is drawn again: its cards are a mode's (styles.py)."""
+        shown = screen is None  # one on its way was compiled for its colours, and the one still up must not come back
         screen = (self.screen or {}) if screen is None else screen
         look, style = self._look_of(screen.get("spec")), self._style_of(screen.get("spec"))
         payload = self.colours_payload(screen)
-        if self._drawn_mode is not None and style == styles.GLASS and self.theme_mode(look, style) != self._drawn_mode:
+        glass = shown and self._drawn_mode is not None and style == styles.GLASS
+        if glass and self.theme_mode(look, style) != self._drawn_mode:
             self._recompile()
         if payload == self._theme_sent:
             return

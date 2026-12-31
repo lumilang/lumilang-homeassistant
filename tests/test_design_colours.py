@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from homeassistant.util.yaml import dump, parse_yaml
@@ -12,7 +13,7 @@ import voluptuous as vol
 
 from custom_components.lumilang import relay_protocol as proto, theme as looks
 from custom_components.lumilang.assist_history import HISTORY
-from custom_components.lumilang.const import DN_DOC, DN_THEME, DOMAIN
+from custom_components.lumilang.const import CONF_LOOK, DN_DOC, DN_THEME, DOMAIN
 from custom_components.lumilang.files import FILES, SIDECAR_SCHEMA
 
 from .conftest import published
@@ -99,6 +100,30 @@ async def test_a_design_that_names_no_colours_wears_the_panels(hass, panel_entry
     else:
         await panel.async_show(doc("Own"))
     assert worn(mqtt_mock) == HOME
+
+
+async def test_the_design_before_does_not_come_back_on_a_glass_panel(
+    ws, hass, cloud, panel_entry, mqtt_mock, monkeypatch
+):
+    """Its cards are drawn for light or dark: a change of that draws what is up again, not what was."""  # @req HA-298
+    await keep(ws, await drawn(ws, cloud, doc("Hall"), None), "hall")
+    hass.config_entries.async_update_entry(panel_entry, options={**panel_entry.options, CONF_LOOK: "glass"})
+    await hass.async_block_till_done()
+    panel = panel_entry.runtime_data
+    await panel.async_show_spec(LIGHT_TILES)
+    compiled = panel.async_compile_spec
+
+    async def slowly(*args, **kw):
+        await asyncio.sleep(0.01)
+        return await compiled(*args, **kw)
+
+    monkeypatch.setattr(panel, "async_compile_spec", slowly)
+    await panel.async_show_file("hall.lumi.json")
+    await asyncio.sleep(0.05)
+    await hass.async_block_till_done()
+    assert panel.file == "hall.lumi.json"
+    assert json.loads(published(mqtt_mock, DN_DOC)[-1][0])["id"] == "d"
+    assert worn(mqtt_mock)["mode"] == "dark"
 
 
 async def test_a_preview_on_the_panel_wears_them_and_gives_the_panel_its_own_back(
