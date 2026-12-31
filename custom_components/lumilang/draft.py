@@ -1756,7 +1756,7 @@ def cut_off(err: Exception) -> bool:
     """The provider stopped at its token limit: Home Assistant's own error for it carries a translation key of
     `response_max_tokens` (Anthropic); another provider's says so in words."""
     key = str(getattr(err, "translation_key", "") or "")
-    return "max_tokens" in key or "token_limit" in key or bool(CUT_OFF_WORDS.search(str(err)))
+    return "max_tokens" in key or "token_limit" in key or bool(CUT_OFF_WORDS.search(draft_refused.start_of(str(err))))
 
 
 CUT_OFF_WORDS = re.compile(
@@ -2041,7 +2041,7 @@ def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
 @websocket_api.async_response
 async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Home Assistant's `conversation/process` for the editor's request. There a provider's error text goes to the
-    browser as it is; here it is told by its kind, or cleaned."""
+    browser as it is; here only its kind is told, or a phrase of ours."""
     from homeassistant.components.conversation import async_converse
 
     try:
@@ -2060,7 +2060,7 @@ async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         }
     response = told["response"]
     if response.get("response_type") == "error":
-        text = str(((response.get("speech") or {}).get("plain") or {}).get("speech") or "")
+        text = draft_refused.start_of(str(((response.get("speech") or {}).get("plain") or {}).get("speech") or ""))
         code = (response.get("data") or {}).get("code")
         no = {"why": "cut"} if CUT_OFF_WORDS.search(text) else draft_refused.refusal(text)
         response = {"response_type": "error", "data": {"code": code, **(no if code == "unknown" else {})}}

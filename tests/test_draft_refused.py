@@ -1,8 +1,8 @@
-"""What of a provider's refusal leaves Home Assistant: its kind, or its words without a key, an address or anything
-of the account, in the editor's field, Ask AI (`draft/ask`) and the drawn screens (`draft/make`).  @req HA-185"""
+"""What of a provider's refusal leaves Home Assistant: its kind, or a plain phrase of ours, and never a word of
+the provider's, in the editor's field, Ask AI (`draft/ask`) and the drawn screens (`draft/make`).  @req HA-185"""
 
-import json
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -32,6 +32,15 @@ PRIVATE = {  # made up, each in a shape a provider or a server uses; keys in pie
     "uuid": "0f8fad5b-d9cb-469f-a165-70867728950e",
     "account name": "organization 'Doe Family Ltd'",
     "path": "/config/media/kitchen.jpg",
+    "path with a space": "/config/My Pictures/kitchen.jpg",
+    "name without quotes": "organization Doe Family Ltd",
+    "user name": "User janedoe",
+    "name in curly quotes": "account “Doe Family”",
+    "name in escaped quotes": 'organization \\"Doe Family\\"',
+    "short host": "ollama:11434",
+    "request without a digit": "request_id: abcdefghij",
+    "account number": "account 708677289",
+    "shortened key": "AbCdEfGh...wxyz",
 }
 KINDS = {  # a refusal of each kind, and one whose kind is not known
     "credit": "Your credit balance is too low to access the API.",
@@ -50,46 +59,23 @@ SHAPES = [
 ]
 
 
-def secrets_in(text: str) -> list[str]:
-    parts = [
-        "AbCdEfGh",
-        "wxyz",
-        "AIza",
-        "abcdefghij",
-        "hunter2",
-        "example",
-        "11434",
-        "192.168",
-        "fe80",
-        "jane",
-        "AbCd12",
-        "9Zy8",
-        "011CSH",
-        "0f8fad5b",
-        "70867728950e",
-        "Doe",
-        "kitchen",
-        "console",
-    ]
-    return [p for p in parts if p in text]
+def ours(told: dict) -> bool:
+    """Only what is written in the integration itself: nothing of the provider's text can be in it."""
+    kinds = [{"why": kind} for kind in (*refused.KINDS, "limited")]
+    return told in [{}, *kinds, *({"reason": phrase} for phrase in refused.SAYS)]
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=str)
-def test_no_refusal_tells_anything_private(kind):
+def test_no_refusal_tells_a_word_of_the_providers(kind):
     for name, it in PRIVATE.items():
         for shape in SHAPES:
             told = refused.refusal(shape.format(said=KINDS[kind], it=it))
-            assert not secrets_in(json.dumps(told)), (name, shape, told)
-            assert set(told) <= {"why", "reason"} and len(told.get("reason", "")) <= refused.MOST + 2
-            if kind:
-                assert told == {"why": kind}, (name, shape)
-            else:
-                assert "blocked by a safety rule" in told["reason"], (name, shape, told)
+            assert ours(told), (name, shape, told)
+            assert told == ({"why": kind} if kind else {"reason": "blocked by its safety rules"}), (name, shape, told)
 
 
-def test_all_private_values_at_once_leave_nothing_of_them():
-    told = refused.refusal("Not allowed: " + ", ".join(PRIVATE.values()))
-    assert not secrets_in(json.dumps(told)), told
+def test_an_unknown_refusal_tells_nothing():
+    assert refused.refusal("Not allowed: " + ", ".join(PRIVATE.values())) == {}
 
 
 @pytest.mark.parametrize(
@@ -103,7 +89,11 @@ def test_all_private_values_at_once_leave_nothing_of_them():
         ("Sorry, I had a problem talking to the Ollama server: 10.0.0.4", {"why": "away"}),
         ("Error code: 400 - {'type': 'error'}", {}),
         ("", {}),
-        ("word " * 100, {"reason": " ".join(["word"] * 24) + " …"}),
+        ("word " * 100, {}),
+        ("The model `my-own-model` does not exist", {"reason": "model not found"}),
+        ("prompt is too long: 210000 tokens > 200000 maximum", {"reason": "the request is too long"}),
+        ("llava does not support image input", {"reason": "it cannot read pictures"}),
+        ("{'type': 'api_error', 'message': 'Internal server error'}", {"reason": "a fault at the provider"}),
     ],
 )  # fmt: skip
 def test_the_kind_is_told_where_the_words_say_it(text, told):
@@ -132,9 +122,10 @@ async def test_the_answer_to_the_editor_carries_no_private_value(home, ws, caplo
     for kind, said in KINDS.items():
         for error in (HomeAssistantError, ValueError):
             got = await _ask(home, client, error(f"{said} " + " ".join(PRIVATE.values())))
-            assert got["success"] and not secrets_in(json.dumps(got)), got
+            assert got["success"]
+            assert set(got["result"]["response"]) == {"response_type", "data"}
             data = got["result"]["response"]["data"]
-            assert data["code"] == "unknown" and data.get("why") == kind
+            assert data.pop("code") == "unknown" and ours(data) and data.get("why") == kind, data
     assert "sk-ant" not in caplog.text
     got = await _ask(home, client, HomeAssistantError("Claude reached the output token limit."))
     assert got["result"]["response"]["data"] == {"code": "unknown", "why": "cut"}
@@ -151,7 +142,7 @@ async def test_a_drawn_screens_failure_carries_no_private_value(home):  # noqa: 
 
         with ai_task(generate), patch.object(draft, "agents", return_value=known), pytest.raises(draft.Failed) as told:
             await draft.async_make(home, {"wish": "a lamp", "width": 400, "language": "en"}, None, lambda _e: None)
-        assert told.value.placeholders.get("why") == kind and not secrets_in(json.dumps(told.value.placeholders))
+        assert told.value.placeholders.get("why") == kind and ours(told.value.placeholders)
 
 
 def test_home_assistants_words_for_the_limit_in_its_languages():
@@ -169,3 +160,13 @@ def test_home_assistants_words_for_the_limit_in_its_languages():
         "OpenAI response incomplete: content filter triggered",
     ):
         assert not draft.CUT_OFF_WORDS.search(other)
+
+
+@pytest.mark.parametrize("piece", ["A", "a@", "a.", "1:", "{", '"message": "', "*", "/a"])
+def test_a_very_long_error_is_read_only_at_its_start(piece):
+    """A provider may repeat a whole picture in its error: the patterns must not hold up Home Assistant over it."""
+    run, since = piece * 200_000, time.perf_counter()
+    assert refused.refusal(f"The picture was refused: {run}") == {}
+    assert refused.refusal(f"Error code: 429 {run}") == {"why": "busy"}
+    assert not draft.cut_off(HomeAssistantError(run))
+    assert time.perf_counter() - since < 1

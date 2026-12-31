@@ -80,7 +80,7 @@ describe("a bad answer is explained at the field", () => {
     for (const [no, sentence] of [
       [{ why: "credit" }, "Your AI's credit is used up."], [{ why: "key" }, "The key of your AI is not accepted."], [{ why: "busy" }, "Your AI has too many requests just now."],
       [{ why: "limited" }, "too many requests, or its credit is used up"], [{ why: "away" }, "Your AI cannot be reached just now."],
-      [{ reason: "The message was blocked" }, "Your AI refused: The message was blocked."], [{}, "Your AI could not be asked."],
+      [{ reason: "blocked by its safety rules" }, "Your AI refused: blocked by its safety rules."], [{}, "Your AI could not be asked."],
     ] as const) it(`${where}: the provider refuses (${JSON.stringify(no)}): why, and the AI's settings`, async () => {
       const said = await ask(where, enough, where === "Change with AI" ? { failed: "ai_failed", no } : { no });
       expect(said.textContent).toContain(sentence);
