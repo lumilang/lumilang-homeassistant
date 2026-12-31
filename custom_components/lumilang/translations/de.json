@@ -79,8 +79,8 @@
         "description": "Der Kontodienst akzeptiert diese Verknüpfung mit {name} nicht mehr. Verknüpfe es mit einem neuen Code erneut; die Panels laufen solange weiter."
       },
       "join_again": {
-        "title": "„{name}“ wieder verbinden",
-        "description": "Das Panel „{name}“ wurde von Home Assistant getrennt. Gib den Code ein, den es zeigt, dann läuft es weiter. Design, Name und Raum bleiben.",
+        "title": "{name} möchte sich neu koppeln",
+        "description": "Dieses Panel ist schon hinzugefügt, hat aber seine Anmeldung verloren. Gib den sechsstelligen Code ein, den es zeigt; Raum, Name und Bildschirm bleiben, wie sie sind.",
         "data": {
           "code": "Code",
           "connection": "Verbindung"
@@ -119,7 +119,7 @@
       "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
       "unavailable": "Home Assistant kann noch keine Panels annehmen. Einstellungen → Reparaturen nennt den Grund.",
       "join_tries": "Zu viele Codes stimmten nicht, daher ist dieser Versuch beendet. Starte die Suche am Panel neu und nimm den neuen Code.",
-      "join_renewed": "Das Panel ist wieder verbunden. Design, Name und Raum sind unverändert.",
+      "join_renewed": "Das Panel ist wieder gekoppelt. Raum, Name und Bildschirm sind unverändert.",
       "invalid_discovery_info": "Die Ankündigung des Panels konnte nicht gelesen werden, daher kann es nicht hinzugefügt werden. Starte das Panel neu, damit es sich erneut ankündigt."
     },
     "create_entry": {
@@ -1287,29 +1287,7 @@
       "changed_by": "Geändert von",
       "alert_ok": "OK",
       "identify_hint": "Zum Schließen tippen",
-      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez.",
-      "printer_run": "Druckt",
-      "printer_paused": "Pausiert",
-      "printer_busy": "Wird vorbereitet",
-      "printer_idle": "Bereit",
-      "printer_done": "Fertig",
-      "printer_stopped": "Abgebrochen",
-      "printer_error": "Fehler",
-      "printer_offline": "Offline",
-      "printer_left": "noch {time}",
-      "printer_nozzle": "Düse",
-      "printer_bed": "Bett",
-      "printer_chamber": "Kammer",
-      "printer_layer": "Schicht",
-      "printer_light": "Licht",
-      "printer_camera": "Kamera",
-      "printer_pause": "Pause",
-      "printer_resume": "Weiter",
-      "printer_stop": "Stopp",
-      "printer_home": "Achsen referenzieren",
-      "printer_stop_ask": "Druck abbrechen?",
-      "printer_stop_yes": "Abbrechen",
-      "printer_stop_no": "Weiterdrucken"
+      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez."
     },
     "text": {
       "camera_https": "Kamerabilder würden unverschlüsselt übertragen: HTTPS wird empfohlen ({docs}).",

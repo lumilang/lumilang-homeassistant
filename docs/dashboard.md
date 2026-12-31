@@ -21,7 +21,7 @@ the list either: copy the card from **Add it yourself** in the same dialog.
 ## From the dashboard
 
 Open your dashboard, choose **Edit dashboard**, **Add card**, the tab **By card**, and search `LumiLang`. There you choose
-one of your designs or kept screens, or a ready card (lights, blinds, heating, music, a room, a 3D printer), or [let your AI draw one](ai.md).
+one of your designs or kept screens, or a ready card (lights, blinds, heating, music, a room), or [let your AI draw one](ai.md).
 
 The card is not in the list? Reload the page: a browser tab that was open during the installation does not know it yet.
 

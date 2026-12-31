@@ -16,8 +16,7 @@
     "config_panel.text.ask_": {
       "note": "The confirmation Home Assistant shows on a panel before a lock, a garage door or another way into the home moves. A key's word is one short word; a round glass has room for about 14 characters.",
       "max": 120
-    },
-    "config_panel.panel.printer_": "A 3D printer's dashboard card: the printer's state, the name of a value or a key. One or two words."
+    }
   },
   "keys": {
     "config.flow_title": "The discovered panel's name only; keep as is.",
@@ -46,15 +45,7 @@
     "config_panel.panel.unavailable": "A tile's state line while Home Assistant reports the entity unavailable: Home Assistant's own word for it.",
     "config_panel.panel.unknown": "A tile's state line while Home Assistant reports the entity's state unknown: Home Assistant's own word for it.",
     "config_panel.panel.open_lock": "Key in a lock's confirm sheet: opens the door (HA's lock.open action), as HA's lock card names it.",
-    "config_panel.panel.not_found": "A tile's state line when its entity does not exist in Home Assistant; Home Assistant's own words for a missing entity.",
-    "config_panel.panel.printer_home": "A key of a 3D printer's card, for a screen reader: sends the print head to its reference position.",
-    "config_panel.panel.printer_left": "Time a print still takes, after its state: 'Printing · 2 h 14 min left'.",
-    "config_panel.panel.printer_bed": "The heated plate of a 3D printer, over its temperature.",
-    "config_panel.panel.printer_chamber": "The closed inside of a 3D printer, over its temperature.",
-    "config_panel.panel.printer_layer": "The layer being printed: '142 / 225'.",
-    "config_panel.panel.printer_stop_ask": "Asked before a print is stopped for good.",
-    "config_panel.panel.printer_stop_yes": "The answer that stops the print. A key half a phone wide.",
-    "config_panel.panel.printer_stop_no": "The answer that lets the print go on. A key half a phone wide."
+    "config_panel.panel.not_found": "A tile's state line when its entity does not exist in Home Assistant; Home Assistant's own words for a missing entity."
   },
   "placeholders": {
     "time": "when the camera's last new picture came, as HH:MM, with day and month before it when that was not today",

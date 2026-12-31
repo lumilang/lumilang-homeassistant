@@ -1631,17 +1631,17 @@ describe("the editor", () => {
     const api = mockApi({ designs: [kitchen], panels: [{ panel_id: "hall", name: "Hall", area_id: null, status: "offline", board: null }], found: [{ panel_id: "hall", name: "Hall", via: "ws", state: "waiting", ignored: false, again: true, heard: true, code: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
     render(<Harness api={api} hass={fakeHass()} />);
-    expect(await screen.findByText(/Was disconnected and shows a code/)).toBeTruthy();
+    expect(await screen.findByText(/Wants to pair again/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add Hall" })).toBeNull(); // one row for one panel
     fireEvent.click(screen.getByRole("button", { name: "Enter the code of Hall" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Connect “Hall” again" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pair Hall again" }));
     expect(dialog.queryByLabelText("Name")).toBeNull();
     expect(dialog.queryByLabelText("Room")).toBeNull();
     fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Connect" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Pair" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "hall", code: "123456" });
-    expect(screen.queryByText(/Was disconnected and shows a code/)).toBeNull();
+    expect(screen.queryByText(/Wants to pair again/)).toBeNull();
   });
 
   it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {

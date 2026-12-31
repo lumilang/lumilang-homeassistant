@@ -73,7 +73,7 @@ describe("Add a panel (HA-291)", () => {
     show([{ ...waits("p1", "Hall"), again: true }]);
     await screen.findAllByText("Hall");
     await press("Add a panel");
-    await dialog("Connect “Hall” again");
+    await dialog("Pair Hall again");
   });
 
   it("names the address to type once nothing appeared, not before", async () => {

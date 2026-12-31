@@ -1,6 +1,6 @@
 /* The dashboard card's editor (HA-110): choose a screen by its picture, then say which devices it shows. Loaded when
  * the card's dialog opens. The pictures are the cards themselves, drawn with this home's devices. */
-const PICTURED = ["lights", "blinds", "heating", "music", "room", "printer"];
+const PICTURED = ["lights", "blinds", "heating", "music", "room"];
 
 export function defineEditor(fit, Card) {
     if (customElements.get("lumilang-card-editor")) return;
@@ -42,7 +42,6 @@ export function defineEditor(fit, Card) {
             const all = await Card.texts();
             this.say = (key, vars = {}) => Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), (all[lang] || all.en)[key] || all.en[key]);
             this.draw();
-            fit.printersOf(this.h).then((found) => { this.printers = found; if (found.length && !this.busy) this.draw(); }, () => {});
             this.h.callWS({ type: "lumilang/draft/agents" }).then((r) => { this.ai = r; if (!this.busy) this.draw(); }, () => {});   // an administrator's
             // The list is an administrator's; anyone else who may edit a dashboard still has the ready screens.
             const [designs, files] = await Promise.all([this.h.callWS({ type: "lumilang/designs/list" }).then((r) => r.designs ?? r, () => []), this.h.callWS({ type: "lumilang/screens/list" }).then((r) => r.screens, () => [])]);
@@ -327,12 +326,11 @@ export function defineEditor(fit, Card) {
         drawLists(into) {
             const { el } = this, want = this.find.trim().toLowerCase(), fits = (s) => s.toLowerCase().includes(want);
             into.replaceChildren();
-            const ready = PICTURED.map((id) => ({ id, name: this.say(`ready_${id}`), entities: fit.devicesFor(this.h, id) }))
-                .map((r) => (r.id === "printer" && this.printers?.length ? { ...r, ...this.printers[0].config } : r)).filter((r) => fits(r.name));
+            const ready = PICTURED.map((id) => ({ id, name: this.say(`ready_${id}`), entities: fit.devicesFor(this.h, id) })).filter((r) => fits(r.name));
             // What this home can use comes first; what it lacks a device for says which.
             ready.sort((a, b) => Boolean(b.entities.length) - Boolean(a.entities.length));
             if (ready.length) into.append(el("h4", { textContent: this.say("ed_ready") }), el("div", { className: "grid" }, ...ready.map((r) => this.tile(r.name,
-                r.entities.length ? { ready: r.id, entities: r.entities, ...(r.grid_options && { grid_options: r.grid_options }) } : null, r.entities.length ? "" : this.say("ed_needs", { what: this.say(`needs_${r.id}`) })))));
+                r.entities.length ? { ready: r.id, entities: r.entities } : null, r.entities.length ? "" : this.say("ed_needs", { what: this.say(`needs_${r.id}`) })))));
             const mine = (this.mine || []).filter((d) => fits(d.name));
             if (mine.length) into.append(el("h4", { textContent: this.say("ed_mine") }), el("div", { className: "grid" }, ...mine.map((d) => this.tile(d.name, d.config, ""))));
             if (!ready.length && !mine.length) into.append(el("p", { className: "lead", textContent: this.say("ed_nothing") }));
@@ -362,8 +360,7 @@ export function defineEditor(fit, Card) {
             again.onclick = () => { this.earlier = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
             body.append(el("div", { className: "head" }, el("h3", { textContent: name }), again));
             this.drawPreview(body, c);
-            if (c.ready === "printer") this.drawPrinters(body, c);
-            else if (c.ready) { this.drawWish(body, "ed_change"); this.drawDevices(body, c); }
+            if (c.ready) { this.drawWish(body, "ed_change"); this.drawDevices(body, c); }
             if (this.drawn && c.screen) this.drawDrawn(body);
             const own = el("input", { type: "checkbox", checked: c.colours === "own" });
             own.onchange = () => { const { colours: _c, ...rest } = this.config; this.change(own.checked ? { ...rest, colours: "own" } : rest); };
@@ -381,15 +378,6 @@ export function defineEditor(fit, Card) {
             const rows = Number(c.grid_options?.rows) || card.getGridOptions().rows, box = el("div", { className: "now" }, card);
             box.style.height = `${64 * rows - 8}px`;
             body.append(box);
-        }
-
-        /* Which printer, where the home has more than one. */
-        drawPrinters(body, c) {
-            if (!(this.printers?.length > 1)) return;
-            const { el } = this, pick = el("select", {}, ...this.printers.map((p) => el("option", { value: p.entity, textContent: p.name, selected: p.entity === c.entities?.[0] })));
-            pick.setAttribute("aria-label", this.say("ready_printer"));
-            pick.onchange = () => this.change({ ...this.config, entities: [pick.value] });
-            body.append(el("h4", { textContent: this.say("ready_printer") }), pick);
         }
 
         drawDevices(body, c) {

@@ -7,7 +7,7 @@
     "no_panel": "This browser is not a panel yet.",
     "adopt": "Use this browser as a panel",
     "no_panel_card": "No panel: set panel_id or mirror in this card, or open LumiLang in the sidebar once.",
-    "card_description": "Your design from the Displays page, or a screen as on a panel: describe one in a sentence and your AI draws it, or choose a ready one: lights, blinds, heating, music, a whole room, a 3D printer.",
+    "card_description": "Your design from the Displays page, or a screen as on a panel: describe one in a sentence and your AI draws it, or choose a ready one: lights, blinds, heating, music, a whole room.",
     "retry": "Retry",
     "push": "Send its screen now",
     "open_panels": "Open Displays → Panels",
@@ -215,9 +215,7 @@
     "note_picture_reason_too_large": "its picture is too large",
     "note_picture_reason_too_many": "its picture has too many pixels",
     "note_picture_reason_truncated": "its picture was cut off",
-    "note_picture_reason_stale": "it has given no new picture for a while",
-    "ready_printer": "3D printer",
-    "needs_printer": "a 3D printer"
+    "note_picture_reason_stale": "it has given no new picture for a while"
   },
   "de": {
     "waiting": "Warte, bis Home Assistant diesem Panel seinen Bildschirm schickt …",
@@ -227,7 +225,7 @@
     "no_panel": "Dieser Browser ist noch kein Panel.",
     "adopt": "Diesen Browser als Panel verwenden",
     "no_panel_card": "Kein Panel: panel_id oder mirror in dieser Karte setzen oder einmal LumiLang in der Seitenleiste öffnen.",
-    "card_description": "Dein Design von der Seite Displays oder ein Bildschirm wie auf einem Panel: Beschreibe ihn mit einem Satz, und deine KI zeichnet ihn. Oder nimm einen fertigen: Licht, Rollläden, Heizung, Musik, ein ganzer Raum, ein 3D-Drucker.",
+    "card_description": "Dein Design von der Seite Displays oder ein Bildschirm wie auf einem Panel: Beschreibe ihn mit einem Satz, und deine KI zeichnet ihn. Oder nimm einen fertigen: Licht, Rollläden, Heizung, Musik, ein ganzer Raum.",
     "retry": "Erneut versuchen",
     "push": "Bildschirm jetzt senden",
     "open_panels": "Displays → Panels öffnen",
@@ -435,8 +433,6 @@
     "note_picture_reason_too_large": "ihr Bild ist zu groß",
     "note_picture_reason_too_many": "ihr Bild hat zu viele Pixel",
     "note_picture_reason_truncated": "ihr Bild war abgeschnitten",
-    "note_picture_reason_stale": "sie hat seit einer Weile kein neues Bild geliefert",
-    "ready_printer": "3D-Drucker",
-    "needs_printer": "einen 3D-Drucker"
+    "note_picture_reason_stale": "sie hat seit einer Weile kein neues Bild geliefert"
   }
 }
