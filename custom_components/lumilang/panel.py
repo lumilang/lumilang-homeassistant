@@ -2242,6 +2242,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self.clock.jump(stamps.NEW_DOCUMENT)
             self.table.note(PAGE_KEY, self.clock.tick())
         await self._async_save()
+        if (studio := self.asks.hass.data.get(f"{DOMAIN}_studio")) is not None:  # by name: its imports reach this file
+            studio.shown(self)
         self.async_update_listeners()
         self._gone_unsub = async_track_state_change_event(self.hass, list(self.referenced()), self._on_state)
         self._check_missing()

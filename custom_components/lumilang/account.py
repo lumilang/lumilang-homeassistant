@@ -278,7 +278,7 @@ def diagnostics(entry: ConfigEntry, hass: HomeAssistant) -> dict[str, Any]:
 @websocket_api.require_admin
 @callback
 def ws_account(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Who is signed in: {entry_id, name, state}, or null when no account is linked."""
+    """Who is signed in: {entry_id, name, email, state}, or null when no account is linked."""
     account = hass.data.get(ACCOUNT)
     connection.send_result(msg["id"], account.status() if account else None)
 

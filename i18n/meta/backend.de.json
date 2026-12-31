@@ -1444,6 +1444,24 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-06"
   },
+  "config_panel.text.taken_title": {
+    "sha": "b1ec8e69690a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.text.taken": {
+    "sha": "a5e741c09911",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.text.taken_nameless": {
+    "sha": "398587336eef",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "exceptions.design_conflict.message": {
     "sha": "0ca2c1564ce4",
     "review": "machine",
@@ -1570,10 +1588,10 @@
     "date": "2026-12-26"
   },
   "exceptions.link_waiting.message": {
-    "sha": "050b21ef0954",
+    "sha": "9c2a3782da25",
     "review": "machine",
     "by": "claude-opus-5-6",
-    "date": "2026-12-26"
+    "date": "2026-12-31"
   },
   "exceptions.link_trial_limit.message": {
     "sha": "2dea12dc9fa0",
@@ -2952,6 +2970,42 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
   },
+  "exceptions.studio_not_waiting.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "01767fda4b0a"
+  },
+  "exceptions.studio_value_not_shared.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d297db20562d"
+  },
+  "exceptions.studio_panel_gone.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d87b900c6448"
+  },
+  "exceptions.studio_design_refused.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b7521ff3afe9"
+  },
+  "config_panel.text.show_asked_title": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2bbe7e20e193"
+  },
+  "config_panel.text.show_asked": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "10ca504a4d82"
+  },
+  "exceptions.link_taken.message": {
+    "sha": "79aab6d03d7d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "issues.board_refused.title": {
     "sha": "e3b48b0d8551",
     "review": "machine",
@@ -2961,5 +3015,137 @@
     "sha": "4020432a2c8c",
     "review": "machine",
     "by": "claude-opus-5-6"
+  },
+  "config_panel.panel.printer_run": {
+    "sha": "c0f169737344",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_paused": {
+    "sha": "e159b06187d3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_busy": {
+    "sha": "cf1aa6cc5951",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_idle": {
+    "sha": "5fa7aac5375c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_done": {
+    "sha": "7804f7a79a9e",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_stopped": {
+    "sha": "1a4f630ac1b6",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_error": {
+    "sha": "54a0e8c17ebb",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_offline": {
+    "sha": "a1794783aab7",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_left": {
+    "sha": "230d17409a04",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_nozzle": {
+    "sha": "68de2ee93fbe",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_bed": {
+    "sha": "f816a74c2310",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_chamber": {
+    "sha": "95ab32a58fd9",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_layer": {
+    "sha": "ac9ffcb2bf47",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_light": {
+    "sha": "dbcd5e7bb7a0",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_camera": {
+    "sha": "03494b0d1f80",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_pause": {
+    "sha": "858e4ba7a29f",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_resume": {
+    "sha": "d640c7421da0",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_stop": {
+    "sha": "cae7d57bc067",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_home": {
+    "sha": "4b1690daf66a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_stop_ask": {
+    "sha": "e75fe82cf3ee",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_stop_yes": {
+    "sha": "cae7d57bc067",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "config_panel.panel.printer_stop_no": {
+    "sha": "04f332cfcbd0",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   }
 }
