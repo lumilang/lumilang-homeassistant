@@ -119,10 +119,12 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
 EVERYDAY = ("button", "climate", "fan", "humidifier", "input_boolean", "input_button", "input_number", "input_select",
             "light", "media_player", "number", "scene", "select", "switch")  # fmt: skip
 HARM = re.compile(
-    r"(?<!\w)(stopp?|abort|cancel|abbrechen|abbruch|halt|emergency|notaus|not aus|kill|delete|erase|remove|clear"
-    r"|format|l(?:ö|oe)sch\w*|entfernen|reset|zur(?:ü|ue)cksetzen|factory|werkseinstellung\w*|reboot|restart"
+    r"(?<!\w)(?:stopp?|abort|cancel|abbrechen|abbruch|beenden|halt|emergency|notaus|not aus|kill|delete|erase|remove"
+    r"|clear|format|l(?:ö|oe)sch\w*|entfernen|reset|zur(?:ü|ue)cksetzen|factory|werkseinstellung\w*|reboot|restart"
     r"|neustart\w*|shut ?down|herunterfahren|power off|ausschalten|firmware|update|unlock|entsperren|aufschlie\w*"
-    r"|open|(?:ö|oe)ffnen|disarm|unscharf)(?!\w)",
+    r"|open|opener|(?:ö|oe)ffnen|disarm|unscharf|gates?|locks?|valves?|\w*garagen?\w*|\w*ventile?|\w*alarm\w*"
+    r"|\w*siren\w*|\w*schl(?:o|ö|oe)(?:ss|ß)\w*|(?:hof|einfahrts?|roll|schiebe|garten)?tor(?:e|(?:ö|oe)ffner)?"
+    r"|\w*(?<!out)(?<!in)doors?|\w*t(?:ü|ue)r(?:en|(?:ö|oe)ffner|schloss)?)(?!\w)",
     re.IGNORECASE,
 )
 
