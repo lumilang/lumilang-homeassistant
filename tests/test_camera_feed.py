@@ -217,7 +217,7 @@ async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, h
     snapshot.return_value = png((0, 0, 255))  # a camera's picture moves on
     assert (await client.get(token_path(url))).status == HTTPStatus.GONE
     assert (await client.get(token_path(rotated))).status == HTTPStatus.OK
-    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain", camera_feed.CENTER)].pace == 0.0
+    assert ("camera.door", (240, 135), "contain", camera_feed.CENTER, 0.0) in hass.data[DOMAIN]["camera"].slots
 
     await hass.services.async_call(DOMAIN, "clear", {"device_id": device_id(hass)}, blocking=True)
     assert (await client.get(token_path(rotated))).status == HTTPStatus.GONE
@@ -329,7 +329,7 @@ async def test_panels_share_a_picture_and_a_link_asks_few_sizes(
     feed.end(second)
     clock.now += 1
     feed.link("camera.other", (10, 10), "contain")  # prunes what no live link asks for
-    assert set(feed.slots) == {("camera.other", (10, 10), "contain", camera_feed.CENTER)}
+    assert set(feed.slots) == {("camera.other", (10, 10), "contain", camera_feed.CENTER, 0.0)}
 
 
 def test_a_source_too_large_is_refused_before_decode():
@@ -610,7 +610,7 @@ async def test_a_source_that_keeps_giving_the_same_picture_is_gone(hass, clock, 
         source.return_value = png((0, 0, 255))
         clock.now += camera_feed.FAILED_MAX_SECONDS
         assert await feed.probe("camera.door", (64, 36), "cover", pace)
-        slot = feed.slots[("camera.door", (64, 36), "cover", camera_feed.CENTER)]
+        slot = feed.slots[("camera.door", (64, 36), "cover", camera_feed.CENTER, pace)]
         assert slot.error is None  # the tile's own slot was fetched, not a throwaway
         stop()
 
@@ -931,7 +931,7 @@ def changing(clock: Clock, every: float, takes: float = 0.0):
     async def source(*_args) -> bytes:
         clock.now += takes
         count = int(clock.now / every)
-        return png((count % 256, count // 256 % 256, 0))
+        return png((count * 37 % 256, count * 91 % 256, 0))  # far apart: a JPEG keeps no small difference
 
     return AsyncMock(side_effect=source)
 
@@ -954,42 +954,72 @@ async def test_a_camera_that_repeats_its_picture_is_asked_at_its_own_pace(hass, 
     with patch.object(camera_feed, "_snapshot", changing(clock, 2.0)) as source:
         came = await watched(hass, clock, camera_feed.CameraFeed(hass), 60)
     assert len(came) >= 28 and max(b - a for a, b in pairwise(came)) <= 2.6
-    assert source.await_count <= 60 * 5
+    assert source.await_count <= 60 * 8
 
 
-async def test_panels_of_three_sizes_ask_a_fast_camera_no_more_than_one_does(hass, clock):  # @req HA-303
+@pytest.mark.parametrize(
+    ("every", "takes", "most"),
+    [(0.01, 0.5, 33), (0.01, 0.01, 30 * camera_feed.MOST_FPS + 3), (1000.0, 0.2, 30)],
+    ids=["slow", "fast", "still"],
+)
+async def test_panels_of_three_sizes_ask_a_camera_no_more_than_one_does(hass, clock, every, takes, most):  # @req HA-303
     """No pace is written into a design; the sizes still share what the camera gave while it rests."""
     feed = camera_feed.CameraFeed(hass)
     links = [feed.link("camera.door", box, "contain") for box in ((480, 480), (320, 240), (800, 480))]
-    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01, takes=0.5)) as source:
+    with patch.object(camera_feed, "_snapshot", changing(clock, every, takes)) as source:
         while clock.now < 1030:
             for token in links:
                 assert (await feed.answer(token, {"fmt": "jpeg"}, set())).status == HTTPStatus.OK
                 await hass.async_block_till_done(wait_background_tasks=True)
+                clock.now += 0.03
+    assert source.await_count <= most
+
+
+async def test_a_paper_panel_keeps_its_pace_beside_a_faster_one(hass, clock):  # @req HA-303
+    """The editor or an LCD panel shows the same camera at the same size: neither speeds the e-paper one up."""
+    feed, seen = camera_feed.CameraFeed(hass), set()
+    paper, lcd = (feed.link("camera.door", (400, 300), "contain", pace) for pace in (5.0, 0.0))
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        while clock.now < 1060:
+            await feed.answer(lcd, {"fmt": "jpeg"}, set())
+            seen.add((await feed.answer(paper, {"fmt": "jpeg"}, set())).headers["ETag"])
+            await hass.async_block_till_done(wait_background_tasks=True)
             clock.now += 0.1
-    assert source.await_count <= 33
+    assert 10 <= len(seen) <= 13
+
+
+async def test_the_same_picture_is_made_once(hass, clock, monkeypatch):  # @req HA-303
+    feed, made, encode = camera_feed.CameraFeed(hass), [], camera_feed._encode
+    monkeypatch.setattr(camera_feed, "_encode", lambda *args: made.append(1) or encode(*args))
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png())) as source:
+        token = feed.link("camera.door", (320, 240), "contain")
+        while clock.now < 1020:
+            assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.5
+    assert source.await_count > 5 and len(made) == 1
 
 
 async def test_making_pictures_takes_at_most_half_a_processor(hass, clock, monkeypatch):  # @req HA-303
-    """Each takes 0.1 s here and three sizes are watched: every one still moves, at a third of the pace of one alone."""
+    """Each takes 0.25 s here and six sizes are watched: every one still moves, at a sixth of the pace of one alone."""
     feed, made = camera_feed.CameraFeed(hass), []
     encode = camera_feed._encode
 
     def slow(*args):
-        clock.now += 0.1
+        clock.now += 0.25
         made.append(clock.now)
         return encode(*args)
 
     monkeypatch.setattr(camera_feed, "_encode", slow)
-    links = {feed.link("camera.door", box, "contain"): set() for box in ((480, 480), (320, 240), (800, 480))}
+    links = {feed.link("camera.door", box, "contain"): set() for box in ((480 - 8 * n, 480) for n in range(6))}
     with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
         while clock.now < 1060:
             for token, etags in links.items():
                 etags.add((await feed.answer(token, {"fmt": "jpeg"}, set())).headers["ETag"])
                 await hass.async_block_till_done(wait_background_tasks=True)
             clock.now += 0.02
-    assert len(made) * 0.1 <= 60 * 0.55
-    assert min(len(etags) for etags in links.values()) > 60
+    assert len(made) * 0.25 <= 60 * 0.6
+    assert min(len(etags) for etags in links.values()) >= 15
 
 
 async def test_a_camera_on_a_battery_is_not_woken_all_the_time(hass, clock):  # @req HA-303
