@@ -96,7 +96,6 @@ class AssistHistory:
         edited: bool = False,
         source: dict[str, Any] | None = None,
         screen: dict[str, Any] | None = None,
-        read: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Keep one version; the entry, dropping the oldest while over the caps (counted). The same document sent again
         for the link's newest entry, or a pad version the link has already, is no new version: its pictures fill that
@@ -111,7 +110,6 @@ class AssistHistory:
         ):
             if screen and not same.get("screen"):
                 same["screen"] = screen
-                same.pop("read", None)
             if renderings and not same["renderings"]:
                 same.update(renderings=renderings, board=board, state=state, touch_errors=touch_errors, theme=theme)
                 same["pad_version"] = same.get("pad_version") or pad_version
@@ -145,8 +143,6 @@ class AssistHistory:
             "edited": edited,  # saved from the editor here (base_version: the version it was edited from)
             "source": source,  # {item, version} of a store version this came from (reuse), else None
             **({"screen": screen} if screen else {}),  # the screen of this home this is an edit of (screen_read)
-            # of no known screen: those its connection had read by then, which the person is offered first (`assign`)
-            **({"read": [dict(r) for r in read]} if read else {}),
             "document": document,
             "renderings": renderings,
             "findings": findings,
@@ -196,14 +192,6 @@ class AssistHistory:
             if other["link"] == entry["link"]:
                 other.pop("save_request", None)
         entry["save_request"] = {"name": name, "at": datetime.now(UTC).isoformat(timespec="seconds")}
-        await self._save()
-        self._changed()
-
-    async def async_assign(self, entry: dict[str, Any], screen: dict[str, Any], found: list[dict[str, Any]]) -> None:
-        """The person said which screen this version is of."""
-        errors, warnings = counts(found)
-        entry.update(screen=screen, findings=found, errors=errors, warnings=warnings)
-        entry.pop("read", None)
         await self._save()
         self._changed()
 
