@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, AssistEntry, Design, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
 import { AiHandoff, QUIET_AFTER_S, phaseOf, promptOf, type HandoffDesign } from "../src/editor/AiHandoff";
+import { formatTime } from "../src/hass";
 import { translator } from "../src/i18n";
 import deTexts from "../src/i18n/de.json";
 import en from "../src/i18n/en.json";
@@ -53,11 +54,10 @@ describe("phaseOf: the state from what Home Assistant knows", () => {
 describe("the prompt", () => {
   const t = translator("en"), de = translator("de");
   it("names the LumiLang MCP server first, then the design and the panel on lines of their own without quotation marks", () => {
-    expect(promptOf(t, DESIGN, "Kitchen", false)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd\nPanel: Kitchen");
-    expect(promptOf(t, DESIGN, null, false)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd");
-    expect(promptOf(t, DESIGN, "Kitchen", true)).toContain("Design: abcd (id d1)\n");
+    expect(promptOf(t, DESIGN, "Kitchen")).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen");
+    expect(promptOf(t, DESIGN, null)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)");
     // A name that ends in an inch sign reads broken inside quotation marks.
-    expect(promptOf(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"', false)).toBe('Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: 3.6"-Bildschirm\nPanel: ESP32S3 4.0"');
+    expect(promptOf(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"')).toBe('Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: 3.6"-Bildschirm (Kennung d1)\nPanel: ESP32S3 4.0"');
   });
 
   it("every prompt offered for copying names the LumiLang MCP server, in both languages", () => {
@@ -98,17 +98,17 @@ describe("the card", () => {
   beforeEach(() => { localStorage.clear(); Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => {}) }, configurable: true }); });
 
   it("while a connection waits: says what is true, what is left of the time and which account the AI needs; then the prompt by itself", async () => {
-    const waits = reader({ first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 475 });
+    const waits = reader({ first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 475, lifetime_s: 604800 });
     const { link } = mount(status({ signed_in: { ...SIGNED, email: "ada@example.com" }, assistants: [waits] }));
     await waitFor(() => expect(phase()).toBe("never"));
-    expect(screen.getByText("Access is open. 8 minutes left for your AI to connect.")).toBeTruthy();
+    expect(screen.getByText(/^Access is open\. Your AI can connect until .+; from then it has access for 7 days\.$/)).toBeTruthy();
     expect(document.querySelector(".handoff")!.textContent).not.toMatch(/connected here/i);
     expect(screen.getByText("Your AI must be signed in to the same LumiLang account: Ada (ada@example.com).")).toBeTruthy();
     expect(openStep()).toBe("Only the first time: add LumiLang to your AI"); // nothing shows that it has the address
     expect(document.querySelector("#df-handoff-address")!.textContent).toBe("https://mcp.example/mcp");
     await link(status({ assistants: [reader({ ops: 0 })] }));
     expect(phase()).toBe("waiting");
-    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd\nPanel: Kitchen");
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen");
     expect(screen.getByText("Your AI is connected. Send it this prompt:")).toBeTruthy();
   });
 
@@ -117,12 +117,12 @@ describe("the card", () => {
     await waitFor(() => expect(openStep()).toBe("Send your AI this prompt"));
   });
 
-  it("says when the ten minutes ran out, names the account to check first, and opens the prompt after the next Connect", async () => {
+  it("says when the wait ran out, names the account to check first, and opens the prompt after the next Connect", async () => {
     const waits = (id: string) => reader({ id, first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 475 });
     const { link } = mount(status({ assistants: [waits("l1")] }));
     await waitFor(() => expect(phase()).toBe("never"));
     await link(status());
-    expect(screen.getByText(/^The ten minutes are over\. First check that your AI is signed in to the same LumiLang account: Ada\./)).toBeTruthy(); // no email from an older service: the name alone
+    expect(screen.getByText(/^The time is over and no AI has connected\. First check that your AI is signed in to the same LumiLang account: Ada\./)).toBeTruthy(); // no email from an older service: the name alone
     expect(screen.getByText("Time ran out")).toBeTruthy();
     expect(openStep()).toBe("Allow your AI in");
     await link(status({ assistants: [waits("l2")] }));
@@ -174,7 +174,11 @@ describe("the card", () => {
     await says(status({ assistants: [reader(edits)] }), "Editing");
     await says(status({ assistants: [reader({ all: false })] }), "Needs access");
     await says(status({ signed_in: null }), "Not connected");
-    await says(status({ assistants: [reader({ first_seen: null, expires_at: now + 475 })] }), "8 min left");
+    await says(status({ assistants: [reader({ first_seen: null, expires_at: now + 475 })] }), `Waiting until ${formatTime({ language: "en" } as never, (now + 475) * 1000, { date: true })}`);
+    await says(status({ assistants: [reader({ first_seen: null, elsewhere: { name: "Claude", revoked: true } })] }), "Waits for your yes");
+    await says(status({ assistants: [reader({ expires_at: now - 5, ended: true })] }), "Access ended");
+    await says(status({ assistants: [reader({ expires_at: now + 475 })] }), `Connected until ${formatTime({ language: "en" } as never, (now + 475) * 1000, { date: true })}`);
+    await says(status({ assistants: [reader({ first_seen: null, expires_at: now + 475 })] }), `Waiting until ${formatTime({ language: "en" } as never, (now + 475) * 1000, { date: true })}`);
     await says(status(), "Time ran out");
   });
   it("shows the way as three steps before anything is connected, one open at a time, and any of them opens on a press", async () => {
@@ -203,7 +207,7 @@ describe("the card", () => {
   it("copies the prompt with its button", async () => {
     mount(status({ assistants: [reader()] }));
     fireEvent.click(await screen.findByText("Copy prompt"));
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd\nPanel: Kitchen"));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen"));
     expect(await screen.findByText("Copied")).toBeTruthy();
   });
 
@@ -215,7 +219,7 @@ describe("the card", () => {
     cleanup();
     mount(status({ assistants: [reader()] }), { panels: [] });
     await screen.findByText("Copy prompt");
-    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd");
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)");
     void link;
   });
 
@@ -228,9 +232,25 @@ describe("the card", () => {
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("(id d1)"));
   });
 
+  it("shows the problems of a try that was not drawn, for this design only (HA-176)", async () => {
+    // Planted: the refusal left out of the card. Watched: the person saw nothing at all while their AI repaired a design.
+    const refused = (id: string) => ({ screen: { kind: "design" as const, id }, at: Date.now() / 1000, errors: 7, problems: [{ message: "x", code: "schema", part: "TV" }, { message: "y", code: "schema", part: "TV" }, { message: "z", code: "binding" }, { message: "raw words", code: "novel", part: "Sofa" }, { message: "raw" }, { message: "b", code: "budget" }, { message: "t", code: "touch", part: "TV" }] });
+    mount(status({ assistants: [reader({ refused: refused("d1") })] }));
+    expect(await screen.findByText("The last try has 6 problems")).toBeTruthy();
+    expect([...document.querySelectorAll(".handoff-refused li")].map((l) => l.textContent)).toEqual(["“TV” is not written correctly", "A part without a label shows a value that does not exist", "“Sofa”: raw words", "raw", "The design is too large for the panel"]);
+    expect(screen.getByText("and 1 more")).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [reader({ refused: refused("d1") })] }), { lang: "de" });
+    expect(await screen.findByText("„TV“ ist nicht richtig geschrieben")).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [reader({ refused: refused("d9") })] }));
+    await screen.findByText("Copy prompt");
+    expect(document.querySelector(".handoff-refused")).toBeNull();
+  });
+
   it("says in German with the words design, panel and screen", async () => {
     mount(status({ assistants: [reader()] }), { lang: "de" });
-    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: abcd\nPanel: Kitchen"));
+    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: abcd (Kennung d1)\nPanel: Kitchen"));
     expect(document.body.textContent).not.toMatch(/Display/);
   });
 
@@ -344,10 +364,26 @@ describe("the card", () => {
     expect(api.linkStatus).toHaveBeenCalledTimes(1);
   });
 
+  it("says which AI has access and until when, and extends or ends it, also after the end", async () => {
+    const linkExtend = vi.fn(async () => {}), linkRevoke = vi.fn(async () => {}), end = Date.now() / 1000 + 3 * 86400;
+    const { link } = mount(status({ assistants: [reader({ host: "claude.ai", expires_at: end })] }), { extra: { linkExtend, linkRevoke } });
+    expect(await screen.findByText(/^Claude \(claude\.ai\) has access until /)).toBeTruthy();
+    await link(status({ assistants: [reader({ host: "claude.ai", expires_at: end - 9 * 86400, ended: true })] }));
+    expect(phase()).toBe("ended");
+    expect(document.querySelector("#df-handoff-prompt")).toBeNull();
+    fireEvent.change(screen.getByLabelText("New time from now"), { target: { value: "86400" } });
+    fireEvent.click(screen.getByText("Extend"));
+    await waitFor(() => expect(linkExtend).toHaveBeenCalledWith("l1", 86400));
+    await link(status({ assistants: [reader({ expires_at: null })] }));
+    expect(screen.getByText("Claude has access until you end it.")).toBeTruthy();
+    expect(screen.queryByText("Extend")).toBeNull(); // made before there was a choice: it stays as it is
+    fireEvent.click(screen.getByText("End access"));
+    await waitFor(() => expect(linkRevoke).toHaveBeenCalledWith("l1"));
+  });
   it("asks nothing of the link service while Details is closed", async () => {
     const { api } = mount(status({ assistants: [reader()] }));
     await screen.findByText("Copy prompt");
     expect(api.linkPreview).not.toHaveBeenCalled();
-    expect(screen.getByText("Your AI reads your home and your designs. It never controls anything. Nothing is saved until you say so.")).toBeTruthy();
+    expect(screen.getByText("Your AI reads your home and your designs. It never controls anything. Nothing is saved until you say so. Nothing from this connection reaches a panel before you confirm it.")).toBeTruthy();
   });
 });

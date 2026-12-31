@@ -797,4 +797,5 @@ async def test_nothing_shared_is_an_empty_list(hass, ws):
     async_expose_entity(hass, "conversation", "light.a", False)
     client = await ws()
     await client.send_json_auto_id({"type": f"{DOMAIN}/draft/devices"})
-    assert (await client.receive_json())["result"] == {"devices": []}
+    empty = {"devices": [], "more": 0, "fits": {}, "everything": False}
+    assert (await client.receive_json())["result"] == empty

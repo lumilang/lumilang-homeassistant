@@ -100,7 +100,7 @@ const state = (page) => page.evaluate(() => {
     screens: Number(center?.dataset.screens ?? 0),
     total: Number(/position \d+ of (\d+)/.exec(hits[0]?.label ?? "")?.[1] ?? 0),
     alert: root.querySelector('[role="alert"], .alert.err')?.textContent ?? null,
-    caption: root.querySelector(".frame .caption")?.textContent ?? "",
+    caption: root.querySelector(".pager-note")?.textContent ?? "",
   };
 });
 /** The editor's state once the glass has stopped changing. */
