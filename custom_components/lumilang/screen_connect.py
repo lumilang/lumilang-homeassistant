@@ -350,7 +350,8 @@ def check(
     button proposed that the person left out then (`propose_buttons`); nothing is proposed once the person has
     changed the sheet (`propose` false), so a need or button they left out stays out. A device the person picked gets
     the unit or scale the screen asks for. `device`: the one the person says most values come from;
-    `asked`: the needs are the author's own list; `start`: what the design itself starts with, shown before anything made up."""
+    `asked`: the needs are the author's own list; `start`: what the design itself starts with, shown before
+    anything made up."""
     area, places = panel_area(hass, panel_id), Places(hass)
     key_hints, verb_hints = connect_hints.read(document)
     numeric = numeric_keys(document)
@@ -360,7 +361,8 @@ def check(
     values, buttons = dict(mapping.get("values") or {}), dict(mapping.get("controls") or {})
     _shape_picks(hass, document, ports, values, buttons)
     needs, found_buttons = [], []
-    # What the design keeps itself (its own taps write it) is nothing a device fills; an author's `_needs` may ask anyway.
+    # What the design keeps itself (its own taps write it) is nothing a device fills; an author's `_needs`
+    # may ask anyway.
     own = {} if asked else connect_hints.own_state(document)
     reads = [p for p in ports if p["direction"] == "in" and p["key"] not in own]
     fit = connect_match.suggest(
@@ -798,8 +800,8 @@ async def ws_connect_check(
 async def ws_connect_pictures(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Events `{values}`: the links of the pictures of the cameras picked for a screen, now and at each rotation, for the
-    preview of the Connect sheet; they end with the subscription. Only for what the screen shows a camera in, and only
+    """Events `{values}`: the links of the pictures of the cameras picked for a screen, now and at each rotation, for
+    the preview of the Connect sheet; they end with the subscription. Only for what the screen shows a camera in, and only
     cameras: no other entity's picture has a link here."""  # @req HA-145
     try:
         document, ports, _ = read(msg["document"], None)
