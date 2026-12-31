@@ -47,7 +47,7 @@ def look(hass, kinds, wish="printer screen", used=("sensor.printer_state",)):
 
 
 async def test_the_missing_kinds_of_the_devices_the_design_uses(home, printer):  # noqa: F811
-    found = by_id(look(home, ["camera", "button"]))
+    found = by_id(look(home, ["camera", "button"], "printer screen with its camera and an up key"))
     assert set(found) == {"camera.printer_camera", "button.printer_up", "button.printer_reset"}  # no switch: not asked
     assert found["camera.printer_camera"]["tick"] and found["button.printer_up"]["tick"]
     assert not found["button.printer_reset"]["tick"]  # a device's own setting
@@ -58,6 +58,31 @@ async def test_the_wish_names_a_device_or_an_entity(home, printer):  # noqa: F81
     assert "camera.printer_camera" in by_id(look(home, ["camera"], "show the workshop printer", used=()))
     assert not look(home, ["camera"], "a screen", used=())["matches"]
     assert by_id(look(home, [], "open the Garage door", used=()))["cover.garage"]["tick"] is False
+
+
+@pytest.mark.parametrize(
+    ("wish", "ticked"),
+    [
+        ("my printer: camera picture and a button to pause", {"camera.printer_camera", "button.printer_pause"}),
+        ("Mein Drucker: Kamerabild und ein Knopf zum Pausieren", {"camera.printer_camera", "button.printer_pause"}),
+        ("a printer screen with some buttons", set()),
+        ("a printer screen with a button to cancel", set()),  # there to be ticked, by the person
+    ],
+)
+async def test_only_what_the_wish_names_is_ticked(home, printer, wish, ticked):  # noqa: F811
+    """A wish for "pause" shared "cancel" too, one press away from the panel and the voice assistant."""
+    printer("button", "pause", "Printer pause")
+    printer("button", "cancel", "Printer cancel print")
+    found = by_id(look(home, ["camera", "button"], wish))
+    assert {"camera.printer_camera", "button.printer_pause", "button.printer_cancel"} <= set(found)
+    assert {e for e, m in found.items() if m["tick"]} == ticked
+
+
+@pytest.mark.parametrize("name", ["Abbrechen", "Druck abbrechen", "Stop", "Delete", "Werkseinstellungen", "Restart"])
+async def test_what_stops_or_deletes_is_not_ticked_though_the_wish_names_it(home, printer, name):  # noqa: F811
+    entity = printer("button", "x", f"Printer {name}")
+    found = by_id(look(home, ["button"], f"a button for Printer {name}"))
+    assert found[entity]["tick"] is False
 
 
 async def test_only_what_was_asked_for_is_offered(home, printer):  # noqa: F811

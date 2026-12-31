@@ -33,6 +33,13 @@ MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|^[0-9a-f]{12}$", re.IGNORECASE
 GUARDS = frozenset(
     {"carbon_monoxide", "door", "garage_door", "gas", "lock", "opening", "safety", "smoke", "tamper", "window"}
 )
+# What ends, breaks off or wipes something, by its name, id, key or class: never ticked, also where the wish names it.
+ENDS = re.compile(
+    r"cancel|abort|stop|quit|kill|halt|delet|remov|eras|wipe|clear|reset|format|restart|reboot|shut_?down|power_?off"
+    r"|turn_?off|emergency|abbr[ue]ch|abbrech|beend|l[oö]e?sch|entfern|zur(?:ue|ü|u)ck_?setz|werks|neu_?start|not_?aus"
+    r"|aus_?schalt|herunter_?fahr"
+)
+LOOKS = frozenset({"binary_sensor", "camera", "light", "sensor"})  # nothing ends by showing one of these
 # A kind, not a name: "with a camera" does not mean the one entity called "Camera".
 COMMON = frozenset({"button", "camera", "kamera", "licht", "light", "schalter", "sensor", "switch", "taste", "tasten"})
 # What a wish calls a kind; it means something only in a room the wish names ("the light in the Garage").
@@ -66,6 +73,35 @@ def named(name: str, wish: str) -> bool:
     else:
         name, wish = name.lower(), wish.lower()
     return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", wish) is not None
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+def _same(a: str, b: str) -> bool:
+    """Whether two words are one in another form or compound: "Pause" and "pausieren", "Kamera" and "Kamerabild"."""
+    short = min(len(a), len(b))
+    return a == b or (short >= 4 and a[: max(4, short - 1)] == b[: max(4, short - 1)])
+
+
+def _wished(state: State, device: str | None, wish: str, only_camera: bool) -> bool:
+    """Whether the wish asks for this very entity: it says every word of its name that is not its device's, or it asks
+    for a camera and there is but this one."""
+    said, of_device = _words(wish), _words(device or "")
+    own = [w for w in _words(state.name) if w not in of_device]
+    if own and all(any(_same(w, x) for x in said) for w in own):
+        return True
+    return only_camera and any(_same(w, x) for w in ("camera", "kamera") for x in said)
+
+
+def _ends(state: State, entry: er.RegistryEntry | None) -> bool:
+    """Whether pressing it may stop, cancel or delete something."""
+    if state.domain in LOOKS:
+        return False
+    more = (entry.original_name, entry.translation_key) if entry else ()
+    told = (state.name, state.entity_id, state.attributes.get("device_class"), *more)
+    return ENDS.search("_".join(_words(" ".join(str(x) for x in told if x)))) is not None
 
 
 def _rooms(hass: HomeAssistant, wish: str) -> set[str]:
@@ -251,9 +287,9 @@ def fits(hass: HomeAssistant, wish: str, used: Iterable[str] = ()) -> dict[str, 
 def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> dict[str, Any]:
     """`matches`: entities Assist may not see that could be what is missing: any the wish names, and the missing
     kinds of the device it names, or, where it names none, on the devices the design uses and in the room it names. What
-    guards the home is there only if the wish names it or its device; what tells where somebody is never is. `tick`: may
-    stand ticked in the list; never what guards the home or senses somebody, nor a device's own settings. `absent`: the
-    missing kinds nothing was found of."""
+    guards the home is there only if the wish names it or its device; what tells where somebody is never is. `tick`:
+    stands ticked in the list, as the wish asks for this one; never what guards the home, senses somebody or may stop,
+    cancel or delete something, nor a device's own settings. `absent`: the missing kinds nothing was found of."""
     entities, devices = er.async_get(hass), dr.async_get(hass)
     seen = {s.entity_id for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)}
     asked = _devices(hass, wish)
@@ -279,7 +315,10 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             "device": (device.name_by_user or device.name) if device else None,
             "guards": guards,
             "tick": not (
-                guards or state.attributes.get("device_class") in PRESENCE or (entry and entry.entity_category)
+                guards
+                or state.attributes.get("device_class") in PRESENCE
+                or (entry and entry.entity_category)
+                or _ends(state, entry)
             ),
         }
 
@@ -307,4 +346,12 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             absent.append({"kind": kind, "device": (only.name_by_user or only.name) if only else None, "disabled": off})
     for entity_id in said:
         add(entity_id)
+    cameras = [e for e in found if split_entity_id(e)[0] == "camera"]
+    for entity_id, match in found.items():
+        state = hass.states.get(entity_id)
+        match["tick"] = (
+            match["tick"]
+            and state is not None
+            and (entity_id in said or _wished(state, match["device"], wish, cameras == [entity_id]))
+        )
     return {"matches": sorted(found.values(), key=lambda m: (m["guards"], m["name"], m["entity"])), "absent": absent}
