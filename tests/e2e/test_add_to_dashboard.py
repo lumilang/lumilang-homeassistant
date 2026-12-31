@@ -92,13 +92,15 @@ def kept(stack, ha, glass) -> Iterator[str]:  # noqa: F811 - `glass`: a panel is
     agreed = {"entity_id": LAMP, "registry": lamp["id"]}
     claim = {"source": "entry", "at": "2026-01-01T00:00:00+00:00", "actions": "design", "board": "dlc35010r"}
     claim |= {"controls": {f"{LAMP}.toggle": agreed}, "runs": {}}
-    stack.put(f"{FILES}/{KEPT}.lumi.yaml", json.dumps({"claim": claim, "bindings": {"lamp": LAMP}}))
-    stack.put(f"{FILES}/{KEPT}.lumi.json", json.dumps(DRAWN))
     files = lambda: [s["file"] for s in ha.ws(type="lumilang/screens/list")["screens"]]  # noqa: E731
-    wait_for(lambda: f"{KEPT}.lumi.json" in files(), "the design in the list")
-    yield KEPT
-    stack.remove(f"{FILES}/{KEPT}.lumi.json")
-    stack.remove(f"{FILES}/{KEPT}.lumi.yaml")
+    try:
+        stack.put(f"{FILES}/{KEPT}.lumi.yaml", json.dumps({"claim": claim, "bindings": {"lamp": LAMP}}))
+        stack.put(f"{FILES}/{KEPT}.lumi.json", json.dumps(DRAWN))
+        wait_for(lambda: f"{KEPT}.lumi.json" in files(), "the design in the list")
+        yield KEPT
+    finally:
+        stack.remove(f"{FILES}/{KEPT}.lumi.json")
+        stack.remove(f"{FILES}/{KEPT}.lumi.yaml")
 
 
 def _config(ha, url: str) -> dict[str, Any]:
@@ -132,20 +134,22 @@ def _drawn(page: Page, *texts: str) -> dict[str, list[float]]:
     return {p["name"]: p["at"] for p in seen["parts"] if p["name"]}
 
 
-def _switches(page: Page, ha, part: str, *texts: str) -> None:
+def _switches(page: Page, ha, part: str, *texts: str, on: str = "On") -> None:
     """A finger on the lamp's `part` of the card turns the lamp in Home Assistant on; after a reload the card is still
     there, and says so."""
     page.wait_for_timeout(300)
     tap(page, *_drawn(page, *texts)[part])
     wait_for(lambda: ha.state(LAMP)["state"] == "on", "the lamp the card switches", 10)
     page.reload()
-    _drawn(page)
+    _drawn(page, on)
 
 
 @pytest.fixture(autouse=True)
-def lamp_off(ha) -> None:
+def lamp_off(ha) -> Iterator[None]:
     ha.call("light.turn_off", entity_id=LAMP)
     ha.call("switch.turn_off", entity_id="switch.coffee")
+    yield
+    ha.call("light.turn_off", entity_id=LAMP)
 
 
 def test_a_design_goes_on_the_dashboard_a_person_picks(stack, ha, chrome, glass, design, family):  # noqa: F811
@@ -173,7 +177,7 @@ def test_a_design_kept_from_an_ai_goes_on_a_dashboard_on_a_phone(stack, ha, chro
     try:
         _add(page, kept, "Family – Downstairs")
         page.wait_for_url(f"**/{family}/0")
-        _switches(page, ha, "lamp", "Lamp: off", "Lamp")
+        _switches(page, ha, "lamp", "Lamp: off", "Lamp", on="Lamp: on")
         page.get_by_text("Bins on Tuesday").wait_for()
         first, second = _config(ha, family)["views"]
         assert second == VIEWS[1] and first["cards"][:-1] == VIEWS[0]["cards"]
