@@ -1,6 +1,7 @@
 /* How long the person's AI may answer (@req HA-290): where Home Assistant tells that this is too short for whole screens, a
  * warning stands beside the field before anything is asked, with the steps to change it; it goes by itself once that is
- * done. Nothing is blocked, and an unknown limit says nothing until an answer was cut off. */
+ * done. With such a limit no wish is sent, since the answer would mostly be cut off and billed: Send opens the steps, says
+ * why, and sends the wish once the limit is raised. An unknown limit says nothing and stops nothing until an answer was cut off. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
@@ -66,11 +67,13 @@ export function CutKey({ limit, onOpen }: { limit: Limit | null; onOpen: () => v
 }
 
 /** The steps: Home Assistant's own names for each switch and field, and its page. It stands beside the form, the message and
- * the dialog it is opened from, never inside; `field` gets the focus where the button that opened it is gone by then. */
-export function LimitDialog({ limit, field, onClose }: { limit: Limit | null; field?: () => HTMLElement | null | undefined; onClose: () => void }) {
+ * the dialog it is opened from, never inside; `field` gets the focus where the button that opened it is gone by then.
+ * `onSend`: it was opened by Send, which sent nothing; it sends the wish once the limit allows it. */
+export function LimitDialog({ limit: now, field, onSend, onClose }: { limit: Limit | null; field?: () => HTMLElement | null | undefined; onSend?: () => void; onClose: () => void }) {
   const { t, hass } = useApp();
-  const from = useRef(limit), key = useRef<HTMLButtonElement>(null);
-  from.current ??= limit;
+  const from = useRef(now), key = useRef<HTMLButtonElement>(null);
+  from.current ??= now;
+  const limit = onSend && now?.limit == null ? from.current : now, sends = !!onSend && !now?.small;  // held: a limit that went unknown stops nothing, and its steps stay
   const advice = ADVICE.toLocaleString(hass.language), known = !!limit?.settings, done = raised(from.current, limit), high = !done && large(limit);
   useEffect(() => { if (done) key.current?.focus(); }, [done]);  // the link that was used to get there is gone
   const close = () => {
@@ -81,12 +84,14 @@ export function LimitDialog({ limit, field, onClose }: { limit: Limit | null; fi
     });
   };
   return (
-    <Dialog title={t("ai.limit.title")} onClose={close} footer={<>
-      <button ref={key} type="button" class={done || high ? "btn" : "btn text"} onClick={close}>{t("common.close")}</button>
+    <Dialog title={t("ai.limit.title")} onClose={close} describedBy={onSend && !done ? "df-ai-held" : undefined} footer={<>
+      <button ref={sends ? undefined : key} type="button" class={!sends && (done || high) ? "btn" : "btn text"} onClick={close}>{t("common.close")}</button>
+      {sends && <button ref={key} type="button" class="btn" onClick={() => { close(); onSend!(); }}><Icon name="send" />{t("ai.limit.send_now")}</button>}
       {known && !done && !high && <a class="btn" href={limit!.settings!} target="_blank" rel="noopener">{t("ai.limit.open")}</a>}
     </>}>
       {done ? <div class="alert ok" role="status"><Icon name="check-circle" /><span>{t("ai.limit.done")}</span></div>
         : high ? <p style={{ marginTop: 0 }}>{t("ai.limit.high", { limit: limit!.limit!.toLocaleString(hass.language) })}</p> : <>
+          {onSend && <p id="df-ai-held" style={{ marginTop: 0 }}><strong>{t("ai.limit.held", { limit: (limit?.limit ?? 0).toLocaleString(hass.language), advice })}</strong></p>}
           <p style={{ marginTop: 0 }}>{t(known ? "ai.limit.what" : "ai.limit.what_unknown", { advice })}</p>
           {known && <ol class="steps">
             <li>{t("ai.limit.step_open", { name: limit!.name ?? limit!.model ?? "" })}</li>

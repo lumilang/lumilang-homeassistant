@@ -15,6 +15,8 @@ import { fakeHass } from "./fixtures";
 const board = FALLBACK_BOARDS[0];
 const small = { model: "Made-up model 1", limit: 3000, small: true, name: "One conversation", settings: "/config/integrations/integration/anthropic#config_entry=abc" };
 const enough = { model: "Made-up model 1", limit: 30000, small: false, name: "One conversation", settings: small.settings };
+/** Large enough to ask, and below what the steps advise. */
+const mid = { ...enough, limit: 19400 };
 const unknown = { model: null, limit: null, small: false };
 
 function app(limit: object | (() => object), answer = "", lang = "en") {
@@ -47,7 +49,7 @@ describe("how long the person's AI may answer", () => {
       open(app(small).ctx);
       const note = await screen.findByRole("note");
       expect(note.textContent).toContain("short answers (3,000 tokens). Large screens get cut off. Set it to 30,000.");
-      expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);  // nothing is blocked
+      expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);  // a wish can be written
       fireEvent.click(steps()!);
       const dialog = (await screen.findByText("Allow longer answers")).closest("[role=dialog], dialog")!;
       for (const words of ["“One conversation”", "“Recommended model settings”", "If it is off already, leave it so", "Enter 30000 at “Maximum tokens to return in response”", "it is in the next window"]) expect(dialog.textContent).toContain(words);
@@ -66,10 +68,11 @@ describe("how long the person's AI may answer", () => {
     });
   }
 
-  it("asks with the warning shown, and says that the limit was why where the answer was cut off", async () => {
-    const { ctx, asked } = app(small, '{"pages": [{"title": "Kitchen", "tiles": [{"entity": "light.kit');
+  it("says that the limit was why where the answer was cut off", async () => {
+    const { ctx, asked } = app(mid, '{"pages": [{"title": "Kitchen", "tiles": [{"entity": "light.kit');
     line(ctx);
-    await screen.findByRole("note");
+    await screen.findByRole("textbox");
+    await settle();
     fireEvent.input(screen.getByRole("textbox"), { target: { value: "every room" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const said = await screen.findByRole("alert");
@@ -86,17 +89,84 @@ describe("how long the person's AI may answer", () => {
     fireEvent.click(screen.getByRole("button", { name: button }));
   };
 
-  it("asks with the warning shown in Ask AI, too", async () => {
-    const { ctx, asked } = app(small, cut);
+  it("says so in Ask AI, too", async () => {
+    const { ctx, asked } = app(mid, cut);
     await asks(ctx);
     await screen.findByText(/Allow longer answers, then ask again/);
     expect(asked).toHaveLength(1);
     expect(steps()).toBeTruthy();
   });
 
-  it("offers the steps after a cut-off answer under a limit from 16,000 to 30,000, and says once it was raised", async () => {
+  for (const [name, open, button, wrote] of [["the line", line, "Send", "every room"], ["Ask AI", sheet, "Draft it", "every room"], ["Change with AI", change, "Change it", "bigger"]] as const) {
+    it(`${name} sends nothing under a limit that is too small: Send says why, and sends the kept wish once it is raised`, async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let now: object = small;
+      const { ctx, asked } = app(() => now, cut), sent = vi.fn();
+      (ctx.hass as any).connection = { subscribeMessage: async (_: unknown, m: any) => { sent(m.wish); return async () => {}; } };
+      const all = () => asked.length + sent.mock.calls.length;
+      open(ctx);
+      await screen.findByRole("note");
+      fireEvent.input(screen.getByRole("textbox"), { target: { value: wrote } });
+      await vi.advanceTimersByTimeAsync(50);
+      const key = screen.getByRole("button", { name: button }) as HTMLButtonElement;
+      expect(key.disabled).toBe(false);
+      key.focus();
+      if (open === line) fireEvent.submit(key.closest("form")!); else fireEvent.click(key);  // Enter in the line submits its form
+      const dialog = await screen.findByRole("dialog", { name: "Allow longer answers" });
+      const why = "Your AI may only answer with 3,000 tokens. That is usually not enough, so nothing was sent. Set 30,000.";
+      expect(document.getElementById(dialog.getAttribute("aria-describedby")!)!.textContent).toBe(why);
+      expect(dialog.textContent).toContain("Turn off “Recommended model settings”");
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
+      now = { ...small, limit: 14000 };  // raised, and still too small
+      await vi.advanceTimersByTimeAsync(4100);
+      expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
+      expect(all()).toBe(0);
+      now = mid;
+      await vi.advanceTimersByTimeAsync(4100);
+      expect(dialog.textContent).toContain("Done: your AI may give long answers now.");
+      const go = screen.getByRole("button", { name: "Send now" });
+      expect(document.activeElement).toBe(go);
+      expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe(wrote);
+      fireEvent.click(go);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(screen.queryByRole("dialog", { name: "Allow longer answers" })).toBeNull();
+      expect(all()).toBe(1);
+      expect(asked[0] ?? sent.mock.calls[0][0]).toContain(wrote);
+    });
+  }
+
+  it("keeps the wish where the steps are closed, and says why again on the next Send", async () => {
+    const { ctx, asked } = app(small);
+    await asks(ctx, line, "Send");
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("every room");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("nothing was sent");
+    expect(asked).toHaveLength(0);
+  });
+
+  it("the warning's own button opens the steps without a word about sending", async () => {
+    line(app(small).ctx);
+    await screen.findByRole("note");
+    fireEvent.click(steps()!);
+    expect((await screen.findByRole("dialog")).textContent).not.toContain("nothing was sent");
+  });
+
+  it("sends where the limit is unknown or could not be read", async () => {
+    for (const limit of [unknown, () => { throw new Error("starting"); }]) {
+      const { ctx, asked } = app(limit, cut);
+      await asks(ctx, line, "Send");
+      await screen.findByRole("alert");
+      expect(asked).toHaveLength(1);
+      cleanup();
+    }
+  });
+
+  it("offers the steps after a cut-off answer under a limit from 15,000 to 30,000, and says once it was raised", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    let now: object = { ...enough, limit: 19400 };
+    let now: object = mid;
     await asks(app(() => now, cut).ctx);
     fireEvent.click(await screen.findByRole("button", { name: "How to set 30,000" }));
     await screen.findByText(/Turn off “Recommended model settings”/);
@@ -158,7 +228,7 @@ describe("how long the person's AI may answer", () => {
   });
 
   it("does not take another agent's larger limit for a raised one", async () => {
-    let now: object = small;
+    let now: object = mid;
     const { ctx } = app(() => now, cut), call = ctx.hass.callWS;
     ctx.hass.callWS = (async (m: any) => (m.type === "conversation/agent/list" ? { agents: [{ id: "conversation.one", name: "One" }, { id: "conversation.two", name: "Two" }] } : call(m))) as typeof call;
     await asks(ctx);
@@ -170,14 +240,13 @@ describe("how long the person's AI may answer", () => {
     expect(steps()).toBeTruthy();
   });
 
-  it("asks with the warning shown in Change with AI, and names the agent of a cut-off second look", async () => {
-    const { ctx } = app(small), draft = vi.fn(), sent: any[] = [];
+  it("says so in Change with AI, and names the agent of a cut-off second look", async () => {
+    const { ctx } = app(mid), draft = vi.fn(), sent: any[] = [];
     let event: any = { failed: "ai_cut_off", with: {} };
     const call = ctx.hass.callWS;
     ctx.hass.callWS = (async (m: any) => (m.type === "lumilang/draft/page" ? { page: { tiles: [] } } : call(m))) as typeof call;
     (ctx.hass as any).connection = { subscribeMessage: async (cb: (e: any) => void, m: any) => { sent.push(m); setTimeout(() => cb(event)); return async () => {}; } };
     render(<Ctx.Provider value={ctx}><ChangeWithAi draft="d0123456789abcdef" board={board} onDraft={draft} onNew={() => {}} onClose={() => {}} /></Ctx.Provider>);
-    await screen.findByRole("note");
     const go = async () => { fireEvent.input(screen.getByRole("textbox"), { target: { value: "bigger" } }); await settle(); fireEvent.click(screen.getByRole("button", { name: "Change it" })); await settle(); };
     await go();
     expect(sent).toHaveLength(1);

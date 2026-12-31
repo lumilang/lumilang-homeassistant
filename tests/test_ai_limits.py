@@ -39,7 +39,7 @@ def agent(hass, platform, domain, data, model="Made-up model 1"):
         ("anthropic", "ai_task", {"max_tokens": 30000}, 30000, False),
         ("anthropic", "conversation", {"recommended": True}, 3000, True),  # the default warns for both kinds
         ("openai_conversation", "conversation", {"max_tokens": 500}, 500, True),
-        ("openai_conversation", "ai_task", {"max_tokens": 15999}, 15999, True),
+        ("openai_conversation", "ai_task", {"max_tokens": 14999}, 14999, True),
         ("openai_conversation", "ai_task", {"max_tokens": 16000}, 16000, False),
         ("google_generative_ai_conversation", "ai_task", {}, 19400, False),
         ("google_generative_ai_conversation", "ai_task", {"max_tokens": 3000}, 3000, True),

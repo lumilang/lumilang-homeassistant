@@ -9258,6 +9258,16 @@
     "review": "machine",
     "by": "claude"
   },
+  "ai.limit.held": {
+    "sha": "952ebfe611a8",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.send_now": {
+    "sha": "588032878324",
+    "review": "machine",
+    "by": "claude"
+  },
   "ai.limit.what": {
     "sha": "5c457f3e567c",
     "review": "machine",
