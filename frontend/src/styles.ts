@@ -926,6 +926,7 @@ textarea.inp.code { font-size: 12.5px; }
 .adopt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 20px; }
 .adopt-preview .gl { display: grid; place-items: center; }
 @media (max-width: 760px) { .adopt { grid-template-columns: 1fr; } }
+.adopt-form { min-width: 0; } /* a long line of code scrolls in its box, the dialog keeps the phone's width */
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .port-row select.inp { min-width: 0; flex: 1 1 220px; }
 .port-row .port-offer { justify-self: start; max-width: 100%; height: auto; min-height: 40px; white-space: normal; text-align: start; }

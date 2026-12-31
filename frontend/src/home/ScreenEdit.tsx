@@ -172,8 +172,8 @@ export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect
                 <button role="tab" aria-selected={tab === x} aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`screen.${x}`)}</button>
               ))}
             </div>
-            {!!opened?.idle && !dirty && <div class="alert warn" role="status" data-idle><Icon name="alert-circle-outline" />
-              <span class="grow"><b>{t("connect.idle", { n: opened.idle })}</b><br />{t("screen.idle_how")}</span>
+            {!!opened?.idle && !dirty && <div class="alert warn" role="status" data-idle style={{ flexWrap: "wrap", margin: "10px 0" }}><Icon name="alert-circle-outline" />
+              <span class="grow" style={{ flexBasis: 200 }}><b>{t("connect.idle", { n: opened.idle })}</b><br />{t("screen.idle_how")}</span>
               {onConnect && <button class="btn" onClick={onConnect}>{t("connect.allow_open")}</button>}</div>}
             {draft.problem && <div class="alert err" role="alert">{t("screen.problem", { reason: draft.problem })}</div>}
             {tab === "parts" ? <>
