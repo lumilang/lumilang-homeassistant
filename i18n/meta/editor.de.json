@@ -29,6 +29,90 @@
     "review": "machine",
     "by": "claude"
   },
+  "ask_ai.open": {
+    "sha": "5e367d1120b7",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.title": {
+    "sha": "1e702c69b0d8",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.ready": {
+    "sha": "67b53156fb84",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.none": {
+    "sha": "6b5fff4cf033",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.access": {
+    "sha": "773a88f88f79",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.connect": {
+    "sha": "74547cb8459c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.allow": {
+    "sha": "ad2cee8fec89",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.lead": {
+    "sha": "6f1a8a291198",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.prompt": {
+    "sha": "d06d7c56d1e3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.design": {
+    "sha": "92b3293113ff",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.panel": {
+    "sha": "45e9f108184b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.after": {
+    "sha": "1669437f2f15",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "screen.by_hand": {
+    "sha": "df009f52471b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "claim.on_panels": {
+    "sha": "809c5df8f613",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "home.empty.design": {
     "sha": "12565e8cd836",
     "review": "machine",
@@ -4591,22 +4675,22 @@
     "date": "2026-10-09"
   },
   "claim.replace": {
-    "sha": "c8d747f39c9c",
+    "sha": "6f8e51aa9844",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "claim.new": {
-    "sha": "147008f5c4e4",
+    "sha": "1ffd7c7136c4",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "claim.name": {
-    "sha": "52d162835482",
+    "sha": "67d103d63b4e",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "claim.keep": {
     "sha": "e257180e29e4",

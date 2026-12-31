@@ -497,6 +497,8 @@ export interface ClaimReview {
   existing: string[];
   /** The first of them is the screen this began from, not only one of the same name. */
   same?: boolean;
+  /** False where nothing of this home gives the name: the person chooses one. */
+  named?: boolean;
   blocked: boolean;
   keep_seconds: number;
 }

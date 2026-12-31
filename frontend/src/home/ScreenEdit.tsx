@@ -10,6 +10,7 @@ import { boardById, boardOfPanel, boardOfScreen } from "../model/boards";
 import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { AskAi } from "./AskAi";
 import { ConnectSheet } from "./ConnectSheet";
 import { screenName } from "./PanelRow";
 
@@ -28,23 +29,28 @@ export function useScreenEditor(panels: Panel[], onSaved?: () => void) {
   const [files, setFiles] = useState<ScreenFile[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
   const shown = panels.map((p) => p.file).join();
   useEffect(() => { if (api.editScreen) api.listScreens?.().then(setFiles).catch(() => {}); }, [api, shown]);
   const canEdit = (file: string | null | undefined, list: ScreenFile[] = files): boolean =>
     !!api.editScreen && !!file && /\.lumi\.(json|xml)$/.test(file) && list.some((f) => f.file === file && f.origin !== "store");
+  // Only a kept screen: a new version replaces it when it is kept, which one written by hand never allows.
+  const canAsk = (file: string | null | undefined, list: ScreenFile[] = files): boolean =>
+    !!api.linkStatus && canEdit(file, list) && list.some((f) => f.file === file && f.origin === "assistant");
   const on = panels.find((p) => p.file === connecting);
   const sheet = (
     <>
-      {editing && <ScreenEdit file={editing} drawnFor={files.find((f) => f.file === editing)?.board} panels={panels} onClose={() => setEditing(null)} onSaved={onSaved}
+      {editing && <ScreenEdit file={editing} drawnFor={files.find((f) => f.file === editing)?.board} panels={panels} onClose={() => setEditing(null)} onSaved={onSaved} onAsk={canAsk(editing) ? () => { setAsking(editing); setEditing(null); } : undefined}
         onConnect={api.connectCheck ? () => { setConnecting(editing); setEditing(null); } : undefined} />}
+      {asking && <AskAi file={asking} panels={panels} onClose={() => setAsking(null)} />}
       {connecting && <ConnectSheet board={boardOfScreen(boards, panels, files.find((f) => f.file === connecting))} source={{ file: connecting, ...(on ? { panel_id: on.panel_id } : {}) }} panels={panels} onClose={() => setConnecting(null)} onDone={onSaved} />}
     </>
   );
-  return { canEdit, edit: setEditing, sheet };
+  return { canEdit, edit: setEditing, canAsk, ask: setAsking, sheet };
 }
 
-export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect }: {
-  file: string; drawnFor?: string | null; panels: Panel[]; onClose: () => void; onSaved?: () => void; onConnect?: () => void;
+export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect, onAsk }: {
+  file: string; drawnFor?: string | null; panels: Panel[]; onClose: () => void; onSaved?: () => void; onConnect?: () => void; onAsk?: () => void;
 }) {
   const { t, api, hass, boards, toast, confirm } = useApp();
   const [opened, setOpened] = useState<ScreenDraft | null>(null);
@@ -156,6 +162,10 @@ export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect
       {draft && (
         <div class="adopt">
           <div class="adopt-form">
+            {onAsk && <div class="row wrap" style={{ marginBottom: 12 }}>
+              <span class="grow" style={{ flexBasis: 220 }}>{t("screen.by_hand")}</span>
+              <button class="btn out" onClick={() => void leaving(onAsk)}><Icon name="robot-outline" />{t("ask_ai.open")}</button>
+            </div>}
             <div class="seg" role="tablist">
               {(["parts", "code"] as const).map((x) => (
                 <button role="tab" aria-selected={tab === x} aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`screen.${x}`)}</button>
