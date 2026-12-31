@@ -631,7 +631,9 @@ export interface TrySession {
 export const TRY_NOTES = ["status", "ran", "dead", "ask", "say"] as const;
 export type TryNote = (typeof TRY_NOTES)[number];
 /** What a tap that reaches a way into the home asks in Try it. */
-export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null }
+export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null;
+  /** The action reaches more than one device, or Home Assistant itself (asking.py `wide`); `device` is empty then. */
+  wide?: { all: boolean; where: string[] } }
 /** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
 export interface TryStatus {
   live: string[];

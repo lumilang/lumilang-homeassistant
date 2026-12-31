@@ -387,3 +387,51 @@ async def test_a_script_named_like_a_stop_is_no_stop(home: HomeAssistant, tried:
     await asyncio.sleep(0.4)
     await home.async_block_till_done()
     assert not ran
+
+
+WIDE = {
+    "restart": {"action": "homeassistant.restart"},
+    "shell": {"action": "shell_command.wipe"},
+    "python": {"action": "python_script.clean"},
+    "backup": {"action": "backup.create"},
+    "update": {"action": "update.install", "target": {"entity_id": "update.core"}},
+    "reload": {"action": "automation.reload"},
+    "delete": {"action": "todo.remove_item", "target": {"entity_id": "todo.list"}},
+    "everything": {"action": "light.turn_off", "target": {"entity_id": "all"}},
+    "a room": {"action": "light.turn_off", "target": {"area_id": "kitchen"}},
+    "a floor": {"action": "light.turn_off", "target": {"floor_id": "ground"}},
+    "a label": {"action": "light.turn_off", "target": {"label_id": "night"}},
+    "a room in the data": {"action": "light.turn_off", "data": {"area_id": "kitchen"}},
+    "in a script": {"action": "script.turn_on", "target": {"entity_id": "script.nightly"}},
+    "a script's own service": {"action": "script.nightly"},
+}
+
+
+@pytest.mark.parametrize("way", WIDE)
+async def test_what_reaches_the_whole_home_asks_each_time(home: HomeAssistant, tried: Try, way: str) -> None:  # noqa: F811
+    nested = {"choose": [{"conditions": "{{ true }}", "sequence": [{"action": "homeassistant.restart"}]}]}
+    assert await async_setup_component(home, "script", {"script": {"nightly": {"sequence": [nested]}}})
+    for entity in ("update.core", "todo.list"):
+        home.states.async_set(entity, "on")
+    calls = async_mock_service(home, *WIDE[way]["action"].split("."))
+    await tried.open(WIDE[way], acts=True)
+    for _ in range(2):
+        await tried.tap()
+        asked = await tried.get("ask")
+        assert asked["wide"]["all"] is (way == "everything") and asked["action"]
+        await tried.act(decline=asked["token"])
+    await home.async_block_till_done()
+    assert not calls
+    await tried.tap()
+    await tried.act(confirm=(await tried.get("ask"))["token"])
+    assert await tried.get("ran")
+    assert len(calls) == 1
+
+
+async def test_one_device_or_an_own_script_does_not_ask(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    assert await async_setup_component(home, "script", {"script": {"calm": {"sequence": [SOFA]}}})
+    lit = async_mock_service(home, "light", "turn_on")
+    await tried.open(SOFA, {"action": "script.calm"}, acts=True)
+    await tried.tap()
+    assert await tried.get("ran")
+    assert len(lit) == 2 and not [e for e in tried.early if "ask" in e]

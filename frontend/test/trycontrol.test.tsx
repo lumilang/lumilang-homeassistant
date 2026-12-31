@@ -4,6 +4,7 @@ import { useRef } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/context";
 import { ARMED_MS, forgetChoices, readChoice, TAP_MS, TryBar, TrySay, useTryControl, vouchEdit, wouldSay, type TryControl } from "../src/editor/tryControl";
+import { askBody } from "../src/editor/AssistHistory";
 import { known, vouch } from "../src/editor/tryKnown";
 import { translator } from "../src/i18n";
 
@@ -183,6 +184,11 @@ describe("Try it on real devices", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, control devices" }));
     await waitFor(() => expect(m.remote.act).toHaveBeenCalledWith(true));
     expect(pressed()).toBe("true");
+  });
+
+  it("an action on the whole home asks in words of its own", () => {
+    const de = translator("de"), q = { token: "k", verb: "", device: "", action: "Ausschalten", also: ["Garage"], wide: { all: true, where: ["Küche"] } };
+    expect(askBody(q, de)).toBe("Das betrifft mehr als ein einzelnes Gerät oder Home Assistant selbst: Ausschalten. Wo: alles in deinem Zuhause, Küche. Das bewegt auch: Garage.");
   });
 
   it("names a tap in plain words, never the service", () => {

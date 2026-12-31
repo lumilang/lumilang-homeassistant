@@ -38,7 +38,13 @@ from homeassistant.const import (
 )
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import area_registry as ar, entity_registry as er, target as targets
+from homeassistant.helpers import (
+    area_registry as ar,
+    entity_registry as er,
+    floor_registry as fr,
+    label_registry as lr,
+    target as targets,
+)
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
@@ -66,6 +72,14 @@ ALWAYS = frozenset({"alarm_control_panel", "lock", "valve"})
 ALSO: ContextVar[frozenset[str]] = ContextVar("lumilang_also_asks", default=frozenset())
 # The covers that open no way in. Any other kind asks, and so does a cover that states none.
 QUIET_COVERS = frozenset({"awning", "blind", "curtain", "damper", "shade", "shutter"})
+
+# Beside the devices: the actions that ask each time because they reach the whole home or Home Assistant itself, where a
+# design is only tried (trying.py). By domain, by a word in the service's name, and by a target wider than devices.
+SYSTEM = frozenset(
+    {"backup", "hassio", "homeassistant", "pyscript", "python_script", "recorder", "shell_command", "update"}
+)
+SYSTEM_BUT = frozenset(f"homeassistant.{name}" for name in ("turn_on", "turn_off", "toggle", "update_entity"))
+SYSTEM_WORDS = re.compile(r"(?:^|_)(?:delete|purge|reboot|reload|remove|restart|shutdown)(?:_|$)|^factory_reset$")
 
 # --- which devices ask -----------------------------------------------------------------------------------------------
 
@@ -285,6 +299,72 @@ def called(
     return {e: reached for e in aimed(hass, service, target, data) if (reached := touched(hass, e, seen))}
 
 
+def wide(
+    hass: HomeAssistant, service: str, target: Any, data: Any, seen: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """What of this call reaches more than devices named one by one: its `services`, and `where` (`all`, or an area, a
+    floor or a label by id). Read through the scripts and automations it runs. {}: nothing."""
+    service = service.lower()
+    domain, _, name = service.partition(".")
+    if domain == DOMAIN:
+        return {}
+    parts = [part for part in (target, data) if isinstance(part, dict)]
+    where = [ENTITY_MATCH_ALL] if any(_is_all(part.get(ATTR_ENTITY_ID)) for part in parts) else []
+    for key in _PLACES[1:]:
+        for part in parts:
+            where += ["?"] if isinstance(part.get(key), Template) else _texts(part.get(key))
+    system = (domain in SYSTEM and service not in SYSTEM_BUT) or not domain or SYSTEM_WORDS.search(name)
+    services = [service] if system or where else []
+    if name not in ("turn_off", "stop"):
+        for entity_id in aimed(hass, service, target, data):
+            found = _wide_inside(hass, entity_id, name, seen)
+            services += found.get("services", [])
+            where += found.get("where", [])
+    return {"services": list(dict.fromkeys(services)), "where": list(dict.fromkeys(where))} if services else {}
+
+
+def _is_all(value: Any) -> bool:
+    return ENTITY_MATCH_ALL in (part.strip().lower() for text in _texts(value) for part in text.split(","))
+
+
+def _wide_inside(hass: HomeAssistant, entity_id: str, name: str, seen: frozenset[str]) -> dict[str, Any]:
+    """The same of what runs once `entity_id` is used: a script, an automation that is triggered, a group's members."""
+    if entity_id in seen:
+        return {}
+    seen |= {entity_id}
+    domain, state = entity_id.partition(".")[0], hass.states.get(entity_id)
+    out: dict[str, list[str]] = {"services": [], "where": []}
+    if domain == "script" or (domain == "automation" and name == "trigger"):
+        found = _wide_steps(hass, _sequence(hass, domain, entity_id), seen)
+    else:
+        members = state.attributes.get(ATTR_ENTITY_ID) if state and domain != "scene" else None
+        found = [
+            _wide_inside(hass, str(m), name, seen) for m in (members if isinstance(members, (list, tuple, set)) else ())
+        ]
+    for one in found:
+        out["services"] += one.get("services", [])
+        out["where"] += one.get("where", [])
+    return out if out["services"] else {}
+
+
+def _wide_steps(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> list[dict[str, Any]]:
+    if isinstance(step, (list, tuple)):
+        return [found for one in step for found in _wide_steps(hass, one, seen)]
+    if not isinstance(step, dict) or step.get("enabled") is False:
+        return []
+    out = []
+    if action := step.get("action") or step.get("service") or step.get("service_template"):
+        data = {**(step.get("data") or {}), **(step.get("data_template") or {})}
+        if ATTR_ENTITY_ID in step:
+            data = {**data, ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]}
+        # A templated name is known up to its first brace: "light.{{ … }}" is a light's, "{{ … }}" may be any.
+        name = action.template.partition("{")[0].strip() if isinstance(action, Template) else str(action)
+        out.append(wide(hass, name, step.get("target") or {}, data, seen))
+    for key in NESTED:
+        out += _wide_steps(hass, step.get(key), seen)
+    return [one for one in out if one]
+
+
 def _texts(value: Any) -> list[str]:
     values = value if isinstance(value, (list, tuple, set)) else [value]
     return [v for v in values if isinstance(v, str)]
@@ -416,6 +496,25 @@ async def async_service_name(hass: HomeAssistant, service: str) -> str:
     domain, _, name = service.partition(".")
     texts = await async_get_translations(hass, hass.config.language, "services", {domain})
     return texts.get(f"component.{domain}.services.{name}.name", service)
+
+
+async def async_wide_words(hass: HomeAssistant, found: dict[str, Any]) -> dict[str, Any]:
+    """`wide`'s answer in the person's words: the actions (`what`), and where they reach."""
+    names = []
+    for service in found["services"][:3]:
+        try:
+            async with asyncio.timeout(1):
+                names.append(await async_service_name(hass, service) if service else "?")
+        except TimeoutError:
+            names.append(service)
+    places = [*ar.async_get(hass).async_list_areas(), *fr.async_get(hass).async_list_floors()]
+    called_ = {getattr(p, "id", None) or getattr(p, "floor_id", ""): p.name for p in places}
+    called_ |= {label.label_id: label.name for label in lr.async_get(hass).async_list_labels()}
+    where = [w for w in found["where"] if w != ENTITY_MATCH_ALL]
+    return {
+        "what": ", ".join(names),
+        "wide": {"all": len(where) < len(found["where"]), "where": [called_.get(w, w) for w in where]},
+    }
 
 
 async def async_words(

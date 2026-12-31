@@ -147,6 +147,10 @@ class TryAsks(CardAsks):
                 self._session.say("unavailable", name=self._session.name_of(ids[0]))
                 raise self._no(tap, service)
             try:
+                if (found := asking.wide(self._real, service, target, data)) and all(
+                    map(self._session.may_control, ids)
+                ):
+                    await self._ask_wide(found, service, target, data, tap)
                 await super().async_check(service, data, target, context)
             except asking.Unconfirmed:
                 if tap not in self._ended:
@@ -160,6 +164,18 @@ class TryAsks(CardAsks):
         self._moved.setdefault(tap, set()).update(ids)
         self.sent.setdefault(tap, []).extend(name(e) for e in ids if e not in away)
         self.away.setdefault(tap, []).extend(map(name, away))
+
+    async def _ask_wide(
+        self, found: dict[str, Any], service: str, target: dict[str, Any], data: dict[str, Any], tap: str
+    ) -> None:
+        """One question for what reaches the whole home or Home Assistant itself; what guards the home asks after it."""
+        more = await asking.async_wide_words(self._real, found) | {"opens": None}
+        reached = set().union(*asking.called(self._real, service, target, data).values())
+        if not await self._async_ask("", service, data, reached, tap, more):
+            raise self._no(tap, service)
+        if asking.wide(self._real, service, target, data) != found:
+            self._session.say("changed_meanwhile", name=more["what"])
+            raise self._no(tap, service)
 
     def _skip_unless(self, goes: bool, tap: str, service: str) -> None:
         if goes:
@@ -238,6 +254,7 @@ class EditorTry(ActingSession):
                     "action": question["what"] or question["service"],
                     "also": question["also"],
                     "opens": question["opens"],
+                    **({"wide": question["wide"]} if "wide" in question else {}),
                 }
             }
         )

@@ -196,7 +196,16 @@ class CardAsks(asking.Asks):  # @req HA-103
             self._refused.add(tap)
         return asking.Unconfirmed("not_confirmed", service=service)
 
-    async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
+    async def _async_ask(
+        self,
+        entity_id: str,
+        service: str,
+        data: dict[str, Any],
+        reached: set[str],
+        tap: str,
+        more: dict[str, Any] | None = None,
+    ) -> bool:
+        """`more`: what the question says beside, or instead of, what is known of the entity."""
         card, loop = self._card, self._real.loop
         async with self._turn:
             if self._over(tap):  # nobody is there to be asked
@@ -231,6 +240,7 @@ class CardAsks(asking.Asks):  # @req HA-103
                         "seconds": int(asking.ASK_FOR),
                         # Said only while the card is edited: what the press does to the real home.
                         "opens": asking.opening(self._real, entity_id, service, data),
+                        **(more or {}),
                     }
                 )
                 return await question.answer

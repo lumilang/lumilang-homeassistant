@@ -9021,6 +9021,30 @@
     "review": "machine",
     "sha": "1a30492c716d"
   },
+  "assist.ask_wide_title": {
+    "sha": "7f31c8f50446",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "assist.ask_wide_body": {
+    "sha": "c559cf0f4a76",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "assist.ask_wide_where": {
+    "sha": "373fb724be12",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "assist.wide_all": {
+    "sha": "1bcc44c64a2b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "assist.real.open": {
     "by": "claude-opus-5-6",
     "review": "machine",

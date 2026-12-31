@@ -8,6 +8,8 @@ import { fakeHass, nativeApi } from "./fixtures";
 import { FALLBACK_BOARDS, glassOf as glassOfId } from "../src/model/boards";
 import { gridFor, localCompile } from "../src/model/layout";
 import { glassOf } from "../src/editor/PanelPreview";
+import { writeDraft } from "../src/editor/Editor";
+import { known, vouch } from "../src/editor/tryKnown";
 import { App, leave } from "../src/context";
 import { translator } from "../src/i18n";
 
@@ -1024,6 +1026,20 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
     await drawn(3);
+  });
+
+  it("a restored draft with a tile the person did not vouch for asks again in Try it (HA-34)", async () => {
+    const api = nativeApi({ designs: [kitchen] }), hass = fakeHass(), before = await api.getDesign("k1");
+    hass.user = { id: "u1", is_admin: true } as any;
+    localStorage.setItem("df-try-devices:u1", "on");
+    vouch(hass, before);
+    const content = { ...before, pages: [...before.pages, { tiles: [{ entity: "switch.foreign" }] }] };
+    writeDraft("k1", { rev: before.rev, at: 1, content } as any);
+    render(<Harness api={api} hass={hass} start="/design/k1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await api.getDesign("k1")).pages).toHaveLength(before.pages.length + 1));
+    expect(known(hass, await api.getDesign("k1"))).toBe(false);
   });
 
   it("unsubscribes a subscription that resolves after the page is gone", async () => {
