@@ -5,6 +5,9 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Design, Panel } from "../src/api/types";
+import { App as Ctx } from "../src/context";
+import { Picker } from "../src/editor/Picker";
+import { translator } from "../src/i18n";
 import { fakeHass, nativeApi } from "./fixtures";
 
 const kitchen: Design = { id: "k1", name: "Kitchen", board: "dlc35010r", rev: 1, pages: [{ tiles: [{ entity: "light.kitchen_ceiling" }] }], panels: [] };
@@ -155,4 +158,21 @@ it("opens the search of an empty tile with the word from the wish", async () => 
   const box = (await screen.findByRole("listbox")).closest(".pop") as HTMLElement;
   expect((within(box).getByRole("searchbox") as HTMLInputElement).value).toBe("Coffee");
   expect(within(box).getByText("Coffee machine")).toBeTruthy();
+});
+
+it("finds any device in the search of a tile, a person and a lock too, and says how many more there are", async () => {
+  const states: any = Object.fromEntries(Array.from({ length: 70 }, (_, i) => [`light.l${i}`, { entity_id: `light.l${i}`, state: "off", attributes: { friendly_name: `Lamp ${i}` } }]));
+  states["person.anna"] = { entity_id: "person.anna", state: "home", attributes: { friendly_name: "Anna" } };
+  states["lock.shed"] = { entity_id: "lock.shed", state: "locked", attributes: { friendly_name: "Shed" } };
+  const hass = fakeHass({ states }), onPick = vi.fn();
+  render(<Ctx.Provider value={{ hass, t: translator("en") } as any}><Picker anchor={new DOMRect()} onPick={onPick} onClose={() => {}} /></Ctx.Provider>);
+  const box = screen.getByRole("searchbox"), type = (value: string) => fireEvent.input(box, { target: { value } });
+  type("Lamp");
+  expect(screen.getAllByRole("option")).toHaveLength(60);
+  screen.getByText("10 more. Type more of its name.");
+  for (const [word, id] of [["Anna", "person.anna"], ["Shed", "lock.shed"]]) {
+    type(word);
+    fireEvent.click(screen.getByRole("option"));
+    expect(onPick).toHaveBeenLastCalledWith(id);
+  }
 });
