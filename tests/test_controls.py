@@ -227,6 +227,21 @@ async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
     assert named_entity(hass, "e.aaaaaa") is None
 
 
+async def test_a_key_leaves_room_for_what_a_screen_shows(hass):
+    """And an id that fits stays the key. A player that switches on and off keeps its readable id in its verb."""
+    for entity_id, attribute in {
+        "camera.k2pro_8588_chamber_camera": "entity_picture",
+        "media_player.den": "media_album_name",
+        "weather.forecast_home": "temperature",
+    }.items():
+        hass.states.async_set(entity_id, "on", {"supported_features": 384})
+        told = controls.described(hass.states.get(entity_id))
+        assert told["key"] == short_name(entity_id) and len(f"{told['key']}.{attribute}") <= controls.KEY_LEN
+        assert told.get("verb") == (entity_id if entity_id == "media_player.den" else None)
+    hass.states.async_set("camera.door", "idle")
+    assert controls.described(hass.states.get("camera.door")) == {}
+
+
 async def test_a_blind_out_of_reach_says_so_on_the_panel(hass, home):
     """HA-116: a screen that knows no word for it would draw `open` over a blind nobody can move."""
     names = ["cover.window_blind", "light.sofa", "cover.window_blind.current_position"]

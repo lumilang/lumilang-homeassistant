@@ -198,7 +198,9 @@ async def findings(
         document = parse_document(document)
     except LumiLangError as err:
         return [{"id": "document", "path": "", "severity": "error", "message": str(err)}]
-    if why := await assistant_document.async_refusal(hass, document, {"state": state, "bindings": bindings}):
+    # Judged with what its keys will be bound to once it is kept (claim.py), so a short name's picture is known as one.
+    side = {"state": state, "bindings": implied(hass, device_keys(document)) | (bindings or {})}
+    if why := await assistant_document.async_refusal(hass, document, side):
         out.append({"id": "picture", "path": "", "severity": "error", "message": why})
     visible = shared(hass, consent)
     domains = {s.domain for s in hass.states.async_all()}
