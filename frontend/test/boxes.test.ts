@@ -39,7 +39,7 @@ describe("the name and the title the renderer drew (HA-213)", () => {
 describe("the page dots in Edit layout (HA-60)", () => {
   /** @req HA-60 */
   it("are the drawn shapes in their band, left to right", () => {
-    const b = boxesOf([{ name: "dots", x: 16, y: 294, w: 447, h: 26 }, { name: "", type: "obj", x: 214, y: 302, w: 10, h: 10 }, { name: "", type: "obj", x: 194, y: 302, w: 10, h: 10 }, { name: "t0", x: 17, y: 76, w: 208, h: 78 }]);
+    const b = boxesOf([{ name: "t0", x: 17, y: 76, w: 208, h: 78, depth: 4 }, { name: "dots", x: 16, y: 294, w: 447, h: 26, depth: 3 }, { name: "", type: "obj", x: 214, y: 302, w: 10, h: 10, depth: 4 }, { name: "", type: "obj", x: 194, y: 302, w: 10, h: 10, depth: 4 }, { name: "", type: "obj", x: 20, y: 296, w: 90, h: 20, depth: 2 }, { name: "", type: "obj", x: 20, y: 296, w: 90, h: 20, depth: 4 }]);
     expect(b.dots.map((d) => d.x)).toEqual([194, 214]);
   });
   it("give a tap to the nearest dot, and one past a finger's half width to the page before or after", () => {

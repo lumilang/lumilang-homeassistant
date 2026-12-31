@@ -37,14 +37,14 @@ describe("the boxes of a drawn page", () => {
     const second = { page: 1, tiles: [{ ...tileAt(2), page: 1, page_index: 0, row: 0 }] };
     const ctx = { hass: fakeHass(), t: translator("en") } as unknown as AppCtx;
     const view = render(<Ctx.Provider value={ctx}><Canvas {...props(0, first)} /></Ctx.Provider>);
-    drawn!({}, first, { tiles: new Map([[0, box], [1, box]]), cells: new Map(), names: new Map(), cellGrid: undefined, grid: undefined }, 0);
+    drawn!({}, first, { tiles: new Map([[0, box], [1, box]]), cells: new Map(), names: new Map(), dots: [], cellGrid: undefined, grid: undefined }, 0);
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(0, first)} /></Ctx.Provider>);
     expect(document.querySelectorAll(".glass .tile.hit").length).toBe(2);
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(1, second, first)} /></Ctx.Provider>);
     expect(document.querySelectorAll(".glass .tile.hit").length).toBe(0); // the second page is not compiled or drawn yet
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(1, second)} /></Ctx.Provider>);
     expect(document.querySelectorAll(".glass .tile.hit").length).toBe(0); // compiled, not drawn yet
-    drawn!({}, second, { tiles: new Map([[2, box]]), cells: new Map(), names: new Map(), cellGrid: undefined, grid: undefined }, 0);
+    drawn!({}, second, { tiles: new Map([[2, box]]), cells: new Map(), names: new Map(), dots: [], cellGrid: undefined, grid: undefined }, 0);
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(1, second)} /></Ctx.Provider>);
     expect([...document.querySelectorAll(".glass .tile.hit")].map((e) => e.getAttribute("data-index"))).toEqual(["2"]);
   });

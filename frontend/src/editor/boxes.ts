@@ -8,7 +8,7 @@ export interface Boxes { tiles: Map<number, Box>; /** The first text of each til
 const TILE = /^t(\d+)$/, CELL = /^c(\d+)_(\d+)$/, GRID = /^grid\d*$/;
 
 /** The tiles', cells' and grids' boxes among a frame's laid-out nodes. */
-export function boxesOf(nodes: { name?: string; type?: string; hidden?: boolean; x: number; y: number; w: number; h: number }[]): Boxes {
+export function boxesOf(nodes: { name?: string; type?: string; hidden?: boolean; x: number; y: number; w: number; h: number; depth?: number }[]): Boxes {
   const boxes: Boxes = { tiles: new Map(), names: new Map(), cells: new Map(), dots: [] };
   for (const n of nodes) {
     const t = TILE.exec(n.name ?? ""), c = CELL.exec(n.name ?? ""), box = { x: n.x, y: n.y, w: n.w, h: n.h };
@@ -27,8 +27,10 @@ export function boxesOf(nodes: { name?: string; type?: string; hidden?: boolean;
     return best;
   };
   for (const [i, b] of boxes.tiles) { const l = first(b); if (l) boxes.names.set(i, l); }
-  const band = nodes.find((n) => n.name === "dots");
-  if (band) boxes.dots = nodes.filter((n) => n !== band && !n.name && !n.hidden && n.x >= band.x && n.x + n.w <= band.x + band.w && n.y >= band.y && n.y + n.h <= band.y + band.h)
+  // The band's own children: those listed after it, one level down. Edit layout's marks may be drawn over the band too.
+  const from = nodes.findIndex((n) => n.name === "dots"), under = (nodes[from]?.depth ?? 0) + 1;
+  const end = nodes.findIndex((n, k) => k > from && (n.depth ?? 0) < under);
+  if (from >= 0) boxes.dots = nodes.slice(from + 1, end < 0 ? undefined : end).filter((n) => n.depth === under && !n.hidden)
     .map(({ x, y, w, h }) => ({ x, y, w, h })).sort((a, b) => a.x - b.x);
   const head = nodes.find((n) => n.name === "head");
   if (head) boxes.title = first({ x: head.x, y: head.y, w: head.w, h: head.h });
