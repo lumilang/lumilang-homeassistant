@@ -872,6 +872,8 @@ async def test_a_button_that_names_its_control_waits_for_the_person(  # @req HA-
         ("switch.x.toggle", "Hoftor", True),
         ("switch.x.toggle", "Haustür", True),
         ("switch.x.toggle", "Alarmanlage", True),
+        ("switch.x.toggle", "Neu starten", True),
+        ("switch.x.toggle", "Zuru\u0308cksetzen", True),  # its umlaut in two characters
         ("light.outdoor.toggle", "Outdoor light", False),
         ("switch.motor.toggle", "Motor", False),
         ("cover.blind.open", "Blind", True),
@@ -882,6 +884,29 @@ async def test_a_button_that_names_its_control_waits_for_the_person(  # @req HA-
 def test_what_can_do_harm_is_not_among_all_suggestions(hass, control, said, careful):  # @req HA-144
     hass.states.async_set("button.k2_boot", "unknown", {"device_class": "restart"})
     assert screen_connect._careful(hass, control, said) is careful
+
+
+@pytest.mark.parametrize(
+    ("name", "careful"),
+    [
+        ("Druck stoppen", True),
+        ("Stopptaste", True),
+        ("Stopping", True),
+        ("Unlocking", True),
+        ("Entriegeln", True),
+        ("Tor1", True),
+        ("Tor 2", True),
+        ("Gate2", True),
+        ("Garage1", True),
+        ("Door2", True),
+        ("Druck lo\u0308schen", True),
+        ("Clock", False),
+        ("Monitor", False),
+    ],
+)
+def test_a_devices_name_alone_keeps_it_out_of_all_suggestions(hass, name, careful):  # @req HA-144
+    hass.states.async_set("button.k2_ok", "unknown", {"friendly_name": name})
+    assert screen_connect._careful(hass, "button.k2_ok.press", "k2_ok", "OK") is careful
 
 
 async def test_what_was_agreed_on_keeping_is_listed_and_can_be_taken_back(hass, full_home, client, mqtt_mock):

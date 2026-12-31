@@ -14,6 +14,7 @@ import logging
 from pathlib import Path
 import re
 from typing import Any
+import unicodedata
 
 from homeassistant.components import websocket_api
 from homeassistant.const import ATTR_DEVICE_CLASS
@@ -165,7 +166,8 @@ EVERYDAY = ("button", "climate", "fan", "humidifier", "input_boolean", "input_bu
 HARM = re.compile(
     r"(?<!\w)(?:stopp?|abort|cancel|abbrechen|abbruch|beenden|halt|emergency|notaus|not aus|kill|delete|erase|remove"
     r"|clear|format|l(?:ö|oe)sch\w*|entfernen|reset|zur(?:ü|ue)cksetzen|factory|werkseinstellung\w*|reboot|restart"
-    r"|neustart\w*|shut ?down|herunterfahren|power off|ausschalten|firmware|update|unlock|entsperren|aufschlie\w*"
+    r"|neustart\w*|neu starten|nothalt|anhalten|shut[ -]?down|herunterfahren|power off|(?:aus|ab)schalten"
+    r"|firmware|update|unlock|entsperren|aufschlie\w*"
     r"|open|opener|(?:ö|oe)ffnen|disarm|unscharf|gates?|locks?|valves?|\w*garagen?\w*|\w*ventile?|\w*alarm\w*"
     r"|\w*siren\w*|\w*schl(?:o|ö|oe)(?:ss|ß)\w*|(?:hof|einfahrts?|roll|schiebe|garten)?tor(?:e|(?:ö|oe)ffner)?"
     r"|\w*(?<!out)(?<!in)doors?|\w*t(?:ü|ue)r(?:en|(?:ö|oe)ffner|schloss)?)(?!\w)",
@@ -201,12 +203,14 @@ def _careful(hass: HomeAssistant, control: str, *said: str) -> bool:
     alarm or an opener, and a button whose words say that it ends or resets something."""  # @req HA-144
     entity_id = _entity_of(control) or ""
     state = hass.states.get(entity_id)
-    words = " ".join((control, state.name if state else "", *said)).replace("_", " ").replace(".", " ")
+    names = " ".join((control, state.name if state else ""))  # the device's own say, whatever the design calls it
+    words = unicodedata.normalize("NFC", " ".join((names, *said))).replace("_", " ").replace(".", " ")
     return (
         entity_id.partition(".")[0] not in EVERYDAY
         or (state is not None and state.attributes.get(ATTR_DEVICE_CLASS) in ("restart", "update"))
         or bool(asking.touched(hass, entity_id))
         or HARM.search(words) is not None
+        or connect_hints.risky(unicodedata.normalize("NFC", names), {})
     )
 
 
