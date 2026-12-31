@@ -82,6 +82,9 @@ SYSTEM_BUT = frozenset(f"homeassistant.{name}" for name in ("turn_on", "turn_off
 SYSTEM_WORDS = re.compile(r"(?:^|_)(?:delete|purge|reboot|reload|remove|restart|shutdown|factory_reset)(?:_|$)")
 SYSTEM_KEYS = frozenset({"restart", "update"})  # the device classes of a button that does the same to a device
 
+# In a template: what names everything, or a room's, a label's, a device's or an integration's entities in one go.
+MANY = re.compile(r"\ball\b|\b(?:area|floor|label|device|integration)_(?:entities|devices|areas)\b|\bstates\s*[.|]", re.I)
+
 # --- which devices ask -----------------------------------------------------------------------------------------------
 
 
@@ -338,7 +341,7 @@ def _written(value: Any) -> bool:
 
 def _is_all(value: Any) -> bool:
     if isinstance(value, Template):
-        return re.search(r"\ball\b", value.template, re.IGNORECASE) is not None
+        return MANY.search(value.template) is not None
     if isinstance(value, (list, tuple, set)):
         return any(map(_is_all, value))
     return isinstance(value, str) and ENTITY_MATCH_ALL in (part.strip().lower() for part in value.split(","))

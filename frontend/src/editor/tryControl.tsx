@@ -54,7 +54,9 @@ export const TAP_MS = 1500;
 export const ARMED_MS = 600;
 const SHOWN_MS = { ran: 2500, on: 8000, look: 8000, err: 12000 };
 
-interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number; n: number; under?: number }
+interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number; n: number; under?: number;
+  /** What the tap was made on: a yes given on this note is for it, not for what came to the glass since. */
+  of: Design }
 
 /** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass if it fits. */
 function underGlass(el: HTMLElement | null, high: number): number | undefined {
@@ -103,11 +105,11 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   }, [active]);
   useEffect(() => { if (!said) return; const id = setTimeout(() => setSaid(null), SHOWN_MS[said.kind]); return () => clearTimeout(id); }, [said]);
 
-  const say = (kind: Said["kind"], text: string) => { const { x, y, n } = finger.current; setSaid({ kind, text, x, y, n, under: underGlass(stage.current, kind === "look" ? 130 : 66) }); };
+  const say = (kind: Said["kind"], text: string) => { const { x, y, n } = finger.current; setSaid({ kind, text, x, y, n, of: live.current?.design ?? design, under: underGlass(stage.current, kind === "look" ? 130 : 66) }); };
   const failed = (e: unknown) => say("err", t("editor.try.say.press_failed", { why: e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e) }));
 
-  const choose = (next: "on" | "look") => {
-    if (next === "on") vouch(hass, asking ?? design); // the design they were asked about, not one that came meanwhile
+  const choose = (next: "on" | "look", of = asking ?? design) => {
+    if (next === "on") vouch(hass, of); // the design they were asked about, not one that came meanwhile
     now.current = next;
     setChoiceState(next);
     keepChoice(hass, next);
@@ -207,7 +209,7 @@ export function TrySay({ control: c }: { control: TryControl }) {
             style={{ left: Math.max(half + 8, Math.min(s.x, w - half - 8)), top: s.under ?? (above ? s.y - 28 : s.y + 28), transform: `translate(-50%, ${above ? "-100%" : "0"})` }}>
             {s.kind === "look" && <b>{t("editor.try.nothing")}</b>}
             <span>{s.text}</span>
-            {s.kind === "look" && <div><button class="btn" type="button" onClick={(e) => { e.stopPropagation(); c.choose("on"); c.tellOn(); }}>{t("editor.try.turn_on")}</button></div>}
+            {s.kind === "look" && <div><button class="btn" type="button" onClick={(e) => { e.stopPropagation(); c.choose("on", s.of); c.tellOn(); }}>{t("editor.try.turn_on")}</button></div>}
           </div>
         )}
       </div>

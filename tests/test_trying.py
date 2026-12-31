@@ -408,6 +408,7 @@ WIDE = {
     "a room handed to a script": {"action": "script.room_off", "data": {"room": "kitchen"}},
     "a target a script writes": {"action": "script.target_off", "data": {"to": {"area_id": "kitchen"}}},
     "everything handed to a script": {"action": "script.one_off", "data": {"which": "all"}},
+    "a room's devices in a script": {"action": "script.every_off"},
     "a restart key": {"action": "button.press", "target": {"entity_id": "button.router"}},
     "a factory reset key": {"action": "button.press", "target": {"entity_id": "button.plug_factory_reset"}},
 }
@@ -417,6 +418,7 @@ SCRIPTS = {
     "stop": [{"action": "shell_command.wipe"}],
     "room_off": [{"action": OFF, "target": {"area_id": "{{ room }}"}}],
     "target_off": [{"action": OFF, "target": "{{ to }}"}],
+    "every_off": [{"action": OFF, "target": {"entity_id": "{{ area_entities('kitchen') }}"}}],
     "one_off": [{"action": OFF, "target": {"entity_id": "{{ which }}"}}],
 }
 
@@ -433,7 +435,7 @@ async def test_what_reaches_the_whole_home_asks_each_time(home: HomeAssistant, t
     for _ in range(2):
         await tried.tap()
         asked = await tried.get("ask")
-        assert asked["wide"]["all"] is way.startswith("everything") and asked["action"]
+        assert asked["wide"]["all"] is ("everything" in way or "devices in" in way) and asked["action"]
         await tried.act(decline=asked["token"])
     await home.async_block_till_done()
     assert not calls
@@ -448,7 +450,8 @@ async def test_one_device_or_an_own_script_does_not_ask(home: HomeAssistant, tri
     scripts = {"calm": {"sequence": [SOFA]}, "named": {"sequence": [templated]}}
     assert await async_setup_component(home, "script", {"script": scripts})
     lit = async_mock_service(home, "light", "turn_on")
-    await tried.open(SOFA, {"action": "script.calm"}, {"action": "script.named", "data": {"which": "light.sofa"}}, acts=True)
+    named = {"action": "script.named", "data": {"which": "light.sofa"}}
+    await tried.open(SOFA, {"action": "script.calm"}, named, acts=True)
     await tried.tap()
     assert await tried.get("ran")
     assert len(lit) == 3 and not [e for e in tried.early if "ask" in e]
