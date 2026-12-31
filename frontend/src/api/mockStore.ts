@@ -382,6 +382,7 @@ export function mockStoreApi(opts: {
     dropSharePhoto: async () => wait(undefined),
     // Confirmed on the store's page as soon as it is asked about: the mock has no page to press on.
     shareResult: async (id) => wait({ status: "approved", share_url: `https://store.example/s/${id}` }),
+    sharing: async () => wait("open"),
     sharePublish: async (input) => {
       if (opts.account === false) throw new ApiError("no_account", "no_account");
       const p = preview(entryOf(input.source), input.ports);

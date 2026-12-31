@@ -47,7 +47,7 @@ from .share_source import (
     used,
 )
 from .store import _UUID, StoreError
-from .store_client import StoreRefused, async_call, linked
+from .store_client import StoreRefused, async_call, async_sharing, linked
 from .store_ports import KEY
 from .values import keys_in, rename_keys
 from .write_out import async_readable
@@ -724,9 +724,11 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
     """Send the design as a private draft (a new item, or a new version of this lineage's item) with its photos; ask
     for a link or a listing when the target says so, under the number the person's waiting page has (`handoff`). A link
     or listing the store's checks refuse leaves the draft saved and says which checks (`gate`). StoreError:
-    no_account, leak, store_older, or the store's code."""
+    no_account, sharing_closed, sharing_unknown, leak, store_older, or the store's code."""
     if not linked(hass):
         raise StoreError("no_account")
+    if (sharing := await async_sharing(hass)) != "open":  # nothing leaves for a place that shows it to nobody
+        raise StoreError(f"sharing_{sharing}")
     shared = await _async_of(hass, msg)
     got = await async_preview(hass, shared, msg.get("ports"), msg.get("replacements"))
     if got["leaks"]:
@@ -860,6 +862,14 @@ async def ws_publish(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], err.code, err.code)
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/store/sharing"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_sharing(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Whether designs can be shared now: `open`, `closed`, or `unknown`."""
+    connection.send_result(msg["id"], {"sharing": await async_sharing(hass)})
+
+
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/store/shared_before", vol.Required("source"): SOURCE}
 )
@@ -918,6 +928,7 @@ async def ws_share_result(hass: HomeAssistant, connection: websocket_api.ActiveC
 
 
 def async_setup(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_sharing)
     websocket_api.async_register_command(hass, ws_share_result)
     websocket_api.async_register_command(hass, ws_shared_before)
     websocket_api.async_register_command(hass, ws_share_words)

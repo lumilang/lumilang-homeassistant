@@ -1,0 +1,1 @@
+- **Share** no longer opens a page that does not exist while sharing is closed on lumilang.ai: it is greyed, its press says so, and nothing is sent. It comes back by itself once sharing opens. Version 0.4.9 still sent the design to your account, where only you see it; you can delete it in the studio on lumilang.ai.

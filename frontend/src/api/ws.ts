@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type Sharing, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -116,6 +116,7 @@ export function wsApi(hass: () => Hass): Api {
     sharePreview: (source, ports, replacements) => call<PublishPreview>("assist/ports", { source, ...(ports ? { ports } : {}), ...(replacements ? { replacements } : {}) }),
     sharedBefore: async (source) => (await call<{ before: SharedBefore | null }>("store/shared_before", { source })).before,
     shareWords: async (words) => (await call<{ leaks: WordsLeak[] }>("store/share_words", { ...words })).leaks,
+    sharing: async () => (await call<{ sharing: Sharing }>("store/sharing")).sharing,
     sharePublish: (input) => call<PublishResult>("store/publish", { ...input }),
     shareResult: (submission) => call<{ status: string; share_url: string | null }>("store/share_result", { submission }),
     shareWorksWith: async (ask) => (await call<{ works_with: WorksWithEntry[] }>("store/works_with", { ...ask })).works_with,

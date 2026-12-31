@@ -14,11 +14,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .account import ACCOUNT, SIGNED_OUT, AccountError
+from .const import DEFAULT_CLOUD_URL
 from .store import TIMEOUT, StoreError, _body
 
 _LOGGER = logging.getLogger(__name__)
 
 MAX_ANSWER = 512 * 1024
+WAIT_PAGE = "/store/share/wait"  # where Continue leads a person who shares a design
 UPLOAD = aiohttp.ClientTimeout(total=60)  # a photo over a home's uplink
 
 
@@ -40,6 +42,20 @@ def account_base(hass: HomeAssistant) -> str | None:
 
 def linked(hass: HomeAssistant) -> bool:
     return account_base(hass) is not None
+
+
+async def async_sharing(hass: HomeAssistant) -> str:
+    """Whether shared designs have their pages at the service: `open`, `closed`, or `unknown` when it does not say. The
+    page Continue leads to is asked without its number, an account or a word about this home: a service that has it
+    refuses that (400), one that keeps sharing closed does not know the address (404)."""  # @req HA-281
+    try:
+        async with async_get_clientsession(hass).get(
+            (account_base(hass) or DEFAULT_CLOUD_URL) + WAIT_PAGE, timeout=TIMEOUT, allow_redirects=False
+        ) as resp:
+            return {400: "open", 404: "closed"}.get(resp.status, "unknown")
+    except (aiohttp.ClientError, TimeoutError) as err:
+        _LOGGER.debug("sharing: %s", type(err).__name__)
+        return "unknown"
 
 
 async def async_call(

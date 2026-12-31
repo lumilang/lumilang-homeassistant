@@ -10,6 +10,7 @@ import { Markdown } from "../src/store/Markdown";
 import { handoff, MAX_SUMMARY, ShareSheet } from "../src/store/ShareSheet";
 import { StorePage } from "../src/store/StorePage";
 import { addLink, WorksWith } from "../src/store/WorksWith";
+import { Menu } from "../src/ui/Menu";
 import { mountWith } from "./storeHelpers";
 
 const entry = { id: "e1", link: "l1", time: "2026-10-13T08:00:00Z", document: { lumilang: 1, id: "x", root: { type: "label", text: "{sensor.outdoor_temperature}" } }, state: {} };
@@ -44,6 +45,29 @@ describe("the share sheet", () => {
     expect(sent.title).toBe("X");
     expect([presses, typed]).toEqual([1, 0]);
     expect(await screen.findByText(/Confirm on the page that opened/)).toBeTruthy();
+  });
+
+  it("says in one sentence why not, and offers nothing to send, while sharing is closed or does not answer", async () => {
+    for (const [sharing, said] of [["closed", en["sharing.closed"]], ["unknown", en["sharing.unknown"]]] as const) {
+      const sharePublish = vi.fn(), asked = vi.fn(async () => sharing);
+      sheet({ api: { sharePublish, sharing: asked } });
+      expect((await screen.findByText(said)).getAttribute("role")).toBe("status");
+      expect(document.querySelector(".share-go")).toBeNull();
+      expect(screen.queryByLabelText("Title")).toBeNull();
+      expect(asked).toHaveBeenCalledOnce();
+      expect(sharePublish).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("greys Share in a menu with the reason, and its press still says it", async () => {
+    const run = vi.fn();
+    render(<Menu label="More" items={[{ label: "Share", off: en["sharing.closed"], run }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const item = screen.getByRole("menuitem", { name: "Share" });
+    expect([item.getAttribute("aria-disabled"), item.title]).toEqual(["true", en["sharing.closed"]]);
+    fireEvent.click(item);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it("shows the link here once it was confirmed there", async () => {

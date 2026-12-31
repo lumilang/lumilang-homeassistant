@@ -20,6 +20,7 @@ import { BoardPicker } from "./BoardPicker";
 import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
+import { useSharing } from "../store/sharing";
 import { AddToDashboard } from "./AddToDashboard";
 import { AddPanel } from "./AddPanel";
 import { InstallDialog } from "./InstallDialog";
@@ -246,6 +247,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
   design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
+  const { off: shareOff } = useSharing();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
   const mine = panels.filter((p) => p.design_id === d.id);
   const b = boardById(boards, d.board);
@@ -274,7 +276,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
         { label: t("design.open"), icon: "pencil", run: () => navigate(`/design/${d.id}`) },
         ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
         ...(onDashboard ? [{ label: t("dash.menu"), icon: "view-dashboard", run: onDashboard }] : []),
-        ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", run: onShare }] : []),
+        ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", off: shareOff, run: onShare }] : []),
         { label: t("home.install"), icon: "usb", run: onInstall },
         { label: t("design.duplicate"), icon: "content-copy", run: onDuplicate },
         ...(onCopyLayout ? [{ label: t("design.copy_layout"), icon: "content-paste", run: onCopyLayout }] : []),

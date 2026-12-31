@@ -1826,6 +1826,8 @@
   "editor.try.skipped": "{n, plural, one {The empty page is left out.} other {# empty pages are left out.}}",
   "sharing.share": "Share",
   "sharing.title": "Share design",
+  "sharing.closed": "You can't share designs yet; nothing was sent.",
+  "sharing.unknown": "Sharing isn't available right now; nothing was sent. Try again later.",
   "sharing.untitled": "My design",
   "sharing.name": "Title",
   "sharing.picture": "How the design looks with made-up values",
