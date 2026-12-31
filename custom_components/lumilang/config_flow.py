@@ -324,11 +324,11 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
             for card in cards:
                 if card["step_id"] == "confirm":
                     flows.async_abort(card["flow_id"])
-        self._again = await self.async_set_unique_id(announce["id"])
-        if self._again is not None and self._again.source == SOURCE_IGNORE:
-            self._again = None
+        known = await self.async_set_unique_id(announce["id"])
+        if known is not None and known.source == SOURCE_IGNORE:
             self._abort_if_unique_id_configured()
         await self._async_announced(announce, TRANSPORT_WS, None)
+        self._again = self._added()
         if self._again is not None:
             self._label = self._again.title
         self.context["title_placeholders"] = {
@@ -336,12 +336,21 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         }
         return await (self.async_step_join() if self._again is None else self.async_step_join_again())
 
+    def _added(self) -> ConfigEntry | None:
+        """The entry this panel has now."""
+        known = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, self._announce["id"])
+        return None if known is None or known.source == SOURCE_IGNORE else known
+
     async def async_step_join_again(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The code of a panel that is added already: its entry, room and screen stay."""
         return await self.async_step_join(user_input)
 
     async def async_step_join(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The code on the panel's glass: only that panel can check it (SEC-36)."""
+        """The code on the panel's glass: only that panel can check it (SEC-36). One that was removed or added while
+        this card stood is asked for again, before its code is used."""
+        if (entry := self._added()) is not self._again:
+            self._again, user_input = entry, None
+            self._label = entry.title if entry is not None else await _async_label(self.hass, self._announce)
         again = self._again is not None
         errors: dict[str, str] = {}
         if user_input is not None:
