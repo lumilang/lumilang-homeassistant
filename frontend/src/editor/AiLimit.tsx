@@ -101,7 +101,7 @@ export function LimitDialog({ limit: now, field, onSend, onClose }: { limit: Lim
             <li>{t("ai.limit.step_set", { least: String(LEAST), advice: String(ADVICE) })}</li>
             <li>{t("ai.limit.step_end")}</li>
           </ol>}
-          <p class="fine"><a href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
+          <p class="fine"><a class="own-line" href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
         </>}
     </Dialog>
   );
@@ -129,5 +129,5 @@ const modelDocs = (language?: string) => limitDocs(language).replace("#token-lim
 export function ModelHint({ limit }: { limit: Limit | null }) {
   const { t, hass } = useApp();
   if (!/haiku/i.test(limit?.model ?? "")) return null;
-  return <p class="ai-note"><Icon name="information-outline" /><span>{t("ai.hint.haiku")} <a href={modelDocs(hass.language)} target="_blank" rel="noopener">{t("ai.hint.haiku_how")}</a></span></p>;
+  return <p class="ai-note"><Icon name="information-outline" /><span>{t("ai.hint.haiku")}<a class="own-line" href={modelDocs(hass.language)} target="_blank" rel="noopener">{t("ai.hint.haiku_how")}</a></span></p>;
 }
