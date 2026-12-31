@@ -1,0 +1,1 @@
+- In the editor, the note that a camera sends no picture no longer covers the page's name and **Add page**.
