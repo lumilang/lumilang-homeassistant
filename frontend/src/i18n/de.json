@@ -902,7 +902,7 @@
   "ai.failed": "Der Assistent konnte nicht gefragt werden: {reason}",
   "ai.cut_off": "Die Antwort war länger, als deine KI antworten darf. Sie brach ab, deshalb gibt es kein Design. Erlaube längere Antworten und frag dann noch einmal.",
   "ai.unfinished": "Die Antwort brach mittendrin ab, wahrscheinlich weil deine KI nicht so lang antworten darf. Deshalb gibt es kein Design. Erlaube längere Antworten und frag dann noch einmal.",
-  "ai.limit.short": "Deine KI darf nur kurze Antworten geben ({limit} Token). Große Bildschirme können dann abbrechen. Stell {advice} ein.",
+  "ai.limit.short": "Deine KI darf nur kurze Antworten geben ({limit} Token). Große Bildschirme brechen dann ab. Stell {advice} ein.",
   "ai.limit.how": "So stellst du {advice} ein",
   "ai.limit.title": "Längere Antworten erlauben",
   "ai.limit.what": "Home Assistant begrenzt, wie lang deine KI antworten darf. Die Länge zählt es in Token: {advice} reichen für einen großen Bildschirm.",

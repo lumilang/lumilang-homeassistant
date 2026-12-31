@@ -46,7 +46,7 @@ describe("how long the person's AI may answer", () => {
     it(`${name} warns before asking, says what to set and shows the steps with Home Assistant's page`, async () => {
       open(app(small).ctx);
       const note = await screen.findByRole("note");
-      expect(note.textContent).toContain("short answers (3,000 tokens). Large screens can get cut off. Set it to 30,000.");
+      expect(note.textContent).toContain("short answers (3,000 tokens). Large screens get cut off. Set it to 30,000.");
       expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);  // nothing is blocked
       fireEvent.click(steps()!);
       const dialog = (await screen.findByText("Allow longer answers")).closest("[role=dialog], dialog")!;
