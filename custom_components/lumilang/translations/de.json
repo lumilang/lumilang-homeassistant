@@ -1172,22 +1172,8 @@
       "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Displays-Seite, darum fehlt der Displays-Eintrag in der Seitenleiste.\n\n**Lösung:** Installiere ein Release (eine HACS-Version oder [lumilang.zip]({releases_url})) und starte Home Assistant neu."
     },
     "board_refused": {
-      "title": "Ein neues Board kann sich nicht anmelden: sein Installationslink gehört zu einem anderen Board",
-      "description": "**Warum:** jeder Installationslink ist für ein Board, und diesen hat schon ein anderes benutzt. Das Board ({panel}) zeigt nur seinen Wartebildschirm.\n\n**Lösung:** installiere das Board noch einmal: [Displays → Panels](/lumilang/panels) → *Panel hinzufügen*."
-    },
-    "board_refused_added": {
-      "title": "{panel} wurde neu installiert und wartet auf dich",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Dieses Board wieder als {panel} zulassen?",
-            "description": "**Warum:** ein Board, das sich als {panel} meldet, hat sich mit einem neuen Installationslink angemeldet. Design, Name und Entitäten bleiben, wie sie sind.\n\nBestätige nur, wenn du {panel} gerade neu installiert hast. Das alte Passwort gilt danach nicht mehr."
-          }
-        },
-        "abort": {
-          "link_over": "Das geht nicht mehr: der Installationslink ist abgelaufen, oder das Panel ist online oder wurde entfernt. Zeigt das Board noch seinen Wartebildschirm, installiere es noch einmal."
-        }
-      }
+      "title": "Ein neues Board kann sich nicht anmelden",
+      "description": "**Warum:** ein anderes Board nutzt seinen Zugang schon. Dieses ({panel}) zeigt nur seinen Wartebildschirm.\n\n**Lösung:** installiere das Board noch einmal: [Displays → Panels](/lumilang/panels) → *Panel hinzufügen*."
     }
   },
   "device_automation": {

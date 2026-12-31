@@ -167,22 +167,6 @@ def test_a_second_link_installs_the_board_whose_first_failed(home, person, panel
     person.sees("Linked panel", 30)
 
 
-def test_an_added_board_installed_again_is_let_back_in(home, person, panels):
-    login, claim = link_login(home)
-    panel = panels(LINKED, "--client-id", LINKED, f"--claim={claim}", name="Another name", login=login)
-    wait_for(lambda: panel.said("connected"), "the board reaching the broker", 20)
-    assert "Not authorized" in panel.said("connected")[-1], "it is let in without a word"
-    person.open("/config/repairs")
-    repair = person.page.locator("ha-list-item-button", has_text="Linked panel was installed again")
-    repair.click(timeout=30_000)
-    person.sees("Allow this board as Linked panel again?")
-    person.presses("Submit")
-    wait_for(lambda: "Success" in panel.said("connected")[-1], "the board signing in after the confirmation", 40)
-    person.open(PANELS)
-    person.sees("Linked panel")
-    assert "Another name" not in person.reads()
-
-
 # --- this browser as a panel ---------------------------------------------------------------------------------------
 
 

@@ -2933,32 +2933,12 @@
     "date": "2026-12-29"
   },
   "issues.board_refused.title": {
-    "sha": "3ff224695597",
+    "sha": "e3b48b0d8551",
     "review": "machine",
     "by": "claude-opus-5-6"
   },
   "issues.board_refused.description": {
-    "sha": "c664282927c8",
-    "review": "machine",
-    "by": "claude-opus-5-6"
-  },
-  "issues.board_refused_added.title": {
-    "sha": "4663edc1a652",
-    "review": "machine",
-    "by": "claude-opus-5-6"
-  },
-  "issues.board_refused_added.fix_flow.step.confirm.title": {
-    "sha": "27e2aedcea2f",
-    "review": "machine",
-    "by": "claude-opus-5-6"
-  },
-  "issues.board_refused_added.fix_flow.step.confirm.description": {
-    "sha": "89574a147bc9",
-    "review": "machine",
-    "by": "claude-opus-5-6"
-  },
-  "issues.board_refused_added.fix_flow.abort.link_over": {
-    "sha": "f28f11c14554",
+    "sha": "4020432a2c8c",
     "review": "machine",
     "by": "claude-opus-5-6"
   }

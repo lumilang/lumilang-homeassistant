@@ -47,10 +47,9 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import discovery_lan, display as displays, fingerprint, messages, wslink
+from . import display as displays, fingerprint, messages, wslink
 from .const import (
     ANNOUNCE_SUB,
-    CONF_ANNOUNCE,
     CONF_LOGIN,
     CONF_PANEL_ID,
     CONF_TRANSPORT,
@@ -407,27 +406,6 @@ class Installs:
                 self.data.revoke_pending = [login for login in self.data.revoke_pending if login in self.data.logins]
             await self._async_save()
 
-    async def async_readmit(self, account: str, panel_id: str) -> bool:
-        """A person confirmed that the added panel `panel_id` was installed again with the link `account`: the panel's
-        entry takes that login, its older ones end, and its design, name and entities stay. False when the link ran
-        out, the panel is gone, or a board with its id is online after all."""
-        state = self.hass.data[wslink.WSLINK]
-        async with self._claim_locks.setdefault(account, asyncio.Lock()):
-            r = self.reserved.get(account)
-            entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, panel_id)
-            if r is None or not r.builtin or time.time() > r.adoptable_until or not state.on or entry is None:
-                return False
-            if panel_id in state.link.live or not state.secrets.may_pair_again(panel_id):
-                return False
-            if not await state.secrets.async_give(account, panel_id):
-                return False
-            self._drop(r)
-            self.data.adopted[account] = r.claim_hash  # its claim is answered as an added panel's: a new password
-            await self._async_save()
-            await discovery_lan.async_give_login(self.hass, entry, account, entry.data[CONF_ANNOUNCE])
-        state.link.reopen(panel_id)
-        return True
-
     # --- claims -----------------------------------------------------------------------------
 
     async def _async_listen(self) -> None:
@@ -466,6 +444,8 @@ class Installs:
             return False  # nothing to claim: no lock is kept for a made-up account
         digest = claim_hash(claim)
         async with self._claim_locks.setdefault(key, asyncio.Lock()):
+            if self.hass.data[wslink.WSLINK].secrets.bound(key) != panel_id:
+                return False  # a later link took its id while this claim waited
             if (adopted := self.data.adopted.get(key)) is not None:
                 if hmac.compare_digest(adopted, digest):
                     await self._async_renew(key, panel_id)  # the last answer may have been lost
