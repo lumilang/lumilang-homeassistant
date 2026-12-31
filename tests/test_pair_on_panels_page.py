@@ -280,7 +280,12 @@ async def test_a_disabled_panel_pairs_again_and_stays_disabled(hass, broker, gue
 
 @pytest.mark.parametrize("first", [TRANSPORT_HA, TRANSPORT_WS], ids=["mqtt", "install-link"])
 async def test_a_panel_first_added_another_way_pairs_by_its_code(
-    hass, mqtt_mock, broker, guest, hass_ws_client, first  # noqa: F811
+    hass,
+    mqtt_mock,
+    broker,
+    guest,
+    hass_ws_client,
+    first,  # noqa: F811
 ):
     """One from the person's own MQTT server, and one whose install link gave it its login: that login ends."""
     old, data = "dfp_00112233445566aa", {CONF_PANEL_ID: NEW, CONF_TRANSPORT: first, CONF_ANNOUNCE: {"id": NEW, "v": 1}}

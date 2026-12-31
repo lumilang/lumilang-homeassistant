@@ -63,7 +63,8 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 export const shownLine = (t: T, design: string | undefined, room: string | undefined): string =>
   design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_none");
 
-/** One added panel: status, what it shows, and its actions (Home and the Panels page). */
+/** One added panel: status, what it shows, and its actions (Home and the Panels page). `onCode`: it lost its login and
+ * shows a code, so its row says that, and its live view would show nothing. */
 export function PanelRow({ p, designs, onChange, onCode, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onCode?: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
   const { t, hass, api, toast, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;
@@ -87,11 +88,12 @@ export function PanelRow({ p, designs, onChange, onCode, onRemove, onConnect, on
         <button class="plink" onClick={() => navigate(`/panels/${encodeURIComponent(p.panel_id)}`)}><b>{p.name}</b></button>
         <span class="row">
           <span class={`dot ${p.status}`} aria-hidden="true" />
-          <span>{statusLine(p, t, lang, why)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{shownLine(t, design, room)}</span>
+          {onCode ? <span role="status">{t("panels.again")}</span> : <>
+            <span>{statusLine(p, t, lang, why)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{shownLine(t, design, room)}</span>
+          </>}
         </span>
-        {onCode && <span class="row warn" role="status">{t("panels.again")}</span>}
         {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
         {!!p.connect?.idle && <span class="row warn" role="status">{t("connect.idle", { n: p.connect.idle })}</span>}
@@ -103,7 +105,7 @@ export function PanelRow({ p, designs, onChange, onCode, onRemove, onConnect, on
         {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
         {onEdit && <button class="btn text" onClick={onEdit}>{t("screen.edit")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
-        <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
+        {!onCode && <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>}
         {p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}
         {onRemove && <button class="btn danger" onClick={onRemove} aria-label={t("panels.remove_name", { name: p.name })}>{t("panels.remove")}</button>}
       </span>

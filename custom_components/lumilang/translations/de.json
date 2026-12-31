@@ -1062,7 +1062,7 @@
     },
     "panels_waiting": {
       "title": "Panels, die auf dich warten: {count}",
-      "description": "**Warum:** sie haben sich gemeldet, aber Home Assistant betreibt ein neues Panel erst, wenn es hinzugefügt ist, und eins ohne Zugang erst wieder, wenn sein Code eingegeben ist.\n\n**Lösung:** füge sie unter [Displays → Panels](/lumilang/panels) hinzu, gib ihren Code ein oder vergiss sie."
+      "description": "**Warum:** ein neues Panel läuft erst, wenn es hinzugefügt ist, und eins ohne Zugang erst, wenn sein Code eingegeben ist.\n\n**Lösung:** erledige das unter [Displays → Panels](/lumilang/panels), oder vergiss das Panel dort."
     },
     "panel_away": {
       "title": "Von {panel} nichts gehört seit {since}",

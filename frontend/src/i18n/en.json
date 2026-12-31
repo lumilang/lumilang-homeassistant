@@ -671,7 +671,7 @@
   "panels.add_failed": "Couldn't add it: {reason}",
   "panels.added_toast": "{name} was added.",
   "panels.shows_code": "It shows a six-digit code.",
-  "panels.again": "Wants to pair again: it shows a six-digit code.",
+  "panels.again": "Wants to pair again",
   "panels.again_code": "Enter code",
   "panels.again_name": "Enter the code of {name}",
   "panels.again_title": "Pair {name} again",

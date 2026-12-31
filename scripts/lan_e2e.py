@@ -250,7 +250,9 @@ def pair_again_on_the_page(home: House, panel: LivePanel) -> None:
     panel.ask("forget")
     panel.restart()
     code = check("forgetting the server brings a code again", panel.code, 60)
-    row = check("its row on the Panels page asks for the code", lambda: next(filter(None, map(home.asks, before)), None))
+    row = check(
+        "its row on the Panels page asks for the code", lambda: next(filter(None, map(home.asks, before)), None)
+    )
     if code and row:
         home.ha.ws(type="lumilang/panels/add", panel_id=row["panel_id"], code=code)
         check("the code there keeps its entry", lambda: home.panels() == before, 0)
@@ -261,8 +263,7 @@ def plain(work: Path, args: argparse.Namespace) -> None:
     with running(House(work, args.ha_port, "Alpha")) as home, live(work, args, 11) as panel:
         pair(home, panel)
         check("over HTTP, as only that is served", lambda: (panel.kept("uri") or "").startswith("ws://"), 0)
-        panel.tap("pair_go")
-        check("a tap on Done closes the pairing screen", lambda: not panel.says("The panel is paired"), 1)
+        check("the pairing screen closes by itself", lambda: not panel.says("The panel is paired"), 10)
         back(panel, "it is back after Home Assistant's restart", lambda: (home.stop(), home.start()))
         panel.restart()
         check("it is back after its own restart", panel.connects, 60)

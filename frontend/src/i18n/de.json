@@ -671,7 +671,7 @@
   "panels.add_failed": "Konnte es nicht hinzufügen: {reason}",
   "panels.added_toast": "{name} wurde hinzugefügt.",
   "panels.shows_code": "Es zeigt einen sechsstelligen Code.",
-  "panels.again": "Möchte sich neu koppeln: Es zeigt einen sechsstelligen Code.",
+  "panels.again": "Möchte sich neu koppeln",
   "panels.again_code": "Code eingeben",
   "panels.again_name": "Code von {name} eingeben",
   "panels.again_title": "{name} neu koppeln",
