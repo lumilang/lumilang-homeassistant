@@ -289,3 +289,35 @@ async def test_only_an_administrator_may_assign(ws, hass, hass_ws_client, hass_r
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     got = await call(guest, type=f"{A}/assign", entry_id="x", kind="design", screen_id="y")
     assert got["error"]["code"] == "unauthorized"
+
+
+async def test_a_try_that_was_not_drawn_is_shown_by_its_problems_until_a_version_comes(ws, hass, cloud, home):
+    """@req HA-176 Planted: a refused try dropped. Watched: nothing told the person why no picture came."""
+    link, one, _, first, second = await _two(ws, hass, cloud)
+    problems = [
+        {"severity": "error", "code": "touch", "message": "x" * 999, "part": "TV", "at": 1},
+        {"message": 5},
+        "odd",
+    ]
+
+    async def refused(document_id, **more) -> bool:
+        got = await cloud.ask(proto.HISTORY_REFUSED, link_id=link, document_id=document_id, findings=problems, **more)
+        assert got["ok"], got
+        return got["result"]["shown"]
+
+    async def shown() -> dict | None:
+        return (await ok(ws, type=f"{T}/status"))["assistants"][0]["refused"]
+
+    assert await refused(first["id"], errors=3)
+    now = await shown()
+    assert now["screen"]["id"] == one["id"] and now["errors"] == 3
+    assert now["problems"] == [{"message": "x" * 300, "code": "touch", "part": "TV"}]
+    assert not hass.data[HISTORY].entries  # it is no version
+    await _added(hass, cloud, link, second)
+    assert await shown()  # another design's version says nothing of this one
+    pushed: list[None] = []
+    stop = hass.data[ASSISTANTS].listen(lambda: pushed.append(hass.data[ASSISTANTS].grants[link].refused))
+    await _added(hass, cloud, link, first)
+    stop()
+    assert await shown() is None and pushed[-1] is None  # and an open card hears of it
+    assert not await refused("scene") and await shown() is None  # of no known design: never guessed

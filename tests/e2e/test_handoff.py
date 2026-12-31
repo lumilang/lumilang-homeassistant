@@ -119,6 +119,17 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     assert "Your AI is editing this design." in card.inner_text()
     shot(page, "05-editing")
 
+    # 5a. a try with errors has no picture: the card says which errors, until a version comes (step 7)
+    problems = [
+        {"severity": "error", "code": "schema", "part": "Kitchen", "message": "`heigth`: not a property"},
+        {"severity": "error", "code": "binding", "part": "Coffee", "message": "'x' is not declared"},
+    ]
+    marked = read["result"]["documents"][0]["id"]
+    told = hub.ask(grant, "history.refused", document_id=marked, errors=2, findings=problems)
+    assert told["ok"] and told["result"]["shown"] is True, told
+    page.get_by_text("The last try has 2 problems").wait_for(timeout=10_000)
+    shot(page, "05a-refused")
+
     # 6. nothing heard for the quiet period: the card says so and offers the prompt again, and says nothing of a finish
     time.sleep(QUIET_WAIT)
     until_phase(page, "quiet", 15)
@@ -136,6 +147,7 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     assert made["ok"], made
     until_phase(page, "version")
     assert "Version 1 from your AI" in card.inner_text()
+    page.locator(".handoff-refused").wait_for(state="detached", timeout=10_000)
     assert "Your design stays as it is." in card.inner_text()
     shot(page, "07-new-version")
     assert ha.ws(type="lumilang/designs/get", design_id=design_id)["rev"] == before["rev"]

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Assistant, AssistEntry, Design, LinkStatus, Panel } from "../api/types";
 import { useApp } from "../context";
 import { formatTime, friendlyName, type Hass } from "../hass";
+import type { T } from "../i18n";
 import { screenName } from "../home/PanelRow";
 import { Icon } from "../ui/Icon";
 import { countsText, Picture } from "./AssistHistory";
@@ -70,6 +71,20 @@ export function phaseOf(i: { status: LinkStatus | null; design: HandoffDesign; b
   const last = Math.max(...calls.map((a) => a.last_used ?? 0));
   if (now - last > QUIET_AFTER_S) return "quiet";
   return editing ? "editing" : "home";
+}
+
+/** The checker's kinds of error that a person can be told in a sentence of their own language. */
+type Kind = "written" | "value" | "block" | "panel" | "small" | "fits" | "size" | "drawn";
+const PROBLEM: Record<string, Kind> = {
+  ...Object.fromEntries(["schema", "type", "required", "enum", "const", "pattern", "range", "form", "unit", "hex_colour", "value-trailing", "path-data", "kind-key"].map((c) => [c, "written" as const])),
+  binding: "value", bind: "value", global: "value", component: "block", capability: "panel",
+  touch: "small", "touch-size": "small", text: "fits", budget: "size", refused: "drawn",
+};
+/** One problem of a refused try: which part, by the words on it, and what is wrong. A kind not known here keeps the
+ * checker's own English. */
+export function problemOf(t: T, p: { message: string; code?: string; part?: string }): string {
+  const part = p.part ? t("handoff.problem.part", { part: p.part }) : null, kind = PROBLEM[p.code ?? ""];
+  return kind ? t(`handoff.problem.${kind}`, { part: part ?? t("handoff.problem.unnamed") }) : part ? `${part}: ${p.message}` : p.message;
 }
 
 /** The clock in seconds, read again every few seconds while `on`: a quiet period begins without any event. */
@@ -321,6 +336,11 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   };
   // The account the AI has to be signed in to as well: two accounts can carry one name, so its email is named where it is known.
   const me = status?.signed_in, who = me ? (me.email && me.name ? `${me.name} (${me.email})` : me.email ?? me.name) : null;
+  // The newest try of any assistant at this design that was not drawn; Home Assistant drops it when a version arrives.
+  const refused = (status?.assistants ?? []).map((a) => a.refused).filter((r) => r?.screen.kind === "design" && r.screen.id === design.id).sort((a, b) => b!.at - a!.at)[0];
+  const problems = [...new Set((refused?.problems ?? []).map((p) => problemOf(t, p)))];
+  // Those said the same way are one; the server sends the first of many, so the rest count as they are.
+  const count = problems.length + Math.max(0, (refused?.errors ?? 0) - (refused?.problems.length ?? 0));
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
   const wish = hass ? wishDevice(hass, design.entities) : null;
@@ -411,6 +431,17 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
                 )}
                 {onVersions && <button class="btn text" onClick={onVersions}>{t("handoff.all_versions")}</button>}
               </div>
+            </div>
+          </div>
+        )}
+        {refused && (
+          <div class="alert warn handoff-refused" role="status">
+            <Icon name="alert-circle-outline" />
+            <div class="grow">
+              <b>{t(count === 1 ? "handoff.refused_one" : "handoff.refused", { n: count })}</b> <span class="muted">{formatTime(hass, refused.at * 1000)}</span>
+              <ul>{problems.slice(0, 5).map((p) => <li>{p}</li>)}</ul>
+              {count > Math.min(5, problems.length) && <p>{t("handoff.refused_more", { n: count - Math.min(5, problems.length) })}</p>}
+              <p>{t("handoff.refused_note")}</p>
             </div>
           </div>
         )}

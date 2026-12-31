@@ -573,6 +573,8 @@ export interface Assistant {
    * editing, and that the call was this one's (HA-176). */
   editing?: { name: string; kind: "design" | "file"; id: string; rev?: number } | null;
   editing_op?: number | null;
+  /** Its last try, where the checker refused it and nothing was drawn (seconds; `message` in English, as its checker says it; `part`: the words on the part). */
+  refused?: { screen: { kind: "design" | "file"; id: string }; at: number; errors: number; problems: { message: string; code?: string; part?: string }[] } | null;
 }
 
 /** A connection that reads nothing: one being ended until the cloud confirms it, or one the cloud lists and Home

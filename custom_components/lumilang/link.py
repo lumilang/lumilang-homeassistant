@@ -59,6 +59,7 @@ MAX_PAD = proto.MAX_FRAME - 64 * 1024  # leaves the frame its envelope
 MODES = ("light", "dark")
 MAX_NAME = 80  # characters of what an assistant calls itself
 MAX_READ = 20  # screens a connection has read that are remembered
+MAX_PROBLEMS, MAX_PROBLEM = 20, 300  # of a refused try: how many, and how long each
 MAX_UNKNOWN = 20  # rows of the hub's list Home Assistant did not make that are shown; the count says how many there are
 GRACE = 5.0  # seconds past the end of a wait before the hub is asked whether an assistant came
 END_RETRY = 60.0  # seconds until the hub is asked again to end what it has not confirmed
@@ -149,6 +150,7 @@ class Grant:
     )
     timers: list[CALLBACK_TYPE] = field(default_factory=list, repr=False)
     editing: dict[str, Any] | None = field(default=None, repr=False)  # the screen its last `screens.read` named
+    refused: dict[str, Any] | None = field(default=None, repr=False)
     read: list[dict[str, Any]] = field(default_factory=list, repr=False)  # the screens it has read, the last one last
     editing_op: int | None = field(default=None, repr=False)  # `ops` when it was read: that call named it
 
@@ -189,6 +191,7 @@ class Grant:
             # the screen its last `screens.read` named: the one it is editing. Never what is in the document.
             "editing": self.editing,
             "editing_op": self.editing_op if self.editing else None,
+            "refused": self.refused,  # its last try, where that was not drawn: {screen, at, errors, problems}
             "all": bool(self.consent.get("all")),  # False: a picked list, which `screens.read` refuses (HA-176)
         }
 
@@ -1056,6 +1059,8 @@ class Assistants:
             return await self._read_screen(link, args.get("name"))
         if op == proto.HISTORY_ADD:
             return await self._render(link, args)
+        if op == proto.HISTORY_REFUSED:
+            return self._refused(link, args)
         raise RelayError("unsupported")
 
     async def _read_screen(self, link: Grant, name: Any) -> dict[str, Any]:
@@ -1123,6 +1128,28 @@ class Assistants:
         self.audit(f"Assistant {entry['link']} asked the person to save a version")
         return name or ""
 
+    def _refused(self, link: Grant, args: dict[str, Any]) -> dict[str, Any]:
+        """A try the cloud's checker refused, so there is no picture: its problems are shown until the next version of
+        the same screen comes. Kept in memory only. `shown` is False where it does not say which screen it was for."""
+        _, ref = self._edited(link, {"id": args.get("document_id")}, args.get("screen"))
+        rows = args.get("findings") if isinstance(args.get("findings"), list) else []
+        said = [
+            {k: r[k][:MAX_PROBLEM] for k in ("message", "code", "part") if isinstance(r.get(k), str)}
+            for r in rows
+            if isinstance(r, dict) and isinstance(r.get("message"), str)
+        ]
+        if ref is None or not said:
+            return {"shown": False}
+        count, problems = args.get("errors"), said[:MAX_PROBLEMS]
+        link.refused = {
+            "screen": ref,
+            "at": time.time(),
+            "errors": max(count, len(problems)) if type(count) is int else len(said),
+            "problems": problems,
+        }
+        self.notify()
+        return {"shown": True}
+
     async def _render(self, link: Grant, args: dict[str, Any]) -> dict[str, Any]:
         """The cloud drew a document without errors: check it here, keep it, answer with the findings to show."""
         document, base = args.get("document"), args.get("base_version")
@@ -1133,6 +1160,10 @@ class Assistants:
             raise RelayError("bad_args")
         actions = args.get("actions")
         document, ref = self._edited(link, document, args.get("screen"))
+        was = link.refused["screen"] if link.refused else None
+        if was and ref and (was["kind"], was["id"]) == (ref["kind"], ref["id"]):
+            link.refused = None  # the assistant got past it
+            self.notify()
         source = await screen_read.source(self.hass, ref)
         found = await catalog.findings(
             self.hass,

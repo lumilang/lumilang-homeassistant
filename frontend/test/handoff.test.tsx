@@ -237,6 +237,22 @@ describe("the card", () => {
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("(id d1)"));
   });
 
+  it("shows the problems of a try that was not drawn, for this design only (HA-176)", async () => {
+    // Planted: the refusal left out of the card. Watched: the person saw nothing at all while their AI repaired a design.
+    const refused = (id: string) => ({ screen: { kind: "design" as const, id }, at: Date.now() / 1000, errors: 7, problems: [{ message: "x", code: "schema", part: "TV" }, { message: "y", code: "schema", part: "TV" }, { message: "z", code: "binding" }, { message: "raw words", code: "novel", part: "Sofa" }, { message: "raw" }, { message: "b", code: "budget" }, { message: "t", code: "touch", part: "TV" }] });
+    mount(status({ assistants: [reader({ refused: refused("d1") })] }));
+    expect(await screen.findByText("The last try has 6 problems")).toBeTruthy();
+    expect([...document.querySelectorAll(".handoff-refused li")].map((l) => l.textContent)).toEqual(["“TV” is not written correctly", "A part without a label shows a value that does not exist", "“Sofa”: raw words", "raw", "The design is too large for the panel"]);
+    expect(screen.getByText("and 1 more")).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [reader({ refused: refused("d1") })] }), { lang: "de" });
+    expect(await screen.findByText("„TV“ ist nicht richtig geschrieben")).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [reader({ refused: refused("d9") })] }));
+    await screen.findByText("Copy prompt");
+    expect(document.querySelector(".handoff-refused")).toBeNull();
+  });
+
   it("says in German with the words design, panel and screen", async () => {
     mount(status({ assistants: [reader()] }), { lang: "de" });
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design über seinen Namen. Zeig es mir zuerst.\nDesign: abcd (Kennung d1)\nPanel: Kitchen\nWenn ich nicht geschrieben habe, was sich ändern soll, frag mich, sobald du es gezeigt hast."));
