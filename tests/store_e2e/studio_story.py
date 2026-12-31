@@ -2,8 +2,8 @@
 
 lumilang-fleet-api (IDP=stub, its own Postgres, STUDIO_URL set), a pinned HA linked to Anna's account, and
 scripts/panel_emulator.py as the panel, drawing each change with the engine's render_harness. Steps: the studio is
-refused until HA's admin allows it; Anna's screen waits and is on the panel after the admin's yes; a value changes on the panel
-when its entity changes; a save in the studio waits the same way without a new send; Ben reaches nothing of Anna's;
+refused until HA's admin allows it; Anna's screen waits and is on the panel after the admin's yes; a value changes on
+the panel with its entity; a save in the studio waits the same way without a new send; Ben reaches nothing of Anna's;
 withdrawing in HA refuses at once. Writes OUT/results.json and the panel's frames.
 
     HASS_BIN=... PG_BIN=... NODE_BIN=... FFA_DIR=<server checkout> python tests/store_e2e/studio_story.py \\
