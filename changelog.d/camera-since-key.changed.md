@@ -1,1 +1,0 @@
-- The key that says since when a camera has sent no picture is now `<key>.since` (was `<key>_since`): change a screen of your own that reads the old name (HA-170).
