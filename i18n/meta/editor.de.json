@@ -7951,6 +7951,11 @@
     "review": "machine",
     "sha": "dd58189acaca"
   },
+  "change.nolook.cut_off": {
+    "sha": "6d0a959a90d5",
+    "review": "machine",
+    "by": "claude"
+  },
   "change.failed.ai_none": {
     "by": "claude-sonnet-5-5",
     "review": "machine",
@@ -9282,6 +9287,16 @@
   },
   "ai.limit.done": {
     "sha": "ad1f9e4c3ca3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.what_now": {
+    "sha": "f42148c5762e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.high": {
+    "sha": "db8136e6927e",
     "review": "machine",
     "by": "claude"
   },

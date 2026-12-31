@@ -7,7 +7,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
-import { LimitSteps, LimitWarning, useLimit } from "./AiLimit";
+import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
@@ -34,7 +34,8 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const { ask, busy, said, cut, waited, cancel, clear, missing } = useAsk(name, board, agent);
-  const limit = useLimit(agent);
+  const [steps, setSteps] = useState(false);
+  const limit = useLimit(agent, cut || steps);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
   const send = async (e?: Event) => {
@@ -55,7 +56,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
     <div class={`alert warn${cut ? " cut" : ""}`} role="alert" title={said}>
       <Icon name="alert-circle-outline" />
       <span class="grow">{said}</span>
-      {cut && <LimitSteps limit={limit} />}
+      {cut && <CutKey limit={limit} onOpen={() => setSteps(true)} />}
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
     </div>
   ) : drafted ? (
@@ -99,9 +100,9 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      {!none && !cut && <LimitWarning limit={limit} />}
+      {!none && !cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
       {!none && onOwn && <OwnAi onOpen={onOwn} />}
     </form>
   );
-  return <>{children({ line, aside })}{missing}</>;
+  return <>{children({ line, aside })}{missing}{steps && <LimitDialog limit={limit} field={() => input.current} onClose={() => setSteps(false)} />}</>;
 }

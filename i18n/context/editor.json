@@ -231,7 +231,7 @@
     "panel.shows_room_named": "A panel's status line when it shows its own room's devices; {room} is the panel's room.",
     "panel.pick_devices_hint_named": "Under the entry that makes a new display for a panel; {room} is the panel's room.",
     "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room.",
-    "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort exactly as Home Assistant labels that setting, and the value 30,000.",
+    "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit. A button to the steps follows it.",
     "ai.refused": "Shown in the Ask AI sheet when the assistant's provider refused or failed; one plain sentence with the next step.",
     "ai.waiting": "Under the wish while the assistant is asked; {s} is the seconds so far.",
     "settings.ai.assistant": "A line in Settings → Design with Assist while no assistant (Settings → Voice assistants) uses an agent that has LumiLang turned on. Settings → Voice assistants, Add assistant and Conversation agent are Home Assistant's own labels.",
@@ -258,7 +258,7 @@
     "ai.present": "Part of the request sent to the assistant, not shown: tells it the design's present pages (JSON) so Replace changes them. Keep JSON words in English.",
     "ai.decline": "Part of the request sent to the assistant, not shown: what to do when a device is missing; {tile} is a JSON example. Keep the words missing, name, camera, button, switch, light, sensor and device in English.",
     "ai.nothing_drawn": "Shown in the Ask AI sheet and the AI line when the assistant's answer is a design with no tile at all; nothing is offered.",
-    "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000.",
+    "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. A button to the steps follows it.",
     "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller.",
     "path.waiting_below": "Like path.waiting, for a page where the address is shown under the sentence, not above it.",
     "path.waiting_open_below": "Like path.waiting_open, with the address under the sentence.",
@@ -423,8 +423,8 @@
     "dashboard": "A Home Assistant dashboard's title",
     "clock": "a tile as JSON, for the time (untranslated)"
   },
-  "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a link to the steps follows it.",
-  "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a link to the steps follows it.",
+  "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a button to the steps follows it.",
+  "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a button to the steps follows it.",
   "ai.limit.short": "A warning beside the field where a person asks their AI, before anything is asked: Home Assistant lets the AI give short answers only. {limit} and {advice} are numbers of tokens, such as 3,000 and 30,000. Nothing is blocked.",
   "ai.limit.how": "The button in that warning and beside a cut-off answer; it opens the steps. {advice} is a number of tokens, 30,000.",
   "ai.limit.title": "The title of the dialog with the steps to let the AI give longer answers.",
@@ -436,7 +436,9 @@
   "ai.limit.step_end": "Step 4, the last. The quoted button is Home Assistant's own, word for word in each language.",
   "ai.limit.open": "The button of that dialog; opens Home Assistant's page of the AI integration in a new tab.",
   "ai.limit.done": "A short message once the person has raised the limit; the warning goes at the same moment.",
+  "ai.limit.what_now": "The button beside a cut-off answer where the AI may give long answers already; it opens one sentence of advice.",
+  "ai.limit.high": "That sentence. {limit} is a number of tokens, 30,000 or more.",
   "ai.limit.docs": "A link under the steps to the documentation.",
-  "change.failed.ai_cut_off": "Change with AI failed: the answer hit the token limit; a link to the steps follows it.",
-  "change.failed.ai_unfinished": "Change with AI failed: the answer is an unfinished piece of JSON; a link to the steps follows it."
+  "change.failed.ai_cut_off": "Change with AI failed: the answer hit the token limit; a button to the steps follows it.",
+  "change.failed.ai_unfinished": "Change with AI failed: the answer is an unfinished piece of JSON; a button to the steps follows it."
 }

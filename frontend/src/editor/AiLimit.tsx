@@ -1,7 +1,7 @@
 /* How long the person's AI may answer (@req HA-290): where Home Assistant tells that this is too short for whole screens, a
  * warning stands beside the field before anything is asked, with the steps to change it; it goes by itself once that is
  * done. Nothing is blocked, and an unknown limit says nothing until an answer was cut off. */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -12,50 +12,80 @@ export interface Limit { model: string | null; limit: number | null; small: bool
 export const ADVICE = 30_000;
 /** How often a limit that is too small is read again, so that the warning goes once the person has raised it. */
 const AGAIN_MS = 4000;
+/** Reads in a row without a limit before it counts as unknown: Home Assistant may only be starting the integration again. */
+const BLANKS = 5;
 
 /** The documentation's steps for each AI integration, in the person's language (lumilang-web `HaAi.astro`). */
 export const limitDocs = (language?: string) => `https://lumilang.ai${language?.startsWith("de") ? "/de" : ""}/home-assistant/ai/#token-limit`;
 
-/** The limit of this agent or AI task; null while unread. One that is too small is read again until it is not. */
-export function useLimit(agent: string): Limit | null {
+/** The limit of this agent or AI task; null while unread. It is read again when the person comes back to the page, and every
+ * few seconds while it is too small or `watch` (an answer was cut off, the steps are open). */
+export function useLimit(agent: string, watch = false): Limit | null {
   const { hass, t, toast } = useApp();
   const [got, setGot] = useState<{ agent: string; limit: Limit } | null>(null);
-  const small = got?.agent === agent && got.limit.small;
+  const watched = useRef(watch), wake = useRef<() => void>();
+  watched.current = watch;
   useEffect(() => {
     if (!agent) return;
-    let live = true;
-    const read = () => { if (!document.hidden) hass.callWS<Limit>({ type: "lumilang/draft/limit", agent }).then((limit) => {
-      if (!live || !limit || (small && limit.limit === null)) return;
-      if (small && !limit.small) toast?.(t("ai.limit.done"));
-      setGot({ agent, limit });
-    }).catch(() => {}); };
-    // While Home Assistant starts the integration again a limit may not be readable: that is not a raised one.
-    if (!small) read();
-    const timer = small ? setInterval(read, AGAIN_MS) : undefined;
-    if (small) document.addEventListener("visibilitychange", read);
-    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", read); };
-  }, [agent, small]);
+    let live = true, asked = 0, blanks = 0, seen: Limit | null = null, timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+      clearTimeout(timer);
+      const me = ++asked;
+      const limit = await hass.callWS<Limit>({ type: "lumilang/draft/limit", agent }).catch(() => null);
+      if (!live || me !== asked) return;
+      const told = limit?.limit != null;
+      blanks = told ? 0 : blanks + 1;
+      if (told || !seen?.small || blanks >= BLANKS) {
+        if (told && seen?.small && !limit!.small) toast?.(t("ai.limit.done"));
+        if (limit || seen) setGot({ agent, limit: (seen = limit ?? { model: null, limit: null, small: false }) });
+      }
+      if (seen?.small || watched.current || (blanks > 0 && blanks < BLANKS)) timer = setTimeout(again, AGAIN_MS);
+    };
+    const again = () => { if (!document.hidden) void read(); };
+    wake.current = again;
+    void read();
+    document.addEventListener("visibilitychange", again);
+    return () => { live = false; clearTimeout(timer); document.removeEventListener("visibilitychange", again); };
+  }, [agent]);
+  useEffect(() => { if (watch) wake.current?.(); }, [watch]);
   return got?.agent === agent ? got.limit : null;
 }
 
-export function LimitDocs() {
+/** Whether the limit was raised since an answer was cut off or the steps were opened, and not large already. */
+const raised = (from: Limit | null, now: Limit | null) => from?.limit != null && now?.limit != null && !now.small && now.limit > from.limit;
+const large = (limit: Limit | null) => (limit?.limit ?? 0) >= ADVICE;
+
+/** The way out beside a cut-off answer: the button to the steps, or that the limit was raised since. */
+export function CutKey({ limit, onOpen }: { limit: Limit | null; onOpen: () => void }) {
   const { t, hass } = useApp();
-  return <a class="btn text" href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a>;
+  const from = useRef(limit);
+  from.current ??= limit;
+  if (raised(from.current, limit)) return <strong>{t("ai.limit.done")}</strong>;
+  return <button type="button" class="btn" onClick={onOpen}>{large(limit) ? t("ai.limit.what_now") : t("ai.limit.how", { advice: ADVICE.toLocaleString(hass.language) })}</button>;
 }
 
-/** The button to the steps, and the steps: Home Assistant's own names for each switch and field, and its page. */
-export function LimitSteps({ limit }: { limit: Limit | null }) {
+/** The steps: Home Assistant's own names for each switch and field, and its page. It stands beside the form, the message and
+ * the dialog it is opened from, never inside; `field` gets the focus where the button that opened it is gone by then. */
+export function LimitDialog({ limit, field, onClose }: { limit: Limit | null; field?: () => HTMLElement | null | undefined; onClose: () => void }) {
   const { t, hass } = useApp();
-  const [open, setOpen] = useState(false);
-  const advice = ADVICE.toLocaleString(hass.language), known = !!limit?.settings, done = known && !limit!.small;
-  return <>
-    <button type="button" class="btn" onClick={() => setOpen(true)}>{t("ai.limit.how", { advice })}</button>
-    {open && (
-      <Dialog title={t("ai.limit.title")} onClose={() => setOpen(false)} footer={<>
-        <button type="button" class={done ? "btn" : "btn text"} onClick={() => setOpen(false)}>{t("common.close")}</button>
-        {known && !done && <a class="btn" href={limit!.settings!} target="_blank" rel="noopener">{t("ai.limit.open")}</a>}
-      </>}>
-        {done ? <div class="alert ok" role="status"><Icon name="check-circle" /><span>{t("ai.limit.done")}</span></div> : <>
+  const from = useRef(limit), key = useRef<HTMLButtonElement>(null);
+  from.current ??= limit;
+  const advice = ADVICE.toLocaleString(hass.language), known = !!limit?.settings, done = raised(from.current, limit), high = !done && large(limit);
+  useEffect(() => { if (done) key.current?.focus(); }, [done]);  // the link that was used to get there is gone
+  const close = () => {
+    onClose();
+    setTimeout(() => {
+      const to = field?.(), at = (to?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement;
+      if (to && (!at || at === document.body)) to.focus();
+    });
+  };
+  return (
+    <Dialog title={t("ai.limit.title")} onClose={close} footer={<>
+      <button ref={key} type="button" class={done || high ? "btn" : "btn text"} onClick={close}>{t("common.close")}</button>
+      {known && !done && !high && <a class="btn" href={limit!.settings!} target="_blank" rel="noopener">{t("ai.limit.open")}</a>}
+    </>}>
+      {done ? <div class="alert ok" role="status"><Icon name="check-circle" /><span>{t("ai.limit.done")}</span></div>
+        : high ? <p style={{ marginTop: 0 }}>{t("ai.limit.high", { limit: limit!.limit!.toLocaleString(hass.language) })}</p> : <>
           <p style={{ marginTop: 0 }}>{t(known ? "ai.limit.what" : "ai.limit.what_unknown", { advice })}</p>
           {known && <ol class="steps">
             <li>{t("ai.limit.step_open", { name: limit!.name ?? limit!.model ?? "" })}</li>
@@ -65,20 +95,20 @@ export function LimitSteps({ limit }: { limit: Limit | null }) {
           </ol>}
           <p class="fine"><a href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
         </>}
-      </Dialog>
-    )}
-  </>;
+    </Dialog>
+  );
 }
 
 /** The warning itself, beside the field and before anything is asked. */
-export function LimitWarning({ limit }: { limit: Limit | null }) {
+export function LimitWarning({ limit, onOpen }: { limit: Limit | null; onOpen: () => void }) {
   const { t, hass } = useApp();
   if (!limit?.small) return null;
+  const advice = ADVICE.toLocaleString(hass.language);
   return (
     <div class="alert warn ai-limit" role="note">
       <Icon name="alert-circle-outline" />
-      <span>{t("ai.limit.short", { limit: (limit.limit ?? 0).toLocaleString(hass.language), advice: ADVICE.toLocaleString(hass.language) })}</span>
-      <LimitSteps limit={limit} />
+      <span>{t("ai.limit.short", { limit: (limit.limit ?? 0).toLocaleString(hass.language), advice })}</span>
+      <button type="button" class="btn" onClick={onOpen}>{t("ai.limit.how", { advice })}</button>
     </div>
   );
 }

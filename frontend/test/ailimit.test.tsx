@@ -6,6 +6,7 @@ import { App as Ctx, type AppCtx } from "../src/context";
 import { limitDocs } from "../src/editor/AiLimit";
 import { AiLine } from "../src/editor/AiLine";
 import { AiSheet, cutOff, unfinished } from "../src/editor/AiSheet";
+import { DraftNote } from "../src/editor/DraftNote";
 import { ChangeWithAi } from "../src/editor/SavedScreens";
 import { translator } from "../src/i18n";
 import { FALLBACK_BOARDS } from "../src/model/boards";
@@ -75,6 +76,89 @@ describe("how long the person's AI may answer", () => {
     expect(said.textContent).toMatch(/cut off.*may not answer that long.*Allow longer answers/);
     expect(asked).toHaveLength(1);
     expect(steps()).toBeTruthy();
+  });
+
+  const cut = '{"pages": [{"title": "Kitchen", "tiles": [{"entity": "light.kit';
+  const asks = async (ctx: AppCtx, open = sheet, button = "Draft it") => {
+    open(ctx);
+    fireEvent.input(await screen.findByRole("textbox"), { target: { value: "every room" } });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+  };
+
+  it("asks with the warning shown in Ask AI, too", async () => {
+    const { ctx, asked } = app(small, cut);
+    await asks(ctx);
+    await screen.findByText(/Allow longer answers, then ask again/);
+    expect(asked).toHaveLength(1);
+    expect(steps()).toBeTruthy();
+  });
+
+  it("offers the steps after a cut-off answer under a limit from 16,000 to 30,000, and says once it was raised", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let now: object = { ...enough, limit: 19400 };
+    await asks(app(() => now, cut).ctx);
+    fireEvent.click(await screen.findByRole("button", { name: "How to set 30,000" }));
+    await screen.findByText(/Turn off “Recommended model settings”/);
+    now = enough;
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(screen.queryByText(/Turn off “Recommended model settings”/)).toBeNull();
+    const dialog = screen.getByRole("dialog", { name: "Allow longer answers" });
+    expect(dialog.textContent).toContain("Done: your AI may give long answers now.");
+    expect(dialog.contains(document.activeElement)).toBe(true);  // the link that had the focus is gone
+  });
+
+  it("advises to ask for less where the limit is 30,000 already", async () => {
+    await asks(app(enough, cut).ctx);
+    fireEvent.click(await screen.findByRole("button", { name: "What you can do" }));
+    await screen.findByText(/already give answers of 30,000 tokens\. Ask for less/);
+    expect(screen.queryByText(/Done:/)).toBeNull();
+  });
+
+  it("the steps stand outside the message and the form, and the field gets the focus when their button is gone", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let now: object = small;
+    line(app(() => now).ctx);
+    await screen.findByRole("note");
+    steps()!.focus();
+    fireEvent.click(steps()!);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.closest("form, [role=alert], [role=status], [role=note]")).toBeNull();
+    now = enough;
+    await vi.advanceTimersByTimeAsync(4100);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
+
+  it("reads the limit in a page opened in the background, and again after a read that failed", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    line(app(small).ctx);
+    await screen.findByRole("note");
+    hidden.mockRestore();
+    cleanup();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    line(app(() => { if (!reads++) throw new Error("starting"); return small; }).ctx);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole("note")).toBeNull();
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(screen.queryByRole("note")).toBeTruthy();
+  });
+
+  it("stops reading a limit that stays unknown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    line(app(() => { reads++; return unknown; }).ctx);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads).toBe(5);
+  });
+
+  it("offers the steps where the second look was cut off", async () => {
+    render(<Ctx.Provider value={app(small).ctx}><DraftNote said="cut" keep="Keep" undo="Undo" limit="ai_task.one" onKeep={() => {}} onUndo={() => {}} /></Ctx.Provider>);
+    fireEvent.click(steps()!);
+    await screen.findByText(/Turn off “Recommended model settings”/);
   });
 
   it("goes by itself once the limit is raised, and says so; a moment without a limit is not that", async () => {

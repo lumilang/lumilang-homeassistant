@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { faultsIn, pictureOf, type Pages } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
-import { LimitSteps, LimitWarning, useLimit } from "./AiLimit";
+import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { MissingSheet, expose, type Found } from "./MissingSheet";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
@@ -68,8 +68,10 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const [step, setStep] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
-  const limit = useLimit(agent);
-  /** Whether what is told after the drawing is about the output limit, so that the note links the steps. */
+  const [steps, setSteps] = useState(false);
+  const limit = useLimit(agent, cut || steps);
+  const field = useRef<HTMLTextAreaElement>(null);
+  /** Whether what is told after the drawing is about the output limit, so that the note gets the agent and offers the steps. */
   const about = useRef(false);
   const [gone, setGone] = useState(false);
   const off = useRef<(() => void) | null>(null);
@@ -94,7 +96,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const lacks = useRef<(Found & { kinds?: string[] }) | null>(null);
   const [gap, setGap] = useState<{ found: Found; page?: Page } | null>(null);
   const first = useRef<Page | null>(null);  // the drawing there was before the devices were exposed: it stands if the next one fails
-  const over = (page: Page) => { if (about.current) onDraft(page, toldNow(), true); else onDraft(page, toldNow()); onClose(); };
+  const over = (page: Page) => { if (about.current) onDraft(page, toldNow(), agent); else onDraft(page, toldNow()); onClose(); };
   const hand = (page: Page) => {
     const found = lacks.current;
     if (!first.current && found?.kinds?.length && (found.matches.length || found.absent.length)) setGap({ found, page }); else over(page);
@@ -178,7 +180,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const none = known !== null && known.agents.length === 0;
   const busy = step !== null;
   if (gap) return <MissingSheet found={gap.found} drawn={!!gap.page} said={said} onDone={chosen} />;
-  return (
+  return <>
     <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
       <button class="btn text" onClick={() => { stop(); onClose(); }}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       {step === "looking" && latest.current && <button class="btn text" onClick={() => finish(latest.current!)}>{t("change.use")}</button>}
@@ -197,10 +199,10 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
               </select>
             </div>
           )}
-          {!cut && <LimitWarning limit={limit} />}
+          {!cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <div class="fld">
             <label for="df-ch-text">{t("change.what")}</label>
-            <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
+            <textarea id="df-ch-text" ref={field} rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
           </div>
           <p class="fine">{t("ai.guarded")}</p>
           <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => setLook((e.target as HTMLInputElement).checked)} /> {t("change.look")}</label>
@@ -209,7 +211,8 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           {improved && <p class="fine" role="status">{t("change.improved", { why: improved })}{told.current ? ` ${told.current}` : ""}</p>}
         </>
       )}
-      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <LimitSteps limit={limit} />}</div>}
+      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
-  );
+    {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
+  </>;
 }
