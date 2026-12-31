@@ -1,1 +1,0 @@
-- *Change design* → *Pick devices for it* on a panel starts from what the panel shows, in its colours. Before, it asked for the panel again, began with an empty screen and could turn a dark panel white. On a computer, the search and the devices now stand beside the panel's picture for wide panels too, not below it.
