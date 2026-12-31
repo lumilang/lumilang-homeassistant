@@ -384,6 +384,7 @@ async def test_a_device_that_appears_later_is_refused_until_the_screen_is_kept_a
     await panel.async_show_file(file)  # shown anew, as after a restart: what was agreed to is the same
     await tap(hass, "switch.heater.on")
     assert not ran(calls)
+    panel.asks.end()  # the panel said why it did nothing; a finger closes that first
     await tap(hass, "light.sofa.on")
     assert ran(calls) == [("light.turn_on", {"entity_id": "light.sofa"})]
     calls.clear()
