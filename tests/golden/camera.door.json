@@ -1,11 +1,6 @@
 {
  "actions": {},
  "bindings": {
-  "t0.big": {
-   "camera": "camera.door",
-   "fit": "contain",
-   "pace": 1.0
-  },
   "t0.pic": {
    "camera": "camera.door",
    "fit": "cover",
@@ -179,7 +174,7 @@
    }
   },
   "components": {
-   "camera_card": {
+   "camera_card_still": {
     "params": {
      "icon": null,
      "lines": 1,
@@ -197,9 +192,7 @@
          "height": "fill",
          "hidden": "{pic_on == 0 || pic == ''}",
          "radius": "2.5mm",
-         "src": {
-          "$": "pic"
-         },
+         "src": "{pic}",
          "type": "image",
          "width": "fill"
         },
@@ -273,13 +266,6 @@
      ],
      "class": "tile",
      "gap": "1mm",
-     "on": {
-      "tap": {
-       "set": {
-        "sheet": 1
-       }
-      }
-     },
      "type": "col"
     }
    }
@@ -290,94 +276,6 @@
    "g.time.valid": 0
   },
   "id": "ha_screen",
-  "layers": [
-   {
-    "anchor": "fill",
-    "dismiss": "button",
-    "hidden": "{t0.sheet < 1}",
-    "id": "t0s",
-    "root": {
-     "children": [
-      {
-       "align": "center",
-       "children": [
-        {
-         "class": "name",
-         "text": "Door camera",
-         "type": "label",
-         "width": "fill"
-        },
-        {
-         "class": "feature",
-         "id": "t0s_x",
-         "on": {
-          "tap": {
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "",
-         "type": "button"
-        }
-       ],
-       "gap": "2mm",
-       "type": "row",
-       "width": "fill"
-      },
-      {
-       "alt": "Door camera",
-       "fit": "contain",
-       "height": "fill",
-       "hidden": "{t0.big == ''}",
-       "src": "{t0.big}",
-       "type": "image",
-       "width": "fill"
-      },
-      {
-       "align": "center",
-       "children": [
-        {
-         "class": "glyph",
-         "text": "",
-         "type": "label"
-        },
-        {
-         "class": "name",
-         "hidden": "{t0.big_since == ''}",
-         "text": "{t0.big_since}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
-        },
-        {
-         "class": "name",
-         "hidden": "{t0.big_since != ''}",
-         "text": "{t0.why}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
-        }
-       ],
-       "gap": "2mm",
-       "height": "fill",
-       "hidden": "{t0.big != ''}",
-       "justify": "center",
-       "type": "col",
-       "width": "fill"
-      }
-     ],
-     "gap": "1mm",
-     "height": "fill",
-     "padding": "1.5mm",
-     "style": {
-      "background-color": "bg"
-     },
-     "type": "col",
-     "width": "fill"
-    }
-   }
-  ],
   "lumilang": 1,
   "root": {
    "align": "center",
@@ -437,7 +335,7 @@
        "id": "t0",
        "lines": 2,
        "name": "Door camera",
-       "type": "camera_card",
+       "type": "camera_card_still",
        "width": "68.7mm"
       }
      ],
@@ -463,8 +361,6 @@
   }
  },
  "state": {
-  "t0.big_since": "",
-  "t0.pic_since": "",
-  "t0.sheet": 0
+  "t0.pic_since": ""
  }
 }
