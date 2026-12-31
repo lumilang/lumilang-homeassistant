@@ -1,6 +1,6 @@
 /* The editor by touch, in headless Chromium on the pinned renderer (CDP touch, perf/touchkit.mjs): Edit layout's tap
  * selects, a long-press drag moves, the grip resizes; Try it's swipe in from the edge pages and a tap's action is only named
- * ("This tap would run …"), with no service called. Screenshots go to perf/out/touch-*.png.
+ * ("This tap would …"), with no service called. Screenshots go to perf/out/touch-*.png.
  *
  *   node perf/touch.mjs [--bundle <dir>]      (after `vite build --config perf/vite.config.ts`)  @req HA-34 */
 import { createServer } from "node:http";
@@ -97,7 +97,7 @@ try {
     await touch.tap(await nodeAt(page, "t0"));
     const said = page.locator(S(".try-say"));
     await said.waitFor({ timeout: 5000 });
-    assert.match(await said.textContent(), /This tap would run /);
+    assert.match(await said.textContent(), /This tap would /);
     assert.equal(await page.evaluate(() => window.__calls), 0, "no service was called");
     await page.screenshot({ path: join(OUT, "touch-would-run.png") });
   });

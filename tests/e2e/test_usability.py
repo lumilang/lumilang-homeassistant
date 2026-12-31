@@ -311,7 +311,7 @@ def test_s13_try_it_asks_once_and_then_switches_the_lamp(stack, ha, chrome, desi
         page.get_by_role("button", name="Look only").click()
         page.wait_for_timeout(300)
         tap(page, *at)
-        page.get_by_text("This tap would run").first.wait_for()
+        page.get_by_text("This tap would").first.wait_for()
         assert ha.state("light.kitchen")["state"] == "on"
     finally:
         page.context.close()

@@ -122,8 +122,9 @@ class EditorTry(ActingSession):
 
     @callback
     def done(self, context: Context) -> None:
-        if not self.asks.refused(context):
-            self._event({"ran": {"devices": list(dict.fromkeys(self.asks.sent.get(context.id, [])))}})
+        """Say what went out; a tap that called nothing (a locked lock asks on the glass first) says nothing."""
+        if (names := self.asks.sent.get(context.id)) is not None and not self.asks.refused(context):
+            self._event({"ran": {"devices": list(dict.fromkeys(names))}})
 
     @callback
     def failed(self, err: Exception) -> None:

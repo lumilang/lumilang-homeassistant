@@ -411,7 +411,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .try-say { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35;
   background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
 .try-say b { display: block; font-weight: 500; }
-.try-say.err { border: 2px solid var(--error-color); }
+.try-say.say-err { border: 2px solid var(--error-color); }
 .try-say .btn { margin-top: 8px; }
 .trybar { justify-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; height: 40px; }
 .trybar .said { display: flex; align-items: center; gap: 8px; min-width: 0; max-height: 40px; overflow: auto; font-size: 14px; line-height: 1.2; }

@@ -1162,7 +1162,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
-    expect(await screen.findByText(/^Try it: actions on your devices are only shown, never run\./)).toBeTruthy();
+    expect(await screen.findByText(/^Look only: taps switch nothing\./)).toBeTruthy();
     await waitFor(() => expect(tryIt).toHaveBeenCalledWith(expect.objectContaining({ board: "dlc35010r", page: 0 }), expect.anything()));
     // No hit targets and no HTML widgets in a session: the canvas is the panel's.
     await waitFor(() => expect(tiles()).toHaveLength(0));
@@ -1215,7 +1215,7 @@ describe("the editor", () => {
     await waitFor(() => expect(say).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Look only" }));
     act(() => say!("would_run", JSON.stringify(["light.toggle · Ceiling"])));
-    expect(await screen.findByText("This tap would run light.toggle · Ceiling.")).toBeTruthy();
+    expect(await screen.findByText("This tap would switch Ceiling.")).toBeTruthy();
     expect(callService).not.toHaveBeenCalled();
   });
 

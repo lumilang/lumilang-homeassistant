@@ -384,7 +384,7 @@ export function Canvas(p: CanvasProps) {
   };
 
   // Try it: a tap acts on the person's devices once they said so; until then it is named (tryControl.tsx, HA-34).
-  const tried = useTryControl(stage, p.mode === "try");
+  const tried = useTryControl(stage, p.mode === "try", p.tryDesign ?? p.design);
   // A picture that did not load says why on the glass, in both modes (HA-170).
 
   const total = flat.length;

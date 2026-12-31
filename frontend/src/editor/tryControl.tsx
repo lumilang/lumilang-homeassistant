@@ -1,6 +1,6 @@
 /* Try it in the editor (trying.py): a tap acts on the person's real devices once they said so, and says beside the finger
  * what became of it. Until then nothing reaches a device: the first tap asks, "look only" stays visible with the way
- * out of it, and the choice is kept for this person in this browser.  @req HA-34 */
+ * out of it, and the yes is kept for this person in this browser, for the designs it was given on (tryKnown.ts).  @req HA-34 */
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Board, Design, TryNote, TrySession } from "../api/types";
@@ -10,6 +10,8 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { askTap } from "./AssistHistory";
 import type { LocalSession } from "./PanelPreview";
+import type { Key } from "../i18n";
+import { forgetKnown, known, vouch } from "./tryKnown";
 
 /** What the person chose: taps act, taps are only named, or not asked yet (then nothing acts either). */
 export type TryChoice = "on" | "look" | null;
@@ -28,7 +30,23 @@ function keepChoice(hass: Hass, choice: "on" | "look") {
   kept.set(id ?? "", choice);
   if (id) try { localStorage.setItem(KEY + id, choice); } catch { /* private mode: kept for this visit */ }
 }
-export const forgetChoices = () => kept.clear(); // tests
+export const forgetChoices = () => { kept.clear(); forgetKnown(); }; // tests
+
+/** The person changed `before` into `after` by hand: a yes that covered the one covers the other. */
+export function vouchEdit(hass: Hass, before: Design, after: Design) {
+  if (readChoice(hass) === "on" && known(hass, before)) vouch(hass, after);
+}
+
+/** What a tap would do, in plain words: "This tap would turn on Lamp." `steps` as Home Assistant names them ("light.turn_on · Lamp"). */
+const DOES: Record<string, "on" | "off" | "toggle" | "open" | "close" | "lock" | "unlock"> = {
+  turn_on: "on", turn_off: "off", toggle: "toggle", open_cover: "open", close_cover: "close", open_valve: "open", close_valve: "close", lock: "lock", unlock: "unlock",
+};
+export function wouldSay(t: ReturnType<typeof useApp>["t"], steps: string[]): string {
+  const calls = steps.map((s) => { const [what = "", ...names] = s.split(" · "); return { verb: what.split(".")[1] ?? "", name: names.join(" · ") }; }).filter((c) => c.name);
+  if (!calls.length) return t("editor.try.would.any");
+  const does = calls.length === 1 ? DOES[calls[0]!.verb] : undefined;
+  return t(`editor.try.would.${does ?? "control"}`, { name: [...new Set(calls.map((c) => c.name))].join(", ") });
+}
 
 /** An emit counts as the person's this long after the finger left the glass: a slow renderer reports a tap late. */
 export const TAP_MS = 1500;
@@ -36,15 +54,25 @@ export const TAP_MS = 1500;
 export const ARMED_MS = 600;
 const SHOWN_MS = { ran: 2500, on: 8000, look: 8000, err: 12000 };
 
-interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number; n: number }
+interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number; n: number; under?: number }
 
-export function useTryControl(stage: RefObject<HTMLElement>, active: boolean) {
+/** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass if it fits. */
+function underGlass(el: HTMLElement | null, high: number): number | undefined {
+  const g = el?.querySelector(".glass")?.getBoundingClientRect(), r = el?.getBoundingClientRect();
+  if (!g || !r || !g.width || g.width >= 480 || g.bottom + 10 + high > r.bottom) return undefined;
+  return g.bottom - r.top + el!.scrollTop + 10;
+}
+
+export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, design: Design) {
   const { api, hass, t, confirm } = useApp();
-  const [choice, setChoiceState] = useState<TryChoice>(() => readChoice(hass));
-  const now = useRef(choice);
-  const [asking, setAsking] = useState(false);
+  const [kept, setChoiceState] = useState<TryChoice>(() => readChoice(hass));
+  const now = useRef(kept);
+  /** The yes covers the designs it was given on: another one is looked at until its first tap asked. */
+  const forDesign = (d: Design): TryChoice => (now.current === "on" && !known(hass, d) ? null : now.current);
+  const choice = forDesign(design);
+  const [asking, setAsking] = useState<Design | null>(null); // the design whose tap asks
   const [said, setSaid] = useState<Said | null>(null);
-  const live = useRef<TrySession | null>(null);
+  const live = useRef<{ s: TrySession; design: Design } | null>(null);
   const finger = useRef({ down: false, at: -Infinity, x: 0, y: 0, n: 0 });
 
   useEffect(() => {
@@ -67,21 +95,23 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean) {
       finger.current.down = false;
       finger.current.at = -Infinity;
       setSaid(null);
-      setAsking(false);
+      setAsking(null);
     };
   }, [active]);
   useEffect(() => { if (!said) return; const id = setTimeout(() => setSaid(null), SHOWN_MS[said.kind]); return () => clearTimeout(id); }, [said]);
 
-  const say = (kind: Said["kind"], text: string) => { const { x, y, n } = finger.current; setSaid({ kind, text, x, y, n }); };
+  const say = (kind: Said["kind"], text: string) => { const { x, y, n } = finger.current; setSaid({ kind, text, x, y, n, under: underGlass(stage.current, kind === "look" ? 130 : 66) }); };
   const failed = (e: unknown) => say("err", t("editor.try.say.press_failed", { why: e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e) }));
 
   const choose = (next: "on" | "look") => {
+    if (next === "on") vouch(hass, asking ?? design); // the design they were asked about, not one that came meanwhile
     now.current = next;
     setChoiceState(next);
     keepChoice(hass, next);
-    setAsking(false);
+    setAsking(null);
     setSaid(null);
-    live.current?.act?.(next === "on").catch((e) => {
+    const l = live.current;
+    l?.s.act?.(forDesign(l.design) === "on").catch((e) => {
       // Not told: what the page says must stay true, so it goes back to looking only.
       if (next === "on") { now.current = "look"; setChoiceState("look"); keepChoice(hass, "look"); }
       failed(e);
@@ -92,7 +122,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean) {
   const session = (design: Design, board: Board, page: number): LocalSession => ({
     name: JSON.stringify([design.pages, design.theme, design.look, page]),
     start: async (onMessage) => {
-      const acts = now.current === "on";
+      const acts = forDesign(design) === "on";
       let later = 0, stopped = false;
       const truth = (payload: string) => {
         clearTimeout(later);
@@ -109,28 +139,29 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean) {
           if (!f.down && performance.now() - f.at > TAP_MS && !turns(payload)) return;
           await s.emit(leaf, payload);
         },
-        stop: () => { stopped = true; clearTimeout(later); if (live.current === own) live.current = null; s.stop(); },
+        stop: () => { stopped = true; clearTimeout(later); if (live.current?.s === own) live.current = null; s.stop(); },
       };
-      live.current = own;
-      if ((now.current === "on") !== acts) await s.act?.(!acts); // chosen while it opened
+      live.current = { s: own, design };
+      if ((forDesign(design) === "on") !== acts) await s.act?.(!acts); // chosen while it opened
       return own;
     },
   });
 
   const onWouldRun = (steps: string[]) => {
-    if (!steps.length || now.current === "on") return;
-    if (now.current === "look") say("look", t("editor.try.would_run", { steps: steps.join("; ") }));
-    else setAsking(true);
+    const d = live.current?.design ?? design, c = forDesign(d);
+    if (!steps.length || c === "on") return;
+    if (c === "look") say("look", wouldSay(t, steps));
+    else setAsking(d);
   };
   const onNote = async (note: TryNote, value: any, s: TrySession | null): Promise<unknown> => {
     if (note === "ran") return finger.current.down || say("ran", value.devices?.length ? t("editor.try.ran", { devices: value.devices.join(", ") }) : t("editor.try.ran_plain"));
-    if (note === "say") return say("err", t(`editor.try.say.${value.key}`, value.with));
+    if (note === "say") return say("err", t(`editor.try.say.${value.key}` as Key, value.with));
     if (note !== "ask") return;
     const asked = performance.now(), yes = (await askTap(confirm, value, t)) && performance.now() - asked >= ARMED_MS;
     (yes ? s?.confirm : s?.decline)?.(value.token).catch(failed);
   };
-  const dismiss = () => setAsking(false);
-  return { choice, choose, asking, dismiss, said, hush: () => setSaid(null), tellOn: () => say("on", t("editor.try.now_on")), session, onWouldRun, onNote, stage };
+  const dismiss = () => setAsking(null);
+  return { choice, choose, asking: !!asking, again: kept === "on", dismiss, said, hush: () => setSaid(null), tellOn: () => say("on", t("editor.try.now_on")), session, onWouldRun, onNote, stage };
 }
 export type TryControl = ReturnType<typeof useTryControl>;
 
@@ -141,15 +172,16 @@ export function TrySay({ control: c }: { control: TryControl }) {
   const { t } = useApp();
   const w = c.stage.current?.clientWidth ?? 0, s = c.said;
   const half = Math.min(150, Math.max(0, w / 2 - 8));
-  const above = !!s && s.y - (c.stage.current?.scrollTop ?? 0) > 150;
+  const above = !!s && !s.under && s.y - (c.stage.current?.scrollTop ?? 0) > 150;
   return (
     <>
       <div role="status" aria-live="polite" style={{ display: "contents" }}>
         {s && (
-          <div class={`try-say ${s.kind}`} style={{ left: Math.max(half + 8, Math.min(s.x, w - half - 8)), top: above ? s.y - 28 : s.y + 28, transform: `translate(-50%, ${above ? "-100%" : "0"})` }}>
+          <div class={`try-say say-${s.kind}`} onClick={c.hush} /* it may cover a tile: a tap takes it away and reaches nothing under it */
+            style={{ left: Math.max(half + 8, Math.min(s.x, w - half - 8)), top: s.under ?? (above ? s.y - 28 : s.y + 28), transform: `translate(-50%, ${above ? "-100%" : "0"})` }}>
             {s.kind === "look" && <b>{t("editor.try.nothing")}</b>}
             <span>{s.text}</span>
-            {s.kind === "look" && <div><button class="btn" type="button" onClick={() => { c.choose("on"); c.tellOn(); }}>{t("editor.try.turn_on")}</button></div>}
+            {s.kind === "look" && <div><button class="btn" type="button" onClick={(e) => { e.stopPropagation(); c.choose("on"); c.tellOn(); }}>{t("editor.try.turn_on")}</button></div>}
           </div>
         )}
       </div>
@@ -162,7 +194,7 @@ function AskDevices({ control: c }: { control: TryControl }) {
   const { t } = useApp();
   const since = useRef(performance.now());
   const armed = (run: () => void) => () => { if (performance.now() - since.current >= ARMED_MS) run(); };
-  const title = t("editor.try.ask_title"), body = t("editor.try.ask_body");
+  const title = t("editor.try.ask_title"), body = [c.again && t("editor.try.ask_again"), t("editor.try.ask_body")].filter(Boolean).join(" ");
   return (
     <Dialog title={title} label={`${title} ${body}`} onClose={armed(c.dismiss)} footer={<>
       <button class="btn text" type="button" onClick={armed(() => c.choose("look"))}>{t("editor.try.look")}</button>

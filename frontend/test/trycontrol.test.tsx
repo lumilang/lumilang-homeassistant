@@ -3,29 +3,32 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { useRef } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/context";
-import { ARMED_MS, forgetChoices, readChoice, TAP_MS, TryBar, TrySay, useTryControl, type TryControl } from "../src/editor/tryControl";
+import { ARMED_MS, forgetChoices, readChoice, TAP_MS, TryBar, TrySay, useTryControl, vouchEdit, wouldSay, type TryControl } from "../src/editor/tryControl";
+import { known, vouch } from "../src/editor/tryKnown";
 import { translator } from "../src/i18n";
 
 const t = translator("en");
 const hass: any = { user: { id: "u1" } };
-const board: any = { id: "b" }, design: any = { pages: [] };
+const board: any = { id: "b" };
+const lamp: any = { entity: "light.lamp" }, design: any = { id: "d", pages: [{ tiles: [lamp] }] };
+const yes = (d = design) => { localStorage.setItem("df-try-devices:u1", "on"); vouch(hass, d); };
 let clock = 0;
 beforeEach(() => { localStorage.clear(); forgetChoices(); clock = 10_000; vi.spyOn(performance, "now").mockImplementation(() => clock); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-async function mount(over: Record<string, unknown> = {}, who = hass) {
+async function mount(over: Record<string, unknown> = {}, who = hass, on = design) {
   let c!: TryControl, relay!: (leaf: string, payload: string) => void;
   const remote = { emit: vi.fn(async () => {}), act: vi.fn(async () => {}), confirm: vi.fn(async () => {}), decline: vi.fn(async () => {}), stop: vi.fn(), ...over };
   const tryIt = vi.fn(async (_i: any, on: any) => { relay = on; return remote; });
   const confirm = vi.fn(async () => { clock += ARMED_MS; return true; });
   function Page() {
     const stage = useRef<HTMLDivElement>(null);
-    c = useTryControl(stage, true);
+    c = useTryControl(stage, true, on);
     return <><div ref={stage}><div class="glass" data-testid="glass" /><TrySay control={c} /></div><TryBar control={c} more="" /></>;
   }
   render(<App.Provider value={{ api: { tryIt }, t, hass: who, confirm, toast: vi.fn() } as any}><Page /></App.Provider>);
   const out: [string, string][] = [];
-  const session = await c.session(design, board, 0).start((l, p) => out.push([l, p]));
+  const session = await c.session(on, board, 0).start((l, p) => out.push([l, p]));
   const glass = screen.getByTestId("glass");
   const tap = async (payload = '{"v":"t0.tap"}') => { fireEvent.pointerDown(glass); await session.emit("up/lumilang/emit", payload); fireEvent.pointerUp(glass); };
   return { get c() { return c; }, remote, tryIt, confirm, session, out, tap, glass, relay: (l: string, p: string) => relay(l, p) };
@@ -52,7 +55,7 @@ describe("Try it on real devices", () => {
   });
 
   it("keeps the yes for this person only", async () => {
-    localStorage.setItem("df-try-devices:u1", "on");
+    yes();
     expect((await mount()).tryIt.mock.calls[0]![0].acts).toBe(true);
     cleanup();
     expect((await mount({}, { user: { id: "u2" } })).tryIt.mock.calls[0]![0].acts).toBeUndefined();
@@ -75,7 +78,7 @@ describe("Try it on real devices", () => {
     fireEvent.click(screen.getByRole("button", { name: "Look only" }));
     expect(screen.getByText("Look only: taps switch nothing.")).toBeTruthy();
     m.c.onWouldRun(["light.toggle · Lamp"]);
-    expect(await screen.findByText("This tap would run light.toggle · Lamp.")).toBeTruthy();
+    expect(await screen.findByText("This tap would switch Lamp.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Control real devices" }));
     await waitFor(() => expect(m.remote.act).toHaveBeenLastCalledWith(true));
@@ -96,7 +99,7 @@ describe("Try it on real devices", () => {
   });
 
   it("a lock still asks after the yes, and a no is told to Home Assistant", async () => {
-    localStorage.setItem("df-try-devices:u1", "on");
+    yes();
     const m = await mount(), ask = { token: "k", device: "Front lock", action: "lock.unlock", also: [], opens: "unlock" };
     await m.c.onNote("ask", ask, m.session);
     expect(m.remote.confirm).toHaveBeenCalledWith("k");
@@ -109,10 +112,11 @@ describe("Try it on real devices", () => {
   });
 
   it("says why a tap failed, and shows the device's own values once the finger is off", async () => {
-    localStorage.setItem("df-try-devices:u1", "on");
+    yes();
     const m = await mount();
     void m.c.onNote("say", { key: "press_failed", with: { why: "no answer" } }, null);
-    expect(await screen.findByText("That did not work: no answer")).toBeTruthy();
+    fireEvent.click(await screen.findByText("That did not work: no answer")); // it may cover a tile: a tap takes it away
+    await waitFor(() => expect(screen.queryByText("That did not work: no answer")).toBeNull());
     fireEvent.pointerDown(m.glass);
     m.relay("true", '{"t0.on":1}');
     expect(m.out).toEqual([]);
@@ -121,10 +125,42 @@ describe("Try it on real devices", () => {
   });
 
   it("does not claim control that Home Assistant did not take", async () => {
-    const m = await mount({ act: vi.fn(async () => { throw new Error("gone"); }) });
+    await mount({ act: vi.fn(async () => { throw new Error("gone"); }) });
     fireEvent.click(screen.getByRole("button", { name: "Control" }));
     await screen.findByText("That did not work: gone");
     expect(pressed()).toBe("false");
     expect(readChoice(hass)).toBe("look");
+  });
+
+  it("a yes covers its design and what the person adds by hand, nothing from anybody else", async () => {
+    yes();
+    const moved = { ...design, id: "copy", pages: [{ tiles: [{ ...lamp, at: [1, 1], size: "2x1" }] }] };
+    expect(known(hass, moved)).toBe(true);
+    const fan = { entity: "fan.case" }, more = { ...design, pages: [{ tiles: [lamp, fan] }] };
+    expect(known(hass, more)).toBe(false); // an AI's or another person's tile
+    vouchEdit(hass, design, more);
+    expect(known(hass, more)).toBe(true);
+    const foreign = { ...design, pages: [{ tiles: [lamp, { tile: "lumilang", node: { id: "x" } }] }] };
+    vouchEdit(hass, foreign, { ...foreign, pages: [{ tiles: [...foreign.pages[0]!.tiles, { entity: "light.b" }] }] });
+    expect(known(hass, foreign)).toBe(false); // an edit by hand does not wash it
+
+    const m = await mount({}, hass, foreign);
+    expect(m.tryIt.mock.calls[0]![0].acts).toBeUndefined();
+    expect(pressed()).toBe("false");
+    m.c.onWouldRun(["light.toggle · Lamp"]);
+    await screen.findByText(/asked again/);
+    expect(m.remote.act).not.toHaveBeenCalled();
+    clock += ARMED_MS;
+    fireEvent.click(screen.getByRole("button", { name: "Yes, control devices" }));
+    await waitFor(() => expect(m.remote.act).toHaveBeenCalledWith(true));
+    expect(pressed()).toBe("true");
+  });
+
+  it("names a tap in plain words, never the service", () => {
+    const de = translator("de");
+    expect(wouldSay(de, ["light.turn_on · Light"])).toBe("Dieses Tippen würde Light einschalten.");
+    expect(wouldSay(de, ["climate.set_temperature · Bad"])).toBe("Dieses Tippen würde Bad steuern.");
+    expect(wouldSay(de, ["light.turn_on · A", "light.turn_off · B"])).toBe("Dieses Tippen würde A, B steuern.");
+    expect(wouldSay(de, ["homeassistant.restart"])).toBe("Dieses Tippen würde in deinem Zuhause etwas auslösen.");
   });
 });

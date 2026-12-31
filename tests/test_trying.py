@@ -202,3 +202,19 @@ async def test_a_device_that_is_away_is_said(home: HomeAssistant, tried: Try) ->
     await tried.tap()
     said = await tried.until(lambda e: "say" in e)
     assert (said["say"], said["with"]) == ("unavailable", {"name": "Sofa"}) and not lit
+
+
+async def test_a_tap_that_calls_nothing_is_neither_named_nor_asked(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    """A locked lock's tile opens its own question on the glass: that tap runs nothing."""
+    locked = {"condition": "template", "value_template": "{{ not is_state('lock.front', 'locked') }}"}
+    await tried.open({"if": [locked], "then": [{"action": "lock.lock", "target": {"entity_id": "lock.front"}}]})
+    await tried.tap()
+    assert await tried.get("would_run") == []
+    await tried.act(on=True)
+    await tried.tap()
+    await home.async_block_till_done()
+    assert not [e for e in tried.early if {"ran", "say", "ask"} & set(e)]
+    home.states.async_set("lock.front", "unlocked", {"friendly_name": "Front lock"})
+    await tried.act(on=False)
+    await tried.tap()
+    assert await tried.get("would_run") == ["lock.lock · Front lock"]

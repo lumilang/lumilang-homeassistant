@@ -1781,6 +1781,12 @@ def would_run(hass: HomeAssistant, steps: list[dict[str, Any]], variables: dict[
 
     out = []
     for step in steps:
+        if "if" in step and all(isinstance(c, dict) and "value_template" in c for c in step["if"]):
+            holds = all(
+                str(text(c["value_template"])).strip().lower() in ("true", "1", "yes", "on") for c in step["if"]
+            )
+            out += would_run(hass, step.get("then" if holds else "else") or [], variables)
+            continue
         action = text(step.get("action") or step.get("service"))
         if not action:
             out.append(next(iter(step), "step"))
