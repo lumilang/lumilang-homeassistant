@@ -1,0 +1,1 @@
+- **Buttons that did nothing:** a design with real actions in it, such as one from an AI saved in the code tab, now lists its buttons under Connect, so you can allow them. Until then a button on the panel is clearly off but readable, a tap says where to allow it, and the editor says after saving how many still need your OK.

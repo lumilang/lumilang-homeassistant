@@ -277,6 +277,7 @@
     "ai.can_disarm": "The same for alarm systems.",
     "editor.checks.ask": "In place of 'No issues' under the design, while the warning about what the AI's draft can open waits for an answer.",
     "editor.checks.choose": "In place of 'No issues' under the design, while tiles wait for a device the AI did not find.",
+  "editor.page_settings": "The title and spoken name of the page's name under the panel, a button: it opens the page's title, layout and delete.",
     "ai.named": "A fine line at the field for a wish to the AI: what of a device that is not exposed to Assist goes to the AI provider.",
     "ai.named_more": "A toast while the AI draws: the wish named a device with more entities than are sent along.",
     "ailine.ask": "After 'Can open or unlock: …' on the AI's draft, before the button 'Allow all and continue'.",
@@ -486,5 +487,6 @@
   "ai.limit.docs": "A link under the steps to the documentation.",
   "change.failed.ai_cut_off": "Change with AI failed: the answer hit the token limit; a button to the steps follows it.",
   "change.failed.ai_unfinished": "Change with AI failed: the answer is an unfinished piece of JSON; a button to the steps follows it.",
-  "editor.page_settings": "The title and spoken name of the page's name under the panel, a button: it opens the page's title, layout and delete."
+  "screen.saved_idle": "Shown for a moment after a design's file was saved; {name} is the design's name, {n} how many buttons do nothing until the person allows them.",
+  "connect.allow_open": "Button: opens the sheet where a design's buttons are allowed."
 }

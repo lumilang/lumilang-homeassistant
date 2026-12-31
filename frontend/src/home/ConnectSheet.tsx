@@ -426,6 +426,12 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     return c ? [[n.key, c.entity_id] as const] : [];
   });
   const useOffer = !!offer.length && <button type="button" class="btn out" onClick={() => { for (const [k] of offer) guessed.current.add(k); change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } })); }}>{t("connect.use_suggested", { n: offer.length })}</button>;
+  // The ordinary buttons at once; one that can do harm is taken by itself, and "Allow and show" stays the only press that allows.
+  const offered = buttons.filter((b) => b.suggested && !filled(b)), plain = offered.filter((b) => !b.careful), careful = offered.length - plain.length;
+  const takeAll = <>
+    {!!plain.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, controls: { ...m.controls, ...Object.fromEntries(plain.map((b) => [b.key, b.suggested!])) } }))}>{t("connect.take_all", { n: plain.length })}</button>}
+    {!!careful && <p class="muted" role="note">{t("connect.careful", { n: careful })}</p>}
+  </>;
   // A design of several pages: a group a page, the page the preview shows open, the others folded with their count.
   const written = (n: Line) => parts.uses.seq.get(parts.uses.shown.get(n.key)?.[0] ?? parts.uses.used.get(n.key)?.[0] ?? "") ?? 1e6;
   const byWritten = [...todo, ...done].sort((a, b) => written(a) - written(b)), called = pages ? pageNames(parts.uses, check?.document as any, pages) : new Map<number, string>();
@@ -484,7 +490,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
             {!!lines.length && pages && <>
               <h3 class="sect"><span role="status">{openCount()}</span></h3>
               {!!done.length && <p class="muted">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n: done.length, total: lines.length })}</p>}
-              {useOffer}
+              {useOffer}{takeAll}
               {folds.map((f) => {
                 const open = shownIn(f.id), left = f.lines.filter((n) => !filled(n)).length;
                 return <section class="fold" key={String(f.id)} data-group={String(f.id)}>
@@ -498,7 +504,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
             {!pages && <>
             {!!todo.length && <>
               <h3 class="sect"><span role="status">{openCount()}</span></h3>
-              {useOffer}
+              {useOffer}{takeAll}
               {todo.map(anyRow)}
             </>}
             {!!done.length && <>

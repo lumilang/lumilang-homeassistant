@@ -7443,9 +7443,9 @@
     "by": "claude-sonnet-5-6"
   },
   "connect.idle": {
-    "sha": "f7d87c66da75",
+    "sha": "ce736987ec63",
     "review": "machine",
-    "by": "claude-sonnet-5-6"
+    "by": "claude-opus-5-6"
   },
   "names.kind.lights": {
     "sha": "18786940ec53",
