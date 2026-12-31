@@ -35,6 +35,7 @@ from homeassistant.helpers.storage import Store
 
 from . import mqtt_codec as codec
 from .const import DOMAIN, MAX_MESSAGE, TOPIC_ROOT
+from .repairs import async_board_admitted, async_board_refused
 from .wslink import PATH, SERVER_HEADER, SUBPROTOCOL, Secrets
 
 _LOGGER = logging.getLogger(__name__)
@@ -354,6 +355,7 @@ class Link:
         self.bad: dict[str, list[float]] = {}  # address to the times of its recent refused or silent CONNECTs
         self.shut: dict[str, float] = {}  # address to the time it may connect again
         self.over_retained: set[str] = set()  # panels already warned of their retained limit
+        self.turned_away: dict[str, str] = {}  # a used login to the last other board that brought it
         self.refused: set[tuple[str, str]] = set()  # logins already warned of why they were refused
         self.now: Callable[[], float] = time.monotonic
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.wslink_retained", private=True)
@@ -498,7 +500,13 @@ class Link:
             reason = f"its will is not under {TOPIC_ROOT}/<client id>/up/"
         elif not self.secrets.bind(account, panel_id):
             reason = f"this login signed in as {self.secrets.bound(account) or 'another panel'} before"
+            if self.secrets.bound(account):
+                self.turned_away[account] = panel_id
+                async_board_refused(self.hass, account, panel_id)
         else:
+            for used in [one for one, board in self.turned_away.items() if board == panel_id]:
+                del self.turned_away[used]
+                async_board_admitted(self.hass, used)
             return True
         if (account, reason) not in self.refused:  # once per login, reason and start
             self.refused.add((account, reason))

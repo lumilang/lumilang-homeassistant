@@ -1,0 +1,1 @@
+- The repair for too little memory on a panel also closes by itself when the panel restarts. Once a panel's firmware reports that its Settings or an app could not open, the repair names it, says what to do and closes when it opens (HA-302).

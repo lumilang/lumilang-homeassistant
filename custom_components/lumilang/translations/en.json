@@ -1129,7 +1129,15 @@
     },
     "screen_refused_memory": {
       "title": "{panel} has too little memory free for its screen",
-      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This notice goes away by itself once the panel shows a design again or restarts."
+    },
+    "screen_refused_settings": {
+      "title": "{panel} could not open Settings: too little memory free",
+      "description": "**Why:** {panel} had too little memory free to open Settings. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open Settings again. This notice goes away by itself once Settings opens or the panel restarts."
+    },
+    "screen_refused_app": {
+      "title": "{panel} could not open the app {what}: too little memory free",
+      "description": "**Why:** {panel} had too little memory free to open its app {what}. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open the app again. This notice goes away by itself once the app opens or the panel restarts."
     },
     "screen_refused_unreadable": {
       "title": "{panel} could not read its screen",
@@ -1170,6 +1178,10 @@
     "page_not_built": {
       "title": "The Displays page is missing from this LumiLang installation",
       "description": "**Why:** this copy of LumiLang came from git, which holds no built Displays page, so the sidebar has no Displays entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip]({releases_url})) and restart Home Assistant."
+    },
+    "board_refused": {
+      "title": "A new board can't sign in",
+      "description": "**Why:** another board already uses its login. This one ({panel}) shows only its waiting screen.\n\n**Fix:** install the board again: [Displays → Panels](/lumilang/panels) → *Add a panel*."
     }
   },
   "device_automation": {

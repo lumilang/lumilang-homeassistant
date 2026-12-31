@@ -1,4 +1,4 @@
-"""A 3D printer as a ready card (HA-304). Every printer here is made up; its keys are its integration's own."""
+"""A 3D printer as a ready card (HA-306). Every printer here is made up; its keys are its integration's own."""
 
 from __future__ import annotations
 
