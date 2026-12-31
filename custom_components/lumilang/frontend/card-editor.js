@@ -64,7 +64,8 @@ export function defineEditor(fit, Card) {
 
         draw() {
             if (!this.say || !this.config) return;
-            const c = this.config, chosen = c.screen || c.file || c.ready;
+            const c = this.config, chosen = c.screen || c.file || c.ready, field = this.shadowRoot.activeElement;
+            this.typing = field?.matches("textarea") ? [field.selectionStart, field.selectionEnd] : null;   // a limit may be read meanwhile
             this.shadowRoot.innerHTML = `<style>
                 :host { display: block; position: relative; color: var(--primary-text-color); font-size: 14px; line-height: 1.4; }
                 h3 { margin: 20px 0 8px; font-size: 16px; font-weight: 500; } h4 { margin: 16px 0 8px; font-size: 14px; font-weight: 500; color: var(--secondary-text-color); }
@@ -154,6 +155,8 @@ export function defineEditor(fit, Card) {
             go.onclick = () => this.make();
             if (this.failed) body.append(el("div", { className: "said", role: "status", textContent: this.failed }));
             body.append(wish);
+            const typing = this.typing;
+            if (typing) setTimeout(() => { wish.focus(); wish.setSelectionRange(...typing); });
             if (examples.length && !this.wish) body.append(el("div", { className: "eg" }, ...examples.map((text) => {
                 const b = el("button", { type: "button", textContent: text });
                 b.onclick = () => { this.wish = text; this.draw(); this.shadowRoot.querySelector("textarea").focus(); };
@@ -168,17 +171,17 @@ export function defineEditor(fit, Card) {
                 const note = el("div", { className: "said", role: this.held ? "alert" : "note", tabIndex: -1 }, this.say(this.held ? "ed_limit_held" : "ed_limit", { model: name, limit: said(limit.limit) }), el("br"), this.limitDocs());
                 body.append(note);
                 if (this.held === "now") { this.held = true; setTimeout(() => note.focus()); }
-            } else if (this.held) {
+            } else if (this.held && limit) {
                 this.held = false;
-                body.append(el("div", { className: "said", role: "status", textContent: this.say("ed_limit_done") }));
-                setTimeout(() => go.focus());
+                if (limit.limit) body.append(el("div", { className: "said", role: "status", textContent: this.say("ed_limit_done") }));
+                if (!typing) setTimeout(() => go.focus());
             }
             if (!limit?.small && this.cut) body.append(this.limitDocs());
             if (/haiku/i.test(limit?.model ?? "")) body.append(el("p", { className: "lead" }, this.say("ed_haiku"), el("br"), this.limitDocs("ed_haiku_how", "")));
             if (this.ai.agents.length > 1) {
                 const pick = el("select", {}, ...this.ai.agents.map((a) => el("option", { value: a.id, textContent: a.name, selected: a.id === agent })));
                 pick.setAttribute("aria-label", this.say("ed_which_ai"));
-                pick.onchange = () => { this.agent = pick.value; this.draw(); };
+                pick.onchange = () => { this.agent = pick.value; this.held = false; clearTimeout(this.again); this.draw(); };   // what was held was the other AI's
                 act.append(pick);
             }
             act.append(el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
@@ -201,7 +204,7 @@ export function defineEditor(fit, Card) {
             this.h.callWS({ type: "lumilang/draft/limit", agent }).then((r) => {
                 const was = this.limits[agent];
                 this.limits[agent] = r;
-                if (!this.busy && (r.small || r.model) && JSON.stringify(was) !== JSON.stringify(r)) this.draw();
+                if (!this.busy && (r.small || r.model || this.held) && JSON.stringify(was) !== JSON.stringify(r)) this.draw();
             }, () => {}).finally(() => {
                 if (this.held && this.isConnected) this.again = setTimeout(() => this.readLimit(this.agent || this.ai.preferred), 4000);
             });

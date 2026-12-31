@@ -7,15 +7,15 @@ import texts from "../../custom_components/lumilang/frontend/text.json";
 defineEditor({ printersOf: async () => [], bestRoom: () => null, devicesFor: () => [] }, { offered: null, texts: async () => texts });
 
 const settle = async () => { for (let i = 0; i < 8; i++) await vi.advanceTimersByTimeAsync(0); };
-async function open(limit: () => unknown, language = "en") {
+async function open(limit: (agent: string) => unknown, language = "en", agents = [{ id: "ai_task.one", name: "One" }]) {
   const sent: any[] = [];
   const el = document.createElement("lumilang-card-editor") as any;
   el.setConfig({ type: "custom:lumilang-card" });
   el.hass = {
     states: {}, locale: { language },
     callWS: async (m: any) => {
-      if (m.type === "lumilang/draft/agents") return { agents: [{ id: "ai_task.one", name: "One" }], preferred: "ai_task.one" };
-      if (m.type === "lumilang/draft/limit") { const v = limit(); if (!v) throw new Error("starting"); return v; }
+      if (m.type === "lumilang/draft/agents") return { agents, preferred: "ai_task.one" };
+      if (m.type === "lumilang/draft/limit") { const v = await limit(m.agent); if (!v) throw new Error("starting"); return v; }
       return { designs: [], files: [], screens: [] };
     },
     connection: { subscribeMessage: async (_: unknown, m: any) => { sent.push(m); return async () => {}; } },
@@ -53,6 +53,41 @@ describe("a card asked of an AI", () => {
     expect(root.activeElement).toBe(go());
     go().click();
     expect(sent.map((m) => [m.type, m.wish])).toEqual([["lumilang/draft/make", "The lamps"]]);
+  });
+
+  it("is held for one AI only: another says nothing of its own limit before that is read", async () => {
+    vi.useFakeTimers();
+    let read = (_: unknown) => {};
+    const other = new Promise((ok) => { read = ok; }), small = { model: "One", limit: 3000, small: true };
+    const { sent, root, go } = await open((agent) => (agent === "ai_task.one" ? small : other), "en", [{ id: "ai_task.one", name: "One" }, { id: "ai_task.two", name: "Two" }]);
+    go().click();
+    await settle();
+    expect(root.querySelector("[role=alert]")).not.toBeNull();
+    const pick = root.querySelector("select")!;
+    pick.value = "ai_task.two";
+    pick.dispatchEvent(new Event("change"));
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(root.querySelector("[role=alert]")).toBeNull();
+    expect(root.textContent).not.toContain("Done:");
+    read({ model: "Two", limit: 30000, small: false });
+    await settle();
+    expect(root.textContent).not.toContain("Done:");
+    go().click();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("leaves the cursor in the field when the limit is raised while the person types", async () => {
+    vi.useFakeTimers();
+    let limit = { model: "One", limit: 3000, small: true };
+    const { root, field, go } = await open(() => limit);
+    go().click();
+    await settle();
+    field().focus();
+    field().setSelectionRange(4, 4);
+    limit = { model: "One", limit: 30000, small: false };
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(root.textContent).toContain("Done: your AI may give long answers now.");
+    expect([root.activeElement === field(), field().selectionStart]).toEqual([true, 4]);
   });
 
   it("is sent where the limit is unknown or cannot be read", async () => {
