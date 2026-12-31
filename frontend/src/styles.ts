@@ -579,6 +579,7 @@ ol.steps { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; line-h
 .addslot .alert.warn.cut { flex-wrap: wrap; gap: 8px; padding: 8px 8px 10px; } /* its words over the whole width, the way out below them */
 .addslot .alert.warn.cut .grow { flex: 1 1 calc(100% - 100px); }
 .addslot .alert.warn.cut > .btn { order: 1; margin-left: 30px; min-height: 36px; }
+.addslot .alert.warn.cut .own-ai { order: 2; } /* what goes to the AI comes last */
 .addslot .alert.draft { background: var(--df-sel); }
 .cell.more:hover { border-color: var(--primary-color); }
 .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--df-shadow); font-weight: 500; opacity: .96; transform: translate(-50%, -120%); white-space: nowrap; }
