@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+import json
 
 from homeassistant.util import dt as dt_util
 import pytest
@@ -180,3 +181,56 @@ async def test_a_timer_that_would_make_the_panel_drop_its_dim_is_refused_in_word
         )
         assert _lines(mqtt_mock)[-1] == line
         await _health(hass, NEW_HEALTH)
+
+
+@pytest.mark.parametrize("together", [False, True])
+@pytest.mark.parametrize(
+    ("first", "second", "want"),
+    [
+        ((DIM, 0.5), (OFF, 1), [30, 60]),  # refused before: off after "1" does not pass the old dim after of 1
+        ((OFF, 10), (DIM, 5), [300, 600]),  # refused before: dim after 5 passes the old off after of 3
+        ((DIM, 0.5), (OFF, 2), [30, 120]),  # sent the old dim after again before, so the first call was undone
+    ],
+)
+async def test_an_automation_sets_both_timers_one_right_after_the_other(
+    hass, mqtt_mock, panel_entry, monkeypatch, first, second, want, together
+):  # @req HA-131
+    """The second call comes before the panel's next health, up to a minute later, says what the first one changed."""
+    await _health(hass, NEW_HEALTH)
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 1)
+    times = [60, 180]
+
+    async def panel() -> None:
+        """Takes each line and answers it as the firmware does; sends no health meanwhile."""
+        seen = 0
+        while True:
+            await asyncio.sleep(0)
+            lines = [line for line, _r in published(mqtt_mock, "dn/ctrl") if " DISPLAY TIMEOUT" in line]
+            for line in lines[seen:]:
+                tag, *_, dim, off = line.split(" ")
+                times[:] = [int(dim), int(off)]
+                said = {"state": "active", "dim_s": times[0], "off_s": times[1], "held_s": 0, "result": "ok"}
+                fire(hass, "up/ctrl", f"@@BEGIN {tag[1:]}\n@@DISPLAY {json.dumps(said)}\n@@DONE {tag[1:]}")
+            seen = len(lines)
+
+    def calls():
+        for entity_id, value in (first, second):
+            yield hass.services.async_call(
+                "number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True
+            )
+
+    answering = asyncio.create_task(panel())
+    try:
+        if together:
+            await asyncio.gather(*calls())
+        else:
+            for call in calls():
+                await call
+    finally:
+        answering.cancel()
+    assert times == want
+    # The panel's page shows them at once too, and its own next health still has the last word.
+    assert [float(hass.states.get(e).state) * 60 for e in (DIM, OFF)] == want
+    fire(hass, "up/health", NEW_HEALTH)  # live: a broker sends the retained copy once
+    await hass.async_block_till_done()
+    assert [float(hass.states.get(e).state) * 60 for e in (DIM, OFF)] == [60, 180]
