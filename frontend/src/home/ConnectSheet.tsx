@@ -324,9 +324,10 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const title = needTitle(n), entity = entityOf(spec), have = hass?.states[entity]?.attributes?.unit_of_measurement;
     const value = shows === undefined || shows === null ? "" : `${String(shows).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
     const share = have === "%" && n.unit && n.unit !== "%" && typeof spec === "object" && spec.scale?.length === 4;
-    return row(n.key, title, entity && nameOf(entity), value, () => (
+    return row(n.key, title, entity ? nameOf(entity) : n.own_source ? t("connect.own_source") : "", value, () => (
       <div class="crow-body" data-port={n.key}>
         {n.description && <p class="muted">{n.description}</p>}
+        {n.own_source && !entity && <p class="muted" role="note">{t("connect.own_source_note")}</p>}
         {n.safety && <p class="muted" role="note">{t("adopt.safety_manual")}</p>}
         {share ? <ShareOf now={`${hass?.states[entity]?.state} %`} unit={n.unit!} spec={spec} shows={shows} onChange={(v) => pickValue(n.key, v)} />
           : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
@@ -379,7 +380,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const taken = (tree ?? []).filter((n) => !n.hidden && (n.type === "label" ? !!n.text : /^(slider|arc|bar|toggle|button)$/.test(n.type)));
   const overlay = tree && <>
     <PartsOverlay w={W} h={H} px={px} taken={taken} round={glass?.shape === "round"} lit={lit} onLit={setHover} onPick={openRow}
-      parts={[...needs.map((n) => partOf(n.key, needTitle(n), !mapping?.values[n.key])), ...buttons.map((b) => partOf(b.key, buttonTitle(b), !mapping?.controls[b.key]))].filter((p) => p.place)} />
+      parts={[...needs.map((n) => partOf(n.key, needTitle(n), !mapping?.values[n.key] && !n.own_source)), ...buttons.map((b) => partOf(b.key, buttonTitle(b), !mapping?.controls[b.key]))].filter((p) => p.place)} />
     {litOff && <OffArrow off={litOff} now={shownPage} words={offWords(litOff)} />}
   </>;
   const pageAt = pages ? Math.max(0, pages.at.indexOf(shownPage ?? page ?? pages.at[0])) : 0;
@@ -404,7 +405,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   </div>;
 
   type Line = ConnectCheck["needs"][number] | ConnectButton;
-  const filled = (n: Line) => !!(n.direction === "in" ? mapping?.values[n.key] : mapping?.controls[n.key]);
+  const filled = (n: Line) => !!(n.direction === "in" ? mapping?.values[n.key] || n.own_source : mapping?.controls[n.key]);
   // What was open when Home Assistant had filled what it could stands first, and stays there while the person fills it.
   const first = useRef<{ of: string; keys: Set<string> } | null>(null);
   const of = `${check?.text ?? ""}\n${chosen ?? ""}`;

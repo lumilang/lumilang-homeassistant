@@ -1507,6 +1507,8 @@
   "link.shares_later": "If you share a kind here, the assistant also sees devices of that kind that you add later.",
   "connect.title": "Connect a design to your devices",
   "connect.not_yet": "Not connected",
+  "connect.own_source": "Own source",
+  "connect.own_source_note": "This value has a source of its own in the design and keeps it. Pick a device to use that instead.",
   "connect.hidden_now": "hidden right now",
   "connect.key": "In the file: {key}",
   "connect.which": "Which device?",
