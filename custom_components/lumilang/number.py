@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
@@ -27,7 +29,8 @@ async def async_setup_entry(
     def add_timers() -> None:  # @req HA-131: offered once the panel's health says it takes DISPLAY
         if not added and wake.supported(panel):
             added.append(True)
-            async_add_entities([ScreenTimer(panel, "dim_after", 0), ScreenTimer(panel, "off_after", 1)])
+            turn = asyncio.Lock()
+            async_add_entities([ScreenTimer(panel, "dim_after", 0, turn), ScreenTimer(panel, "off_after", 1, turn)])
 
     entry.async_on_unload(panel.async_add_listener(add_timers))
     add_timers()
@@ -63,9 +66,10 @@ class ScreenTimer(PanelEntity, NumberEntity):
     _attr_mode = NumberMode.BOX
     _attr_entity_category = EntityCategory.CONFIG
 
-    def __init__(self, panel, key: str, which: int) -> None:
+    def __init__(self, panel, key: str, which: int, turn: asyncio.Lock) -> None:
         super().__init__(panel, key)
         self.which = which
+        self._turn = turn  # both timers go in one line: the next starts from what the panel answered this one
 
     @property
     def available(self) -> bool:
@@ -77,6 +81,10 @@ class ScreenTimer(PanelEntity, NumberEntity):
         return None if now is None else now[self.which] / 60
 
     async def async_set_native_value(self, value: float) -> None:
+        async with self._turn:
+            await self._async_set(value)
+
+    async def _async_set(self, value: float) -> None:
         dim, off = wake.timeouts(self.coordinator) or (0, 0)
         seconds = round(value * 60)
         dim, off = (seconds, off) if self.which == 0 else (dim, seconds)

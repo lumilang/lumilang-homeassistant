@@ -881,6 +881,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
 
+    @callback
+    def heard_timeouts(self, timeouts: list[int]) -> None:
+        """The screen's timers as the panel's answer to a command gives them (wake.py). @req HA-131"""
+        self._update(health={**(self.data.health or {}), "timeouts": timeouts})
+
     async def _async_send_managed(self) -> None:
         """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).
 
@@ -902,6 +907,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     @callback
     def _on_control(self, payload: str, retained: bool) -> None:
         self.asks.control_line(payload, retained)
+        if not retained:
+            screen_wake.heard(self, payload)
         self.replies.heard(payload, retained)
 
     @callback
