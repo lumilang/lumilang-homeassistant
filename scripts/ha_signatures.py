@@ -15,6 +15,7 @@ asks what the installed function takes (`draft._ask`), never which release it is
 from __future__ import annotations
 
 import ast
+import functools
 import importlib.util
 import json
 from pathlib import Path
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "lumilang"
 Source = tuple[ast.Module, Path]
 
 
+@functools.cache
 def source_of(module: str) -> Source | None:
     """The parsed source of a homeassistant module (a package's __init__), found without importing it."""
     root = Path(importlib.util.find_spec("homeassistant").submodule_search_locations[0])  # type: ignore[union-attr]

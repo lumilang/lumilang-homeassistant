@@ -146,6 +146,7 @@ async def test_an_answer_cannot_switch_the_question_off_or_name_another_device(d
     said = (await c.until(lambda e: "confirm" in e))["confirm"]
     assert said["name"] == "Front lock" and said["does"] == "unlock" and not calls
     await c.press(next(v for v in sent if v.endswith("go")))  # the screen's own key is no answer
+    await c.send(decline=said["id"])  # else the question stands its whole 20 s
     await doors.async_block_till_done()
     assert not calls
 
