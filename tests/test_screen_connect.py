@@ -886,6 +886,22 @@ def test_what_can_do_harm_is_not_among_all_suggestions(hass, control, said, care
     assert screen_connect._careful(hass, control, said) is careful
 
 
+async def test_a_helper_that_sets_off_a_lock_is_not_among_all_suggestions(hass):  # @req HA-144
+    hass.states.async_set("lock.front", "locked")
+    hass.states.async_set("input_button.ok", "unknown", {"friendly_name": "OK"})
+    hass.states.async_set("input_button.lamp", "unknown", {"friendly_name": "Reading"})
+    made = [
+        {"alias": name, "triggers": [{"trigger": "state", "entity_id": f"input_button.{name}"}], "actions": [step]}
+        for name, step in (
+            ("ok", {"action": "lock.unlock", "target": {"entity_id": "lock.front"}}),
+            ("lamp", {"action": "light.toggle", "target": {"entity_id": "light.lamp"}}),
+        )
+    ]
+    assert await async_setup_component(hass, "automation", {"automation": made})
+    assert screen_connect._careful(hass, "input_button.ok.press", "ok")
+    assert not screen_connect._careful(hass, "input_button.lamp.press", "lamp")
+
+
 @pytest.mark.parametrize(
     ("name", "careful"),
     [
