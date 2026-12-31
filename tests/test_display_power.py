@@ -34,6 +34,21 @@ async def _health(hass, health) -> None:
     await hass.async_block_till_done()
 
 
+def _says(hass, tag: str, dim: int, off: int, held: int = 0) -> None:
+    """The panel's answer to the DISPLAY line sent with `tag`."""
+    said = {"state": "active", "dim_s": dim, "off_s": off, "held_s": held, "result": "ok"}
+    fire(hass, "up/ctrl", f"@@BEGIN {tag}\n@@DISPLAY {json.dumps(said)}\n@@DONE {tag}")
+
+
+async def _sent(mqtt_mock, what: str, n: int = 1) -> str:
+    """The `n`th line `DISPLAY <what>`, once it is sent."""
+    while True:
+        lines = [line for line, _r in published(mqtt_mock, "dn/ctrl") if f" DISPLAY {what}" in line]
+        if len(lines) >= n:
+            return lines[n - 1]
+        await asyncio.sleep(0)
+
+
 def _lines(mqtt_mock) -> list[str]:
     """The DISPLAY lines sent, without their #tag."""
     return [line.split(" ", 1)[1] for line, _retain in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
@@ -209,8 +224,7 @@ async def test_an_automation_sets_both_timers_one_right_after_the_other(
             for line in lines[seen:]:
                 tag, *_, dim, off = line.split(" ")
                 times[:] = [int(dim), int(off)]
-                said = {"state": "active", "dim_s": times[0], "off_s": times[1], "held_s": 0, "result": "ok"}
-                fire(hass, "up/ctrl", f"@@BEGIN {tag[1:]}\n@@DISPLAY {json.dumps(said)}\n@@DONE {tag[1:]}")
+                _says(hass, tag[1:], *times)
             seen = len(lines)
 
     def calls():
@@ -234,3 +248,40 @@ async def test_an_automation_sets_both_timers_one_right_after_the_other(
     fire(hass, "up/health", NEW_HEALTH)  # live: a broker sends the retained copy once
     await hass.async_block_till_done()
     assert [float(hass.states.get(e).state) * 60 for e in (DIM, OFF)] == [60, 180]
+
+
+async def test_a_presence_holds_answer_is_not_taken_for_a_timers(hass, mqtt_mock, panel_entry, monkeypatch):
+    """Both are DISPLAY lines: the hold's answer has the old times, and comes while the timer waits for its own."""
+    await _health(hass, NEW_HEALTH)
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 1)
+
+    def set_to(entity_id: str, value: float) -> asyncio.Task[None]:
+        data = {"entity_id": entity_id, "value": value}
+        return asyncio.create_task(hass.services.async_call("number", "set_value", data, blocking=True))
+
+    wake.async_light(hass, panel_entry.runtime_data, 90)
+    held = (await _sent(mqtt_mock, "ON")).split(" ")[0][1:]
+    dim = set_to(DIM, 0.5)
+    first = (await _sent(mqtt_mock, "TIMEOUT")).split(" ")[0][1:]
+    _says(hass, held, 60, 180, 90)
+    await asyncio.sleep(0.01)
+    assert not dim.done()  # its own answer is still to come
+    _says(hass, first, 30, 180, 90)
+    await dim
+    off = set_to(OFF, 2)
+    line = await _sent(mqtt_mock, "TIMEOUT", 2)
+    _says(hass, line.split(" ")[0][1:], 30, 120, 90)
+    await off
+    assert line.endswith("DISPLAY TIMEOUT 30 120")
+
+
+async def test_a_health_right_after_the_answer_has_the_last_word(hass, mqtt_mock, panel_entry, monkeypatch):
+    await _health(hass, NEW_HEALTH)
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 1)
+    data = {"entity_id": OFF, "value": 10}
+    call = asyncio.create_task(hass.services.async_call("number", "set_value", data, blocking=True))
+    _says(hass, (await _sent(mqtt_mock, "TIMEOUT")).split(" ")[0][1:], 60, 600)
+    fire(hass, "up/health", {**NEW_HEALTH, "timeouts": [120, 1200, 0]})  # changed on the panel itself just after
+    await call
+    await hass.async_block_till_done()
+    assert [float(hass.states.get(e).state) for e in (DIM, OFF)] == [2, 20]

@@ -907,6 +907,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     @callback
     def _on_control(self, payload: str, retained: bool) -> None:
         self.asks.control_line(payload, retained)
+        if not retained:
+            screen_wake.heard(self, payload)
         self.replies.heard(payload, retained)
 
     @callback
