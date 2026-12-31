@@ -211,10 +211,11 @@ try {
     }
     throw new Error(`the glass never showed page ${page + 1}`);
   };
-  /** A mouse drag from `from` to the glass's right edge, held there `ms`, then into the glass's middle and dropped. */
-  const viaEdge = async (p, from, ms, shot) => {
+  /** A mouse drag from `from` to the glass's right edge (or the page key beside it, `key`), held there `ms`, then into the glass's middle and dropped. */
+  const viaEdge = async (p, from, ms, shot, key) => {
     const g = await p.locator(S(".glass")).boundingBox();
-    const edge = [g.x + g.width - 6, g.y + g.height / 2], mid = [g.x + g.width / 2, g.y + g.height / 2];
+    const k = key && await p.locator(S(".page-key.on")).boundingBox();
+    const edge = k ? [k.x + k.width / 2, k.y + k.height / 2] : [g.x + g.width - 6, g.y + g.height / 2], mid = [g.x + g.width / 2, g.y + g.height / 2];
     await p.mouse.move(from[0], from[1]);
     await p.mouse.down();
     for (let k = 1; k <= 16; k++) { await p.mouse.move(from[0] + ((edge[0] - from[0]) * k) / 16, from[1] + ((edge[1] - from[1]) * k) / 16); await p.waitForTimeout(16); }
@@ -239,6 +240,18 @@ try {
     await goTo(0);
     await settled();
     assert.deepEqual(await shown(), before, "one undo step");
+  });
+
+  await check("a tile held at the page key beside the glass turns the page as at the edge (HA-60)", async () => {
+    await goTo(0);
+    await settled();
+    const from = await pg.locator(S('.glass .tile.hit[data-index="0"]')).boundingBox();
+    await viaEdge(pg, [from.x + from.width / 2, from.y + from.height / 2], 1400, null, true);
+    await settled();
+    assert.equal((await at())[0], 2, "the glass turned to page 3");
+    await pg.locator(S('button[aria-label="Undo"]')).click();
+    await goTo(0);
+    await settled();
   });
 
   await check("after a move across pages the canvas is what the compiler lays out for the saved design: order, sizes, page split", async () => {
