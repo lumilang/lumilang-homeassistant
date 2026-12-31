@@ -1,5 +1,5 @@
 /* What a design holds where the home has no device for a wish: a drawn tile that says so, reads nothing and does nothing,
- * until the person chooses a device for it.  @req HA-291 */
+ * until the person chooses a device for it.  @req HA-292 */
 import type { Tile } from "../api/types";
 import type { T } from "../i18n";
 

@@ -1,5 +1,5 @@
 /* What a wish needs and the assistant may not see (draft_missing.py finds it, the AI is never told): the person ticks what
- * to expose and has it drawn again, or takes the design with its placeholders.  @req HA-291 */
+ * to expose and has it drawn again, or takes the design with its placeholders.  @req HA-292 */
 import { useState } from "preact/hooks";
 import type { Hass } from "../hass";
 import { useApp } from "../context";

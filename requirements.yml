@@ -1329,13 +1329,13 @@ requirements:
     depends_on: [HA-172, HA-174]
     text: requirements/HA-290.md
 
-  - id: HA-291
+  - id: HA-292
     title: "A device the AI may not see never ends in a refusal: the rest is drawn, and the person can expose what is missing"
     status: next
     kind: capability
     projects: [ha]
     depends_on: [HA-174, HA-210]
-    text: requirements/HA-291.md
+    text: requirements/HA-292.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

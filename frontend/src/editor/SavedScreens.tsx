@@ -90,7 +90,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
   const toldNow = () => [limit ? t("ai.limit.task", { model: limit.model ?? t("ai.limit.no_model"), limit: (limit.limit ?? 0).toLocaleString(hass.language) }) : "", told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
-  /** What the drawing lacks and the home may have; asked about once the drawing is there.  @req HA-291 */
+  /** What the drawing lacks and the home may have; asked about once the drawing is there.  @req HA-292 */
   const lacks = useRef<(Found & { kinds?: string[] }) | null>(null);
   const [gap, setGap] = useState<{ found: Found; page?: Page } | null>(null);
   const first = useRef<Page | null>(null);  // the drawing there was before the devices were exposed: it stands if the next one fails

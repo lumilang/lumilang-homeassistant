@@ -117,7 +117,7 @@ describe("Change with AI", () => {
     } finally { measured.faults = []; }
   });
 
-  // @req HA-291
+  // @req HA-292
   it("exposes what the drawing lacks only on the click, asks once more, and keeps the first drawing if that fails", async () => {
     const missing = { kinds: ["camera"], matches: [{ entity: "camera.printer", name: "Printer camera", device: "Printer", guards: false, tick: true }], absent: [] };
     const calls: any[] = [];

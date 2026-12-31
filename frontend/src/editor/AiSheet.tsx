@@ -20,7 +20,7 @@ import { Icon } from "../ui/Icon";
 interface Agent { id: string; name: string }
 /** The answer's shape, as ai.py's prompt describes a spec. */
 const EXAMPLE = '{"pages": [{"title": "Living room", "tiles": [{"entity": "light.living_room", "size": "1x1"}]}]}';
-/** What stands for a device that is not there, in an answer and in the pages sent along.  @req HA-291 */
+/** What stands for a device that is not there, in an answer and in the pages sent along.  @req HA-292 */
 const MISSING = '{"missing": "camera", "name": "Camera"}';
 const asSaid = (pages: Page[]) => pages.map((p) => ({ ...p, tiles: p.tiles.map((x) => (waitsFor(x) ? { missing: waitsFor(x), ...(x.name ? { name: x.name } : {}) } : x)) }));
 

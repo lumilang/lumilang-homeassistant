@@ -2,7 +2,7 @@
 
 The AI says only which kind of device was not in its list. The entities that could be meant are looked up from the
 registries and go to the administrator's page, never to the AI. Exposing one is Home Assistant's own command
-(`homeassistant/expose_entity`), sent when the person presses the button."""  # @req HA-291
+(`homeassistant/expose_entity`), sent when the person presses the button."""  # @req HA-292
 
 from __future__ import annotations
 

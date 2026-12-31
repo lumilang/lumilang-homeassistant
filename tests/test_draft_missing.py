@@ -1,4 +1,4 @@
-"""What a wish needs and Assist may not see: found by Home Assistant, for an administrator only.  @req HA-291"""
+"""What a wish needs and Assist may not see: found by Home Assistant, for an administrator only.  @req HA-292"""
 
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity, async_should_expose
 from homeassistant.const import EntityCategory
