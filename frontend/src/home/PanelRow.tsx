@@ -221,11 +221,11 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
             {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}
-        {files.map(({ file, origin }) => {
+        {files.map(({ file, origin, code }) => {
           const row = (
             <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
               {mark(panel.file === file, `file:${file}`)}
-              <span class="grow"><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
+              <span class="grow"><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small>{code && <small class="fine" style={{ display: "block" }}>{t("screen.has_code")}</small>}</span>
               {board && <span class="pthumb" aria-hidden="true"><FileThumb file={file} board={board} size={96} /></span>}
             </button>
           );

@@ -337,6 +337,12 @@ class Installs:
             if now <= r.adoptable_until
         ]
 
+    def outdates(self, newer: str, older: str) -> bool:
+        """Both are links no board has completed, `newer` the later one: a board that was flashed again with it did not
+        finish the first (#33). Not while the first one's claim is being answered."""
+        new, old, lock = self.reserved.get(newer), self.reserved.get(older), self._claim_locks.get(older)
+        return new is not None and old is not None and new.made > old.made and not (lock and lock.locked())
+
     def is_reserved(self, panel_id: str | None) -> bool:
         return panel_id in self.reserved
 
@@ -438,6 +444,8 @@ class Installs:
             return False  # nothing to claim: no lock is kept for a made-up account
         digest = claim_hash(claim)
         async with self._claim_locks.setdefault(key, asyncio.Lock()):
+            if self.hass.data[wslink.WSLINK].secrets.bound(key) != panel_id:
+                return False  # a later link took its id while this claim waited
             if (adopted := self.data.adopted.get(key)) is not None:
                 if hmac.compare_digest(adopted, digest):
                     await self._async_renew(key, panel_id)  # the last answer may have been lost
