@@ -1348,8 +1348,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           {dirty && <button class="btn text" onClick={discard} disabled={save.s === "saving"}>{t("save.discard")}</button>}
           {dirty && (
             <button class="btn" onClick={() => doSave()} disabled={save.s === "saving"}
-              title={issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : undefined}>
-              {save.s === "saving" ? t("save.saving") : saveLabel}
+              title={issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : saveLabel}>
+              <span class="lbl">{save.s === "saving" ? t("save.saving") : saveLabel}</span>
               {issues.length > 0 && save.s !== "saving" && <span class="wcount" aria-hidden="true"><Icon name="alert-circle-outline" />{issues.length}</span>}
             </button>
           )}
