@@ -1,0 +1,1 @@
+- The checkbox for the real size under a design has its name again in low windows, such as on a laptop.

@@ -590,7 +590,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
-  .checks .lbl, .under .chk .lbl { display: none; }
+  .checks .lbl { display: none; }
+  .under .chk .lbl { font-size: 13px; line-height: 1.15; }
 }
 @media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; grid-template-rows: 100%; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
