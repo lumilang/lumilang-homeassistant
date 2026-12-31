@@ -3,8 +3,6 @@
 An entry is the document, its renderings, the board, the findings and their error and warning counts. At most
 MAX_ENTRIES and MAX_BYTES; the oldest go first, counted in `dropped` (the page says so) and remembered by hash, so a
 catch-up does not pull a dropped or deleted version back. Nothing leaves Home Assistant from here.
-
-Beside them stand the designs of the studio that wait for a person's yes (`waiting`, HA-100): at most one a panel.
 """
 
 from __future__ import annotations
@@ -58,7 +56,6 @@ class AssistHistory:
         self.entries: list[dict[str, Any]] = []
         self.dropped = 0  # entries the caps pushed out, since the history began
         self._gone: list[str] = []  # their hashes and those of deleted entries, newest last
-        self.waiting: list[dict[str, Any]] = []  # the studio's designs nobody has answered yet (studio.py), one a panel
         self._listeners: list[Callable[[], None]] = []
 
     @callback
@@ -71,14 +68,16 @@ class AssistHistory:
         for listener in list(self._listeners):
             listener()
 
+    def announce(self) -> None:
+        """Tell the open pages again: what waits from the studio stands in the same list (studio.py, HA-100)."""
+        self._changed()
+
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.entries, self.dropped, self._gone = data.get("entries", []), data.get("dropped", 0), data.get("gone", [])
-        self.waiting = data.get("waiting", [])
 
     async def _save(self) -> None:
-        kept = {"entries": self.entries, "dropped": self.dropped, "gone": self._gone, "waiting": self.waiting}
-        await self._store.async_save(kept)
+        await self._store.async_save({"entries": self.entries, "dropped": self.dropped, "gone": self._gone})
 
     def _forget(self, entry: dict[str, Any]) -> None:
         self._gone += [h for h in (entry["version"], entry.get("pad_version")) if h]
@@ -202,13 +201,6 @@ class AssistHistory:
         if (entry := self.get(entry_id)) is not None and entry.pop("save_request", None) is not None:
             await self._save()
             self._changed()
-
-    async def async_waiting(self, waiting: list[dict[str, Any]]) -> None:
-        """What waits for a person's yes from now on (HA-100). Nothing is shown here: only studio.py's `answer`, an
-        administrator's own call, puts one on its panel."""
-        self.waiting = waiting
-        await self._save()
-        self._changed()
 
     async def async_delete(self, entry_id: str) -> bool:
         found = self.get(entry_id)

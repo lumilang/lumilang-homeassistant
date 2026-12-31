@@ -5,14 +5,20 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import json
+from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.lumilang import relay_protocol as proto
 from custom_components.lumilang.account import ACCOUNT
-from custom_components.lumilang.assist_history import HISTORY, AssistHistory
-from custom_components.lumilang.studio import STUDIO, WAITS
+from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.relay import RelayError
+from custom_components.lumilang.studio import BURST, MOST, SAVE_DELAY, STUDIO, WAITS, Studio
 
 from .conftest import fire, published
 from .test_relay import CANARY, FakeAccount, call, cloud, ok, until, ws  # noqa: F401 - fixtures
@@ -223,7 +229,7 @@ async def test_connecting_a_followed_design_ends_following_and_says_so(
     done = await ok(ws, type="lumilang/screens/connect", panel_id="disp-b2", mapping=mapping, allow=[])
     assert done["shown"], done
     assert panel_entry.runtime_data.file == done["file"]
-    await until(lambda: hass.data[HISTORY].waiting == [])  # what waited only because it followed
+    await until(lambda: hass.data[STUDIO].queue == [])  # what waited only because it followed
     assert (await cloud.ask(proto.PANELS_LIST))["result"]["panels"][0]["following"] is False
     (row,) = (await ok(ws, type="lumilang/panels/list"))["panels"]
     assert "follows" not in row["connect"]
@@ -306,15 +312,18 @@ async def test_its_picture_has_the_shared_values_and_no_linked_picture(
 
 async def test_what_waits_outlasts_a_restart_and_runs_out(ws, hass, cloud, mqtt_mock, studio_on, freezer):  # noqa: F811
     await send(cloud)
-    again = AssistHistory(hass)
+    freezer.tick(SAVE_DELAY + 1)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    again = Studio(hass, None)
     await again.async_load()
-    assert [e["version"] for e in again.waiting] == [1] and hass.data[HISTORY].entries == []
+    assert [e["version"] for e in again.queue] == [1]
     notices = hass.data["persistent_notification"]
     assert [i for i in notices if i.startswith("lumilang_show")] == ["lumilang_show_disp-b2"]
     freezer.tick(WAITS + timedelta(seconds=1))
     assert waits(hass) == []  # no yes counts any more
     async_fire_time_changed(hass)
-    await until(lambda: hass.data[HISTORY].waiting == [])
+    await until(lambda: hass.data[STUDIO].queue == [])
     assert not [i for i in notices if i.startswith("lumilang_show")]
 
 
@@ -325,6 +334,91 @@ async def test_a_yes_checks_what_is_shared_now(ws, hass, cloud, mqtt_mock, studi
     (waiting,) = hass.data[STUDIO].waiting()
     refused = await call(ws, type="lumilang/studio/answer", entry_id=waiting["id"], show=True)
     assert refused["error"]["code"] == "value_not_shared" and len(docs(mqtt_mock)) == before
+
+
+async def test_a_sender_in_a_loop_is_refused_and_leaves_the_design_that_waits(ws, hass, cloud, studio_on, monkeypatch):  # noqa: F811
+    lines, told = async_capture_events(hass, "logbook_entry"), []
+    hass.data[HISTORY].async_listen(lambda: told.append(1))
+    await send(cloud)
+    (first,) = hass.data[STUDIO].waiting()
+    for _ in range(10):  # the same design again asks nothing new
+        assert (await send(cloud))["result"]["waiting"]
+    assert hass.data[STUDIO].waiting() == [first] and len(studio_on) == 1
+    assert (len(lines), len(told)) == (1, 1)
+    codes = [(await send(cloud, version=v)).get("error", {}).get("code") for v in range(2, 12)]
+    assert codes == [None] * (BURST - 1) + ["relay-limit"] * (11 - BURST)
+    assert waits(hass) == [BURST] and (len(lines), len(told)) == (BURST, BURST)
+    assert len(studio_on) == BURST  # nor is a refused one fetched
+    monkeypatch.setattr("custom_components.lumilang.studio.REFILL", 0.01)
+    await asyncio.sleep(0.05)
+    assert (await send(cloud, version=20))["ok"]
+
+
+async def test_many_saves_ask_once_about_the_newest(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    await show(ws, cloud, hass, mqtt_mock, follow=True)
+    fetched, tasks = len(studio_on), []
+    make = hass.async_create_background_task
+    with patch.object(
+        hass, "async_create_background_task", side_effect=lambda *a, **k: tasks.append(a[1]) or make(*a, **k)
+    ):
+        for version in range(2, 60):
+            hass.data[STUDIO].on_saved({"screen": SCREEN, "version": version})
+    assert len(tasks) == 1
+    await until(lambda: waits(hass) == [59])
+    assert len(studio_on) - fetched <= 2
+
+
+async def test_what_ended_or_changed_while_a_design_was_fetched_counts(ws, hass, cloud, studio_on, monkeypatch):  # noqa: F811
+    studio, fetched = hass.data[STUDIO], Studio._fetched
+    meanwhile = []
+
+    async def slow(self, *args, **kwargs):
+        entry = await fetched(self, *args, **kwargs)
+        if meanwhile:
+            await meanwhile.pop()()
+        return entry
+
+    monkeypatch.setattr(Studio, "_fetched", slow)
+    ask = lambda version: studio.handle(proto.PANEL_SHOW, {"panel": "disp-b2", "screen": SCREEN, "version": version})  # noqa: E731
+    clear = lambda: studio.handle(proto.PANEL_CLEAR, {"panel": "disp-b2"})  # noqa: E731
+    for during, code, left in (
+        (lambda: ask(2), "superseded", [2]),  # the later request stands, though it was fetched first
+        (clear, "superseded", []),
+        (lambda: studio.async_allow(False, None), "consent_missing", []),
+    ):
+        meanwhile.append(during)
+        with pytest.raises(RelayError) as refused:
+            await ask(1)
+        assert refused.value.code == code
+        assert [e["version"] for e in studio.queue] == left
+
+
+@pytest.mark.parametrize(
+    ("change", "mapping", "code"),
+    [
+        ({"version": "1"}, None, "bad_answer"),
+        ({"version": 2}, None, "bad_answer"),  # not the one that was asked for
+        ({"state": {"a": "\ud800"}}, None, "bad_document"),  # half a character: no store and no page can write it
+        ({}, {"controls": {"lamp": "The front door stays shut"}}, "bad_args"),
+        ({}, {"controls": {"lamp": "light.a"}}, "bad_args"),
+        ({}, {"controls": {f"v{i}": "light.a.toggle" for i in range(MOST + 1)}}, "too_large"),
+    ],
+)
+async def test_a_question_nobody_could_read_or_keep_is_refused(ws, hass, cloud, panel_entry, change, mapping, code):  # noqa: F811
+    serve(cloud, lambda: {**screen(), **change})
+    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
+    await cloud.connected.wait()
+    assert (await send(cloud, **({"mapping": mapping} if mapping else {})))["error"]["code"] == code
+    assert hass.data[STUDIO].queue == []
+
+
+async def test_the_addresses_it_names_are_limited(ws, hass, cloud, panel_entry):  # noqa: F811
+    images = [{"type": "image", "id": f"p{i}", "src": f"https://pictures.example/{i}.png"} for i in range(MOST + 1)]
+    document = json.dumps({"lumilang": 1, "id": "hall", "root": {"type": "col", "children": images}})
+    serve(cloud, lambda: {**screen(), "document": document, "values": {}})
+    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
+    await cloud.connected.wait()
+    assert (await send(cloud))["error"]["code"] == "too_large"
 
 
 async def test_only_an_admin_answers(ws, hass, cloud, studio_on, hass_ws_client, hass_read_only_access_token):  # noqa: F811
@@ -359,7 +453,7 @@ async def test_withdrawing_refuses_at_once_and_no_panel_follows_any_more(ws, has
     status = await ok(ws, type="lumilang/studio/allow", allowed=False)
     assert (status["allowed"], status["consent"], status["state"]) == (False, None, "online")  # the socket, no rights
     assert hass.data[STUDIO].data["account"] is None  # a later allow is the admin's again
-    assert hass.data[HISTORY].waiting == []  # nor does anything wait any more
+    assert hass.data[STUDIO].queue == []  # nor does anything wait any more
     answer = await cloud.ask(proto.PANEL_SHOW, panel="disp-b2", screen=SCREEN)
     assert answer["error"]["code"] == "consent_missing"
     panel = hass.config_entries.async_get_entry(panel_entry.entry_id).runtime_data
