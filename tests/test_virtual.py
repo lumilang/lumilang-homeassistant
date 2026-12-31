@@ -521,6 +521,22 @@ async def test_a_browser_panel_keeps_its_stored_size_whatever_its_window(hass, v
     assert refused["error"]["code"] == "invalid_format"
 
 
+async def test_a_browser_panel_names_how_much_a_page_may_hold(hass, virtual_entry, ws):  # @req HA-306
+    """Its own figure counts, with its window's size and with a stored one: it was taken for the smallest board."""
+    client = await ws()
+    await connect(client)
+    panel = virtual_entry.runtime_data
+    said = _announced(1280, 800)
+    await publish(client, "up/announce", {**said, "display": {**said["display"], "nodes": 200}}, retain=True)
+    assert panel.display.nodes == 200
+    size = {"w": 1280, "h": 800, "turns": True}
+    assert (await call(client, type="lumilang/virtual/size", panel_id=ID, size=size))["success"]
+    assert panel.display.nodes == 200
+    copied = {**size, "nodes": 120}  # a real panel's size is that panel's in everything
+    assert (await call(client, type="lumilang/virtual/size", panel_id=ID, size=copied))["success"]
+    assert panel.display.nodes == 120
+
+
 async def test_a_new_browser_panel_is_asked_its_size_once_and_an_old_one_never(hass, virtual_entry, ws):  # @req HA-155
     client = await ws()
     made = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "virtual"})

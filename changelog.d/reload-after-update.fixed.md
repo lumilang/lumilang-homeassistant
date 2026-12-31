@@ -1,1 +1,0 @@
-- After an update, a LumiLang page that was open in the browser stayed the old one without a word. It now says so and offers to reload. (HA-305)

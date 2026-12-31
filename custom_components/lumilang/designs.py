@@ -67,6 +67,8 @@ def board_ref(value: Any) -> str | dict[str, Any]:
         return value
     if isinstance(value, dict) and (d := displays.from_dict(value)) is not None:
         glass = {"w": d.w, "h": d.h, "dpi": d.dpi, "shape": d.shape, "touch": d.touch, "color": d.color}
+        if d.nodes != displays.Display.nodes:  # a browser panel's budget: its design splits into the same pages
+            glass["nodes"] = d.nodes
         return (
             {**glass, "caps": sorted(d.caps)} if d.caps else glass
         )  # a panel's features: a preview compiles as it does
