@@ -3,7 +3,7 @@
 [Back to the README](../README.md)
 
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
-or a blind opens a sheet with its controls. To make your own: *Designs → Add a design*, drag devices onto the panel,
+or a blind opens a sheet with its controls. To make your own: *Displays → Add a design*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
 Every step, what you see when it goes wrong and what to do next: [docs/user-journeys.md](user-journeys.md).
@@ -46,4 +46,4 @@ A tap on a panel acts at once: there is no list of allowed devices. What opens t
 - The question ends after 20 seconds, when Home Assistant or the panel restarts, or when an alert comes. Nothing has run then, and the next tap asks again. One yes counts for that one panel, device and action, and nothing of it is stored.
 - Only a press on the panel's own glass counts. For 40 seconds after a touch sent to the panel from afar no press opens anything, and a panel that reaches Home Assistant from outside the home network, or through Home Assistant Cloud, opens nothing. If your panels use an MQTT server, its address has to be in the home network.
 - A blind, shutter, shade, curtain, awning or damper does not ask. A cover without a kind does, until you set *Show as* in its settings in Home Assistant.
-- A script, an automation, a scene, a group or a button asks when Home Assistant can see that it uses such a device. **Where it cannot see that, the tap acts at once**: a script that sends an event or a command, a sentence handed to Assist, or a plain switch wired to a gate. Mark such a device under *Designs → Settings → Ask every time*; the mark adds a question and never removes one. The same goes for an automation of your own that listens to a panel's `lumilang_emit` event or triggers: it is yours, and it is not asked about.
+- A script, an automation, a scene, a group or a button asks when Home Assistant can see that it uses such a device. **Where it cannot see that, the tap acts at once**: a script that sends an event or a command, a sentence handed to Assist, or a plain switch wired to a gate. Mark such a device under *Displays → Settings → Ask every time*; the mark adds a question and never removes one. The same goes for an automation of your own that listens to a panel's `lumilang_emit` event or triggers: it is yours, and it is not asked about.

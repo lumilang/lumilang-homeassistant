@@ -23,7 +23,7 @@ SOURCE = ROOT / "custom_components" / "lumilang"
 # The camera simulator is a test tool and never ships: its domain in a released file refuses the release. @req PLG-99
 TEST_ONLY = b"fake_camera"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
-# Built from frontend/, not committed (scripts/build_frontend.sh); a zip without them has no Designs page: refused.
+# Built from frontend/, not committed (scripts/build_frontend.sh); a zip without them has no Displays page: refused.
 BUILT = ("frontend/displays.js", "frontend/editor.js")
 LEGAL = ("LICENSE", "NOTICE")  # zip entries carry no build time, so two builds of one tree are identical
 

@@ -275,7 +275,7 @@ async def async_setup(hass: HomeAssistant) -> None:
     frontend.add_extra_js_url(hass, f"{STATIC}/frontend/lumilang.js?v={_sha(card)[:12]}")
     if page is None:
         _LOGGER.error(
-            "The Designs page is not built: this folder came from git, which holds no displays.js. "
+            "The Displays page is not built: this folder came from git, which holds no displays.js. "
             "Install the release zip, or run scripts/build_frontend.sh in a checkout"
         )
         return
@@ -284,7 +284,7 @@ async def async_setup(hass: HomeAssistant) -> None:
         frontend_url_path=SIDEBAR.lstrip("/"),
         webcomponent_name="lumilang-displays",
         module_url=f"{STATIC}/frontend/displays.js?v={_sha(page)[:12]}",
-        sidebar_title="Designs",
+        sidebar_title="Displays",
         sidebar_icon="lumilang:logo",  # lumilang.js registers the set; brand/ holds the integration's icon @req HA-118
         require_admin=False,  # a kiosk's non-admin user opens its virtual panel here; designing needs an admin
     )

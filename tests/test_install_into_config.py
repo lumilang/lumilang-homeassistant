@@ -35,7 +35,7 @@ def test_installs_a_checkout_backs_up_the_old_copy_and_names_the_commit(tmp_path
 
 @pytest.mark.skipif(not shutil.which("git"), reason="needs git")
 def test_a_checkout_without_the_built_page_is_refused(tmp_path):
-    """The Designs page is built, not committed: a tree from git without it installs a Home Assistant with no page."""
+    """The Displays page is built, not committed: a tree from git without it installs a Home Assistant with no page."""
     tree, config = tmp_path / "tree", tmp_path / "config"
     (tree / "custom_components/lumilang").mkdir(parents=True)
     config.mkdir()
@@ -45,7 +45,7 @@ def test_a_checkout_without_the_built_page_is_refused(tmp_path):
     subprocess.run([*git, "add", "."], check=True)
     subprocess.run([*git, "commit", "-q", "-m", "x", "--no-verify"], check=True)
     run = subprocess.run([str(SCRIPT), str(tree), str(config)], capture_output=True, text=True)
-    assert run.returncode != 0 and "no built Designs page" in run.stderr and "build_frontend.sh" in run.stderr
+    assert run.returncode != 0 and "no built Displays page" in run.stderr and "build_frontend.sh" in run.stderr
     assert not (config / "custom_components").exists()
 
 
@@ -132,7 +132,7 @@ def test_a_ref_with_no_release_and_no_built_page_is_refused_with_a_way_out(tmp_p
     run = subprocess.run([str(SCRIPT), "some-branch", str(config)], capture_output=True, text=True, env=env)
     assert run.returncode == 1
     assert (
-        "no built Designs page" in run.stderr and "no release zip for some-branch" in run.stderr and "404" in run.stderr
+        "no built Displays page" in run.stderr and "no release zip for some-branch" in run.stderr and "404" in run.stderr
     )
     assert "download lumilang.zip" in run.stderr and "build_frontend.sh" in run.stderr
     assert not (config / "custom_components").exists()

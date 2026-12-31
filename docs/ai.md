@@ -72,13 +72,13 @@ list beside **Make it** (it shows when you have two AI tasks or more) and press 
 For chat with Assist, add an assistant (*Settings → Voice assistants → Add assistant*), pick the agent under
 *Conversation agent*, tick **LumiLang** under *AI tools* in the agent's settings, open Assist (the speech-bubble
 button, or the key `a`) and choose the assistant at the top. For pictures there, set a LumiLang MCP server under
-*Designs → Settings → Design with Assist*, such as `https://lumilang.ai/mcp/anonymous`; it is one setting for every
+*Displays → Settings → Design with Assist*, such as `https://lumilang.ai/mcp/anonymous`; it is one setting for every
 panel.
 
 ## 4. Use a plan you already pay for
 
 If you have a Claude plan, an assistant that can add an MCP server (a connector) designs through LumiLang's MCP server,
-and no API key is used. In Home Assistant open *Designs → Design with AI (MCP)*, sign in with a LumiLang account
+and no API key is used. In Home Assistant open *Displays → Design with AI (MCP)*, sign in with a LumiLang account
 (or make a trial link under *More options* to look first without one) and add the address shown there to your assistant.
 ChatGPT offers custom MCP servers in developer mode; we have not tried it there. How to start: [Connect your AI to Home Assistant](https://lumilang.ai/home-assistant/ai/).
 *Ask AI* in the editor is not something a plan runs; it uses the key.

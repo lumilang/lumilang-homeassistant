@@ -341,12 +341,12 @@
     "by": "legacy"
   },
   "config.abort.no_panels": {
-    "sha": "4d77efdd46d7",
+    "sha": "1a033041f350",
     "review": "machine",
     "by": "claude"
   },
   "config.abort.already_linked": {
-    "sha": "c3eb32924a19",
+    "sha": "e58cb17feaf4",
     "review": "machine",
     "by": "claude"
   },
@@ -1380,7 +1380,7 @@
     "date": "2026-10-06"
   },
   "exceptions.panel_not_added.message": {
-    "sha": "3a717b13a705",
+    "sha": "a73b7ec94495",
     "review": "machine",
     "by": "claude"
   },
@@ -1845,7 +1845,7 @@
     "by": "claude"
   },
   "exceptions.install_needs_websocket.message": {
-    "sha": "3620c4c0bdbb",
+    "sha": "fb8517fcc91a",
     "review": "machine",
     "by": "claude"
   },
@@ -1950,7 +1950,7 @@
     "by": "legacy"
   },
   "issues.screen_refused.description": {
-    "sha": "f06d25803291",
+    "sha": "9ed5441a202b",
     "review": "machine",
     "by": "claude"
   },
@@ -2020,7 +2020,7 @@
     "by": "claude"
   },
   "issues.panels_waiting.description": {
-    "sha": "cd5bdd56a23c",
+    "sha": "ec2bb30b44f2",
     "review": "machine",
     "by": "claude"
   },
@@ -2030,7 +2030,7 @@
     "by": "legacy"
   },
   "issues.panel_away.description": {
-    "sha": "40ff7bf2ca02",
+    "sha": "248669793521",
     "review": "machine",
     "by": "claude"
   },
@@ -2040,7 +2040,7 @@
     "by": "legacy"
   },
   "issues.panel_away_never.description": {
-    "sha": "40ff7bf2ca02",
+    "sha": "248669793521",
     "review": "machine",
     "by": "claude"
   },
@@ -2150,7 +2150,7 @@
     "by": "legacy"
   },
   "issues.screen_refused_limit.description": {
-    "sha": "29514afc2f5f",
+    "sha": "9bd246e6c55f",
     "review": "machine",
     "by": "claude"
   },
@@ -2160,7 +2160,7 @@
     "by": "legacy"
   },
   "issues.screen_refused_memory.description": {
-    "sha": "e83be197bb89",
+    "sha": "6c8a8d8bda4b",
     "review": "machine",
     "by": "claude"
   },
@@ -2230,7 +2230,7 @@
     "by": "claude"
   },
   "issues.local_broker_old_port.description": {
-    "sha": "515db304c132",
+    "sha": "c9c39d409642",
     "review": "machine",
     "by": "claude"
   },
@@ -2290,12 +2290,12 @@
     "by": "legacy"
   },
   "config_panel.panel.no_room": {
-    "sha": "bc0a7d4404cc",
+    "sha": "584d63f71056",
     "review": "machine",
     "by": "claude"
   },
   "config_panel.panel.empty_room": {
-    "sha": "b6c9003da7db",
+    "sha": "9fe6886d04a3",
     "review": "machine",
     "by": "claude"
   },
@@ -2768,7 +2768,7 @@
     "by": "claude-sonnet-5-6"
   },
   "options.step.init.description": {
-    "sha": "21cf1a53fe9a",
+    "sha": "3e3e3c0f2fad",
     "review": "machine",
     "by": "claude"
   },
@@ -2879,7 +2879,7 @@
     "date": "2026-12-29"
   },
   "issues.design_too_large.description": {
-    "sha": "221303faf992",
+    "sha": "cb2cbfc71ecb",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
@@ -2891,7 +2891,7 @@
     "date": "2026-12-29"
   },
   "config.create_entry.virtual_no_page": {
-    "sha": "9ef8c3a03bb5",
+    "sha": "ff3471619ec6",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
@@ -2903,7 +2903,7 @@
     "date": "2026-12-29"
   },
   "options.step.init_no_page.description": {
-    "sha": "b9b9527d4826",
+    "sha": "281d7e76636b",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
@@ -2915,13 +2915,13 @@
     "date": "2026-12-29"
   },
   "issues.page_not_built.title": {
-    "sha": "6f1e9ca16333",
+    "sha": "0aa52477829d",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
   },
   "issues.page_not_built.description": {
-    "sha": "94c1c547a2a1",
+    "sha": "3758c2905455",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"

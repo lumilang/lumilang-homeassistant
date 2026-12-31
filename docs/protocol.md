@@ -35,9 +35,9 @@ any other id is `unauthorized`. Removing the panel frees it.
 | `lumilang/virtual/size` | `panel_id`, `size` (`{w, h, dpi?, shape?, color?, nodes?, turns?}` or null) | stores the panel's screen size (HA-155): HA compiles for it, and the browser draws it scaled to its window; `turns`: the device's own screen, turned as the device is held; null follows the window |
 | `lumilang/virtual/mirror` | `panel_id` | subscription (an admin; any other user only their own virtual panel): any configured panel's `dn/` events, read-only, and `{"status": {online, since, screen, source, app}}` at once and on each change; a broker that serves no `dn/` within 3 s (an ACL without read) gets `source: "integration"` and HA's own last `dn/` messages instead. Errors `not_added`, `not_loaded` |
 
-The sidebar's **Designs** page, `/lumilang?panel=<id>` (the link *Add a panel → Virtual panel* gives), makes
+The sidebar's **Displays** page, `/lumilang?panel=<id>` (the link *Add a panel → Virtual panel* gives), makes
 the browser that panel at its stored size, else its window's, and `?mirror=<id>` shows a live view of any panel. Without either it is
-the Designs home and screen editor ([designs.md](designs.md)). The dashboard card `custom:lumilang-card` is this browser as a panel
+the Displays home and screen editor ([designs.md](designs.md)). The dashboard card `custom:lumilang-card` is this browser as a panel
 (`panel_id:`, else the remembered id) or a live view of any panel (`mirror: <panel id>`). Both run LumiLang's
 own renderer, which the integration ships in `custom_components/lumilang/vendor/virtual-panel.tgz`: HA checks its
 sha256 and each file against its `bundle.json`, unpacks it into `.storage/lumilang_virtual_panel/` and serves it

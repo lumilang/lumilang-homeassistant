@@ -2,10 +2,10 @@
 
 [Back to the README](../README.md)
 
-The Designs page (`custom_components/lumilang/frontend/displays.js`) and the code editor (`editor.js`) are built from
+The Displays page (`custom_components/lumilang/frontend/displays.js`) and the code editor (`editor.js`) are built from
 `frontend/`, not committed: run `scripts/build_frontend.sh` once in a checkout (Node 20 or newer) and again after a change
 under `frontend/`; CI and the release workflow build them the same way. A folder copied from git without them still loads
-and logs that the Designs page is missing; `pytest` needs them (tests/test_frontend.py serves them).
+and logs that the Displays page is missing; `pytest` needs them (tests/test_frontend.py serves them).
 A branch that still has them committed takes main in with `scripts/take_main_in.sh` (see its header); that merge deletes your built copies, so build again afterwards. HACS cannot install the default branch of this repository: `zip_release` makes it download the release asset named for the version, and there is none for `main` (hacs/integration `repositories/base.py`: `download_zip_files` is used whenever `zip_release` and `filename` are set, with the asset URL built from the ref), so only a copy taken from git by hand lacks the page.
 
 ```sh
