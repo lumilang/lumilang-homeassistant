@@ -367,6 +367,7 @@ def p_lines(doc: dict[str, Any], **_: Any) -> dict[str, int]:
 
 # --- split (option) ----------------------------------------------------------------
 
+
 def _flag_expr(v: Any) -> str | None:
     """A `hidden` value string as expression text with the same truth, or None."""
     if isinstance(v, str) and v[:1] == "{" and v[-1:] == "}" and "{" not in v[1:] and "'" not in v:
