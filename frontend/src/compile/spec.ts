@@ -913,7 +913,9 @@ function content(tiles: Tile[], grid: Grid, kind: Layout, empty: string, gridId 
     const children = tiles.flatMap((t) => (begins.has(t) ? [heading(lay.names[lay.heads.get(t)!], grid.columns), t.node] : [t.node]));
     return [{ type: "row", id: gridId, width, height: "fill", columns: grid.columns, gap: mm(GAP), scroll: "y", children }];
   }
-  return [{ type: "label", class: "state", width: "fill", "text-align": "center", "max-lines": 6, text: empty }];
+  // As tall as a page of tiles, so that the dots' band stays at the glass's foot.
+  const note = { type: "label", class: "state", width: "fill", "text-align": "center", "max-lines": 6, text: empty };
+  return [{ type: "col", class: "state", width: "fill", height: "fill", children: [note] }];
 }
 
 /** spec.py `_filled`: a filled screen's grid, its tiles grown right, then down, over the cells left free. */
