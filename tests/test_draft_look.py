@@ -210,7 +210,8 @@ def test_the_picture_of_the_most_pages_on_the_largest_panel_has_a_limit():
     side = max(m.max for m in draft.GLASS["w"].validators if isinstance(m, vol.Range))
     pages = draft_look.pages_of(paged(30))
     assert len(pages["values"]) == draft_look.PAGES_MOST == 4 and pages["total"] == 30
-    for glass in ({**GLASS, "w": side, "h": side}, {**GLASS, "w": side, "h": 120}, {**GLASS, "w": 120, "h": side}, GLASS):
+    for w, h in ((side, side), (side, 120), (120, side), (480, 320)):
+        glass = {**GLASS, "w": w, "h": h}
         wide, high = draft_look.picture_size(glass, 1)
         for n in range(2, draft_look.PAGES_MOST + 1):  # as wide as of one page, and higher by the names alone
             size = draft_look.picture_size(glass, n)
