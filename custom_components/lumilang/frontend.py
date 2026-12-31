@@ -272,7 +272,8 @@ async def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_bundle)
     if "frontend" not in hass.config.components:  # a test HA without hass_frontend
         return
-    frontend.add_extra_js_url(hass, f"{STATIC}/frontend/lumilang.js?v={_sha(card)[:12]}")
+    card_url = f"{STATIC}/frontend/lumilang.js?v={_sha(card)[:12]}"
+    frontend.add_extra_js_url(hass, card_url)
     if page is None:
         _LOGGER.error(
             "The Displays page is not built: this folder came from git, which holds no displays.js. "
@@ -286,5 +287,6 @@ async def async_setup(hass: HomeAssistant) -> None:
         module_url=f"{STATIC}/frontend/displays.js?v={_sha(page)[:12]}",
         sidebar_title="Displays",
         sidebar_icon="lumilang:logo",  # lumilang.js registers the set; brand/ holds the integration's icon @req HA-118
+        config={"card": card_url},  # for a tab opened before the integration was there @req HA-300
         require_admin=False,  # a kiosk's non-admin user opens its virtual panel here; designing needs an admin
     )

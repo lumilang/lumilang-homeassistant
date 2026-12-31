@@ -29,7 +29,7 @@ Without the internet it has not been tried on a real board yet. The listener on 
 
 ## 1. Install the integration
 
-This is an early preview; the [README](../README.md#install) says what does not work yet and has each click.
+The [README](../README.md#install) has each click and says what does not work yet.
 
 - Home Assistant 2026.11 or newer: Settings → *Marketplace* → *Add from link*, with this repository's address. It asks
   for a free GitHub account once.
