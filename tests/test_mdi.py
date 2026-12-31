@@ -39,6 +39,13 @@ def _images(doc: dict) -> list[dict]:
     return [n for n in _nodes(doc) if n["type"] == "image"]
 
 
+def test_arrow_keys_point_their_way_without_the_icon_set():
+    """A panel or a design without `mdi` has no arrow up or down of its own: the caret, not a button's check."""
+    drawn = [icons.pick(f"mdi:arrow-{way}", "button") for way in ("left", "right", "up", "down")]
+    assert drawn == [icons.glyph(g) for g in ("arrow-left", "arrow-right", "caret-up", "caret-down")]
+    assert icons.pick_mdi("mdi:arrow-up", "button") == "mdi:arrow-up"
+
+
 def test_the_subset_and_every_default_agree():
     assert len(icons.MDI_SUBSET) == 175
     defaults = [*icons.DOMAIN_MDI.values(), *icons.DEVICE_CLASS_MDI.values(), *icons.WEATHER_MDI.values()]

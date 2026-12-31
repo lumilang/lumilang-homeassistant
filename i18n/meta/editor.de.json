@@ -7608,9 +7608,9 @@
     "sha": "582fc8856d61"
   },
   "change.failed.ai_cannot": {
-    "by": "claude-sonnet-5-5",
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "sha": "3923f085a23d"
+    "sha": "91ffb86f5ccb"
   },
   "change.failed.ai_edited": {
     "by": "claude-sonnet-5-5",
@@ -9001,5 +9001,85 @@
     "sha": "719c03df649b",
     "review": "machine",
     "by": "claude"
+  },
+  "ai.decline": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "860c6a7ca59b"
+  },
+  "ai.declined": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "10a233d6f8dc"
+  },
+  "missing.title": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "3642013e3307"
+  },
+  "missing.drawn": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2b178720476d"
+  },
+  "missing.none": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e1ed44954559"
+  },
+  "missing.list": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2beb48cc3249"
+  },
+  "missing.guards": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "266d2bb00226"
+  },
+  "missing.also": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "c9cca56a503a"
+  },
+  "missing.absent": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "5ec605436f5c"
+  },
+  "missing.absent_all": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "47886fab12df"
+  },
+  "missing.disabled": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "52f5e898886e"
+  },
+  "missing.expose": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "f930d2f59449"
+  },
+  "missing.keep": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "39d2600b7211"
+  },
+  "missing.failed": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "40d089809633"
+  },
+  "missing.pick": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "284824dae9d0"
+  },
+  "missing.hint": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8dfe47439614"
   }
 }

@@ -386,11 +386,11 @@ describe("Ask AI with the recorded answer, in the app", () => {
     expect((within(sheet).getByRole("link", { name: "Open Anthropic" }) as HTMLAnchorElement).getAttribute("href")).toBe("/config/integrations/integration/anthropic");
   });
 
-  it("shows the assistant's own words when it declines a wish, and asks once", async () => {
+  it("says in its own words that a declined wish gave no design, and asks once", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => agent(m, recorded.devices, ["That is not a screen, so I drew nothing."], asked));
-    const said = await within(sheet).findByText(/answered in words/);
-    expect(said.textContent).toContain("That is not a screen, so I drew nothing.");
+    const said = await within(sheet).findByText(/did not become a design/);
+    expect(said.textContent).not.toContain("That is not a screen");
     expect(asked).toHaveLength(1);
   });
 
@@ -409,14 +409,14 @@ describe("Ask AI with the recorded answer, in the app", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("tells an intent error in Home Assistant's own words and not as a refused key", async () => {
+  it("tells an intent error as no design and not as a refused key", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => {
       if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", data: { code: "no_intent_match" }, speech: { plain: { speech: "Sorry, I couldn't understand that" } } } }; }
       return agent(m, recorded.devices, [], asked);
     });
-    const said = await within(sheet).findByText(/answered in words/);
-    expect(said.textContent).toContain("couldn't understand that");
+    const said = await within(sheet).findByText(/did not become a design/);
+    expect(said.textContent).not.toContain("couldn't understand that");
     expect(sheet.textContent).not.toContain("check its connection and key");
     expect(asked).toHaveLength(1);
   });
