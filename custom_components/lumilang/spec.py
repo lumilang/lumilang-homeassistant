@@ -2105,7 +2105,9 @@ def _content(
                 "children": [n for head, t in zip(heads, tiles, strict=True) for n in (*head, t.node)],
             }
         ]
-    return [{"type": "label", "class": "state", "width": "fill", "text-align": "center", "max-lines": 6, "text": empty}]
+    # As tall as a page of tiles, so that the dots' band stays at the glass's foot.
+    note = {"type": "label", "class": "state", "width": "fill", "text-align": "center", "max-lines": 6, "text": empty}
+    return [{"type": "col", "class": "state", "width": "fill", "height": "fill", "children": [note]}]
 
 
 def _shell(
