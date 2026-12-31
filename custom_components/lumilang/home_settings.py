@@ -18,6 +18,7 @@ from .ai import SETTINGS, agents_with_api, assistants_with_api
 from .const import (
     BOARD_AUTO,
     BOARD_CUSTOM,
+    CONF_AI_ALL,
     CONF_ASK,
     CONF_CLOUD,
     CONF_DISPLAY,
@@ -44,6 +45,7 @@ def _settings(hass: HomeAssistant) -> dict[str, Any]:
     return {
         "ask": asking.marked(hass),
         "ai_url": data.get(CONF_LUMILANG_MCP) or "",
+        "ai_everything": data.get(CONF_AI_ALL) is True,
         "agents": agents_with_api(hass),
         "assistants": assistants_with_api(hass),
         "store_url": data.get(CONF_STORE) or "",
@@ -70,6 +72,7 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Required("type"): f"{DOMAIN}/settings/set",
         vol.Optional("ask"): [str],
         vol.Optional("ai_url"): URL,
+        vol.Optional("ai_everything"): bool,
         vol.Optional("store_url"): URL,
         vol.Optional("cloud_url"): URL,
         vol.Optional("studio"): {vol.Required("allowed"): bool, vol.Required("domains"): [str]},
@@ -89,6 +92,8 @@ async def ws_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     for key, conf in (("ai_url", CONF_LUMILANG_MCP), ("store_url", CONF_STORE)):
         if key in msg:
             changes[conf] = (msg[key] or "").strip() or None
+    if "ai_everything" in msg:
+        changes[CONF_AI_ALL] = msg["ai_everything"]  # @req HA-294
     if "ask" in msg:
         changes[CONF_ASK] = asking.marks(hass, msg["ask"])
     if changes:

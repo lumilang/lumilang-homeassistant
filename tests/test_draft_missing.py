@@ -225,8 +225,8 @@ async def test_a_device_that_has_no_such_entity_is_said(home, printer):  # noqa:
     assert look(home, ["light"])["absent"][0]["disabled"] is True
 
 
-def goes(hass, wish):
-    return {row["entity"] for row in draft_missing.along(hass, wish)[0]}
+def goes(hass, wish, used=(), everything=False):
+    return {row["entity"] for row in draft_missing.along(hass, wish, used, everything)[0]}
 
 
 async def test_what_the_wish_names_goes_along_without_a_value(home, printer):  # noqa: F811
@@ -248,8 +248,8 @@ async def test_what_the_wish_names_goes_along_without_a_value(home, printer):  #
         "name": "Printer camera",
         "room": "Workshop",
     }
-    assert by["sensor.nozzle"] == {"entity": "sensor.nozzle", "name": "Nozzle heat"} and more == 0
-    assert goes(home, "a nice screen with a camera") == set()  # nothing is named
+    assert by["sensor.nozzle"] == {"entity": "sensor.nozzle", "name": "Nozzle heat", "unit": "°C"} and more == 0
+    assert goes(home, "a nice screen") == set()  # nothing is named
 
 
 async def test_what_guards_the_home_goes_along_only_by_its_own_name(home, printer):  # noqa: F811
@@ -281,7 +281,7 @@ async def test_what_tells_where_somebody_is_goes_along_only_by_its_own_name(home
     assert goes(home, "where is Anna Example") == {"person.anna"}
 
 
-async def test_a_kind_goes_along_only_in_the_room_the_wish_names(home, printer):  # noqa: F811
+async def test_a_kind_goes_along_the_room_the_wish_names_first(home, printer):  # noqa: F811
     """@req HA-294"""
     room = ar.async_get(home).async_create("Flur")
     for entity in (
@@ -291,7 +291,54 @@ async def test_a_kind_goes_along_only_in_the_room_the_wish_names(home, printer):
     ):
         er.async_get(home).async_update_entity(entity, area_id=room.id)
     assert goes(home, "Das Licht im Flur") == {"light.printer_bench"}
-    assert goes(home, "Das Licht") == goes(home, "Der Flur") == set()
+    assert goes(home, "Das Licht") == {"light.printer_bench"}  # the kind alone: the home's lights
+    assert goes(home, "Der Flur") == set()
+
+
+async def test_the_devices_on_the_screen_go_along_with_every_wish(home, printer):  # noqa: F811
+    """The camera of the printer whose sensors are on the screen.  @req HA-294"""
+    used = ["sensor.printer_state"]
+    assert goes(home, "a nicer look", used) == {"camera.printer_camera", "button.printer_up", "switch.printer_power"}
+    rows, _more = draft_missing.along(home, "I also want a card for the camera", used)
+    assert rows[0]["entity"] == "camera.printer_camera"  # the kind the wish names comes first
+    assert all("state" not in row for row in rows)
+    printer("lock", "door", "Printer door")
+    assert goes(home, "a nicer look", used) == set()
+
+
+async def test_the_page_is_told_which_device_the_wish_can_mean(home, printer):  # noqa: F811
+    """@req HA-294"""
+    wish, used = "I also want a card for the camera", ["sensor.printer_state"]
+    printer("camera", "yard", "Yard", device_id=None)
+    assert draft_missing.fits(home, wish, used) == {"camera": ["camera.printer_camera"]}  # the nearest
+    assert set(draft_missing.fits(home, wish)["camera"]) >= {"camera.printer_camera", "camera.printer_yard"}
+    assert draft_missing.fits(home, wish + " Yard", used) == {"camera": ["camera.printer_yard"]}  # named itself
+    assert draft_missing.fits(home, "a nicer look", used) == {}
+    for state in home.states.async_all("camera"):
+        home.states.async_remove(state.entity_id)
+    assert draft_missing.fits(home, wish, used) == {"camera": []}  # asked for, and none there
+
+
+async def test_the_whole_list_only_where_the_person_turned_it_on(home, printer, ws, hass_read_only_access_token):  # noqa: F811
+    """@req HA-294"""
+    printer("sensor", "attic", "Attic heat", device_id=None)
+    printer("lock", "gate", "Gate", device_id=None)
+    asked = {"type": f"{DOMAIN}/draft/devices", "wish": "a nice screen"}
+    turn = {"type": f"{DOMAIN}/settings/set", "ai_everything": True}
+    reader = await ws(access_token=hass_read_only_access_token)
+    await reader.send_json_auto_id(turn)
+    assert (await reader.receive_json())["error"]["code"] == "unauthorized"
+    client = await ws()
+    await client.send_json_auto_id(asked)
+    got = (await client.receive_json())["result"]
+    assert got["everything"] is False and "printer_attic" not in str(got)
+    await client.send_json_auto_id(turn)
+    assert (await client.receive_json())["result"]["ai_everything"] is True
+    await client.send_json_auto_id(asked)
+    got = (await client.receive_json())["result"]
+    row = next(d for d in got["devices"] if d["entity"] == "sensor.printer_attic")
+    assert got["everything"] is True and "state" not in row
+    assert "lock.printer_gate" not in str(got)
 
 
 async def test_a_home_of_hundreds_sends_at_most_thirty_and_says_the_rest(home, printer):  # noqa: F811

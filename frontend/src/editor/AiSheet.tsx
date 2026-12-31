@@ -17,6 +17,8 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 interface Agent { id: string; name: string }
+/** What goes to the AI for a wish (`draft/devices`); `fits` stays on the page. */
+interface Sent { devices: Device[]; more?: number; fits?: Fits; everything?: boolean }
 /** The answer's shape, as ai.py's prompt describes a spec. */
 const EXAMPLE = '{"pages": [{"title": "Living room", "tiles": [{"entity": "light.living_room", "size": "1x1"}]}]}';
 /** What stands for a device that is not there, in an answer and in the pages sent along.  @req HA-292 */
@@ -281,8 +283,35 @@ export function useAgents() {
   return { agents, agent, setAgent, broken };
 }
 
+/** The entities on page `at`, or on every page where that one has none. */
+export const placedOn = (pages: Page[], at?: number): string[] => {
+  const of = (list: Page[]) => [...new Set(list.flatMap((p) => p.tiles.flatMap((x) => x.entity ?? [])))];
+  const here = at === undefined ? [] : of(pages.slice(at, at + 1));
+  return (here.length ? here : of(pages)).slice(0, 300);
+};
+
+/** For each kind of device the wish names, the entities that can be meant (draft_missing.py `fits`). */
+export type Fits = Record<string, string[]>;
+
+/** An answer made whole by what the home has, which the assistant may have missed: the one device there is stands where it
+ * left a gap, a camera left out gets its page, and an answer in words (null) becomes a page of the kinds the wish names.
+ * Where several fit, or none, a placeholder stands and the person chooses. Null: the wish names no kind.  @req HA-294 */
+export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Page[] | null {
+  const one = (kind: string) => (fits[kind]?.length === 1 && fits[kind][0] in states ? newTile(fits[kind][0], states[fits[kind][0]] as any) : null);
+  const tileOf = (kind: string): Tile => one(kind) ?? placeholder(kindOf(kind), "", t);
+  const kinds = Object.keys(fits);
+  if (!pages) return kinds.length ? [{ tiles: kinds.map(tileOf) }] : null;
+  const gaps = pages.flatMap((p) => p.tiles.flatMap((x) => waitsFor(x) ?? []));
+  const out = pages.map((p) => ({ ...p, tiles: p.tiles.map((x) => {
+    const kind = waitsFor(x), own = kind && gaps.filter((k) => k === kind).length === 1 ? one(kind) : null;
+    return own ? { ...own, ...(kind === "camera" ? {} : { size: x.size }), ...(x.name ? { name: x.name } : {}) } : x;
+  }) }));
+  const seen = out.some((p) => p.tiles.some((x) => waitsFor(x) === "camera" || x.entity?.startsWith("camera.")));
+  return "camera" in fits && !seen ? [...out, { tiles: [tileOf("camera")] }] : out;
+}
+
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
-export function useAsk(name: string, board: Board, agent: string) {
+export function useAsk(name: string, board: Board, agent: string, placed: string[] = []) {
   const { hass, t, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -316,14 +345,18 @@ export function useAsk(name: string, board: Board, agent: string) {
       return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, [...devices, ...has], t) };
     };
     try {
-      const { devices, more } = await hass.callWS<{ devices: Device[]; more?: number }>({ type: "lumilang/draft/devices", wish: what.trim() });
+      const { devices, more, fits = {} } = await hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: what.trim().slice(0, 1000), used: placed });
       if (!devices.length) { setSaid(t("ai.nothing_shared")); return null; }
       if (more) toast(t("ai.named_more", { n: more }));
       const first = await talk(devices);
       if (!alive()) return null;
       // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), never quoted;
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
-      if (!first.failed && wasWords(first.answer)) { setSaid(t("ai.declined")); return null; }
+      if (!first.failed && wasWords(first.answer)) {
+        const own = made(null, fits, hass.states, t);
+        if (!own) setSaid(t("ai.declined"));
+        return own;
+      }
       // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is no design.
       if (first.failed) {
         if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined"));
@@ -340,7 +373,7 @@ export function useAsk(name: string, board: Board, agent: string) {
         try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { if (cutOff(again.answer)) short("ai.cut_off"); else setSaid(t("ai.refused")); return null; } else if (!first.pages && unfinished(again.answer)) { short("ai.unfinished"); return null; } } catch (e) { if (!first.pages) throw e; }
       }
       if (!alive()) return null;
-      if (got.pages) return got.pages;
+      if (got.pages) return made(got.pages, fits, hass.states, t);
       setSaid(t("ai.no_draft"));
       return null;
     } catch (e) {
@@ -355,6 +388,42 @@ export function useAsk(name: string, board: Board, agent: string) {
   return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null) };
 }
 
+/** What goes to the AI, in one line, and the exact list behind it with the switch for the whole home.  @req HA-294 */
+export function AiSends({ wish, placed }: { wish: string; placed: string[] }) {
+  const { t, hass, api } = useApp();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = () => hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: wish.trim().slice(0, 1000), used: placed })
+    .then((r) => { setFailed(false); setSent(r); }, () => setFailed(true));
+  const all = async (on: boolean) => {
+    try { await api.setSettings?.({ ai_everything: on }); await load(); } catch { setFailed(true); }
+  };
+  const hidden = sent?.devices.filter((d) => d.state === undefined) ?? [], shared = sent?.devices.filter((d) => d.state !== undefined) ?? [];
+  const list = (title: string, of: Device[]) => !!of.length && (
+    <details open={of.length <= 12}>
+      <summary>{title} ({of.length})</summary>
+      <ul class="plain">{of.map((d) => <li>{d.name}<small class="muted"> {[d.room, d.state !== undefined ? [d.state, d.unit].filter(Boolean).join(" ") : d.unit].filter(Boolean).join(" · ")}</small></li>)}</ul>
+    </details>
+  );
+  return <>
+    <p class="muted own-ai named"><span>{t("ai.named")}</span> <button type="button" class="btn text" onClick={() => { setOpen(true); void load(); }}>{t("ai.sends")}</button></p>
+    {open && (
+      <Dialog title={t("ai.sends")} onClose={() => setOpen(false)} footer={<button type="button" class="btn" onClick={() => setOpen(false)}>{t("common.close")}</button>}>
+        <p style={{ marginTop: 0 }}>{t("ai.sends_what")}</p>
+        {failed && <div class="alert warn" role="alert"><Icon name="alert-circle-outline" /><span>{t("ai.sends_failed")}</span></div>}
+        {list(t("ai.sends_hidden"), hidden)}
+        {list(t("ai.sends_shared"), shared)}
+        {!!sent?.more && <p>{t("ai.sends_more", { n: sent.more })}</p>}
+        {api.setSettings && sent && (
+          <label class="chk"><input type="checkbox" checked={!!sent.everything} onChange={(e) => void all((e.target as HTMLInputElement).checked)} />
+            <span>{t("ai.everything")}<small>{t("ai.everything_hint")}</small></span></label>
+        )}
+      </Dialog>
+    )}
+  </>;
+}
+
 /** One quiet line: the person's own assistant (Claude Code, ChatGPT) through MCP, offered whether or not Home Assistant
  * has an AI. Where one is already connected it will lead to the start prompt of the design (the hand-off, not built). */
 export function OwnAi({ onOpen }: { onOpen: () => void }) {
@@ -367,7 +436,8 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const [replace, setReplace] = useState(false);
-  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent);
+  const placed = placedOn(present ?? []);
+  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent, placed);
   const limit = useLimit(agent);
   const ask = async () => {
     const pages = await wish(text, replace ? present : undefined);
@@ -412,7 +482,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
             <label for="df-ai-text">{t("ai.what")}</label>
             <textarea id="df-ai-text" rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           </div>
-          <p class="fine">{t("ai.named")}</p>
+          <AiSends wish={text} placed={placed} />
           <p class="fine">{t("ai.guarded")}</p>
           {filled && (
             <div class="fld" role="radiogroup" aria-label={t("ai.into")}>

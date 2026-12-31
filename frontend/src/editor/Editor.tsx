@@ -19,7 +19,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, headerForDevice, openIds, opensSaid, withDraft } from "./AiSheet";
+import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
@@ -1193,7 +1193,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
-          <AiLine unseen={mode !== "edit"} name={design.name} board={board} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} placed={placedOn(design.pages, page)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false) }) });
                 endName.current?.();

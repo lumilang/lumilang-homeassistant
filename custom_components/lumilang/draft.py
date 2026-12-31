@@ -35,7 +35,8 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import ai_limits, assistant_document, draft_icons, draft_look, draft_missing, draft_read, pictures, vector_icons
-from .const import DOMAIN
+from .ai import SETTINGS
+from .const import CONF_AI_ALL, DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
 from .instructions import request_of, without_stamp
@@ -1965,16 +1966,26 @@ def ws_limit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     {
         vol.Required("type"): f"{DOMAIN}/draft/devices",
         vol.Optional("wish", default=""): vol.All(str, vol.Length(max=1000)),
+        vol.Optional("used", default=list): vol.All([str], vol.Length(max=300)),
     }
 )
 @websocket_api.require_admin
 @callback
 def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """What an AI may be told of for this wish and its answer may use: the devices the person shares with the assistant,
-    before them those the wish names (`more`: how many of these did not fit). For an administrator: it names entities
-    Assist may not see."""
-    named, more = draft_missing.along(hass, msg["wish"])
-    connection.send_result(msg["id"], {"devices": [*named, *offered(hass, msg["wish"])], "more": more})
+    before them those the wish can mean (`more`: how many of these did not fit), with the entities on the screen in
+    `used`. `fits` is for the page alone. For an administrator: it names entities Assist may not see."""
+    wish, everything = msg["wish"], hass.data[SETTINGS].data.get(CONF_AI_ALL) is True
+    named, more = draft_missing.along(hass, wish, msg["used"], everything)
+    connection.send_result(
+        msg["id"],
+        {
+            "devices": [*named, *offered(hass, wish)],
+            "more": more,
+            "fits": draft_missing.fits(hass, wish, msg["used"]),
+            "everything": everything,
+        },
+    )
 
 
 @websocket_api.websocket_command(

@@ -2,11 +2,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { App as Ctx, type AppCtx } from "../src/context";
-import { AiSheet, readDraft } from "../src/editor/AiSheet";
+import { AiSheet, made, readDraft } from "../src/editor/AiSheet";
 import { MissingSheet } from "../src/editor/MissingSheet";
 import { translator } from "../src/i18n";
 import { fillPlaceholder } from "../src/model/design";
-import { waitsFor } from "../src/model/placeholder";
+import { placeholder, waitsFor } from "../src/model/placeholder";
 import { newTile } from "../src/model/tiles";
 import { mayReplace } from "../src/model/wiring";
 
@@ -68,7 +68,7 @@ describe("a device the assistant may not see", () => {
 
   it("says at the field what goes to the AI, and how many did not", async () => {
     const { drafts, toasts, wish } = open([DRAWN], [{ entity: "sensor.printer_state", name: "Printer state" }], 7);
-    expect(await screen.findByText(/Devices you have not exposed but name go to your AI/)).toBeTruthy();
+    expect(await screen.findByText(/devices you name or that are on this page go to your AI/)).toBeTruthy();
     await wish();
     await waitFor(() => expect(drafts).toHaveLength(1));
     expect(toasts).toEqual([expect.stringMatching(/^7 more devices/)]);
@@ -87,6 +87,33 @@ describe("a device the assistant may not see", () => {
     await wish();
     expect(await screen.findByText(/did not become a design/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("Sadly");
+  });
+});
+
+describe("what the home has beside the answer", () => {
+  const cam = { "camera.printer": { entity_id: "camera.printer", state: "idle", attributes: { friendly_name: "Printer camera" } } } as any;
+  const sensors = [{ tiles: [{ tile: "sensor", entity: "sensor.printer_state" }] }] as any;
+
+  it("puts the one camera there is on a page when the AI refused or left it out", () => {
+    for (const pages of [null, sensors]) {
+      const last = made(pages, { camera: ["camera.printer"] }, cam, t)!.at(-1)!;
+      expect(last.tiles.map((x) => x.entity)).toEqual(["camera.printer"]);
+    }
+  });
+
+  it("lets the person choose where several fit or none does", () => {
+    for (const fits of [["camera.printer", "camera.yard"], []]) {
+      expect(waitsFor(made(null, { camera: fits }, cam, t)![0].tiles[0])).toBe("camera");
+    }
+  });
+
+  it("fills the one gap and leaves the rest of the answer alone", () => {
+    const gap = [{ tiles: [...sensors[0].tiles, placeholder("camera", "", t)] }] as any;
+    const got = made(gap, { camera: ["camera.printer"] }, cam, t)!;
+    expect(got).toHaveLength(1);
+    expect(got[0].tiles.map((x) => x.entity)).toEqual(["sensor.printer_state", "camera.printer"]);
+    expect(made(sensors, {}, cam, t)).toEqual(sensors);
+    expect(made(null, {}, cam, t)).toBeNull();
   });
 });
 

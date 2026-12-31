@@ -9,6 +9,7 @@ own command (`homeassistant/expose_entity`), sent when the person presses the bu
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 import re
 from typing import Any
 
@@ -42,6 +43,7 @@ WORDS = {
     "light": "light|lights|lamp|lamps|licht|lichter|lampe|lampen",
 }
 ALONG = 30  # devices of one wish that go along; how many more there are is said
+EVERYTHING = 400  # and where the person gives the AI the whole list
 RULE = """# A device that is missing
 This replaces the rule on {"cannot"} above. A device the wish needs and the data lacks is never a reason to refuse: \
 draw everything the data has, and in the place of what is missing a quiet box with its symbol and the words "Choose a \
@@ -146,41 +148,109 @@ def _in_room(entities: er.EntityRegistry, devices: dr.DeviceRegistry, room: str)
     return own + [e for e in held if e.area_id is None]
 
 
-def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
+def _kinds_said(wish: str) -> list[str]:
+    """The kinds of device the wish names in words."""
+    return [k for k, words in WORDS.items() if re.search(rf"(?<!\w)(?:{words})(?!\w)", wish.lower())]
+
+
+def _tiers(hass: HomeAssistant, wish: str, used: Iterable[str], domains: set[str]) -> Iterator[list[str]]:
+    """The entities a wish can mean beside those it names in full, the nearest first: of a device it names, of the
+        near = [e for r in sorted(_rooms(hass, wish)) for e in _in_room(entities, devices, r)]
+        yield [e.entity_id for e in near if wanted(e.entity_id)]
+    entities, devices = er.async_get(hass), dr.async_get(hass)
+
+    def of(held: set[str]) -> list[str]:
+        return [e.entity_id for d in sorted(held) for e in er.async_entries_for_device(entities, d)]
+
+    def wanted(entity_id: str) -> bool:
+        return split_entity_id(entity_id)[0] in domains
+
+    yield of(_devices(hass, wish))
+    shown = {entry.device_id for e in used if (entry := entities.async_get(e)) and entry.device_id}
+    yield sorted(of(shown), key=lambda e: not wanted(e))
+    if domains:
+        yield [
+            e.entity_id
+            for r in sorted(_rooms(hass, wish))
+            for e in _in_room(entities, devices, r)
+            if wanted(e.entity_id)
+        ]
+        yield sorted(e for e in hass.states.async_entity_ids() if wanted(e))
+
+
+def _silent(hass: HomeAssistant, state: State) -> bool:
+    """Whether it goes along only by its own full name: what guards the home, senses or follows somebody, and a device's
+    own settings."""
+    entry = er.async_get(hass).async_get(state.entity_id)
+    device_id = entry.device_id if entry else None
+    if entry and (entry.entity_category or entry.hidden_by):
+        return True
+    if state.attributes.get("device_class") in PRESENCE or _tells_where(hass, state, device_id):
+        return True
+    return _guards(hass, state, er.async_entries_for_device(er.async_get(hass), device_id) if device_id else [])
+
+
+def _row(hass: HomeAssistant, state: State) -> dict[str, Any]:
+    """What the AI reads of an entity Assist may not see: which it is and what it measures, never its state."""
+    row = {"entity": state.entity_id, "name": state.name[:80]}
+    if room := room_of(hass, state.entity_id):
+        row["room"] = room[:60]
+    if unit := state.attributes.get("unit_of_measurement"):
+        row["unit"] = str(unit)[:12]
+    return row
+
+
+def along(
+    hass: HomeAssistant, wish: str, used: Iterable[str] = (), everything: bool = False
+) -> tuple[list[dict[str, Any]], int]:
     """What the AI is told of for this one wish though Assist may not see it, and how many more there were: the entities
-    the wish names, then those of a device it names, then those of a kind it names in a room it names. Only the first go
-    by their name alone where they guard the home or tell where somebody is. Never a state or another value.
+    the wish names in full, then by `_tiers`, then, where the person has turned that on (`everything`), the rest of the
+    home. Only what is named in full goes along where it guards the home or tells where somebody is. Never a state.
 
     @req HA-294
     """
-    entities, devices = er.async_get(hass), dr.async_get(hass)
     found = {s.entity_id: s for s in sorted(hidden_named(hass, wish), key=lambda s: s.entity_id)}
-    near: list[er.RegistryEntry] = []
-    for device_id in sorted(_devices(hass, wish)):
-        near += er.async_entries_for_device(entities, device_id)
-    kinds = [k for k, words in WORDS.items() if re.search(rf"(?<!\w)(?:{words})(?!\w)", wish.lower())]
-    domains = {d for k in kinds for d in DOMAINS.get(k, (k,))}
-    if domains:
-        near += [
-            e for room in sorted(_rooms(hass, wish)) for e in _in_room(entities, devices, room) if e.domain in domains
-        ]
-    for entry in near:
-        state = hass.states.get(entry.entity_id)
-        if state is None or entry.entity_id in found or entry.entity_category or entry.hidden_by:
+    domains = {d for k in _kinds_said(wish) for d in DOMAINS.get(k, (k,))}
+
+    def add(entity_id: str) -> None:
+        state = hass.states.get(entity_id)
+        if state is None or entity_id in found or async_should_expose(hass, ASSISTANT, entity_id):
+            return
+        if not _silent(hass, state):
+            found[entity_id] = state
+
+    for tier in _tiers(hass, wish, used, domains):
+        for entity_id in tier:
+            add(entity_id)
+    if everything:
+        for entity_id in sorted(hass.states.async_entity_ids()):
+            add(entity_id)
+    most = EVERYTHING if everything else ALONG
+    return [_row(hass, state) for state in list(found.values())[:most]], max(0, len(found) - most)
+
+
+def fits(hass: HomeAssistant, wish: str, used: Iterable[str] = ()) -> dict[str, list[str]]:
+    """For each kind the wish names, the entities that can be meant, of the nearest place that has any: the one there
+    is, or those the person chooses from; none where the home has none. For the page, so that an AI's "you have no
+    camera" is never the last word."""
+    found: dict[str, list[str]] = {}
+    said = [s.entity_id for s in hass.states.async_all() if named(s.name, wish)]
+    for kind in _kinds_said(wish):
+        domains = set(DOMAINS.get(kind, (kind,)))
+        if own := [e for e in said if split_entity_id(e)[0] in domains]:
+            found[kind] = own
             continue
-        if async_should_expose(hass, ASSISTANT, entry.entity_id) or _tells_where(hass, state, entry.device_id):
-            continue
-        siblings = er.async_entries_for_device(entities, entry.device_id) if entry.device_id else []
-        if state.attributes.get("device_class") in PRESENCE or _guards(hass, state, siblings):
-            continue
-        found[entry.entity_id] = state
-    rows = []
-    for state in list(found.values())[:ALONG]:
-        row = {"entity": state.entity_id, "name": state.name[:80]}
-        if room := room_of(hass, state.entity_id):
-            row["room"] = room[:60]
-        rows.append(row)
-    return rows, max(0, len(found) - ALONG)
+        found[kind] = []
+        for tier in _tiers(hass, wish, used, domains):
+            live = [
+                e
+                for e in tier
+                if split_entity_id(e)[0] in domains and (st := hass.states.get(e)) and not _silent(hass, st)
+            ]
+            if live:
+                found[kind] = list(dict.fromkeys(live))[:ALONG]
+                break
+    return found
 
 
 def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> dict[str, Any]:

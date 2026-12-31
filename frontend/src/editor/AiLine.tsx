@@ -8,18 +8,20 @@ import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
 import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
-import { OwnAi, useAgents, useAsk } from "./AiSheet";
+import { AiSends, OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
+export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
   /** Gets the line and the `aside` (draft, answer, error) to put in the add buttons' place, so that nothing grows. */
   children: (ai: { line: ComponentChildren; aside: ComponentChildren }) => ComponentChildren;
   /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
   unseen?: boolean;
   name: string;
   board: Board;
+  /** The entities on the page shown: the rest of their devices goes to the AI with a wish. */
+  placed?: string[];
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
   /** Which devices an answer brought that can open, unlock or disarm, as a sentence: they wait for a yes. Empty for none. */
@@ -33,7 +35,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent);
+  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent, placed);
   const limit = useLimit(agent);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
@@ -43,12 +45,21 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
     const pages = await ask(text);
     if (pages) { setText(""); onDraft(pages); }
   };
+  // The newest word first: the wait, then why the last question brought nothing, then the draft that waits to be kept. It
+  // stood before the answer once, and a second wish seemed to do nothing.  @req HA-185
   // While the answer is awaited the strip says how long, with the way to stop: in the add keys' place, so that nothing grows.
   const aside = unseen ? null : busy ? (
     <div class="alert" role="status">
       <Icon name="creation" />
       <span class="grow" title={t("ai.waiting", { s: waited })}>{t("ai.waiting_line", { s: waited })}</span>
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
+    </div>
+  ) : said ? (
+    <div class="alert warn" role="alert" title={said}>
+      <Icon name="alert-circle-outline" />
+      <span class="grow">{said}</span>
+      {cut && <LimitDocs />}
+      <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
     </div>
   ) : drafted || opens ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
@@ -57,7 +68,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       {drafted && <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>}
       <button type="button" class="btn" onClick={onKeep}>{t(opens ? "ailine.allow" : "ailine.keep")}</button>
     </div>
-  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span>{cut && <LimitDocs />}<button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
+  ) : null;
   const line = (
     <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
@@ -92,7 +103,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
         </div>
       )}
       <LimitWarning limit={limit} of="agent" />
-      {!none && (text.trim() && !busy ? <p class="muted own-ai named"><span>{t("ai.named")}</span></p> : onOwn && <OwnAi onOpen={onOwn} />)}
+      {!none && (text.trim() && !busy ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
   return <>{children({ line, aside })}</>;
