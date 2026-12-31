@@ -18,7 +18,7 @@ from custom_components.lumilang.tiles import Entity
 
 from .test_camera_feed import urls
 
-PANEL = displays.from_dict({"w": 480, "h": 480, "dpi": 170})
+PANEL = displays.from_dict({"w": 800, "h": 480, "dpi": 133})
 CTX = Context({"camera.door": Entity("camera.door", "Door"), "media_player.tv": Entity("media_player.tv", "TV")})
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 
@@ -198,5 +198,6 @@ async def test_the_link_serves_what_the_element_says(hass, mqtt_mock, panel_entr
 def test_an_alerts_choice_is_on_its_image_element(data, element):  # @req HA-160
     said = alerts.CONTENT_SCHEMA({"title": "Door", "camera": "camera.door", **data})
     layer = alerts.layer(said, PANEL, "OK")
-    image = next(n for n in layer["root"]["children"][0]["children"] if n["type"] == "image")
+    shown = next(n for n in layer["root"]["children"][0]["children"] if n.get("id") == f"{alerts.LAYER}_pic")
+    image = next(n for n in shown["children"] if n["type"] == "image")
     assert {k: image[k] for k in ("fit", "object-position") if k in image} == element

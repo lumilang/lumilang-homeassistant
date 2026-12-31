@@ -769,22 +769,54 @@ function artOf(b: Build, mm: number): { bindings: Obj; evaluate: Record<string, 
   };
 }
 
-/** tiles.py `picture_box`: the camera's picture in pixels, as the tile draws it (the feed answers at this box). */
-function pictureBox(b: Build, rows: number): [number, number] {
+/** tiles.py `picture_box`: the camera's picture in pixels, as a tile of this size draws it (the feed answers at this box). */
+function pictureBox(size: string, width: number, height: number, dpi: number): [number, number] {
   const C = T.CAMERA;
-  const px = (b.dpi ?? 160) / 25.4, pad: number = C.TILE_PAD_MM;
-  if (b.size === "1x1") return [round(T.CHIP_MM * px), round(T.CHIP_MM * px)];
-  const height = b.room_mm ? b.room_mm : rows * (b.row_mm ?? 12) + (rows - 1) * (b.gap_mm ?? 2);
-  if (b.size === "2x1") return [round(C.WIDE_MM * px), round((height - 2 * pad) * px)];
+  const px = dpi / 25.4, pad: number = C.TILE_PAD_MM;
+  if (size === "1x1") return [round(T.CHIP_MM * px), round(T.CHIP_MM * px)];
+  if (size === "2x1") return [round(C.WIDE_MM * px), round((height - 2 * pad) * px)];
   const texts = 2 * C.LINE_PX + round(0.5 * px);
-  return [round(((b.width_mm ?? 0) - 2 * pad) * px), Math.max(1, round((height - 2 * pad) * px) - texts - round(1.0 * px))];
+  return [round((width - 2 * pad) * px), Math.max(1, round((height - 2 * pad) * px) - texts - round(1.0 * px))];
 }
 
-/** tiles.py `camera`: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap (HA-170). */
+/** tiles.py `full_box`: the room of the full-screen picture in pixels. */
+function fullBox(glass: [number, number], dpi: number): [number, number] {
+  const C = T.CAMERA, px = dpi / 25.4;
+  return [(glass[0] - 2 * C.SHEET_PAD_MM) * px, (glass[1] - 2 * C.SHEET_PAD_MM - C.SHEET_KEY_MM - C.SHEET_GAP_MM) * px];
+}
+
+/** tiles.py `camera_opens`: whether full screen shows more than the tile, a camera's picture taken as 16:9. @req HA-170 */
+function cameraOpens(box: [number, number], full: [number, number], fit: string): boolean {
+  const C = T.CAMERA, [wide, high] = C.SHAPE as [number, number];
+  const whole = Math.min(full[0] / wide, full[1] / high);
+  if (fit === "fill") return Math.max((whole * wide) / box[0], (whole * high) / box[1]) >= C.LARGER;
+  const across = box[0] / wide, down = box[1] / high;
+  const drawn = fit === "contain" ? Math.min(across, down) : Math.max(across, down);
+  const cut = fit === "contain" ? 0 : 1 - Math.min(across, down) / drawn;
+  return whole / drawn >= C.LARGER || cut > C.CUT;
+}
+
+const CAMERA_SIZES: Record<string, string> = Object.fromEntries(Object.entries(T.CAMERA.COMPONENTS as Record<string, string>).map(([size, type]) => [type, size]));
+/** Whether `settleCamera` may change this tile. */
+export const isCamera = (t: Tile): boolean => has(CAMERA_SIZES, t.node.type) && t.layers.length > 0;
+
+/** tiles.py `settle_camera`: a placed camera tile without its full-screen picture where that shows no more. Changes `t`. */
+export function settleCamera(t: Tile, width: number, height: number, glass: [number, number], dpi: number): void {
+  if (!isCamera(t)) return;
+  if (cameraOpens(pictureBox(CAMERA_SIZES[t.node.type], width, height, dpi), fullBox(glass, dpi), t.node.art_fit ?? "cover")) return;
+  const id = t.node.id, without = (o: Obj, ...keys: string[]): Obj => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+  t.node = { ...t.node, type: t.node.type + T.CAMERA.STILL };
+  t.layers = [];
+  t.bindings = without(t.bindings, `${id}.big`);
+  t.state = without(t.state, `${id}.sheet`, `${id}.big_since`);
+}
+
+/** tiles.py `camera`: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which
+ * closes it too; `settleCamera` takes it away where it shows no more (HA-170). */
 function camera(b: Build): Tile {
   const e = b.entity.entity_id, C = T.CAMERA;
   const rows = b.size !== "2x2" ? 1 : b.rows_fit >= 3 ? 3 : 2;
-  const [width, height] = pictureBox(b, rows);
+  const [width, height] = pictureBox(b.size, b.width_mm ?? 0, b.room_mm || rows * (b.row_mm ?? 12) + (rows - 1) * (b.gap_mm ?? 2), b.dpi ?? 160);
   const gone = `states('${e}') in ('unavailable', 'unknown')`;
   const whyIf = (rest: string) => `{% if is_state('${e}', 'unavailable') %}${b.texts.no_picture_offline}{% elif states('${e}') == 'unknown' %}${b.texts.no_picture_missing}${rest}{% endif %}`;
   const why = whyIf("");
@@ -802,7 +834,8 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = artFitted(b, tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
+  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
+  if (!b.touch) return t;
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
   const link = key(b, "big"), since = key(b, "big_since");
   const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
@@ -813,7 +846,9 @@ function camera(b: Build): Tile {
   ];
   const missing = { type: "col", width: "fill", height: "fill", align: "center", justify: "center", gap: "2mm",
     children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: check(link, "!=", "") };
-  const big = sheet(b, b.name, [picture, missing], "fill");
+  // A tap on it, or on why there is none, closes it as the X does (tiles.py).
+  const shown = { type: "col", id: `${b.tid}s_pic`, width: "fill", height: "fill", class: "head", on: { tap: { set: { [key(b, "sheet")]: 0 } } }, children: [picture, missing] };
+  const big = sheet(b, b.name, [shown], "fill");
   Object.assign(big.state, { [since]: "" });
   return add(t, big, full);
 }

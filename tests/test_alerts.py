@@ -133,6 +133,22 @@ async def test_without_buttons_ok_and_a_tap_outside_dismiss(hass, mqtt_mock, pan
     assert [e.data["reason"] for e in ended] == ["ok"]
 
 
+async def test_a_tap_on_the_picture_closes_an_alert_that_asks_nothing(hass, mqtt_mock, panel, ended):  # @req HA-170
+    """As a tap on a camera's full-screen picture does. One with buttons of its own waits for its answer."""
+    hide = {"set": {LAYER: 0}, "emit": "alert.dismissed"}
+    with patch.object(camera_feed, "async_bind", return_value=("http://ha.local/x", lambda: None)):
+        await _alert(hass, panel, title="Door", camera="camera.door")
+        kids = _doc(mqtt_mock)["layers"][0]["root"]["children"][0]["children"]
+        shown = next(k for k in kids if k.get("id") == f"{LAYER}_pic")
+        assert shown["on"] == {"tap": hide} and shown["children"][0]["type"] == "image"
+        fire(hass, "up/lumilang/emit", {"v": "alert.dismissed", "doc": "d", "from": "df_alert_pic"})
+        await hass.async_block_till_done()
+        assert [e.data["reason"] for e in ended] == ["ok"]
+        await _alert(hass, panel, title="Door", camera="camera.door", buttons=["Open", "Ignore"])
+    kids = _doc(mqtt_mock)["layers"][0]["root"]["children"][0]["children"]
+    assert any(k["type"] == "image" for k in kids) and not any("on" in k for k in kids)
+
+
 async def test_timeout_hides_it_and_says_so(hass, mqtt_mock, panel, ended):
     await _alert(hass, panel, title="Door", timeout=5)
     await _later(hass, 6)
@@ -361,7 +377,8 @@ async def test_a_camera_picture(hass, mqtt_mock, panel, hass_client_no_auth):
     await hass.config.async_update(internal_url="https://ha.local:8123")
     await _alert(hass, panel, title="Door", camera="camera.door")
     lay = _doc(mqtt_mock)["layers"][0]
-    (image,) = [k for k in _sheet(lay)["children"] if k["type"] == "image"]
+    (shown,) = [k for k in _sheet(lay)["children"] if k.get("id") == f"{LAYER}_pic"]
+    (image,) = [k for k in shown["children"] if k["type"] == "image"]
     assert image["src"] == {"$": PICTURE} and image["fit"] == "cover"
     link = _state(mqtt_mock)[PICTURE]
     assert link.startswith("https://ha.local:8123" + camera_feed.PATH)
@@ -436,6 +453,7 @@ async def test_an_alerts_camera_that_stops_shows_no_old_picture(hass, mqtt_mock,
         await _alert(hass, panel, title="Door", camera="camera.door")
     assert bind.call_args.kwargs["fault"] is True
     kids = _doc(mqtt_mock)["layers"][0]["root"]["children"][0]["children"]
+    kids = next(k for k in kids if k.get("id") == f"{LAYER}_pic")["children"]
     image = next(k for k in kids if k["type"] == "image")
     assert image["hidden"] == "{df_alert_cam == ''}"
     said = next(k for k in kids if k.get("hidden") == "{df_alert_cam != ''}")

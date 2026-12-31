@@ -20,6 +20,7 @@ import { BoardPicker } from "./BoardPicker";
 import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
+import { AddPanel } from "./AddPanel";
 import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
 import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pairsAgain, pending, useRemovePanel } from "./Panels";
@@ -71,6 +72,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const [picker, setPicker] = useState<Partial<Start> | null>(null);
   const [setup, setSetup] = useState<Start | null>(null);
   const [install, setInstall] = useState(false);
+  const [guide, setGuide] = useState(false);
   const [sharing, setSharing] = useState<ShareSource | null>(null);
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
@@ -164,7 +166,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
             <p>{t("home.empty.body")}</p>
             <div class="acts">
               <button class="btn big" onClick={() => setPicker({})}><Icon name="view-grid-plus" />{t("home.empty.design")}</button>
-              <button class="btn out big" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.empty.have")}</button>
+              <button class="btn out big" onClick={() => setGuide(true)}><Icon name="usb" />{t("home.empty.have")}</button>
             </div>
           </div>
           <HeroArt />
@@ -198,7 +200,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <div class="row sect-head" ref={panelsHead}>
             <h2 class="sect grow" style={{ margin: 0 }}>{t("home.panels")}</h2>
             <a class="btn text" href="?device">{t("home.this_browser")}</a>
-            <button class="btn text" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.install")}</button>
+            <button class="btn" onClick={() => setGuide(true)}><Icon name="plus" />{t("guide.open")}</button>
           </div>
           <div class="card plist">
             {panels.length + waiting.length === 0 && <div class="empty-p">{t(fleet?.found.length ? "home.no_panels" : "panels.none")}</div>}
@@ -213,6 +215,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       {sharing && <ShareSheet source={sharing} board={sharing.kind === "file" ? boardOfScreen(boards, panels, files.find((f) => f.file === sharing.id)) : undefined} onClose={() => setSharing(null)} />}
+      {guide && <AddPanel fleet={fleet} onDesign={designs.length ? setChange : undefined} onClose={() => setGuide(false)} />}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onScreen={(document) => { setImporting(false); setConnecting({ document }); }} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
       {connecting !== undefined && <ConnectSheet source={connecting} board={connecting?.file ? boardOfScreen(boards, panels, files.find((f) => f.file === connecting.file)) : undefined} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
