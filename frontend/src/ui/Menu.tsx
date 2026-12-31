@@ -5,6 +5,8 @@ export interface MenuItem {
   label: string;
   icon?: string;
   danger?: boolean;
+  /** Greyed, with why; the press still runs, and says it where no pointer hovers. */
+  off?: string;
   run: () => void;
 }
 
@@ -41,7 +43,7 @@ export function Menu({ label, items, icon = "dots-vertical", class: cls }: { lab
       {at && (
         <div class="menu-pop" role="menu" ref={pop} style={{ left: Math.max(8, at.x), top: at.y }} onKeyDown={key}>
           {items.map((m) => (
-            <button role="menuitem" class={m.danger ? "danger" : ""} onClick={(e) => { e.stopPropagation(); setAt(null); m.run(); }}>
+            <button role="menuitem" class={m.danger ? "danger" : ""} aria-disabled={!!m.off || undefined} title={m.off} onClick={(e) => { e.stopPropagation(); setAt(null); m.run(); }}>
               {m.icon && <Icon name={m.icon} />}
               {m.label}
             </button>

@@ -187,14 +187,13 @@ scenarios:
 
   - id: S13
     story: US-08
-    title: "Try a display without switching real things"
-    steps: ["In the editor press Try it", "Press a lamp tile"]
-    expected: "Nothing is switched and the page says what the press would have run, readable in full"
+    title: "Try a display, first without and then with real devices"
+    steps: ["In the editor press Try it", "Press a lamp tile", "Say yes", "Press the lamp tile again"]
+    expected: "The first press asks and switches nothing; after the yes the second press switches the lamp"
     requirements: [HA-34, HA-144]
     run: browser
     tests:
-      - tests/e2e/test_usability.py::test_s13_try_it_shows_what_a_tap_would_run_and_runs_nothing
-    note: "Run 2 passed it with a clipped notice; whether it is still clipped is a fresh-eyes look, not run since."
+      - tests/e2e/test_usability.py::test_s13_try_it_asks_once_and_then_switches_the_lamp
 
   - id: S14
     story: US-09

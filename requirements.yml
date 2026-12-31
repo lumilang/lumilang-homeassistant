@@ -212,7 +212,7 @@ requirements:
     text: requirements/HA-33.md
 
   - id: HA-34
-    title: "While a design is edited, the glass works as on a panel but never acts on Home Assistant; editing a tile and using one are told apart by a mode, and both work by touch"
+    title: "Trying a design acts on the home only after the person allowed it, only by their own tap and only within their rights; editing never acts"
     status: next
     kind: capability
     projects: [ha]
@@ -1384,6 +1384,14 @@ requirements:
     depends_on: [HA-82, HA-164]
     text: requirements/HA-298.md
 
+  - id: HA-299
+    title: "Changing what a panel shows starts from what is on it, with that panel chosen and in its colours"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-48, HA-121]
+    text: requirements/HA-299.md
+
   - id: HA-300
     title: "A person who made a design finds the way to put it on a Home Assistant dashboard"
     status: next
@@ -1391,6 +1399,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-55]
     text: requirements/HA-300.md
+
+  - id: HA-301
+    title: "On a phone every action of a page is on the screen, in every language and with long names"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-203]
+    text: requirements/HA-301.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

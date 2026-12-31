@@ -17,6 +17,7 @@ import { cellKey, LEVELS, NO_DRAG, type MarkColours, type MarkSpec } from "./mar
 import { EdgeStroke, PagePan } from "./gesture";
 import type { PictureState } from "./pictures";
 import { asRead } from "../../../custom_components/lumilang/frontend/picture_links.js";
+import { TryBar, TrySay, useTryControl } from "./tryControl";
 import { PanelPreview, type Boxes, type PageTurn, type PreviewControl, type PreviewProps } from "./PanelPreview";
 
 /** The colours the marks take from the page (CSS on the glass, resolved to the hex a document holds). */
@@ -218,7 +219,7 @@ export function Canvas(p: CanvasProps) {
     for (const [i, b] of px.tiles) {
       const c = cut(b);
       if (!c) continue;
-      if (!within(b, view ?? b)) clipped.add(i);
+      if (!within(b, view ?? b, p.board.dpi / 25.4)) clipped.add(i); // a millimetre out is in view: a relaid scroller rests a pixel or two off
       boxes.set(i, mm(c));
     }
     const cells = new Map([...px.cells].filter(([, b]) => within(b, view ?? px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));
@@ -236,6 +237,14 @@ export function Canvas(p: CanvasProps) {
   const pageLen = p.design.pages[p.page]?.tiles.length ?? 0;
   // Only a tile of the design page shown is offered: its boxes can be the last page's while the compile of this one is on its way.
   const placed = pageTiles.flatMap((lt) => { const b = boxes.get(lt.index); return b && lt.index >= p.firstIndex && lt.index < p.firstIndex + pageLen ? [{ lt, b }] : []; });
+  // The targets stand in the order the tiles are read. While a grip is held they keep the order they had: an element moved
+  // in the page loses the pointer it holds, and a finger's drag would end there.
+  const order = useRef<number[]>([]);
+  if (!p.sizing) order.current = placed.map(({ lt }) => lt.index);
+  else {
+    const at = (i: number) => { const k = order.current.indexOf(i); return k < 0 ? order.current.length : k; };
+    placed.sort((x, y) => at(x.lt.index) - at(y.lt.index));
+  }
   const fromLocal = p.slots?.from != null ? p.slots.from - p.firstIndex : null;
   const moves = (i: number) => free || fromLocal == null || fromLocal < 0 || fromLocal >= pageLen || (i !== fromLocal && i !== fromLocal + 1);
   // The trailing new page (HA-3) offers its first cell on every glass, drawn by the renderer from the browser's compile;
@@ -382,10 +391,8 @@ export function Canvas(p: CanvasProps) {
     if (step && (step > 0 ? p.pan.next : p.pan.prev)) p.pan.turn(step);
   };
 
-  // Try it acts on nothing: a tap's actions come back named, shown for a few seconds.
-  const [ran, setRan] = useState<string[] | null>(null);
-  useEffect(() => { if (!ran) return; const id = setTimeout(() => setRan(null), 4000); return () => clearTimeout(id); }, [ran]);
-  const wouldRun = (steps: string[]) => setRan(steps.length ? steps : null);
+  // Try it: a tap acts on the person's devices once they said so; until then it is named (tryControl.tsx, HA-34).
+  const tried = useTryControl(stage, p.mode === "try", p.tryDesign ?? p.design);
   // A picture that did not load says why on the glass, in both modes (HA-170).
 
   const total = flat.length;
@@ -431,15 +438,15 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} style={ran ? { bottom: 56 } : undefined} role="status" aria-live="polite">
+      {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} role="status" aria-live="polite">
         {p.pictureNote}
         {!!p.held?.length && <div class="held">{t("picture.held", { address: p.held.map(asRead).join(", ") })} <button type="button" class="btn text" onClick={() => p.onLoadPictures?.(p.held!)}>{t("picture.load")}</button> <button type="button" class="btn text" onClick={() => p.onLeavePictures?.(p.held!)}>{t("picture.leave")}</button></div>}
       </div>}
-      {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
+      {p.mode === "try" && <TrySay control={tried} />}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} onPictures={p.onPictures} pictures={p.pictures} />
+          ? <PanelPreview key="try" session={tried.session(p.tryDesign ?? p.design, p.board, p.tryPage ?? 0)} board={p.board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} onPage={p.onPage} onPictures={p.onPictures} pictures={p.pictures} />
           : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
@@ -460,6 +467,7 @@ export function Canvas(p: CanvasProps) {
               title={live?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
               clipped={live?.clipped.has(lt.index)}
               fixed={isDrawing(tile)}
+              sizing={p.sizing?.index === lt.index ? { ...p.sizing, left: b.x + b.w / 2 <= g.wMm / 2 } : undefined}
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}
               onPointerDown={(e) => p.onTileDown(lt.index, e)}
               // Selects on a click that wasn't the end of a drag.
@@ -482,7 +490,7 @@ export function Canvas(p: CanvasProps) {
             />
           );
         })}
-        {p.mode === "edit" && p.selected != null && !editing && (() => {
+        {p.mode === "edit" && p.selected != null && !editing && !p.sizing && (() => {
           // The selected tile's name is marked as one that can be changed: a dotted line under it, a click edits there.
           const nb = live?.names.get(p.selected), tile = flat[p.selected];
           const on = placed.find(({ lt }) => lt.index === p.selected);
@@ -571,7 +579,7 @@ export function Canvas(p: CanvasProps) {
         </div>
       )}
       {p.aside}
-      {p.mode === "try" && (() => { const said = [t("editor.try.banner"), p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""].filter(Boolean).join(" "); return <div class="banner" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></div>; })()}
+      {p.mode === "try" && <TryBar control={tried} more={p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""} />}
     </div>
     </>
   );

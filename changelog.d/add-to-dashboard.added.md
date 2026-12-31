@@ -1,1 +1,0 @@
-- **Put a design on your dashboard**: a design's menu on the Displays page now has *Add to a dashboard…*. Choose the dashboard and view, or let it make a new one. In Home Assistant's card list the card is called *LumiLang* now, and the search also finds it by *display*, *panel*, *design* and *screen*.

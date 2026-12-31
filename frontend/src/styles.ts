@@ -55,7 +55,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .btn { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: var(--primary-color); color: var(--text-primary-color); font-weight: 500;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; letter-spacing: .1px; white-space: nowrap; text-decoration: none; }
 .btn svg { width: 18px; height: 18px; }
-.btn:disabled { opacity: .5; cursor: default; }
+.btn:disabled, .btn[aria-disabled="true"], .menu-pop button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .btn.text { background: none; color: var(--primary-color); padding: 0 12px; }
 .btn.text:hover { background: var(--df-sel); }
 .btn.out { background: none; color: var(--primary-color); border: 1px solid var(--divider-color); }
@@ -250,9 +250,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .setup-dev .dcard .t small { color: var(--secondary-text-color); font-size: 11px; -webkit-line-clamp: 3; }
 .setup-dev .pv { position: sticky; top: 0; display: grid; gap: 10px; }
 .setup-dev .pvglass { display: grid; place-items: safe center; min-height: 200px; max-width: 100%; overflow: auto; }
-.setup-dev.stack { grid-template-columns: minmax(0, 1fr); }
-.setup-dev.stack .pv { position: static; order: -1; }
-@media (max-width: 1180px) { .setup-dev.big { grid-template-columns: minmax(0, 1fr); } .setup-dev.big .pv { position: static; order: -1; } }
 .setup-dev .fill p { margin: 0 0 6px; font-size: 13px; }
 .setup-dev .fill .chip { height: auto; padding: 4px 10px; white-space: normal; }
 .setup-dev .picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 220px; overflow: auto; }
@@ -274,7 +271,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .setup-dev .th-sheet .th-body { grid-template-columns: minmax(0, 1fr); }
 .setup-dev .th-sheet .th-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .setup-dev .th-sheet .seg { flex-wrap: wrap; }
-@media (max-width: 870px) { .setup-dev { grid-template-columns: minmax(0, 1fr); } .setup-dev .pv { position: static; }
+@media (max-width: 870px) { .setup-dev { grid-template-columns: minmax(0, 1fr); } .setup-dev .pv { position: static; order: -1; }
   .setup-dev .th-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45dvh; z-index: 10; padding: 12px 16px; background: var(--card-background-color); box-shadow: var(--df-shadow); border-radius: 16px 16px 0 0; } }
 
 /* editor */
@@ -337,6 +334,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .savebar { display: flex; align-items: center; gap: 12px; height: var(--savebar); box-sizing: border-box; padding: 0 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; }
 .savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .btn { flex: none; }
+.savebar .btn:not(.text) { flex: 0 1 auto; min-width: 0; } /* a long panel name is cut short, never the button */
+.savebar .btn .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The bar for unsaved changes is one height, and the room it will take is kept while it is away: the glass neither shrinks nor moves when the first edit brings it. */
 .center.clean .stage { padding-bottom: calc(var(--pb) + var(--savebar)); }
 .savebar .msg.err { color: var(--error-color); white-space: normal; max-height: 100%; overflow-y: auto; line-height: 1.25; }
@@ -407,6 +406,19 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .glass canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; }
 .would-run { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 16px;
   background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); z-index: 5; pointer-events: none; }
+/* What became of a tap in Try it, beside the finger: a tile's answer is read where the tile was pressed. */
+.try-say { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35;
+  background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
+.try-say b { display: block; font-weight: 500; }
+.try-say.say-err { border: 2px solid var(--error-color); }
+.try-say .btn { margin-top: 8px; }
+.trybar { justify-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; height: 40px; }
+.trybar .said { display: flex; align-items: center; gap: 8px; min-width: 0; max-height: 40px; overflow: auto; font-size: 14px; line-height: 1.2; }
+.trybar .said svg { flex: none; width: 20px; height: 20px; color: var(--secondary-text-color); }
+.trybar.on .said svg { color: var(--primary-color); }
+.trybar .seg { flex: none; }
+.trybar .seg button { height: 38px; }
+@media (max-width: 700px) { .trybar { gap: 8px; } .trybar .said { font-size: 13px; } .trybar .said.long { font-size: 12px; line-height: 1.1; } .trybar .said svg { display: none; } .trybar .seg button { padding: 0 10px; } }
 .picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
 .picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
@@ -474,6 +486,15 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .edit .tile.hit { background: none; border-color: transparent; cursor: grab; touch-action: none; }
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.stage.plain .tile.hit.refused { outline-color: var(--error-color); }
+.stage.plain .tile.hit.leaves { outline-color: var(--warning-color); }
+/* What a resize does, on the held tile's upper edge, so that it is seen whole; the glass does not cut it. */
+.glass:has(.size-note) { overflow: visible; }
+.glass:has(.size-note) :is(canvas.render, .paper, .ink) { border-radius: inherit; }
+.size-note { position: absolute; top: -26px; left: 4px; z-index: 6; width: max-content; padding: 4px 10px; border-radius: 14px; pointer-events: none; font-size: 13px; line-height: 20px; white-space: nowrap;
+  background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+.size-note.right { left: auto; right: 4px; }
+.tile.hit.refused .size-note { background: var(--error-color); }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of
@@ -530,8 +551,6 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .selkeys { justify-self: center; display: flex; gap: 8px; max-width: 100%; }
 .addslot .editkey { justify-self: center; height: 40px; min-height: 40px; max-width: 100%; }
 .addslot .editkey span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.addslot .banner { margin: 0; height: 40px; box-sizing: border-box; padding: 0 14px; overflow: auto; font-size: 13px; line-height: 1.25; box-shadow: none; max-width: none; }
-.addslot .banner span { min-width: 0; }
 .addslot .alert { margin: 0; height: 40px; box-sizing: border-box; padding: 0 8px; align-items: center; overflow: auto; font-size: 13px; line-height: 1.25; }
 .addslot .alert .grow { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .addslot .alert .btn { min-height: 32px; padding: 0 12px; flex: none; }
@@ -876,6 +895,13 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .top .toend .btn { padding: 0 6px; }
   .top .toend { gap: 0; }
   .top:has(.toend) h1 { margin: 0 4px 0 0; }
+}
+/* On a phone the editor's bar is icons only (each keeps its name and tooltip), so its ⋮ is never pushed off the screen. */
+@media (max-width: 600px) {
+  .top { gap: 0; }
+  .top .btn.tb { width: 40px; padding: 0; flex: none; }
+  .top .btn.tb svg { width: 24px; height: 24px; }
+  .top .btn.tb span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .row.wrap { flex-wrap: wrap; }

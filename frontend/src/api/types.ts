@@ -301,7 +301,11 @@ export interface PanelLook extends Omit<PanelLookInput, "glass"> {
   /** `label` null: a built-in look, named by the integration's translations. */
   themes: { value: string; label: string | null }[];
   glass: PanelGlass;
+  /** What is on the panel, its room written out as tiles, and the colours it wears; absent from an earlier release. */
+  shows?: Shown;
 }
+/** A design's content, as a new one starts from it. */
+export type Shown = Pick<Design, "pages" | "theme" | "look" | "layout" | "header" | "pictures">;
 
 export interface PanelWake { supported: boolean; sensors: string[]; delay: number }
 
@@ -623,14 +627,19 @@ export interface TrySession {
   emit: (leaf: string, payload: string) => Promise<void>;
   /** An entry's Try it (assist/try): yes to what a tap asked (`ask`), which then runs once. */
   confirm?: (token: string) => Promise<void>;
+  /** The editor's Try it (designs/try_act): no to what a tap asked, and whether taps act on the person's devices. */
+  decline?: (token: string) => Promise<void>;
+  act?: (on: boolean) => Promise<void>;
   stop: () => void;
 }
 
 /** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
-export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
+export const TRY_NOTES = ["status", "ran", "dead", "ask", "say"] as const;
 export type TryNote = (typeof TRY_NOTES)[number];
 /** What a tap that reaches a way into the home asks in Try it. */
-export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null }
+export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null;
+  /** The action reaches more than one device, or Home Assistant itself (asking.py `wide`); `device` is empty then. */
+  wide?: { all: boolean; where: string[] } }
 /** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
 export interface TryStatus {
   live: string[];
@@ -778,6 +787,8 @@ export interface ShareWords { title?: string; summary?: string; description?: st
 /** What was said of a design when it was shared before, and the photos it has; `share_url` while its link is open. */
 export interface SharedBefore { title: string; summary: string; description: string; tags: string[]; license: string | null; works_with: WorksWithEntry[]; photos: { id: string; alt: string }[]; share_url: string | null }
 export type PublishTarget = "private" | "unlisted" | "public";
+export type Sharing = "open" | "closed" | "unknown";
+
 export interface PublishInput { source: ShareSource; title: string; summary: string; description: string; works_with?: WorksWithEntry[]; photos: { id: string; alt?: string }[]; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget;
   /** The number of the page on lumilang.ai that waits for this design. */
   handoff?: string;
@@ -853,6 +864,10 @@ export interface Api {
   /** Rejects `no_account`, `leak` (message: the path), `store_older`, `store-limit`; a refused link answers `gate`. */
   sharedBefore?(source: ShareSource): Promise<SharedBefore | null>;
   shareWords?(words: ShareWords): Promise<WordsLeak[]>;
+  /** Whether the service takes shared designs now; "unknown" when it did not answer, null when it was not asked: no
+   * account is linked and nobody `pressed` Share. */
+  sharing?(pressed: boolean): Promise<Sharing | null>;
+  /** Rejects `sharing_closed` and `sharing_unknown` too: nothing is sent then. */
   sharePublish?(input: PublishInput): Promise<PublishResult>;
   /** Whether it was confirmed on the store's page: "pending", "approved" with its link, or how it ended. */
   shareResult?(submission: string): Promise<{ status: string; share_url: string | null }>;
@@ -997,8 +1012,9 @@ export interface Api {
    * tap is no reason. `handoff_from`: the panel whose preview moves to this one (it gets `{ended: "moved"}`).
    */
   livePreview(input: { design: Design; panel_id: string; page: number; force?: boolean; mine?: boolean; handoff_from?: string; glass?: Glass }, onEvent: (e: PreviewEvent) => void): Promise<LivePreview>;
-  /** onMessage gets the panel's dn/ leaves, `error`, and `would_run` (a JSON list): what a tap would have run on HA. */
-  tryIt(input: { design: Design; board: string; page: number; caps?: string[] }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+  /** onMessage gets the panel's dn/ leaves, `error`, `would_run` (a JSON list): what a tap would have run on HA, and, where
+   * taps act (`acts`), what became of one (`ran`, `ask`, `say`) and what the devices say after it (`true`). */
+  tryIt(input: { design: Design; board: string; page: number; caps?: string[]; acts?: boolean }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
 }
 
 /** A panel's answer to a screen it was sent (panel.py `async_show`): built, refused, or none in time. */
