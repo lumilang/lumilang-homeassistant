@@ -2,7 +2,7 @@
  * screen's tiles come from its own checked answer, and an answer's bindings and actions are written by the integration,
  * never taken from the AI; nothing is sent before the person asks. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { faultsIn, pictureOf } from "./looks";
+import { faultsIn, pictureOf, type Pages } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
@@ -118,10 +118,10 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     } catch { fail("ai_failed", { reason: "" }); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
-  const answerLook = async (asked: { draft: string; round: number; code: string }) => {
+  const answerLook = async (asked: { draft: string; round: number; code: string; pages?: Pages }) => {
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: asked.draft });
-      const png = got && "page" in got ? await pictureOf(api, board, got.page, asked.code, wears) : null;
+      const png = got && "page" in got ? await pictureOf(api, board, got.page, asked.code, wears, asked.pages) : null;
       if (png) await hass.callWS({ type: "lumilang/draft/look", draft: asked.draft, round: asked.round, png, findings: [] });
     } catch { /* the server waits a few seconds, then keeps the drawing as it is */ }
   };

@@ -8,9 +8,13 @@ import { drawOnBoard } from "../setup/Snapshots";
 
 /** How the design wears its screens: a drawing is looked at as it will stand in it. */
 export interface Wears { theme?: string; look?: string; header?: Header }
-const drawn = (api: Api, board: Board, page: Page, wears: Wears, crop: "glass" | "measured") => {
+const drawn = (api: Api, board: Board, page: Page, wears: Wears, crop: "glass" | "measured", state?: Record<string, number>) => {
   const design = { id: "look", name: "", board: board.id, rev: 0, pages: [page], ...(wears.theme ? { theme: wears.theme } : {}), ...(wears.look ? { look: wears.look } : {}), ...(wears.header ? { header: wears.header } : {}) } as Design;
-  return drawOnBoard(api, board, async () => (await api.compile(design, board.id, { page: 0, preview: true })).screen ?? null, { gone: false }, crop);
+  return drawOnBoard(api, board, async () => {
+    const screen = (await api.compile(design, board.id, { page: 0, preview: true })).screen ?? null;
+    // The page a drawing opens on comes with the values, which the renderer reads over the state.
+    return screen && state ? { ...screen, values: { ...screen.values, ...state } } : screen;
+  }, { gone: false }, crop);
 };
 
 /** What the drawn page does wrong on this glass (a text cut off or on another, a key past the edge or too small, nothing
@@ -23,24 +27,38 @@ export async function faultsIn(api: Api, board: Board, page: Page, wears: Wears 
   return faultsOf(tree, board.w, board.h, Math.ceil((6.5 * board.dpi) / 25.4));
 }
 
-/** px under the glass, as `draft_look.STRIP_PX`. */
-export const STRIP = 40;
+/** px under the glass, and above each page of several, as `draft_look.STRIP_PX` and `NAME_PX`. */
+export const STRIP = 40, NAME = 28;
+/** The pages of a drawing, as the integration found them: the key that chooses, its number for each, and how many there are. */
+export interface Pages { key: string; values: number[]; total: number }
 
-/** The page drawn whole on `board`'s glass at twice its size, the code under it, as base64 PNG; null where nothing can be drawn. */
-export async function pictureOf(api: Api, board: Board, page: Page, code: string, wears: Wears = {}): Promise<string | null> {
-  const shot = await drawn(api, board, page, wears, "glass");
-  if (!shot?.bitmap || typeof OffscreenCanvas === "undefined") return null;
-  const w = board.w * 2, h = board.h * 2;
-  const canvas = new OffscreenCanvas(w, h + STRIP), ctx = canvas.getContext("2d");
+/** The page drawn whole on `board`'s glass, the code under it, as base64 PNG: at twice its size, or, of a drawing with
+ * `pages`, each of them at its real size, two beside each other, its name above it. Null where nothing can be drawn. */
+export async function pictureOf(api: Api, board: Board, page: Page, code: string, wears: Wears = {}, pages?: Pages): Promise<string | null> {
+  const shots = [];
+  for (const n of pages?.values ?? [null]) {
+    const shot = await drawn(api, board, page, wears, "glass", pages && n !== null ? { [pages.key]: n } : undefined);
+    if (!shot?.bitmap || typeof OffscreenCanvas === "undefined") return null;
+    shots.push(shot.bitmap);
+  }
+  const scale = pages ? 1 : 2, name = pages ? NAME : 0, w = board.w * scale, h = board.h * scale;
+  const under = Math.ceil(shots.length / (pages ? 2 : 1)) * (h + name);
+  const canvas = new OffscreenCanvas(board.w * 2, under + STRIP), ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "white";
-  ctx.fillRect(0, h, w, STRIP);
-  ctx.drawImage(shot.bitmap, 0, 0, w, h);
+  ctx.fillRect(0, 0, board.w * 2, under + STRIP);
   ctx.fillStyle = "black";
-  ctx.font = "bold 28px monospace";
   ctx.textBaseline = "middle";
-  ctx.fillText(code.split("").join(" "), 12, h + STRIP / 2);
+  shots.forEach((bitmap, i) => {
+    const x = (i % 2) * w, y = Math.floor(i / 2) * (h + name);
+    ctx.imageSmoothingEnabled = bitmap.width > w;
+    ctx.drawImage(bitmap, x, y + name, w, h);
+    if (!pages) return;
+    ctx.font = "bold 16px monospace";
+    ctx.fillText(`Page ${i + 1} of ${pages.total} (${pages.key} = ${pages.values[i]})`, x + 6, y + name / 2, w - 12);
+  });
+  ctx.font = "bold 28px monospace";
+  ctx.fillText(code.split("").join(" "), 12, under + STRIP / 2);
   const blob = await canvas.convertToBlob({ type: "image/png" });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let text = "";

@@ -36,6 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 
 ROUNDS = 2
 DRAW_S, PNG_S, CALL_S, TOTAL_S = 120, 8, 25, 45  # a draw longer than DRAW_S is not looked at again; waits and calls
+PAGES_MOST, NAME_PX, PAGE_S = 4, 28, 2  # pages in one picture, px for the name above each, seconds more to draw each
+PAGE = re.compile(r"\{\s*([A-Za-z_][\w.]*)\s*!=\s*(\d+)\s*\}")  # what hides a page: `{page != 1}`
+PAGES_PNG_MOST = 800_000  # a picture of several pages holds more to draw than one page at twice its size
 PNG_MOST, STRIP_PX, OPS_MOST, WHY_MOST, FINDINGS_MOST = 400_000, 40, 24, 120, 12
 CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 PATHS = re.compile(r"/(root(/[^/]*)*|title|note)")
@@ -92,19 +95,54 @@ def async_setup(hass: HomeAssistant) -> None:
     hass.async_add_executor_job(_remove_stale)
 
 
-def picture_size(glass: dict[str, Any]) -> tuple[int, int]:
-    """What the editor draws: the whole glass at twice its size, and a strip under it with the code."""
-    return 2 * glass["w"], 2 * glass["h"] + STRIP_PX
+def _set_by_a_key(root: Any) -> set[str]:
+    """The state a press changes on the panel itself."""
+    from .draft import _pressed
+
+    does = [act for node in _pressed(root) for act in node["on"].values() if isinstance(act, dict)]
+    return {key for act in does if isinstance(act.get("set"), dict) for key in act["set"]}
 
 
-def png_checked(data: bytes, glass: dict[str, Any]) -> bool:
+def pages_of(answer: dict[str, Any]) -> dict[str, Any] | None:
+    """The pages of a drawing: parts beside each other that one number of its own state shows one at a time, and a press
+    changes (a symbol for each state of a door is no page). The key, the numbers in the order they are drawn (the one it
+    opens on first) and how many there are; None for one page."""
+    state = answer.get("state") if isinstance(answer.get("state"), dict) else {}
+    chosen = _set_by_a_key(answer.get("root")) & set(state) - set(answer.get("inputs") or {})
+    level = [answer.get("root")]
+    while level:  # the outermost first: a page may hold views of its own
+        for node in level:
+            of: dict[str, set[int]] = {}
+            for kid in node.get("children") or [] if isinstance(node, dict) else []:
+                hidden = kid.get("hidden") if isinstance(kid, dict) else None
+                if (m := PAGE.fullmatch(hidden) if isinstance(hidden, str) else None) and m[1] in chosen:
+                    of.setdefault(m[1], set()).add(int(m[2]))
+            for key, numbers in of.items():
+                if len(numbers) > 1:
+                    opens = state[key]
+                    order = sorted(numbers, key=lambda n: (n != opens, n))
+                    return {"key": key, "values": order[:PAGES_MOST], "total": len(order)}
+        level = [k for n in level if isinstance(n, dict) and isinstance(n.get("children"), list) for k in n["children"]]
+    return None
+
+
+def picture_size(glass: dict[str, Any], pages: int = 1) -> tuple[int, int]:
+    """What the editor draws, and a strip under it with the code: the whole glass at twice its size, or every page at
+    its real size, two beside each other with a name above each, which is about as large."""
+    if pages == 1:
+        return 2 * glass["w"], 2 * glass["h"] + STRIP_PX
+    return 2 * glass["w"], (pages + 1) // 2 * (glass["h"] + NAME_PX) + STRIP_PX
+
+
+def png_checked(data: bytes, glass: dict[str, Any], pages: int = 1) -> bool:
     """A PNG of the size asked for and no larger than the limit; nothing else is read from it."""
-    if not (isinstance(data, bytes) and 33 <= len(data) <= PNG_MOST and data.startswith(PNG_SIGNATURE)):
+    most = PNG_MOST if pages == 1 else PAGES_PNG_MOST
+    if not (isinstance(data, bytes) and 33 <= len(data) <= most and data.startswith(PNG_SIGNATURE)):
         return False
     return data[12:16] == b"IHDR" and (
         int.from_bytes(data[16:20], "big"),
         int.from_bytes(data[20:24], "big"),
-    ) == picture_size(glass)
+    ) == picture_size(glass, pages)
 
 
 def can_see(hass: HomeAssistant, agent: str) -> bool:
@@ -128,14 +166,16 @@ async def _picture(
     draft: str,
     n: int,
     code: str,
+    pages: dict[str, Any] | None,
 ) -> tuple[bytes, list[dict[str, Any]]] | None:
     """Ask the editor that asked for the drawing for its picture; None where it does not answer or answers wrong."""
     state = looks(hass)
     future: asyncio.Future[tuple[bytes, list[dict[str, Any]]]] = asyncio.get_running_loop().create_future()
     state.pending[draft] = Pending(*who, draft, n, code, future)
-    said({"step": "looking", "look": {"draft": draft, "round": n, "code": code, "of": ROUNDS}})
+    look = {"draft": draft, "round": n, "code": code, "of": ROUNDS}
+    said({"step": "looking", "look": look | ({"pages": pages} if pages else {})})
     try:
-        async with asyncio.timeout(PNG_S):
+        async with asyncio.timeout(PNG_S + PAGE_S * (len(pages["values"]) - 1 if pages else 0)):
             return await future
     except TimeoutError:
         return None
@@ -148,7 +188,7 @@ async def _picture(
         vol.Required("type"): f"{DOMAIN}/draft/look",
         vol.Required("draft"): vol.Match(r"^d[0-9a-f]{16}$"),
         vol.Required("round"): vol.All(int, vol.Range(min=1, max=ROUNDS)),
-        vol.Required("png"): vol.All(str, vol.Length(max=PNG_MOST * 4 // 3 + 8)),
+        vol.Required("png"): vol.All(str, vol.Length(max=PAGES_PNG_MOST * 4 // 3 + 8)),
         vol.Optional("findings", default=list): vol.All(
             [
                 {
@@ -259,21 +299,38 @@ def _guide_text() -> str:
     return Path(__file__).with_name("draft_look_guide.md").read_text("utf-8")
 
 
-def guide(text: str, glass: dict[str, Any], language: str) -> str:
+ONE_PAGE = "The picture is that screen as the panel shows it, at twice its size."
+# The website's AI is asked the same; not whether each page has a key to the others: a look may add none.
+EVERY_PAGE = (
+    "The picture shows every page of the screen, each under its number, at its real size. Judge each page: can "
+    "everything be read and pressed, is it empty or crowded. A fault on one page is changed on that page only."
+)
+
+
+def guide(text: str, glass: dict[str, Any], language: str, pages: dict[str, Any] | None = None) -> str:
     from .draft import _glass_text
 
-    return text.replace("GLASS", _glass_text(glass, language))
+    shows = EVERY_PAGE if pages else ONE_PAGE
+    if pages and pages["total"] > len(pages["values"]):
+        shows = shows.replace("every page", f"{len(pages['values'])} of the {pages['total']} pages", 1)
+    return text.replace("PICTURE", shows).replace("GLASS", _glass_text(glass, language))
 
 
 def prompt(
-    text: str, glass: dict[str, Any], language: str, answer: dict[str, Any], findings: list[str], wish: str
+    text: str,
+    glass: dict[str, Any],
+    language: str,
+    answer: dict[str, Any],
+    findings: list[str],
+    wish: str,
+    pages: dict[str, Any] | None = None,
 ) -> str:
     from .draft import _data
 
     shown = {k: v for k, v in answer.items() if k in ("title", "note", "root", "inputs", "controls", "state")}
     return "\n\n".join(
         [
-            guide(text, glass, language),
+            guide(text, glass, language, pages),
             _data("screen", shown),
             _data("findings", findings),
             f"The person's wish: {json.dumps(wish, ensure_ascii=False)}",
@@ -347,17 +404,20 @@ async def async_look(
             return 0
 
     try:
-        async with asyncio.timeout(TOTAL_S + PNG_S * ROUNDS):
+        async with asyncio.timeout(TOTAL_S + (PNG_S + PAGE_S * (PAGES_MOST - 1)) * ROUNDS):
             for n in range(1, ROUNDS + 1):
                 if time.monotonic() - began > TOTAL_S:
                     ended = "slow"
                     break
                 code = "".join(secrets.choice(CODE) for _ in range(4))
-                got = await _picture(hass, said, who, now, n, code)
+                pages = pages_of(shown)
+                got = await _picture(hass, said, who, now, n, code, pages)
                 if got is None:
                     ended = "picture"
                     break
-                if not png_checked(got[0], glass):
+                if pages and not png_checked(got[0], glass, len(pages["values"])):
+                    pages = None  # an editor left open since before an update draws the first page alone
+                if not pages and not png_checked(got[0], glass):
                     ended = "picture_bad"
                     break
                 rounds = n
@@ -367,7 +427,7 @@ async def async_look(
                     reply = await d._ask(
                         hass,
                         agent,
-                        prompt(text, glass, language, shown, findings, wish),
+                        prompt(text, glass, language, shown, findings, wish, pages),
                         context,
                         attachments=[attachment],
                         limit=CALL_S,
