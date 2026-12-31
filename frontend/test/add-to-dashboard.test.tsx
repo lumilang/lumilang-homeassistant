@@ -1,6 +1,7 @@
 /* HA-300: a design goes on a dashboard from its own menu, and nothing else on that dashboard changes. */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fileCard as cardFile } from "../../custom_components/lumilang/frontend/card.js";
 import { DisplaysApp } from "../src/App";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -111,5 +112,26 @@ describe("a design is added to a dashboard from its menu (HA-300)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await screen.findByRole("status");
     expect(saved[0].config.views[0].cards).toEqual([{ type: "custom:lumilang-card", file: "wall.lumi.json", colours: "own", grid_options: { columns: 12, rows: 5 } }]);
+  });
+
+  it("one made for a wide panel takes the section's full width, and a wide section of a new dashboard", async () => {
+    const saved: any[] = [];
+    const callWS = async (m: any) => {
+      if (m.type === "lovelace/dashboards/list") return [];
+      if (m.type === "lovelace/dashboards/create") return m;
+      if (m.type === "lovelace/config/save") { saved.push(m); return null; }
+      throw { code: "config_not_found", message: "No config found." };
+    };
+    const api = Object.assign(nativeApi({}), { listScreens: async () => [{ file: "wall.lumi.json", origin: "assistant", board: null, glass: { w: 1280, h: 720 } }] });
+    render(<DisplaysApp hass={fakeHass({ callWS } as any)} api={api as any} narrow={false} path="" navigate={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for wall" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add to a dashboard…" }));
+    await screen.findByLabelText("Dashboard");
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await screen.findByRole("status");
+    const card = { type: "custom:lumilang-card", file: "wall.lumi.json", colours: "own", grid_options: { columns: "full", rows: "auto" } };
+    expect(saved[0].config.views[0].sections).toEqual([{ type: "grid", column_span: 3, cards: [card] }]);
+    expect({ type: "custom:lumilang-card", ...cardFile({ file: "wall.lumi.json", glass: { w: 1280, h: 720 } }) }).toEqual(card); // the card's own list says the same
+    expect(cardFile({ file: "small.lumi.json", glass: { w: 480, h: 480 } }).grid_options).toEqual({ columns: 12, rows: 8 });
   });
 });
