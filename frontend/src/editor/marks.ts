@@ -38,10 +38,12 @@ export interface MarkSpec {
   moved: number[];
   replacing: number | null;
   tags: { replace: string };
-  /** A resize drag: the screen as it would be laid (the tile's target span among it), the tiles that move, the tile's words, and whether the glass refuses it. */
   /** The selected tile's resize grip; false on a drawing (HA-171). */
   grip?: boolean;
-  sizing: { index: number; laid: LaidPage; shifted: number[]; names: Record<number, string>; tag: string; bad: boolean } | null;
+  /** A resize drag: the tile held, its words (the canvas says them on its edge), whether the glass refuses the size under
+   * the pointer, and whether the tile leaves the screen. The document drawn is the design as that size would leave it, so
+   * the marks are those of the screen at rest, the held tile's apart. */
+  sizing: { index: number; tag: string; bad: boolean; leaves: boolean } | null;
   colours: MarkColours;
 }
 
@@ -83,16 +85,12 @@ function classes(c: MarkColours, radius: string, ink = false): Obj {
     mk_bar_on: { "background-opacity": 100 },
     mk_grip: { "background-color": c.bg, "border-color": c.primary, "border-width": 2, "border-radius": "2.5mm" },
     mk_grip_on: { "background-color": c.primary },
-    mk_size: { "border-color": c.primary, "border-width": 3, "background-color": c.primary, "background-opacity": 15 },
-    mk_size_bad: { "border-color": c.error, "border-width": 3, "background-color": c.error, "background-opacity": 15 },
-    mk_shift: { "border-color": c.warning, "border-width": 2 },
+    mk_size_bad: { "border-color": c.error, "border-width": 3 },
+    mk_leaves: { "border-color": c.warning, "border-width": 3 },
     mk_bad_error: { "background-color": c.error, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_bad_warning: { "background-color": c.warning, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_bad_info: { "background-color": c.info, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_moved: { "background-color": c.primary, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
-    mk_veil: { "background-color": c.bg, "background-opacity": 92 },
-    mk_name: { color: c.muted, font: "caption", "text-align": "center" },
-    mk_tag_bad: { "background-color": c.error },
     mk_tag: { "background-color": c.primary, color: c.onPrimary, font: "caption", "border-radius": "1mm", "text-align": "center" },
     mk_ghost: { opacity: 0 },
   };
@@ -104,10 +102,7 @@ function classes(c: MarkColours, radius: string, ink = false): Obj {
     mk_cell_on: { "border-color": c.primary, "border-width": 4 },
     mk_bar: { "border-color": c.primary, "border-width": 1 },
     mk_bar_on: { "background-color": c.primary, "background-opacity": 100 },
-    mk_size: { "border-color": c.primary, "border-width": 3 },
-    mk_size_bad: { "border-color": c.error, "border-width": 3 },
     mk_lift: { "border-color": c.primary, "border-width": 3 },
-    mk_veil: { "background-color": c.bg, "background-opacity": 100 },
   };
 }
 
@@ -187,24 +182,12 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const d = GRIP_MM, off = d / 2 + 0.8;
     return { type: "box", class: held ? ["mk_grip", "mk_grip_on"] : ["mk_grip"], at: [+(100 - (off / w) * 100).toFixed(1), +(100 - (off / h) * 100).toFixed(1)], width: mm(d), height: mm(d) };
   };
-  // A resize drag: the tile at its target span among the tiles as they would be laid (or where it stays, when it leaves the screen).
-  const z = s.sizing;
-  const leaves = !!z && !z.laid.tiles.some((t) => t.index === z.index);
-  const rowsThen = z?.laid.rows, rowThen = rowsThen ? (s.roomMm - GAP * (rowsThen - 1)) / rowsThen : s.rowMm; // a filled screen's rows change with its tiles
-  const sizeMark = (lt: LaidPage["tiles"][number]): Obj => {
-    const target = lt.index === z!.index;
-    const cls = target ? ["mk_t", z!.bad ? "mk_size_bad" : leaves ? "mk_shift" : "mk_size"] : ["mk_t", ...(!leaves && z!.shifted.includes(lt.index) ? ["mk_shift"] : [])];
-    const kids = target
-      ? [{ type: "label", text: z!.tag, class: z!.bad ? ["mk_tag", "mk_tag_bad"] : ["mk_tag"], at: [50, 50] }, ...(level < 2 ? [grip(true, lt)] : [])]
-      : level < 2 ? [{ type: "label", text: z!.names[lt.index] ?? "", class: ["mk_name"], at: [50, 50], width: "fill" }] : [];
-    const size = fill ? { width: "fill", height: "fill" } : boxed ? atCell(lt.col, lt.row, lt.span, lt.rows, leaves ? s.rowMm : rowThen) : { ...(lt.span > 1 ? { span: lt.span } : {}), height: tall(lt.rows) };
-    return { type: "box", id: `m${lt.index}`, ...size, class: cls, ...(kids.length ? { children: kids } : {}) };
-  };
-
   const tileMark = (lt: LaidPage["tiles"][number], node: Obj | undefined): Obj => {
     const i = lt.index;
     const cls: unknown[] = ["mk_t", pick(cmp("mk_tile", "==", i), "mk_hot")];
     if (s.selected === i) cls.push("mk_sel");
+    const z = s.sizing?.index === i ? s.sizing : null;
+    if (z?.bad || z?.leaves) cls.push(z.bad ? "mk_size_bad" : "mk_leaves");
     if (s.replacing === i) cls.push("mk_over");
     cls.push(pick(cmp("mk_lift", "==", i), "mk_lift"));
     const kids: Obj[] = [];
@@ -219,7 +202,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
         if (i === last) kids.push(bar(i - s.first + 1, 100));
       }
     }
-    if (level < 2 && s.selected === i && s.grip !== false) kids.push(grip(false, lt));
+    if (level < 2 && s.selected === i && s.grip !== false) kids.push(grip(!!z, lt));
     const size = fill ? { width: "fill", height: "fill" }
       : boxed ? (node?.at ? { width: node.width, height: node.height, at: node.at } : atCell(lt.col, lt.row, lt.span, lt.rows))
       : { ...(lt.span > 1 || node?.span > 1 ? { span: node?.span ?? lt.span } : {}), height: node?.height ?? tall(lt.rows) };
@@ -245,17 +228,14 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     // A tile in the scroller: a box of the span (or width) it had, holding the tile and the marks over it.
     const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
       const { span, ...rest } = inner;
-      const size = carousel ? { width: z ? mm(lt.span * s.columnMm + (lt.span - 1) * GAP) : inner.width } : { ...(lt.span > 1 || span > 1 ? { span: z ? lt.span : span } : {}) };
-      return { type: "box", id: `w${lt.index}`, ...size, height: z ? tall(lt.rows) : inner.height ?? tall(lt.rows), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
+      const size = carousel ? { width: inner.width } : { ...(lt.span > 1 || span > 1 ? { span } : {}) };
+      return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
     };
-    const hold = (i: number) => cards.find((k) => k.id === `t${i}`);
     const laidOf = (k: Obj) => laid.tiles.find((lt) => `t${lt.index}` === k.id);
-    const wrapped: Obj[] = z
-      ? (leaves ? laid : z.laid).tiles.flatMap((lt) => { const n = hold(lt.index); return n ? [around(lt, n, { type: "box", width: "fill", height: "fill", class: ["mk_veil"] }, sizeMark(lt))] : []; })
-      : cards.map((k) => { const lt = laidOf(k); return lt ? around(lt, k, tileMark(lt, k)) : k; });
+    const wrapped: Obj[] = cards.map((k) => { const lt = laidOf(k); return lt ? around(lt, k, tileMark(lt, k)) : k; });
     // The "+" after the last tile, on the screen that holds it, where the panel's grid has a row for it (a full screen
     // takes one more tile on the next: the canvas's "+" beside the glass).
-    const plus = !z && s.cells && level < 2 && (!s.n || laid.tiles.some((t) => t.index === s.first + s.n - 1)) ? cellMark(trailingCell(laid, s.columns, s.layout!)) : null;
+    const plus = s.cells && level < 2 && (!s.n || laid.tiles.some((t) => t.index === s.first + s.n - 1)) ? cellMark(trailingCell(laid, s.columns, s.layout!)) : null;
     if (plus && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
     const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
     return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, children: wrapped } : k)) } };
@@ -266,10 +246,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const own = (grid.children ?? kids) as Obj[];
     return own.find((k) => k.id === `t${i}`) ?? own.flatMap((k) => (Array.isArray(k.children) ? k.children : [])).find((k: Obj) => k.id === `t${i}`);
   };
-  const items: { col: number; row: number; node: Obj; lead?: boolean }[] = z
-    ? (leaves ? laid : z.laid).tiles.map((lt) => ({ col: lt.col, row: lt.row, node: sizeMark(lt), lead: lt.lead }))
-    : laid.tiles.map((lt) => ({ col: lt.col, row: lt.row, node: tileMark(lt, nodeOf(lt.index)), lead: lt.lead }));
-  if (!z && s.cells && level < 2) for (const c of landingCells(laid, s.columns, s.rows, s.first, s.n, boxed)) items.push({ ...c, node: cellMark(c) });
+  const items: { col: number; row: number; node: Obj; lead?: boolean }[] = laid.tiles.map((lt) => ({ col: lt.col, row: lt.row, node: tileMark(lt, nodeOf(lt.index)), lead: lt.lead }));
+  if (s.cells && level < 2) for (const c of landingCells(laid, s.columns, s.rows, s.first, s.n, boxed)) items.push({ ...c, node: cellMark(c) });
   items.sort((a, b) => a.row - b.row || a.col - b.col);
   if (!items.length) return doc;
 
@@ -279,7 +257,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   const marksGrid = (): Obj => {
     if (boxed) return { type: "box", id: "cg", width: grid.width ?? (empty ? mm(wide) : "fill"), height: "fill", children: nodes };
     if (!lead) return { type: "row", id: "cg", width: "fill", height: "fill", columns: grid.columns ?? s.columns, gap: grid.gap ?? mm(GAP), scroll: "y", children: nodes };
-    const lt = (z && !leaves ? z.laid : laid).tiles.find((t) => t.lead)!;
+    const lt = laid.tiles.find((t) => t.lead)!;
     const { span: _, ...first } = lead.node;
     const rest = items.filter((x) => x !== lead).map((x) => x.node);
     return {
@@ -298,12 +276,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
   const over = { type: "col", width: "fill", height: "fill", padding: root.padding, gap: root.gap, align: root.align, children: flow };
   // An empty page's own text sits where the cells go.
-  // Under a resize's veil a grid page's tiles are only their boxes: drawn whole, a dense page and the preview over it
-  // pass the renderer's widget pool (a 7" holds 24 tiles a screen).
-  const veiled = (k: Obj): Obj => ({ ...k, children: k.children.map((t: Obj) => ({ type: "box", id: t.id, width: t.width, height: t.height, at: t.at })) });
-  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { ...k, text: "" } : k)) }
-    : z && boxed ? { ...root, children: kids.map((k, i) => (i === gi ? veiled(k) : k)) } : root;
-  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { type: "box", width: "fill", height: "fill", children: z ? [base, { type: "box", width: "fill", height: "fill", class: ["mk_veil"] }, over] : [base, over] } };
+  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { ...k, text: "" } : k)) } : root;
+  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { type: "box", width: "fill", height: "fill", children: [base, over] } };
 }
 
 /** The state a marked document is sent with: the pointer's marks. */
