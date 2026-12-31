@@ -898,8 +898,21 @@ async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any], allowed: s
     DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, names)))
 
 
+def _hidden_too(rule: Any, when: str) -> Any:
+    """What hides a part, and `when` beside it: the answer's own rule stays."""
+    rule = rule.get("expr") if isinstance(rule, dict) else rule
+    if rule is True or rule == "true":
+        return True
+    if not isinstance(rule, str) or rule in ("", "false"):
+        return f"{{{when}}}"
+    inner = rule.strip()
+    inner = inner[1:-1] if inner.startswith("{") and inner.endswith("}") else inner
+    return rule if "{" in inner or "}" in inner else f"{{{when} || ({inner})}}"
+
+
 def _rows_there_are(node: Any, lists: set[str]) -> None:
-    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it."""
+    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it. A rule of the answer
+    cannot do it: such an element is no text, not even UNKNOWN, so no comparison with one is true.  @req HA-112"""
     if isinstance(node, list):
         for v in node:
             _rows_there_are(v, lists)
@@ -917,7 +930,7 @@ def _rows_there_are(node: Any, lists: set[str]) -> None:
             index = node["as"] if isinstance(node.get("as"), str) else "i"
             for kid in node.get("children") or []:
                 if isinstance(kid, dict):
-                    kid.setdefault("hidden", f"{{{index} >= {mine[0]}_count}}")
+                    kid["hidden"] = _hidden_too(kid.get("hidden"), f"{index} >= {mine[0]}_count")
         _rows_there_are(node.get("children"), lists)
 
 

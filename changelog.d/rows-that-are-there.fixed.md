@@ -1,0 +1,1 @@
+- **A list drawn by the AI shows no empty rows.** Where a list had fewer entries than the drawing has rows, a row could stand there with its number or symbol and no text. A row without an entry is now always hidden, also beside a rule the AI wrote for its rows.

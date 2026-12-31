@@ -172,6 +172,43 @@ async def test_a_list_is_read_row_by_row(home):
     assert built["node"]["children"][0]["children"][0]["hidden"] == "{i >= lines_count}"
 
 
+def _row_of(home, count=5, **more):
+    lines = {"entity": "sensor.bus", "attribute": "departures", "field": "to.name", "count": count}
+    row = {"type": "label", "text": "{i+1} {l}", **more}
+    rows = {"type": "repeat", "count": count, "binding": {"l": {"$": "lines"}}, "children": [row]}
+    built = tile_of(draft.build(home, answer({"lines": lines}, {}, children=[rows]), allowed(home)))
+    return built, built["node"]["children"][0]["children"][0].get("hidden")
+
+
+@pytest.mark.parametrize(
+    ("rule", "hidden"),
+    [
+        ({}, "{i >= lines_count}"),
+        ({"hidden": False}, "{i >= lines_count}"),
+        ({"hidden": True}, True),
+        ({"hidden": "{l=='–'}"}, "{i >= lines_count || (l=='–')}"),
+        ({"hidden": {"expr": "l == 'Mill'"}}, "{i >= lines_count || (l == 'Mill')}"),
+        ({"hidden": "{l=='Mill' ? 1 : 0}"}, "{i >= lines_count || (l=='Mill' ? 1 : 0)}"),
+    ],
+)
+async def test_a_row_the_list_has_no_entry_for_is_hidden_beside_the_answers_own_rule(home, rule, hidden):
+    assert _row_of(home, **rule)[1] == hidden
+
+
+async def test_the_rows_follow_a_list_that_is_empty_full_and_grows_again(home):
+    from homeassistant.helpers.template import Template
+
+    built, _ = _row_of(home, 3, hidden="{l=='–'}")
+    state = home.states.get("sensor.bus")
+    full = ["Mill", "Lake", "Hill"]
+    for names in ([], full, ["Mill"], ["Mill", None, "Hill"], [*full, "Sea"], None, full):
+        there = None if names is None else [{"to": {"name": n}} for n in names]
+        home.states.async_set("sensor.bus", state.state, {**state.attributes, "departures": there})
+        read = {k: Template(built["bindings"][k]["template"], home).async_render() for k in ("lines", "lines_count")}
+        # An entry without a text reads as unknown, which the answer's own rule may hide; past the end is no entry.
+        assert read["lines"] == [n or "–" for n in (names or [])[:3]] and read["lines_count"] == len(read["lines"])
+
+
 async def test_a_faulty_answer_is_mended_once(asking):
     ai = Ai(answer(controls={}), json.dumps(answer()))
     said = await asking(ai)
