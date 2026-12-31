@@ -460,7 +460,7 @@ class Claims:
             if ref:
                 held = await screen_read.source(self.hass, ref)
                 held = SIDECAR_SCHEMA(held)
-                if ref["kind"] == screen_read.DESIGN:
+                if ref["kind"] == screen_read.DESIGN and "rev" in ref:
                     origin = proto.origin_tag(ref["id"], ref["rev"])
             own = held or await self._own(origin)
             keys, verbs = state_keys(document), emit_verbs(document)

@@ -183,6 +183,7 @@ export function wsApi(hass: () => Hass): Api {
     assistList: async () => (await call<{ entries: AssistEntry[] }>("assist/list")).entries,
     subscribeAssist: (cb) => subscribe<{ entries: AssistEntry[]; dropped?: number }>("assist/subscribe", (e) => cb(e.entries, e.dropped ?? 0)),
     assistGet: (entry_id) => call("assist/get", { entry_id }),
+    assistAssign: async (entry_id, kind, screen_id) => void (await call("assist/assign", { entry_id, kind, screen_id })),
     assistDelete: async (entry_id) => void (await call("assist/delete", { entry_id })),
     assistPreview: async (input, onEvent) => {
       const unsub = await listen<PreviewEvent>(onEvent, { type: T + "assist/preview", ...input }, { resubscribe: false });

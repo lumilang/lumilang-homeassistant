@@ -70,10 +70,10 @@ export function phaseOf(i: { status: LinkStatus | null; design: HandoffDesign; b
 }
 
 /** What to paste. Names stand on lines of their own, without quotation marks: a name that ends in an inch sign (4.0") reads
- * broken inside them. The panel is left out where the design has none, and the design's id is added where another design has
- * the same name (`screens.read` accepts an id as a name). */
-export function promptOf(t: T, design: Pick<HandoffDesign, "id" | "name">, panel: string | null, twice: boolean): string {
-  const name = twice ? t("handoff.with_id", { name: design.name, id: design.id }) : design.name;
+ * broken inside them. The panel is left out where the design has none. The design's id is always there (`screens.read`
+ * accepts it as a name): another design may get the same name before the prompt is sent. */
+export function promptOf(t: T, design: Pick<HandoffDesign, "id" | "name">, panel: string | null): string {
+  const name = t("handoff.with_id", { name: design.name, id: design.id });
   return [t("handoff.prompt"), t("handoff.prompt_design", { name }), ...(panel ? [t("handoff.prompt_panel", { name: panel })] : [])].join("\n");
 }
 
@@ -269,7 +269,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     read();
   };
   const phase = phaseOf({ status, design, base: ready ? base : null, fresh, now });
-  const text = promptOf(t, design, panel, twice);
+  const text = promptOf(t, design, panel);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
   // A connection made with a picked list cannot open designs (HA-146): to open them it must read everything, which is wider
   // than what the person picked. So the person says yes first, for that one connection, and it stays the same connection:

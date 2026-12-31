@@ -158,7 +158,7 @@ describe("Connect your own AI", () => {
   it("names one of this home's designs in the card's prompt, so it can be pasted as it is (HA-148, HA-176)", async () => {
     const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
     mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
-    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abc"));
+    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abc (id d)"));
   });
 
   it("has one lead on the waiting page: the card where the home has a design, else the line; the steps once, the address once (HA-173, HA-176)", async () => {
@@ -237,6 +237,19 @@ describe("Connect your own AI", () => {
     expect(screen.getByText("Earlier link")).toBeTruthy();
     fireEvent.click(screen.getByText("Go to newest"));
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "c" }), expect.any(Function)));
+  });
+
+  it("asks which design a version belongs to that does not say so, the ones its assistant had opened first (HA-148)", async () => {
+    // Planted: the version put with the design that was read last. Watched: a new screen stood as a version of it.
+    const assistAssign = vi.fn(async () => {});
+    const { push } = mount(status(), FALLBACK_BOARDS, { assistAssign, listDesigns: vi.fn(async () => [{ id: "d1", name: "Attic" }, { id: "d2", name: "Hall" }]), listScreens: vi.fn(async () => []) });
+    await push([entry({ id: "a", read: [{ name: "Hall", kind: "design", id: "d2" }] })]);
+    const pick = (await screen.findByLabelText("This version belongs to")) as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(["A new design", "Hall", "Attic"]);
+    fireEvent.change(pick, { target: { value: "design:d2" } });
+    await waitFor(() => expect(assistAssign).toHaveBeenCalledWith("a", "design", "d2"));
+    await push([entry({ id: "a", screen: { name: "Hall", kind: "design", id: "d2" } })]);
+    await waitFor(() => expect(screen.queryByLabelText("This version belongs to")).toBeNull());
   });
 
   it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {

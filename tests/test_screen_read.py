@@ -12,12 +12,13 @@ from custom_components.lumilang import relay_protocol as proto
 from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.files import FILES
+from custom_components.lumilang.link import ASSISTANTS
 from custom_components.lumilang.lumilang import state_keys
 
 from .conftest import published
 from .test_claim import C
 from .test_controls import calls, home, press, screen  # noqa: F401
-from .test_relay import SHOT, T, cloud, ok, ws  # noqa: F401 - the fixtures
+from .test_relay import SHOT, T, call, cloud, ok, ws  # noqa: F401 - the fixtures
 
 A = "lumilang/assist"
 ALL = {"all": True}
@@ -195,3 +196,81 @@ async def test_a_reading_tiles_template_keys_are_named_and_its_marks_declared(ws
     assert "lock.front_1" in json.dumps(got["shows"])
     marks = {k for k in state_keys(got["documents"][0]) if k.endswith((".busy", ".sheet"))}
     assert "t0.busy" in marks and marks <= set(got["state"])
+
+
+async def _two(ws, hass, cloud):
+    """Two designs without a title, so their documents have one id, both read over one connection."""
+    spec = {"pages": [{"tiles": [{"entity": "light.sofa"}]}]}
+    one, two = [
+        await hass.data[DESIGNS].async_create({"name": name, "board": "dlc35010r", "spec": spec})
+        for name in ("Hall", "Attic")
+    ]
+    link = await connect(ws)
+    first, second = [(await read(cloud, link, name=d["id"]))["documents"][0] for d in (one, two)]
+    return link, one, two, first, second
+
+
+async def _added(hass, cloud, link, document, **more) -> dict:
+    made = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT, **more)
+    return hass.data[HISTORY].get(made["result"]["entry_id"])
+
+
+async def test_a_version_is_of_the_design_it_was_made_from_not_of_the_one_read_last(ws, hass, cloud, home):
+    """@req HA-148 Planted: the screen read last taken for every version. Watched: with two designs open, an edit of
+    the first appeared as a version of the second."""
+    link, one, two, first, second = await _two(ws, hass, cloud)
+    assert first["id"] != second["id"]
+    a = await _added(hass, cloud, link, first)
+    b = await _added(hass, cloud, link, second)
+    assert (a["screen"]["id"], a["screen"]["rev"], b["screen"]["id"]) == (one["id"], one["rev"], two["id"])
+    assert a["id"] != b["id"]  # the same drawing of two designs is two versions
+    # what is kept and shown has the document's own id, never the mark
+    assert a["document"]["id"] == b["document"]["id"] and "__" not in a["document"]["id"]
+
+
+async def test_a_version_finds_its_design_after_a_restart(ws, hass, cloud, home):
+    """@req HA-148 Planted: what was read held in memory only. Watched: after a restart of Home Assistant the versions
+    of an assistant still at work belonged to no design."""
+    link, one, _, first, _ = await _two(ws, hass, cloud)
+    grant = hass.data[ASSISTANTS].grants[link]
+    grant.editing, grant.read = None, []
+    assert (await _added(hass, cloud, link, first))["screen"]["id"] == one["id"]
+
+
+async def test_a_version_that_does_not_say_what_it_is_of_is_never_guessed_and_the_person_says_it(ws, hass, cloud, home):
+    """@req HA-148 Planted: a version without a mark given to the only design read. Watched: a new screen the person
+    had asked for stood as a version of the design their assistant had looked at before."""
+    link, one, two, first, _ = await _two(ws, hass, cloud)
+    fresh = {**first, "id": "scene"}
+    entry = await _added(hass, cloud, link, fresh)
+    assert "screen" not in entry and [r["id"] for r in entry["read"]] == [one["id"], two["id"]]
+    before = entry["errors"] + entry["warnings"]
+    done = await ok(ws, type=f"{A}/assign", entry_id=entry["id"], kind="design", screen_id=one["id"])
+    assert done["screen"] == entry["screen"] and entry["screen"]["rev"] == one["rev"] and "read" not in entry
+    assert entry["errors"] + entry["warnings"] <= before and not [f for f in entry["findings"] if f["id"] == "unbound"]
+    # said once: a version that has its design is not moved, and a design there is none of is refused
+    assert not (await call(ws, type=f"{A}/assign", entry_id=entry["id"], kind="design", screen_id=two["id"]))["success"]
+    other = await _added(hass, cloud, link, {**fresh, "id": "other"})
+    gone = await call(ws, type=f"{A}/assign", entry_id=other["id"], kind="file", screen_id="no.lumi.json")
+    assert not gone["success"]
+
+
+async def test_a_version_of_a_design_read_in_two_revisions_takes_no_tap_from_either(ws, hass, cloud, home):
+    """@req HA-148 Planted: the newest revision taken. Watched: `t0` of the older drawing ran the device that is
+    first now. Assigned without a revision, it can still be kept; its taps are judged by name alone."""
+    link, one, _, first, _ = await _two(ws, hass, cloud)
+    kept = hass.data[DESIGNS].get(one["id"])
+    spec = {"pages": [{"tiles": [{"entity": "lock.front_1"}]}]}
+    await hass.data[DESIGNS].async_update(one["id"], {**kept, "spec": spec}, kept["rev"])
+    await read(cloud, link, name=one["id"])
+    entry = await _added(hass, cloud, link, {**first, "id": "scene"})
+    await ok(ws, type=f"{A}/assign", entry_id=entry["id"], kind="design", screen_id=one["id"])
+    assert "rev" not in entry["screen"]
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["id"])
+    assert "lock.front_1" not in str(review["pads"][0]["controls"])
+
+
+async def test_only_an_administrator_may_assign(ws, hass, hass_ws_client, hass_read_only_access_token):
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    got = await call(guest, type=f"{A}/assign", entry_id="x", kind="design", screen_id="y")
+    assert got["error"]["code"] == "unauthorized"

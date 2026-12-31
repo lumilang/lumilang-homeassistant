@@ -145,6 +145,33 @@ function usePanels(): Panel[] {
   return panels;
 }
 
+type HomeScreen = { kind: "design" | "file"; id: string; name: string };
+
+/** A version that does not say which design it was made from is never put with one by guess: the person says it, the
+ * designs its assistant had opened first. */
+function Belongs({ entry, own }: { entry: AssistEntry; own: HomeScreen[] }) {
+  const { api, t, toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const key = (s: { kind: string; id: string }) => `${s.kind}:${s.id}`;
+  const read = [...(entry.read ?? [])].reverse().map(key);
+  const at = (s: HomeScreen) => { const i = read.indexOf(key(s)); return i < 0 ? read.length : i; };
+  const rows = [...own].sort((a, b) => at(a) - at(b));
+  const pick = async (value: string) => {
+    const to = rows.find((s) => key(s) === value);
+    if (!to) return;
+    setBusy(true);
+    try { await api.assistAssign!(entry.id, to.kind, to.id); toast(t("cai.belongs_done", { name: to.name })); } catch (e: any) { toast(e.message); setBusy(false); }
+  };
+  return (
+    <label class="row wrap cai-belongs">{t("cai.belongs")}
+      <select disabled={busy} value="" onChange={(e) => void pick((e.target as HTMLSelectElement).value)}>
+        <option value="">{t("cai.belongs_new")}</option>
+        {rows.map((s) => <option value={key(s)}>{s.name}{rows.some((o) => o !== s && o.name === s.name) ? ` (${s.id})` : ""}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function ConnectAi() {
   const { t, boards, toast, confirm, api, hass } = useApp();
   const [entries, error, dropped] = useEntries();
@@ -180,14 +207,16 @@ export function ConnectAi() {
     if (!sel || !entries.some((e) => e.id === sel)) setSel(top);
   }, [entries]);
   // The prompt names a screen this home has, so that it can be pasted as it is.
-  const [mine, setMine] = useState<string | null>(null);
+  const [mine, setMine] = useState<{ id: string; name: string } | null>(null);
+  const [own, setOwn] = useState<HomeScreen[]>([]);
   const [hasDesign, setHasDesign] = useState(false);
   useEffect(() => {
     let on = true;
     Promise.all([api.listDesigns?.().catch(() => []), api.listScreens?.().catch(() => [])]).then(([designs, files]) => {
-      const name = designs?.[0]?.name ?? (files?.[0] && screenName(files[0].file));
-      if (on && name) setMine(name);
+      const first = designs?.[0] ?? (files?.[0] && { id: files[0].file, name: screenName(files[0].file) });
+      if (on && first) setMine({ id: first.id, name: first.name });
       if (on) setHasDesign(!!designs?.length);
+      if (on) setOwn([...(designs ?? []).map((d) => ({ kind: "design" as const, id: d.id, name: d.name })), ...(files ?? []).filter((f) => /\.lumi\.(json|xml)$/.test(f.file)).map((f) => ({ kind: "file" as const, id: f.file, name: screenName(f.file) }))]);
     });
     return () => { on = false; };
   }, [api]);
@@ -319,6 +348,7 @@ export function ConnectAi() {
                 {!follow && <button class="btn text" onClick={() => pick(entries[0].id)}><Icon name="arrow-up" />{t("cai.to_newest")}</button>}
                 {more.length > 0 && <Menu class="more" label={t("cai.more")} items={more} />}
               </div>
+              {api.assistAssign && !entry.screen && !entry.edited && !entry.source && own.length > 0 && <Belongs key={entry.id} entry={entry} own={own} />}
               {(showable || api.claimReview || api.sharePublish) && (
                 <div class="cai-acts">
                   {showable && (

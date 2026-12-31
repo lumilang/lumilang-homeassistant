@@ -98,7 +98,8 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     grant = hub.arrive()
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    assert prompt == f"Use the LumiLang MCP server to edit this LumiLang design.\nDesign: Abcd\nPanel: {panel_name}"
+    want = "Use the LumiLang MCP server to edit this LumiLang design."
+    assert prompt == f"{want}\nDesign: Abcd (id {design_id})\nPanel: {panel_name}"
     assert "Your AI is connected. Send it this prompt:" in card.inner_text()
     card.get_by_role("button", name="Copy prompt").first.click()  # the second copies the example
     assert page.evaluate("navigator.clipboard.readText()") == prompt
@@ -186,7 +187,7 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
     want = "Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design."
-    assert prompt == f"{want}\nDesign: Abcd de\nPanel: {panel_name}"
+    assert prompt == f"{want}\nDesign: Abcd de (Kennung {design_id})\nPanel: {panel_name}"
     text = page.locator(".handoff").first.inner_text()
     assert "Deine KI ist verbunden. Schick ihr diesen Prompt:" in text and "Display" not in text
     shot(page, "12-german")

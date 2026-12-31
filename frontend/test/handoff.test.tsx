@@ -53,11 +53,10 @@ describe("phaseOf: the state from what Home Assistant knows", () => {
 describe("the prompt", () => {
   const t = translator("en"), de = translator("de");
   it("names the LumiLang MCP server first, then the design and the panel on lines of their own without quotation marks", () => {
-    expect(promptOf(t, DESIGN, "Kitchen", false)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd\nPanel: Kitchen");
-    expect(promptOf(t, DESIGN, null, false)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd");
-    expect(promptOf(t, DESIGN, "Kitchen", true)).toContain("Design: abcd (id d1)\n");
+    expect(promptOf(t, DESIGN, "Kitchen")).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen");
+    expect(promptOf(t, DESIGN, null)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)");
     // A name that ends in an inch sign reads broken inside quotation marks.
-    expect(promptOf(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"', false)).toBe('Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: 3.6"-Bildschirm\nPanel: ESP32S3 4.0"');
+    expect(promptOf(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"')).toBe('Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: 3.6"-Bildschirm (Kennung d1)\nPanel: ESP32S3 4.0"');
   });
 
   it("every prompt offered for copying names the LumiLang MCP server, in both languages", () => {
@@ -108,7 +107,7 @@ describe("the card", () => {
     expect(document.querySelector("#df-handoff-address")!.textContent).toBe("https://mcp.example/mcp");
     await link(status({ assistants: [reader({ ops: 0 })] }));
     expect(phase()).toBe("waiting");
-    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd\nPanel: Kitchen");
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen");
     expect(screen.getByText("Your AI is connected. Send it this prompt:")).toBeTruthy();
   });
 
@@ -203,7 +202,7 @@ describe("the card", () => {
   it("copies the prompt with its button", async () => {
     mount(status({ assistants: [reader()] }));
     fireEvent.click(await screen.findByText("Copy prompt"));
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd\nPanel: Kitchen"));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen"));
     expect(await screen.findByText("Copied")).toBeTruthy();
   });
 
@@ -215,7 +214,7 @@ describe("the card", () => {
     cleanup();
     mount(status({ assistants: [reader()] }), { panels: [] });
     await screen.findByText("Copy prompt");
-    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd");
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)");
     void link;
   });
 
@@ -230,7 +229,7 @@ describe("the card", () => {
 
   it("says in German with the words design, panel and screen", async () => {
     mount(status({ assistants: [reader()] }), { lang: "de" });
-    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: abcd\nPanel: Kitchen"));
+    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: abcd (Kennung d1)\nPanel: Kitchen"));
     expect(document.body.textContent).not.toMatch(/Display/);
   });
 
