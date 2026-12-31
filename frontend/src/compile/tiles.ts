@@ -836,7 +836,7 @@ function camera(b: Build): Tile {
   const labels = stateLabels(b);
   const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
   const bindings: Obj = {
-    [key(b, "pic")]: { camera: e, width, height, ...pictureBinding(b) },
+    [key(b, "pic")]: { camera: e, width, height, ...pictureBinding(b), pace: C.PACE },
     [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
     [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
     [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
@@ -849,7 +849,7 @@ function camera(b: Build): Tile {
   };
   const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
   if (!b.touch) return t;
-  const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain" } });
+  const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
   const link = key(b, "big"), since = key(b, "big_since");
   const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
   const line = { type: "label", class: "name", width: "fill", "text-align": "center" };

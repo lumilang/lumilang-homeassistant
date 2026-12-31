@@ -150,22 +150,3 @@ async def test_the_saved_screen_waits_while_previewing(hass, mqtt_mock, saved, h
     assert json.loads(docs[-1][0]) == optimise(saved.screen["document"])[0] and saved.screen["spec"] == {
         "tiles": ["switch.fan"]
     }
-
-
-async def test_a_preview_gives_a_panel_short_of_memory_few_pictures(hass, saved, hass_ws_client):  # @req HA-303
-    await hass.config.async_update(internal_url="http://ha.local:8123")
-    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
-    fire(hass, "up/health", {"up_ms": 50_000, "heap": 90_000})
-    design = {"pages": [{"title": "Door", "tiles": ["camera.door"]}]}
-    assert (await _start(await hass_ws_client(hass), design=design))["success"]
-    await hass.async_block_till_done()
-
-    def paces() -> set[float]:
-        return {link.pace for link in hass.data[DOMAIN]["camera"].links.values()}
-
-    links = hass.data[DOMAIN]["camera"].links
-    assert paces() == {0.0}
-    links.clear()
-    fire(hass, "up/health", {"up_ms": 60_000, "heap": 21_000})
-    await hass.async_block_till_done()
-    assert paces() == {5.0}

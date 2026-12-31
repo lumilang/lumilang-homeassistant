@@ -130,6 +130,8 @@ def data() -> dict[str, Any]:
             "SHEET_EDGE": tiles.SHEET_EDGE,
             "SHEET_FILL": tiles.SHEET_FILL,
             "CAMERA": {
+                "PACE": tiles.CAMERA_PACE,
+                "FULL_PACE": tiles.CAMERA_FULL_PACE,
                 "LINE_PX": tiles.CAMERA_LINE_PX,
                 "WIDE_MM": tiles.CAMERA_WIDE_MM,
                 "TILE_PAD_MM": tiles.TILE_PAD_MM,

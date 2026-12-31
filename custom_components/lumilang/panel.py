@@ -169,8 +169,6 @@ def digest(text: str) -> str:
     return f"{value:016x}"
 
 
-NO_PSRAM = 512 * 1024  # bytes: a chip with less free than this has only its own memory
-LITTLE_HEAP = 24_000  # bytes: below 23,384 the firmware refuses its plugins more
 RESTART_SLACK = 5.0  # s: how late a health message may arrive and still not look like a restart (HA-302)
 CLOCK_EVERY = timedelta(hours=1)  # the time goes out this often while a panel is online; never per minute (HA-40)
 
@@ -292,7 +290,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._sent_listeners: list[Callable[[str, str, bool], None]] = []
         # Waited shows in the order their documents went out, each with its document's id (#129).
         self._short_of: tuple[str, float] | None = None  # what was refused for memory last, and when
-        self._slow_since: float | None = None  # short of memory: its cameras' pictures come seldom until it restarts
         self._document_report: dict[str, Any] | None = None  # the last report on something Home Assistant sent
         self._report_waiters: list[tuple[str | None, asyncio.Future[dict[str, Any]]]] = []
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
@@ -877,40 +874,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             changes["brightness"] = int(health["brightness"])
         self._update(**changes)
         up_ms = health.get("up_ms") if isinstance(health, dict) else None
-        if not _retained and isinstance(up_ms, int | float):  # a retained one is as old as the panel left it
-            started = time.monotonic() - up_ms / 1000
-            if self._short_of and started > self._short_of[1] + RESTART_SLACK:
-                self._refusal_over()
-            if self._slow_since is not None and started > self._slow_since + RESTART_SLACK:
-                self._slow(None)
-            # What is free now, not the least since the start: a secure connection takes that much for a moment.
-            if self._small() and health["heap"] < LITTLE_HEAP:
-                self._slow("little memory free")
+        # A retained health is as old as the panel left it: its uptime names no start.
+        fresh = self._short_of and not _retained and isinstance(up_ms, int | float)
+        if fresh and time.monotonic() - up_ms / 1000 > self._short_of[1] + RESTART_SLACK:
+            self._refusal_over()
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
-
-    def _small(self) -> bool:
-        """Whether the panel's chip has only its own memory, by what it says is free; False before it said so."""
-        heap = (self.data.health or {}).get("heap")
-        return isinstance(heap, int) and heap < NO_PSRAM
-
-    @callback
-    def _slow(self, why: str | None) -> None:  # @req HA-303
-        """The cameras' pictures come seldom, for `why`, until the panel starts again (None)."""
-        if why and self._slow_since is not None:
-            return
-        if why:
-            _LOGGER.info("%s: its camera pictures come every few seconds until it restarts: %s", self.panel_id, why)
-        self._slow_since = time.monotonic() if why else None
-        if self._bindings:
-            self._bindings.async_slow(self.slow_pictures)
-        if self.preview is not None:
-            self.preview.pace()
-
-    @property
-    def slow_pictures(self) -> bool:
-        """Whether the glass bears a camera's picture only every few seconds: e-paper, or short of memory (HA-303)."""
-        return self.display.paper or self._slow_since is not None
 
     async def _async_send_managed(self) -> None:
         """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).
@@ -1205,8 +1174,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             _LOGGER.warning("%s refused a %s: %s", self.panel_id, report.get("what"), report.get("why"))
             short = report.get("why") == "no_memory"
             self._short_of = (str(report.get("what")), time.monotonic()) if short else None
-            if (short or report.get("why") == "no_room") and not _retained and self._small():
-                self._slow("no room for a picture" if report.get("what") == "image" else "no memory")
             repairs.async_screen_refused(self.hass, self.config_entry.entry_id, self.config_entry.title, report)
         self._update(**changes)
         self._answer_waiters(report)
@@ -2222,7 +2189,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=doc, slow=self.slow_pictures)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=doc)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
         self._state = {**(state or {}), **self._bindings.async_start(), **self._overlay_state(sends)}
         self._gone_drawn = gone
