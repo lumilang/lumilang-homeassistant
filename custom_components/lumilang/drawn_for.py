@@ -66,6 +66,18 @@ def _holds(entry: dict[str, Any], document: dict[str, Any]) -> bool:
         return False
 
 
+def colours(hass: HomeAssistant, screen: ScreenFile) -> dict[str, Any] | None:
+    """The theme message a kept screen was drawn in, as its preview wore it: as it was kept, else that of the history's
+    entry of this very document; None where nothing says it."""
+    claim = (screen.sidecar or {}).get("claim")
+    if claim is None or screen.document is None:
+        return None
+    if worn := claim.get("colours"):
+        return worn
+    entries = reversed(hass.data[HISTORY].entries) if HISTORY in hass.data else ()
+    return next((e["theme"] for e in entries if e.get("theme") and _holds(e, screen.document)), None)
+
+
 def of_screen(hass: HomeAssistant, screen: ScreenFile) -> str | dict[str, Any] | None:
     """The glass a kept screen was drawn for: as it was kept, else that of the history's entry it came from while there
     is one; None where nothing says it."""
