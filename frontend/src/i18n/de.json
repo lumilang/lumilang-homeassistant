@@ -1766,7 +1766,7 @@
   "change.step.correcting": "Ein Fehler in der ersten Zeichnung wird behoben…",
   "change.step.checking": "Die Zeichnung wird geprüft…",
   "change.look": "Den Assistenten sein eigenes Bild ansehen und verbessern lassen",
-  "change.look_note": "Der Assistent bekommt ein Bild des Screens, den er gezeichnet hat, bis zu zweimal und kann ihn ändern. Das Bild zeigt die Namen und Werte auf dem Screen; sie gehen also an deinen KI-Anbieter, der Bilder nach seinen eigenen Regeln aufbewahrt. Das dauert etwa eine halbe Minute länger und kostet bis zu zwei Anfragen mehr (höchstens vier für einen Wunsch).",
+  "change.look_note": "Der Assistent bekommt ein Bild des Screens, den er gezeichnet hat, bis zu zweimal und kann ihn ändern. Das Bild zeigt die Namen und Werte auf dem Screen, auch die auf seinen weiteren Seiten (bis zu vier Seiten in dem einen Bild); sie gehen also an deinen KI-Anbieter, der Bilder nach seinen eigenen Regeln aufbewahrt. Das dauert etwa eine halbe Minute länger und kostet bis zu zwei Anfragen mehr (höchstens vier für einen Wunsch).",
   "change.step.looking": "Der Assistent sieht es sich noch einmal an ({n} von {of})…",
   "change.use": "So übernehmen",
   "change.improved": "Verbessert: {why}",
