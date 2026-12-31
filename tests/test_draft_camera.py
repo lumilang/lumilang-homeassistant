@@ -39,12 +39,11 @@ def images(node):
 
 
 @pytest.mark.parametrize("attribute", ["picture", "entity_picture", None])
-@pytest.mark.parametrize("src", ["{cam}", {"$": "cam"}])
-async def test_a_camera_the_ai_may_know_is_shown_as_its_picture(camera, attribute, src):
+async def test_a_camera_the_ai_may_know_is_shown_as_its_picture(camera, attribute):
     built = tile_of(
         draft.build(
             camera,
-            drawn(IMAGE | {"src": src}, inputs={"cam": {"entity": "camera.printer", "attribute": attribute}}),
+            drawn(IMAGE, inputs={"cam": {"entity": "camera.printer", "attribute": attribute}}),
             allowed(camera),
         )
     )

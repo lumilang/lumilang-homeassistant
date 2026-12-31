@@ -53,7 +53,6 @@ def shown(root: Any) -> set[str]:
 
 def _shown(node: Any, cameras: Collection[str] | None) -> str | None:
     src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
-    src = f"{{{src['$']}}}" if isinstance(src, dict) and set(src) == {"$"} else src
     m = SHOWS.fullmatch(src.strip()) if isinstance(src, str) else None
     return m[1] if m and (cameras is None or m[1] in cameras) else None
 

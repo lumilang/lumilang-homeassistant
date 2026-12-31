@@ -451,8 +451,8 @@ The editor runs the same checks the compile does, after every change
 (debounced 300 ms): `lumilangcheck` against the target board's manifest, and
 `spec.py`'s widget budget. Findings show:
 
-- On the tile, as a small badge in the top-right corner: amber for a warning,
-  red for an error. Hover or tap shows the finding in words.
+- On the tile, as a small badge in the top-right corner (of the glass, where one
+  tile fills it): amber for a warning, red for an error. Hover or tap shows the finding in words.
 - In the checks line under the canvas, as a count that opens the list. Each
   finding names the tile and says how to fix it: "Media · too big for this
   board. Make it 2×1, or pick a larger board."
