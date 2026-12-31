@@ -61,11 +61,13 @@ interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number
   /** What the tap was made on: a yes given on this note is for it, not for what came to the glass since. */
   of: Tried }
 
-/** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass if it fits. */
+/** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass, and
+ * under the two keys where they stand there, if it fits. */
 function underGlass(el: HTMLElement | null, high: number): number | undefined {
   const g = el?.querySelector(".glass")?.getBoundingClientRect(), r = el?.getBoundingClientRect();
-  if (!g || !r || !g.width || g.width >= 480 || g.bottom + 10 + high > r.bottom) return undefined;
-  return g.bottom - r.top + el!.scrollTop + 10;
+  if (!g || !r || !g.width || g.width >= 480) return undefined;
+  const below = Math.max(g.bottom, el!.querySelector(".trybar")?.getBoundingClientRect().bottom ?? 0) + 10;
+  return below + high > r.bottom ? undefined : below - r.top + el!.scrollTop;
 }
 
 export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, design: Tried) {

@@ -311,6 +311,9 @@ describe("Connect your own AI", () => {
     await waitFor(() => expect(tryEntry).toHaveBeenCalledTimes(2));
     expect(tryEntry.mock.calls[1]![0]).toMatchObject({ entry_id: "b" });
     expect(tryEntry.mock.calls[1]![0]).not.toHaveProperty("acts");
+    fireEvent.click(screen.getByText("Version 1")); // allowed before: it does not ask again
+    await waitFor(() => expect(tryEntry).toHaveBeenCalledTimes(3));
+    expect(tryEntry.mock.calls[2]![0]).toMatchObject({ entry_id: "a", acts: true });
   });
 
   it("knows the phase, the board and the scale", () => {
