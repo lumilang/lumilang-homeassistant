@@ -116,6 +116,11 @@ class House(Home):
             if re.fullmatch(r"[0-9a-f]{32}", ident)
         }
 
+    def asks(self, ident: str) -> dict[str, Any] | None:
+        """The Panels page's row of an added panel that shows a code."""
+        found = self.ha.ws(type="lumilang/panels/list")["found"]
+        return next((row for row in found if row["panel_id"] == ident and row.get("again") and row["code"]), None)
+
     def remove(self, entry: str) -> None:
         self.ha.rest("DELETE", f"/api/config/config_entries/entry/{entry}")
 
@@ -239,16 +244,31 @@ def pair_again(home: House, panel: LivePanel) -> None:
         check("and it connects", panel.connects, 60)
 
 
+def pair_again_on_the_page(home: House, panel: LivePanel) -> None:
+    """The same, with the code typed under Displays → Panels."""
+    before = home.panels()
+    panel.ask("forget")
+    panel.restart()
+    code = check("forgetting the server brings a code again", panel.code, 60)
+    row = check(
+        "its row on the Panels page asks for the code", lambda: next(filter(None, map(home.asks, before)), None)
+    )
+    if code and row:
+        home.ha.ws(type="lumilang/panels/add", panel_id=row["panel_id"], code=code)
+        check("the code there keeps its entry", lambda: home.panels() == before, 0)
+        check("and it connects", panel.connects, 60)
+
+
 def plain(work: Path, args: argparse.Namespace) -> None:
     with running(House(work, args.ha_port, "Alpha")) as home, live(work, args, 11) as panel:
         pair(home, panel)
         check("over HTTP, as only that is served", lambda: (panel.kept("uri") or "").startswith("ws://"), 0)
-        panel.tap("pair_go")
-        check("a tap on Done closes the pairing screen", lambda: not panel.says("The panel is paired"), 1)
+        check("the pairing screen closes by itself", lambda: not panel.says("The panel is paired"), 10)
         back(panel, "it is back after Home Assistant's restart", lambda: (home.stop(), home.start()))
         panel.restart()
         check("it is back after its own restart", panel.connects, 60)
         back(panel, "it finds the same Home Assistant at another address", lambda: home.move(args.ha_port + 1), 240)
+        pair_again_on_the_page(home, panel)
         login, secret = panel.kept("id"), panel.kept("!pass")
         panel.stop()
         ident, entry = next(iter(home.panels().items()))

@@ -1,0 +1,1 @@
+- A panel that lost its login, for example after *Forget server*, now says on its own row under Displays → Panels that it wants to pair again, and *Enter code* there takes its code. Before, only its card under Settings → Devices & services did. Name, room and screen stay.

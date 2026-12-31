@@ -811,6 +811,9 @@
     "claim_taken": {
       "message": "A screen file with this name exists that no claim wrote. Choose another name."
     },
+    "claim_changed": {
+      "message": "This screen was changed or removed after you opened this window. Nothing was replaced. Close the window and keep the version again."
+    },
     "claim_name": {
       "message": "This name cannot be used for screen files."
     },
@@ -1061,8 +1064,8 @@
       "description": "**Why:** the panel moved these colours of Home Assistant's theme until text and marks reached its contrast floors on its glass: {walked}.\n\n**Fix:** none is needed. To keep the theme's own colours, give it more contrast, such as a lighter `secondary-text-color` on a dark theme. This repair closes itself when the panel takes a theme unchanged."
     },
     "panels_waiting": {
-      "title": "Panels waiting to be added: {count}",
-      "description": "**Why:** they announced themselves on the broker, but Home Assistant does not run them until they are added.\n\n**Fix:** add or forget them under [Displays → Panels](/lumilang/panels)."
+      "title": "Panels waiting for you: {count}",
+      "description": "**Why:** a new panel runs only once it is added, and one that lost its login only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
     },
     "panel_away": {
       "title": "{panel} has not been heard from since {since}",
