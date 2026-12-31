@@ -23,6 +23,11 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 # Versions kept per design, a design of tiles or a free one: the oldest goes past it, and the history says how many did.
 HISTORY_MAX = 100
+# And this much text of them, unpacked: only a design past 320 KB meets it before the number. It bounds the file (under
+# 10 MB, were every version another design) and the memory a save takes.
+HISTORY_BYTES = 32 * 1024 * 1024
+# Looks back over the version before also where one is large: with the preset's own 256 KB a design of 1 MB took 15 MB.
+PACK = [{"id": lzma.FILTER_LZMA2, "preset": 0, "dict_size": 4 * 1024 * 1024}]
 FOLDER = (".storage", f"{DOMAIN}.design_versions")
 type Kept = dict[str, Any]  # {"versions": [{rev, saved, ...}], oldest first, "saves": all there were}
 
@@ -60,10 +65,17 @@ class Versions:
             _LOGGER.error("The saved versions of design %s cannot be read, kept as %s: %s", key, aside, err)
             kept = _empty()
         change(kept)
-        kept["versions"] = kept["versions"][-HISTORY_MAX:]
+        texts: list[str] = []
+        room = HISTORY_BYTES
+        for version in reversed(kept["versions"][-HISTORY_MAX:]):
+            text = json.dumps(version, ensure_ascii=False, separators=(",", ":"))
+            room -= len(text)
+            if room < 0 and texts:  # the newest always stays
+                break
+            texts.append(text)
         self._folder.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(kept, ensure_ascii=False, separators=(",", ":"))
-        write_utf8_file(str(path), lzma.compress(text.encode(), preset=0), private=True, mode="wb")
+        packed = f'{{"versions":[{",".join(reversed(texts))}],"saves":{kept["saves"]}}}'.encode()
+        write_utf8_file(str(path), lzma.compress(packed, filters=PACK), private=True, mode="wb")
 
     async def async_read(self, key: str) -> Kept:
         """What is kept of a design; nothing of one never saved. A file that cannot be read raises."""
@@ -94,7 +106,7 @@ class Versions:
                 _LOGGER.error("A version of design %s could not be kept: %s", key, err)
 
     async def async_take_over(self, old: dict[str, Kept]) -> bool:
-        """The versions of the one store all designs shared (up to 0.4.10), before those kept since. Whether every one
+        """The versions of the one store all designs shared (up to 0.4.12), before those kept since. Whether every one
         is on the disk now, so that store may go."""
 
         def take(kept: Kept, was: Kept) -> None:

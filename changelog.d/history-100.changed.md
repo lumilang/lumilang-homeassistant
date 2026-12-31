@@ -1,1 +1,1 @@
-- The history of a design keeps its last 100 versions instead of 50, and a save that changes nothing adds none.
+- **History:** a design keeps its last 100 versions instead of 50. Saving without a change adds none.

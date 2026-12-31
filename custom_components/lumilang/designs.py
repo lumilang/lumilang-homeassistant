@@ -182,7 +182,7 @@ class DesignStore:
         stored = await self._store.async_load() or {}
         self._designs = stored.get("designs", {})
         self._seeded = bool(stored.get("seeded")) or bool(self._designs)
-        old: Store[dict[str, Any]] = Store(self.hass, 1, f"{DOMAIN}.design_history")  # all designs' in one, to 0.4.10
+        old: Store[dict[str, Any]] = Store(self.hass, 1, f"{DOMAIN}.design_history")  # all designs' in one, to 0.4.12
         if (history := await old.async_load()) is not None:
             theirs = {k: v for k, v in history.get("designs", {}).items() if k in self._designs}
             if await self._versions.async_take_over(theirs):

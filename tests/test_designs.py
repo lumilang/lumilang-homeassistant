@@ -7,6 +7,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import random
 from unittest.mock import patch
 
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, EntityCategory
@@ -35,7 +36,7 @@ from custom_components.lumilang.designs import (
 from custom_components.lumilang.display import CATALOGUE
 from custom_components.lumilang.files import FILES
 from custom_components.lumilang.spec import SpecError, expand
-from custom_components.lumilang.versions import FOLDER, HISTORY_MAX
+from custom_components.lumilang.versions import FOLDER, HISTORY_MAX, Versions
 from custom_components.lumilang.websocket import TrySession
 
 from .conftest import published
@@ -203,6 +204,30 @@ async def test_the_history_of_0_4_10_is_taken_over_also_after_a_way_back(hass, h
     history = await store.async_history("d0000001")
     assert (history["kept"], history["saves"], history["dropped"]) == (53, 63, 10)
     assert (await store.async_version("d0000001", 11))["name"] == "Kitchen 11"
+
+
+def _weight(hass) -> int:
+    """What all saved versions take on the disk."""
+    return sum(f.stat().st_size for f in Path(hass.config.path(*FOLDER)).iterdir())
+
+
+async def test_the_versions_of_a_large_design_stay_small(hass):
+    """@req HA-304 Planted: packed with the preset's own 256 KB. Watched: 100 versions of 400 KB took 6 MB; and, past
+    the bound, that the newest stay and the count tells of the rest."""
+    kept, rng = Versions(hass), random.Random(4)
+    body = "".join(rng.choices("abcdefghijklmnopqrstuvwxyz0123456789", k=400_000))
+    await kept.async_add("big", *({"rev": n, "saved": "", "spec": {"n": n, "body": body}} for n in range(1, 101)))
+    entry = await kept.async_read("big")
+    revs = [v["rev"] for v in entry["versions"]]
+    assert revs == list(range(101 - len(revs), 101)) and 80 < len(revs) < 100 and entry["saves"] == 100
+    assert _weight(hass) < 1_000_000
+
+
+async def test_a_start_reads_no_versions(hass):
+    """@req HA-304"""
+    await DesignStore(hass).async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
+    with patch.object(Versions, "_read", side_effect=AssertionError("read at start")):
+        await DesignStore(hass).async_load()
 
 
 async def test_the_old_store_stays_while_its_versions_cannot_be_written(hass, hass_storage):
