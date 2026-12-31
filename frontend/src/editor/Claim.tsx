@@ -95,11 +95,10 @@ function ShowKept({ files, names, panels, onShow }: { files: ClaimResult["files"
     <>
       {files.map(({ file }, i) => (
         <section>
-          <p>{t("claim.show_on", { file: names[i] })}</p>
+          {panels.filter((p) => p.file === file).map((p) => <p role="status"><span class="chip ok">{t("claim.shown_on", { panel: p.name })}</span></p>)}
+          {panels.some((p) => p.file !== file) && <p>{t(panels.some((p) => p.file === file) ? "claim.show_also" : "claim.show_on", { file: names[i] })}</p>}
           <div class="row" style={{ flexWrap: "wrap" }}>
-            {panels.map((p) => (p.file === file
-              ? <span class="chip ok" role="status">{t("claim.shown_on", { panel: p.name })}</span>
-              : <button class="btn" onClick={() => onShow(file, p.panel_id)}>{p.name}</button>))}
+            {panels.filter((p) => p.file !== file).map((p) => <button class="btn out" onClick={() => onShow(file, p.panel_id)}>{p.name}</button>)}
           </div>
         </section>
       ))}

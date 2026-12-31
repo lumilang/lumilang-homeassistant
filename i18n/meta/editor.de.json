@@ -9229,5 +9229,15 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "51774570766b"
+  },
+  "claim.shown_on": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "3c636bbb2d7f"
+  },
+  "claim.show_also": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "5c456f626b4f"
   }
 }

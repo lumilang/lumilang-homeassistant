@@ -58,6 +58,7 @@
     "claim.allow_only": "In place of claim.only when claim.opens is shown.",
     "claim.allow_keep": "In place of claim.keep when claim.opens is shown.",
     "claim.a_panel": "In claim.keep_show and claim.allow_show while no panel is chosen.",
+    "claim.show_also": "In place of claim.show_on once one panel shows it; panel names follow as buttons.",
     "claim.which": "Label of the choice of panel.",
     "claim.choose": "First, empty entry of the choice of panel.",
     "claim.operates": "The devices the design's buttons operate, by name.",

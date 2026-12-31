@@ -1070,6 +1070,7 @@
   "claim.files": "{n, plural, one {# screen file} other {# screen files}} in {folder}:",
   "claim.saved": "“{name}” is saved.",
   "claim.show_on": "Show {file} on a panel now:",
+  "claim.show_also": "Show it on another panel too:",
   "claim.shown_on": "{panel} shows it",
   "claim.no_panel": "There is no panel yet. Once you add one, choose this screen there under Change design.",
   "claim.not_told": "Saved here, but the cloud could not be told. Its copy ends by itself.",
