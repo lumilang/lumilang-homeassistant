@@ -78,9 +78,10 @@ async def test_home_assistant_asks_only_what_the_hub_was_recorded_to_take(ws, ha
     await until(lambda: any(frame["op"] == proto.GRANT_LIST for frame in cloud.seen))
     await ok(ws, type="lumilang/link/revoke", link_id=signed["link_id"])
     elsewhere(cloud)
-    moved = await make(ws, kind=proto.KIND_ACCOUNT)
+    moved = await make(ws, kind=proto.KIND_ACCOUNT, lifetime_s=86400, replace=True)
     await cloud.arrive()
     await ok(ws, type="lumilang/link/move", link_id=moved["link_id"])
+    await ok(ws, type="lumilang/link/extend", link_id=moved["link_id"], lifetime_s=3600)
     await ok(ws, type="lumilang/link/revoke", link_id=moved["link_id"])
     await ok(ws, type="lumilang/link/revoke", link_id="link1")
     recorded: dict[str, set[str]] = {}

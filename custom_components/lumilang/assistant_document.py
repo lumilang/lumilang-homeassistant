@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant
 
 from .bindings import ADDRESS
 from .lumilang import LumiLangError
+from .messages import Reason
 from .values import NAME
 from .write_out import WriteOutError, Written, async_write_out, needs_writing
 
@@ -40,7 +41,9 @@ _DOMAINS = {*Platform, "automation", "group", "input_boolean", "input_button", "
     "alert",
     "plant",
 }
-OUTSIDE = "a picture from outside the house, or one Home Assistant cannot follow; use an icon's name or an entity's own"
+
+
+EXAMPLE = "{camera.front_door}"  # a picture a person can write
 
 
 class Refused(LumiLangError):
@@ -291,8 +294,19 @@ def refusal(document: dict[str, Any], sidecar: dict[str, Any] | None = None) -> 
     if isinstance(icons := document.get("icons"), dict) and "provider" in icons:
         return "icons.provider: the panel would ask an address outside the house for each icon"
     if (found := _astray(document, side)) is not None:
-        return f"src {found[:120]}: {OUTSIDE}"
+        return _reason(found)
     return None
+
+
+def _reason(found: str) -> Reason:
+    """Why a picture that comes to `found` is not taken, and what to do instead."""
+    part = found.partition(" (")[0][:120]  # without the note for an assistant beside a name
+    if ADDRESS.search(found):
+        return Reason("picture_outside", part=part)
+    domain, _, rest = found.strip("./").partition(".")
+    if domain in _DOMAINS and rest:
+        return Reason("picture_no_picture", part=part, example=EXAMPLE)
+    return Reason("picture_unknown", part=part, example=EXAMPLE)
 
 
 async def async_refusal(

@@ -148,9 +148,9 @@ async def test_a_large_home_is_matched_quickly_and_counts_name_nobody(hass):
     device(hass, "K2 Drucker")
     document, ports, _ = read(PRINTER)
     hints, _ = connect_hints.read(document)
-    start = time.perf_counter()
+    start = time.process_time()
     found = connect_match.suggest(hass, [{**p, "near": hints.get(p["key"], {}).get("near")} for p in ports])
-    took = time.perf_counter() - start
+    took = time.process_time() - start
     print("matched", len(hass.states.async_all()), "entities in", round(took * 1000), "ms")
     assert took < 2
     assert "sensor." not in json.dumps(found.counts()) and "Drucker" not in json.dumps(found.counts())
@@ -535,6 +535,15 @@ async def test_what_guards_the_home_is_the_persons_choice_by_any_name(hass, word
 NAMES = ("Door1", "Tür2", "Türsensor", "Türkontakt", "Schließanlage", "Deadbolt", "Portail", "Puerta", "Voordeur")
 
 
+LATER = ("Schranke", "Pforte", "Latch", "Valve", "Wasserventil", "Security system", "Sicherheitssystem")
+
+
+@pytest.mark.parametrize("words", [*NAMES, *LATER])
+async def test_a_guarding_name_fills_nothing_whatever_the_class(hass, words):
+    hass.states.async_set("binary_sensor.x1", "on", {"friendly_name": words, "device_class": "problem"})
+    assert fills(hass, name_hint=words).values == {}
+
+
 @pytest.mark.parametrize("words", [*NAMES, "Porte d'entrée", "Дверь", "Window left", "Contact 4"])
 async def test_a_binary_sensor_without_a_harmless_class_is_never_filled_in(hass, words):
     hass.states.async_set("binary_sensor.x1", "on", {"friendly_name": words})
@@ -660,6 +669,10 @@ async def test_disconnected_by_hand_stays_so_and_what_was_filled_is_told(hass):
 MANY = "+".join(f"a{i}" for i in range(10_000))
 
 
+# Seconds of work: the code as it is takes up to 2.6, code that reads the text or the home once per value 10 and more.
+LINEAR = 6
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -674,9 +687,9 @@ MANY = "+".join(f"a{i}" for i in range(10_000))
     ids=["spaces", "open", "inner", "names", "sum", "choices", "values"],
 )
 async def test_a_long_text_is_read_at_once(hass, text):
-    start = time.perf_counter()
+    start = time.process_time()  # what this process worked, not how busy the machine was
     sheet(hass, screen(label("{v}"), label(text)))
-    assert time.perf_counter() - start < 2
+    assert time.process_time() - start < LINEAR
 
 
 async def test_only_so_many_buttons_are_listed_and_the_rest_are_counted(hass):
@@ -691,11 +704,11 @@ async def test_a_design_of_many_values_is_matched_at_once(hass):
     for i in range(2_000):
         name = f"Room {i} temperature {i % 7}"
         hass.states.async_set(f"sensor.t{i}", "20", {"friendly_name": name, "unit_of_measurement": "°C"})
-    ports = [{**IN, "key": f"v{i}", "name_hint": f"Room {i} temperature", "unit": "°C"} for i in range(64)]
+    ports = [{**IN, "key": f"v{i}", "name_hint": f"Room {i} temperature", "unit": "°C"} for i in range(500)]
     connect_match.tokens.cache_clear()
-    start = time.perf_counter()
+    start = time.process_time()
     connect_match.suggest(hass, ports)
-    assert time.perf_counter() - start < 1
+    assert time.process_time() - start < 2 * LINEAR  # up to 7 on a slow machine, slow code 15 and more
 
 
 FLIP = {"type": "button", "id": "b", "text": "Lamp", "on": {"tap": {"emit": "lamp", "set": {"on": "{1 - on}"}}}}
@@ -721,3 +734,30 @@ async def test_a_switchs_earlier_link_is_kept_or_its_end_is_said(hass, before, n
     assert out["mapping"]["values"].get("on") == shows
     links = [(f["code"], f["was"], f["now"]) for f in out["findings"] if f["code"].startswith("link_")]
     assert links == ([said] if said else [])
+
+
+async def test_a_long_text_with_many_values_is_not_copied_for_each(hass):
+    text = "".join(f"{{a{i}}}" for i in range(20_000)) + " word" * 200_000 + "\N{THERMOMETER}"
+    start = time.process_time()
+    connect_hints.read(json.loads(screen(label(text))))
+    assert time.process_time() - start < LINEAR
+
+
+async def test_a_button_that_is_connected_is_listed_past_the_limit(hass):
+    held = [{"type": "button", "id": f"b{i:03}", "text": "x", "on": {"tap": f"go{i:03}"}} for i in range(150)]
+    _, ports, _ = read(screen(*held), None, frozenset({"go149", "go120"}))
+    listed = [p["key"] for p in ports if p["direction"] == "out"]
+    assert len(listed) == 100 and {"go149", "go120", "go000"} <= set(listed)
+    _, ports, _ = read(screen(*held), None, frozenset(f"go{i:03}" for i in range(140)))
+    assert len([p for p in ports if p["direction"] == "out"]) == 140
+
+
+@pytest.mark.parametrize("sends", [True, False], ids=["its-button-is-not-connected", "the-tap-sends-nothing"])
+async def test_a_switch_whose_lamp_is_gone_can_be_connected_again(hass, sends):
+    tap = {"set": {"on": "{1 - on}"}, **({"emit": "lamp"} if sends else {})}
+    text = screen({**FLIP, "on": {"tap": tap}, "hidden": "{on == 9}"})
+    document, ports, _ = read(text)
+    kept = {"values": {"on": "light.gone"}, "controls": {}}
+    out = check(hass, document, ports, kept, None, False, False, earlier=kept)
+    assert "on" not in out["mapping"]["values"]
+    assert [(f["code"], f["level"]) for f in out["findings"]] == [("link_ended", "warning")]

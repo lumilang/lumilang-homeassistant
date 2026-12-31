@@ -147,7 +147,7 @@ async def test_the_answer_names_an_action_and_this_module_writes_it(home):
         ),
         ({"inputs": {"level": {"template": "{{ states('lock.front') }}"}}}, "write"),
         ({"state": {"x": {"entity_id": "lock.front"}}}, "state.x"),
-        ({"children": [{"type": "image", "src": "https://example.org/{level}.png"}, LABEL, KEY]}, "src"),
+        ({"children": [{"type": "image", "src": "https://example.org/{level}.png"}, LABEL, KEY]}, "outside the house"),
     ],
 )
 async def test_what_an_answer_may_not_do_is_a_fault(home, change, said):

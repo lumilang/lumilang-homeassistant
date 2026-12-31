@@ -22,14 +22,16 @@ function ctx(assistants: object[], extra: Record<string, unknown> = {}) {
 
 describe("continue with AI", () => {
   it("the prompt names the LumiLang MCP server first, then the design with its id and its panel, in both languages", () => {
-    expect(filePrompt(translator("en"), FILE, "Hall")).toBe("Use the LumiLang MCP server to open and edit this LumiLang design.\nDesign: evening (id evening.lumi.json)\nPanel: Hall");
-    expect(filePrompt(translator("de"), FILE)).toBe("Nutze den LumiLang-MCP-Server und öffne und bearbeite damit dieses LumiLang-Design.\nDesign: evening (Kennung evening.lumi.json)");
+    expect(filePrompt(translator("en"), FILE, "Hall")).toBe("Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: evening (id evening.lumi.json)\nPanel: Hall\nIf I haven't said what to change, ask me once you have shown it.");
+    expect(filePrompt(translator("de"), FILE)).toBe("Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design über seinen Namen. Zeig es mir zuerst.\nDesign: evening (Kennung evening.lumi.json)\nWenn ich nicht geschrieben habe, was sich ändern soll, frag mich, sobald du es gezeigt hast.");
   });
 
   it.each([
     ["ready", [reader()], "Your AI is connected", null],
     ["none", [reader({ first_seen: null })], "No AI connected", "Connect AI"], // one that only waits is not connected
     ["access", [reader({ all: false })], "Your AI needs access to your designs", "Give access"],
+    ["ended", [reader({ ended: true, expires_at: 5 })], "Access ended", "Extend"], // its time is over: it reads nothing
+    ["ready beside an ended one", [reader({ id: "l0", ended: true, expires_at: 5 }), reader()], "Your AI is connected", null],
   ])("says whether an AI is connected: %s", async (_, assistants, says, action) => {
     const c = ctx(assistants), onClose = vi.fn();
     render(<App.Provider value={c}><AskAi file={FILE} panels={PANELS} onClose={onClose} /></App.Provider>);

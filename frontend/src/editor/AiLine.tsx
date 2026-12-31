@@ -60,6 +60,8 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
       <span class="grow">{said}</span>
       {cut && <LimitDocs />}
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
+      {/* The wish is still in the field and can be sent again as it is, to another AI too: what goes along stands here. */}
+      {!none && text.trim() && <AiSends wish={text} placed={placed} />}
     </div>
   ) : drafted || opens ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
@@ -70,7 +72,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
     </div>
   ) : null;
   const line = (
-    <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
+    <form class={`ailine${unseen ? " unseen" : ""}${drafted || opens ? " waits" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
         <Icon name="creation" />
         <input id={AI_LINE} ref={input} type="text" value={text} aria-label={t("ailine.label")} placeholder={t("ailine.label")} autocomplete="off"
@@ -103,7 +105,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
         </div>
       )}
       <LimitWarning limit={limit} of="agent" />
-      {!none && (text.trim() && !busy ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
+      {!none && (text.trim() && !busy && !said ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
   return <>{children({ line, aside })}</>;

@@ -176,6 +176,7 @@ export function wsApi(hass: () => Hass): Api {
     linkCreate: (design_id, consent, accepted, how) => call("link/create", { design_id, consent, accepted, ...(how ?? {}) }),
     linkWiden: async (link_id, accepted) => void (await call<{ widened: boolean }>("link/widen", { link_id, accepted })),
     linkMove: async (link_id) => void (await call<{ moved: boolean }>("link/move", { link_id })),
+    linkExtend: async (link_id, lifetime_s) => void (await call<{ expires_at: number }>("link/extend", { link_id, lifetime_s })),
     linkRevoke: async (link_id) => void (await call<{ confirmed: boolean }>("link/revoke", { link_id })),
     linkResetIdentity: () => call<IdentityReset>("link/reset_identity"),
     linkCatchUp: async (link_id) => (await call<{ added: number }>("link/catch_up", { link_id })).added,
@@ -188,6 +189,7 @@ export function wsApi(hass: () => Hass): Api {
     subscribeWaiting: (cb) => subscribe<{ waiting?: WaitingDesign[] }>("assist/subscribe", (e) => cb(e.waiting ?? [])),
     studioAnswer: async (entry_id, show) => (await call<{ report: { t: string; why?: string } | null }>("studio/answer", { entry_id, show })).report,
     assistGet: (entry_id) => call("assist/get", { entry_id }),
+    assistAssign: async (entry_id, kind, screen_id) => void (await call("assist/assign", { entry_id, kind, screen_id })),
     assistDelete: async (entry_id) => void (await call("assist/delete", { entry_id })),
     assistPreview: async (input, onEvent) => {
       const unsub = await listen<PreviewEvent>(onEvent, { type: T + "assist/preview", ...input }, { resubscribe: false });

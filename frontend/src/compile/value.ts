@@ -48,6 +48,14 @@ function shown(text: string, step: Json, digits: Json): string {
 /** The value that reads a state key (`step` decimals as fixed, `digits` as pad). */
 export const read = (key: string, step?: Json, digits?: Json): string => "{" + shown(keyOf(key), step, digits) + "}";
 
+/** `read` of a number the panel itself changes, with the language's decimal mark.  @req HA-310 */
+export function tenths(key: string, mark: string, step?: Json): string {
+  const n = decimals(step);
+  if (mark === "." || !n) return read(key, step);
+  const ten = 10 ** n, size = `round(abs(${keyOf(key)}) * ${ten})`, part = `${size} % ${ten}`;
+  return `{${key} < 0 ? '-' : ''}{floor(${size} / ${ten})}${mark}{${n > 1 ? `pad(${part}, ${n})` : part}}`;
+}
+
 /** The value that is an expression. */
 export function calc(expression: string, step?: Json, digits?: Json): string {
   if (/[{}']/.test(expression)) throw new Error(`an expression holding a brace or a quote: ${JSON.stringify(expression)}`);
