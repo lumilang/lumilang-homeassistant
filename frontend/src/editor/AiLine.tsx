@@ -56,7 +56,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
     <div class={`alert warn${cut ? " cut" : ""}`} role="alert" title={said}>
       <Icon name="alert-circle-outline" />
       <span class="grow">{said}</span>
-      {cut && <CutKey limit={limit} onOpen={() => setSteps(true)} />}
+      {cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
     </div>
   ) : drafted ? (

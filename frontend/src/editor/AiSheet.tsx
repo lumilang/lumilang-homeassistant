@@ -455,7 +455,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
         </>
       )}
       {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey limit={limit} onOpen={() => setSteps(true)} />}</div>}
+      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
     {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
   </>;

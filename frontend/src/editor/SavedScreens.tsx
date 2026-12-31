@@ -211,7 +211,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           {improved && <p class="fine" role="status">{t("change.improved", { why: improved })}{told.current ? ` ${told.current}` : ""}</p>}
         </>
       )}
-      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey limit={limit} onOpen={() => setSteps(true)} />}</div>}
+      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
     {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
   </>;

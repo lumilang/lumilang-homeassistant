@@ -31,10 +31,11 @@ export function useLimit(agent: string, watch = false): Limit | null {
     const read = async () => {
       clearTimeout(timer);
       const me = ++asked;
-      const limit = await hass.callWS<Limit>({ type: "lumilang/draft/limit", agent }).catch(() => null);
+      let lost = false;
+      const limit = await hass.callWS<Limit>({ type: "lumilang/draft/limit", agent }).catch(() => { lost = true; return null; });
       if (!live || me !== asked) return;
       const told = limit?.limit != null;
-      blanks = told ? 0 : blanks + 1;
+      blanks = told ? 0 : lost && seen?.small ? blanks : blanks + 1;  // while Home Assistant is away, a small limit stays as it was
       if (told || !seen?.small || blanks >= BLANKS) {
         if (told && seen?.small && !limit!.small) toast?.(t("ai.limit.done"));
         if (limit || seen) setGot({ agent, limit: (seen = limit ?? { model: null, limit: null, small: false }) });

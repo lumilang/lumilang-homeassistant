@@ -147,6 +147,47 @@ describe("how long the person's AI may answer", () => {
     expect(screen.queryByRole("note")).toBeTruthy();
   });
 
+  it("keeps the warning while Home Assistant is away for longer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let away = false;
+    line(app(() => { if (away) throw new Error("Connection lost"); return small; }).ctx);
+    await screen.findByRole("note");
+    away = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(screen.queryByRole("note")).toBeTruthy();
+  });
+
+  it("does not take another agent's larger limit for a raised one", async () => {
+    let now: object = small;
+    const { ctx } = app(() => now, cut), call = ctx.hass.callWS;
+    ctx.hass.callWS = (async (m: any) => (m.type === "conversation/agent/list" ? { agents: [{ id: "conversation.one", name: "One" }, { id: "conversation.two", name: "Two" }] } : call(m))) as typeof call;
+    await asks(ctx);
+    await screen.findByText(/Allow longer answers, then ask again/);
+    now = { ...enough, limit: 20000 };
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "conversation.two" } });
+    await settle();
+    expect(screen.queryByText(/Done:/)).toBeNull();
+    expect(steps()).toBeTruthy();
+  });
+
+  it("asks with the warning shown in Change with AI, and names the agent of a cut-off second look", async () => {
+    const { ctx } = app(small), draft = vi.fn(), sent: any[] = [];
+    let event: any = { failed: "ai_cut_off", with: {} };
+    const call = ctx.hass.callWS;
+    ctx.hass.callWS = (async (m: any) => (m.type === "lumilang/draft/page" ? { page: { tiles: [] } } : call(m))) as typeof call;
+    (ctx.hass as any).connection = { subscribeMessage: async (cb: (e: any) => void, m: any) => { sent.push(m); setTimeout(() => cb(event)); return async () => {}; } };
+    render(<Ctx.Provider value={ctx}><ChangeWithAi draft="d0123456789abcdef" board={board} onDraft={draft} onNew={() => {}} onClose={() => {}} /></Ctx.Provider>);
+    await screen.findByRole("note");
+    const go = async () => { fireEvent.input(screen.getByRole("textbox"), { target: { value: "bigger" } }); await settle(); fireEvent.click(screen.getByRole("button", { name: "Change it" })); await settle(); };
+    await go();
+    expect(sent).toHaveLength(1);
+    expect(screen.getByText(/longer than your AI may give/)).toBeTruthy();
+    expect(steps()).toBeTruthy();
+    event = { looked: { screen: "d0123456789abcdee", rounds: 1, improved: false, ended: "cut_off" } };
+    await go();
+    expect(draft.mock.calls[0][2]).toBe("ai_task.one");
+  });
+
   it("stops reading a limit that stays unknown", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let reads = 0;
