@@ -33,7 +33,7 @@ export function Dialog(props: { title: string; onClose: () => void; wide?: boole
       <div class={`dlg${props.wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={props.label ?? props.title} ref={ref} tabIndex={-1}>
         <header>
           <h2>{props.title}</h2>
-          <button class="icb x" aria-label={t("common.close")} onClick={props.onClose}><Icon name="close" /></button>
+          <button type="button" class="icb x" aria-label={t("common.close")} onClick={props.onClose}><Icon name="close" /></button>
         </header>
         <div class="body">{props.children}</div>
         {props.footer && <footer>{props.footer}</footer>}
