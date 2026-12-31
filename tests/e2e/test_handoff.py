@@ -119,8 +119,8 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
 
     # 5a. a try with errors has no picture: the card says which errors, until a version comes (step 7)
     problems = [
-        {"severity": "error", "code": "touch", "message": "root/2: 4.1 mm high, at least 6.5 mm to be pressed"},
-        {"severity": "error", "code": "text", "message": "root/1: the text is wider than its box"},
+        {"severity": "error", "code": "schema", "part": "Kitchen", "message": "`heigth`: not a property"},
+        {"severity": "error", "code": "binding", "part": "Coffee", "message": "'x' is not declared"},
     ]
     marked = read["result"]["documents"][0]["id"]
     told = hub.ask(grant, "history.refused", document_id=marked, errors=2, findings=problems)

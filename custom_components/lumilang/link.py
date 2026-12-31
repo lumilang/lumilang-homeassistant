@@ -935,7 +935,11 @@ class Assistants:
         the same screen comes. Kept in memory only. `shown` is False where it does not say which screen it was for."""
         _, ref = self._edited(link, {"id": args.get("document_id")}, args.get("screen"))
         rows = args.get("findings") if isinstance(args.get("findings"), list) else []
-        said = [r["message"][:MAX_PROBLEM] for r in rows if isinstance(r, dict) and isinstance(r.get("message"), str)]
+        said = [
+            {k: r[k][:MAX_PROBLEM] for k in ("message", "code", "part") if isinstance(r.get(k), str)}
+            for r in rows
+            if isinstance(r, dict) and isinstance(r.get("message"), str)
+        ]
         if ref is None or not said:
             return {"shown": False}
         count, problems = args.get("errors"), said[:MAX_PROBLEMS]

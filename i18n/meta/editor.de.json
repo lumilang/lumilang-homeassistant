@@ -8923,6 +8923,56 @@
     "review": "machine",
     "by": "claude"
   },
+  "handoff.problem.part": {
+    "sha": "4a60f93b9541",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.unnamed": {
+    "sha": "6a644e3ca021",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.written": {
+    "sha": "fa47fe5db0f4",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.value": {
+    "sha": "f0666473b4d7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.block": {
+    "sha": "aca15d8809d2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.panel": {
+    "sha": "e7f73b33b43d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.small": {
+    "sha": "8d7930dfa38d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.fits": {
+    "sha": "4b65eadd8967",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.size": {
+    "sha": "692fe7e87b40",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.problem.drawn": {
+    "sha": "d6c955f2d65c",
+    "review": "machine",
+    "by": "claude"
+  },
   "handoff.dismissed": {
     "sha": "b5629743d9b8",
     "review": "machine",

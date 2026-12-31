@@ -69,6 +69,20 @@ export function phaseOf(i: { status: LinkStatus | null; design: HandoffDesign; b
   return editing ? "editing" : "home";
 }
 
+/** The checker's kinds of error that a person can be told in a sentence of their own language. */
+type Kind = "written" | "value" | "block" | "panel" | "small" | "fits" | "size" | "drawn";
+const PROBLEM: Record<string, Kind> = {
+  ...Object.fromEntries(["schema", "type", "required", "enum", "const", "pattern", "range", "form", "unit", "hex_colour", "value-trailing", "path-data", "kind-key"].map((c) => [c, "written" as const])),
+  binding: "value", bind: "value", global: "value", component: "block", capability: "panel",
+  touch: "small", "touch-size": "small", text: "fits", budget: "size", refused: "drawn",
+};
+/** One problem of a refused try: which part, by the words on it, and what is wrong. A kind not known here keeps the
+ * checker's own English. */
+export function problemOf(t: T, p: { message: string; code?: string; part?: string }): string {
+  const part = p.part ? t("handoff.problem.part", { part: p.part }) : null, kind = PROBLEM[p.code ?? ""];
+  return kind ? t(`handoff.problem.${kind}`, { part: part ?? t("handoff.problem.unnamed") }) : part ? `${part}: ${p.message}` : p.message;
+}
+
 /** What to paste. Names stand on lines of their own, without quotation marks: a name that ends in an inch sign (4.0") reads
  * broken inside them. The panel is left out where the design has none. The design's id is always there (`screens.read`
  * accepts it as a name): another design may get the same name before the prompt is sent. */
@@ -290,6 +304,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   const me = status?.signed_in, who = me ? (me.email && me.name ? `${me.name} (${me.email})` : me.email ?? me.name) : null;
   // The newest try of any assistant at this design that was not drawn; Home Assistant drops it when a version arrives.
   const refused = (status?.assistants ?? []).map((a) => a.refused).filter((r) => r?.screen.kind === "design" && r.screen.id === design.id).sort((a, b) => b!.at - a!.at)[0];
+  const problems = [...new Set((refused?.problems ?? []).map((p) => problemOf(t, p)))];
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
   const wish = hass ? wishDevice(hass, design.entities) : null;
@@ -386,8 +401,8 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
             <Icon name="alert-circle-outline" />
             <div class="grow">
               <b>{t(refused.errors === 1 ? "handoff.refused_one" : "handoff.refused", { n: refused.errors })}</b> <span class="muted">{formatTime(hass, refused.at * 1000)}</span>
-              <ul>{refused.problems.slice(0, 5).map((p) => <li>{p}</li>)}</ul>
-              {refused.errors > Math.min(5, refused.problems.length) && <p>{t("handoff.refused_more", { n: refused.errors - Math.min(5, refused.problems.length) })}</p>}
+              <ul>{problems.slice(0, 5).map((p) => <li>{p}</li>)}</ul>
+              {problems.length > 5 && <p>{t("handoff.refused_more", { n: problems.length - 5 })}</p>}
               <p>{t("handoff.refused_note")}</p>
             </div>
           </div>

@@ -279,7 +279,11 @@ async def test_only_an_administrator_may_assign(ws, hass, hass_ws_client, hass_r
 async def test_a_try_that_was_not_drawn_is_shown_by_its_problems_until_a_version_comes(ws, hass, cloud, home):
     """@req HA-176 Planted: a refused try dropped. Watched: nothing told the person why no picture came."""
     link, one, _, first, second = await _two(ws, hass, cloud)
-    problems = [{"severity": "error", "code": "touch", "message": "x" * 999}, {"message": 5}, "odd"]
+    problems = [
+        {"severity": "error", "code": "touch", "message": "x" * 999, "part": "TV", "at": 1},
+        {"message": 5},
+        "odd",
+    ]
 
     async def refused(document_id, **more) -> bool:
         got = await cloud.ask(proto.HISTORY_REFUSED, link_id=link, document_id=document_id, findings=problems, **more)
@@ -291,7 +295,11 @@ async def test_a_try_that_was_not_drawn_is_shown_by_its_problems_until_a_version
 
     assert await refused(first["id"], errors=3)
     now = await shown()
-    assert now["screen"]["id"] == one["id"] and now["errors"] == 3 and [len(p) for p in now["problems"]] == [300]
+    assert (
+        now["screen"]["id"] == one["id"]
+        and now["errors"] == 3
+        and now["problems"] == [{"message": "x" * 300, "code": "touch", "part": "TV"}]
+    )
     assert not hass.data[HISTORY].entries  # it is no version
     await _added(hass, cloud, link, second)
     assert await shown()  # another design's version says nothing of this one
