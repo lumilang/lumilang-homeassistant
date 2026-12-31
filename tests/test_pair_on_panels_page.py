@@ -283,9 +283,9 @@ async def test_a_panel_first_added_another_way_pairs_by_its_code(
     hass,
     mqtt_mock,
     broker,
-    guest,
+    guest,  # noqa: F811
     hass_ws_client,
-    first,  # noqa: F811
+    first,
 ):
     """One from the person's own MQTT server, and one whose install link gave it its login: that login ends."""
     old, data = "dfp_00112233445566aa", {CONF_PANEL_ID: NEW, CONF_TRANSPORT: first, CONF_ANNOUNCE: {"id": NEW, "v": 1}}
