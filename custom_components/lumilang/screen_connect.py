@@ -12,9 +12,12 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+import re
 from typing import Any
+import unicodedata
 
 from homeassistant.components import websocket_api
+from homeassistant.const import ATTR_DEVICE_CLASS
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
@@ -23,6 +26,7 @@ from homeassistant.util.yaml import dump
 import voluptuous as vol
 
 from . import (
+    asking,
     connect_hints,
     connect_match,
     connect_notes,
@@ -124,7 +128,8 @@ def read(
         raise ConnectError("bad_document", str(err)) from err
     if isinstance(raw, dict) and NEEDS in raw:
         try:
-            return document, _told(parse_bindings_file(raw[NEEDS]), text), "needs"
+            ports = parse_bindings_file(raw[NEEDS])
+            return document, _told([*ports, *_named(document, ports)], text), "needs"
         except PortsError as err:
             raise ConnectError("bad_needs", f"/{NEEDS}{err.path}" if err.path else err.code) from err
     ports = legacy_ports(document, state or {})
@@ -146,13 +151,67 @@ def read(
         ports.append(
             {"key": v, "direction": "out", "domain": "*", "required": False, **({"range": span} if span else {})}
         )
-    return document, _told(ports, text), "document"
+    return document, _told([*ports, *_named(document, ports)], text), "document"
 
 
 def _told(ports: list[dict[str, Any]], text: str) -> list[dict[str, Any]]:
     """The ports with the names, descriptions and groups the design's file gives them."""
     said = connect_notes.parts(text)
     return [{**said.get(p["key"], {}), **p} for p in ports]
+
+
+# What "take all suggestions" may fill in, and the words that keep a button out of it.
+EVERYDAY = ("button", "climate", "fan", "humidifier", "input_boolean", "input_button", "input_number", "input_select",
+            "light", "media_player", "number", "scene", "select", "switch")  # fmt: skip
+HARM = re.compile(
+    r"(?<!\w)(?:stopp?|abort|cancel|abbrechen|abbruch|beenden|halt|emergency|notaus|not aus|kill|delete|erase|remove"
+    r"|clear|format|l(?:ö|oe)sch\w*|entfernen|reset|zur(?:ü|ue)cksetzen|factory|werkseinstellung\w*|reboot|restart"
+    r"|neustart\w*|neu starten|nothalt|anhalten|shut[ -]?down|herunterfahren|power off|(?:aus|ab)schalten"
+    r"|firmware|update|unlock|entsperren|aufschlie\w*"
+    r"|open|opener|(?:ö|oe)ffnen|disarm|unscharf|gates?|locks?|valves?|\w*garagen?\w*|\w*ventile?|\w*alarm\w*"
+    r"|\w*siren\w*|\w*schl(?:o|ö|oe)(?:ss|ß)\w*|(?:hof|einfahrts?|roll|schiebe|garten)?tor(?:e|(?:ö|oe)ffner)?"
+    r"|\w*(?<!out)(?<!in)doors?|\w*t(?:ü|ue)r(?:en|(?:ö|oe)ffner|schloss)?)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def _named(document: dict[str, Any], ports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The buttons that name the control they are for (`button.printer_pause.press`): each waits for the person like any
+    other; what it names is a suggestion (`_named_control`)."""  # @req HA-144
+    taken = {p["key"] for p in ports}
+    verbs = sorted(v for v in emit_verbs(document) if controls.is_name(v) and v not in taken)
+    return [{"key": v, "direction": "out", "domain": "*", "required": False} for v in verbs]
+
+
+def _outs(ports: list[dict[str, Any]]) -> set[str]:
+    return {p["key"] for p in ports if p["direction"] == "out"}
+
+
+def _named_control(hass: HomeAssistant, verb: str) -> str | None:
+    """The control a button's own name is, by the device's id; None where this home has no such device or control."""
+    if not controls.is_name(verb):
+        return None
+    try:
+        found = controls.find(hass, verb)
+    except controls.NoControl:
+        return None
+    return f"{found.state.entity_id}.{verb.split('.', 2)[2]}"
+
+
+def _careful(hass: HomeAssistant, control: str, *said: str) -> bool:
+    """Whether a suggestion is taken only one by one: anything but a device used every day, what reaches a lock, an
+    alarm or an opener, and a button whose words say that it ends or resets something."""  # @req HA-144
+    entity_id = _entity_of(control) or ""
+    state = hass.states.get(entity_id)
+    names = " ".join((control, state.name if state else ""))  # the device's own say, whatever the design calls it
+    words = unicodedata.normalize("NFC", " ".join((names, *said))).replace("_", " ").replace(".", " ")
+    return (
+        entity_id.partition(".")[0] not in EVERYDAY
+        or (state is not None and state.attributes.get(ATTR_DEVICE_CLASS) in ("restart", "update"))
+        or bool(asking.touched(hass, entity_id))
+        or HARM.search(words) is not None
+        or connect_hints.risky(unicodedata.normalize("NFC", names), {})
+    )
 
 
 def _button_candidates(
@@ -448,8 +507,10 @@ def check(
         if port["key"] not in buttons:
             text = str(port.get("name_hint") or hint.get("text") or "")
             # Offered, never filled in: "Allow and show" allows what the person has put there.
-            if offer := connect_match.suggest_press(named, text, found, near) or (auto if propose_buttons else None):
-                words["suggested"] = offer
+            offer = _named_control(hass, port["key"]) or connect_match.suggest_press(named, text, found, near)
+            if offer := offer or (auto if propose_buttons else None):
+                risky = connect_hints.risky(port["key"], {**hint, "name_hint": port.get("name_hint")})
+                words |= {"suggested": offer, "careful": risky or _careful(hass, offer, port["key"], text)}
         found_buttons.append({**port, "candidates": found, **words})
     before = earlier or {}
     was = before.get("values") or {}
@@ -672,6 +733,19 @@ def _write(folder: Path, stem: str, suffix: str, text: str | None, sidecar: str,
     return doc.name
 
 
+def _agreed(hass: HomeAssistant, side: dict[str, Any], document: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The buttons that run since the screen was kept (HA-82), as the sheet shows an allowed one."""
+    agreed = (side.get("claim") or {}).get("controls")
+    if not isinstance(agreed, dict):
+        return {}
+    out = {}
+    for verb, name in controls.names_in(document, side.get("state")).items():
+        control = _named_control(hass, name) if name in agreed else None
+        if control and controls.identity(hass, _entity_of(control) or "") == agreed[name]:  # still the same device
+            out[verb] = {"control": control}
+    return out
+
+
 async def async_source(
     hass: HomeAssistant, document: str | None, file: str | None, panel_id: str | None
 ) -> tuple[str, dict[str, Any], dict[str, Any]]:
@@ -688,7 +762,7 @@ async def async_source(
         text = await hass.async_add_executor_job((_folder(hass) / file).read_text, "utf-8")
         side = screen.sidecar or {}
         values = {k: _value_of(b) for k, b in (side.get("bindings") or {}).items() if _value_of(b) is not None}
-        allowed = (side.get("connect") or {}).get("controls") or {}
+        allowed = _agreed(hass, side, screen.document) | ((side.get("connect") or {}).get("controls") or {})
         buttons = {v: {k: c[k] for k in CONTROL_FIELDS if k in c} for v, c in allowed.items()}
         return (
             text,
@@ -781,6 +855,10 @@ async def async_connect(
     if bindings:
         sidecar["bindings"] = bindings
     inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
+    if isinstance((claim := side.get("claim") or {}).get("controls"), dict):
+        # The sheet lists what was agreed to when the screen was kept: a button left out there runs no longer.
+        shown = {n for v, n in controls.names_in(document, side.get("state")).items() if v in _outs(ports)}
+        sidecar["claim"] = {**claim, "controls": {n: d for n, d in claim["controls"].items() if n not in shown}}
     sidecar["connect"] = {"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed}
     readable = await async_readable(hass, document)
     try:

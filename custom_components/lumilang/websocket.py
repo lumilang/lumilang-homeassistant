@@ -34,7 +34,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import display as displays, drawn_for, messages, picture_sources, stamps, styles, theme as looks
+from . import display as displays, drawn_for, kept_screen, messages, picture_sources, stamps, styles, theme as looks
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
 from .bindings import (
     BindingSet,
@@ -1406,7 +1406,9 @@ def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         code = bool((found[name].document or {}).get("script"))  # on a node the panel ignores it
         size = {"glass": {"w": glass.w, "h": glass.h}} if glass else {}  # a dashboard card's shape
         origin = _origin(found[name].sidecar or {})
-        rows.append({"file": name, "origin": origin, "board": board, "code": code, **size})
+        idle = kept_screen.waiting(hass, found[name])  # its buttons nobody allowed yet, on a panel or not
+        row = {"file": name, "origin": origin, "board": board, "code": code, **size}
+        rows.append(row | ({"idle": idle} if idle else {}))
     connection.send_result(msg["id"], {"screens": rows})
 
 

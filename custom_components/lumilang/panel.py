@@ -2165,7 +2165,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         gone = self._gone(extra or {}, parsed, texts)
         if not stands():
             return None
-        doc, idle = kept_screen.dimmed(self.hass, doc, extra or {}, set(actions or {}), gone)
+        doc, idle = kept_screen.dimmed(self.hass, doc, extra or {}, set(actions or {}), gone, state)
         republish = republish and (previous != doc or self.screen is not shown)
         # Its colours go with it, once it is known to go: never those of the screen before it.  @req HA-298
         await self._async_send_theme(extra or {})
