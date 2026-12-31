@@ -33,7 +33,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent);
+  const { ask, busy, said, cut, waited, cancel, clear, missing } = useAsk(name, board, agent);
   const limit = useLimit(agent);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
@@ -95,5 +95,5 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       {!none && onOwn && <OwnAi onOpen={onOwn} />}
     </form>
   );
-  return <>{children({ line, aside })}</>;
+  return <>{children({ line, aside })}{missing}</>;
 }

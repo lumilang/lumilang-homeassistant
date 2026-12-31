@@ -117,6 +117,25 @@ describe("Change with AI", () => {
     } finally { measured.faults = []; }
   });
 
+  // @req HA-292
+  it("exposes what the drawing lacks only on the click, asks once more, and keeps the first drawing if that fails", async () => {
+    const missing = { kinds: ["camera"], matches: [{ entity: "camera.printer", name: "Printer camera", device: "Printer", guards: false, tick: true }], absent: [] };
+    const calls: any[] = [];
+    let n = 0;
+    const { sent, onDraft } = ask({ [Symbol.iterator]: () => (n++ ? [{ failed: "ai_poor" }] : [{ made: { screen: NEXT, missing } }])[Symbol.iterator]() } as any,
+      (m) => { if (m.type === "homeassistant/expose_entity") { calls.push(m); return null; } });
+    await wish("with the camera");
+    const go = await screen.findByRole("button", { name: "Expose and draw" });
+    expect(calls).toEqual([]);
+    expect(onDraft).not.toHaveBeenCalled();
+    fireEvent.click(go);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(calls.map((m) => m.entity_ids)).toEqual([["camera.printer"]]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Expose and draw" })).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Use it as it is" }));
+    expect(onDraft).toHaveBeenCalledWith(page, undefined);
+  });
+
   it("keeps the drawing where the mending fails", async () => {
     measured.faults = [{ say: "the text [0] is cut off", texts: ["Living room"] }];
     try {

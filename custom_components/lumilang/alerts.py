@@ -200,6 +200,7 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
     gets no buttons (it goes after its timeout); one with touch always has a way to answer: its buttons, else OK."""
     hide = {"set": {LAYER: 0}}
     small = full(glass)
+    dismissible = glass.touch and not data["buttons"]  # no question to answer: a tap beside it or on its picture
     box, short = _fit(glass, data)
     lines = 1 if short else 2 if small or data.get("camera") else 4
     kids: list[dict[str, Any]] = []
@@ -218,7 +219,7 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
         fit, position = data.get("camera_fit", "cover"), data.get("camera_position", "center")
         picture = {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": fit, "width": w, "height": h}
         picture |= {"object-position": position} if position != "center" else {}
-        kids.append(picture | {"hidden": f"{{{PICTURE} == ''}}"})
+        shown = [picture | {"hidden": f"{{{PICTURE} == ''}}"}]
         # Said in its place: when the last new picture came, or that the camera sends none (HA-170).
         said = {"type": "label", "style": {"font": "body", "color": "muted"}, "width": "fill", "text-align": "center"}
         lines = [
@@ -226,7 +227,11 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
             said | {"text": no_picture, "hidden": f"{{{SINCE} != ''}}"},
         ]
         gone = {"type": "col", "width": w, "height": h, "align": "center", "justify": "center", "children": lines}
-        kids.append(gone | {"hidden": f"{{{PICTURE} != ''}}"})
+        shown.append(gone | {"hidden": f"{{{PICTURE} != ''}}"})
+        if dismissible:  # a tap on it closes the alert, as on a camera's full-screen picture  @req HA-170
+            tap = {"tap": {**hide, "emit": DISMISSED}}
+            shown = [{"type": "col", "id": f"{LAYER}_pic", "width": w, "height": h, "on": tap, "children": shown}]
+        kids += shown
     buttons = data["buttons"] or [{"title": ok, "action": DISMISSED.removeprefix(VERB)}]
     if glass.touch:
         button = {"background-color": "accent", "color": "on-accent", "border-radius": "2mm", "height": "9mm"}
@@ -264,7 +269,6 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
         ring["height"] = "fill"
     if data.get("flash") and not glass.paper:
         ring["class"] = pick(cmp(FLASH, "==", 1), FLASH_CLASS)
-    dismissible = glass.touch and not data["buttons"]
     return {
         "id": LAYER,
         "anchor": "fill" if small else "center",

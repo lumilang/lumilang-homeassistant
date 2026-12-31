@@ -167,12 +167,13 @@ describe("the AI line", () => {
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
   });
 
-  it("shows the assistant's own words when it declines, asks once, and keeps what was typed", async () => {
+  it("says that a declined wish gave no design, asks once, and keeps what was typed", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => "I cannot do that.")} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "something odd" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    expect(await screen.findByText(/I cannot do that/)).toBeTruthy();   // its words, not JSON and not a design
+    expect(await screen.findByText(/did not become a design/)).toBeTruthy();
+    expect(screen.queryByText(/I cannot do that/)).toBeNull();
     expect(screen.queryByText(/did not come back with a design/)).toBeNull();
     expect(line().value).toBe("something odd");
   });

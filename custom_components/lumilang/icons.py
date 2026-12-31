@@ -187,6 +187,8 @@ MDI: dict[str, str] = {
     "white-balance-sunny": "sun",
     "power-standby": "power",
     "bed-empty": "bed",
+    "arrow-up": "caret-up",
+    "arrow-down": "caret-down",
 }
 
 DOMAIN_ICON: dict[str, str] = {

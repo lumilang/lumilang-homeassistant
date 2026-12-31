@@ -13,6 +13,7 @@ import { calc, loneKey, pick as pickValue, read } from "./value";
 import {
   ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_EM, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
   barless, defaultKind, defaultSize, libraryTile, ownOf, pictured, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
+  isCamera, settleCamera,
 } from "./tiles";
 
 const S = D.spec;
@@ -879,6 +880,16 @@ function fillScreen(tiles: Tile[], grid: Grid, lay: Lay): void {
   lay.filled.set(tiles[0], { ...grid, rows: boxes.rows, row_mm: (grid.room_mm - GAP * (boxes.rows - 1)) / boxes.rows });
 }
 
+/** spec.py `_seat_mm`: a placed tile's width and height on the glass, as `content` draws it. */
+function seatMm(t: Tile, kind: Layout, grid: Grid, lay: Lay, screen: Tile[]): [number, number] {
+  if (lay.leads.has(t)) return [gridWidth(grid, leadOf(grid) || 1), grid.room_mm];
+  if (grid.focus) return [gridWidth(grid, grid.columns), grid.room_mm];
+  if (kind === "grid") grid = lay.filled.get(screen[0]) ?? grid;
+  const [columns, rows] = lay.grown.get(t) ?? [Math.min(spanOf(t), grid.columns), t.rows];
+  const high = gridTall(grid, rows);
+  return [gridWidth(grid, columns), kind === "carousel" ? Math.min(high, grid.room_mm - SCROLL_LANE) : high];
+}
+
 /** spec.py `_shell`: the document around a screen's nodes; `banded`: the header's band, the content, the dots' band. */
 function shell(docId: string, children: Obj[], tiles: Tile[], grid: Grid, touch: boolean, dotted: boolean, swipe: boolean | Obj, looksWhile: boolean, lib: [Obj, Obj], banded = true): Obj {
   const used = new Set(tiles.map((t) => t.node.type));
@@ -1093,6 +1104,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
       if (kind === "bedside") [tl, caption] = roundKey(t, `t${n}`, bed, ctx, titles, d.touch, mdi, d.dpi);
       else tl = made[k];
       if (!d.touch) tl = readOnly(tl);
+      if (isCamera(tl)) tl = { ...tl }; // settled once it is placed: the remembered tile stays as built
       if (t.tile === "lumilang") {
         const [need, span, cut] = drawnCells(t.node, own, d.dpi);
         tl = { ...tl }; // the built tile is remembered: never changed
@@ -1168,6 +1180,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   for (const [, ts] of built) for (const t of ts) if (t.goto !== null && d.touch && !first.has(t.goto)) throw new SpecError(`a page tile shows page ${t.goto}; the spec has ${first.size}`);
   const fills = new Set(pagesOf(spec).flatMap((p, k) => (p.fill && built[k][3] === "grid" ? built[k][1] : [])));
   for (const [, ts] of pages) if (ts.length && fills.has(ts[0])) fillScreen(ts, grids.grid, lay);
+  for (const [, ts, k] of pages) if (k !== "bedside") for (const t of ts) settleCamera(t, ...seatMm(t, k, grids[k], lay, ts), mmOf(d), d.dpi);
   const docId = `ha_${slug(spec.title || pages[0][0])}`;
   const empty = spec.empty || ctx.texts.empty;
   const looksWhile = d.caps.has(WHILE_CAP);

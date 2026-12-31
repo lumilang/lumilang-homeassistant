@@ -8,7 +8,7 @@ import { D } from "../compile/data";
 import { domainOf, offersOf, tileSize, unmetInputs, type KindInput } from "../model/tiles";
 import { kindOf } from "../model/wiring";
 import { mockStoreApi } from "./mockStore";
-import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type FoundPanel, type Panel, type SetupData, type HomeSettings, type PanelLook, type PanelWake } from "./types";
+import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type Reach, type FoundPanel, type Panel, type SetupData, type HomeSettings, type PanelLook, type PanelWake } from "./types";
 
 /** wiring.py `check`'s mismatches, as designs/compile reports them: each drawn input of a tile its entity doesn't offer. */
 export function mismatches(design: Design, hass?: Hass): Finding[] {
@@ -33,6 +33,7 @@ export function mockApi(opts: {
   designs?: Design[];
   panels?: Panel[];
   found?: FoundPanel[];
+  reach?: Reach;
   boards?: Board[];
   themes?: CustomTheme[];
   store?: Pick<Storage, "getItem" | "setItem">;
@@ -261,6 +262,7 @@ export function mockApi(opts: {
       cb(clone({ panels, found, listening_since: since }));
       return () => fleetSubs.delete(cb);
     },
+    panelReach: () => wait(opts.reach ?? { address: "192.168.1.20", problem: null, others: [] }),
     addPanel: async ({ panel_id, name, area_id, code }) => {
       const f = found.find((x) => x.panel_id === panel_id);
       if (f?.code && code !== "123456") throw new ApiError("not_added", "The code did not match. Check the panel and type the code it shows now: after three wrong ones it shows a new one.", "pairing_code_wrong");

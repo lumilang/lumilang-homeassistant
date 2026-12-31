@@ -331,7 +331,7 @@ export function Inspector(p: InspectorProps) {
   }
   const { tile } = p.selected;
   if (isDrawing(tile)) return <DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
-    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} />;
+    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it
