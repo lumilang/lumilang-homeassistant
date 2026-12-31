@@ -904,11 +904,12 @@ async def test_nothing_of_a_question_is_kept(hass, hass_storage, mqtt_mock, pane
 # --- a helper is judged by what it sets off --------------------------------------------------------------------------
 
 async def helpers(hass, automations: list[dict], scripts: dict | None = None) -> None:
-    for entity_id in ("input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene"):
+    for entity_id in HELPERS:
         hass.states.async_set(entity_id, "off", {"friendly_name": "OK"})
     if scripts:
         assert await async_setup_component(hass, "script", {"script": scripts})
-    made = [{"id": f"a{n}", "alias": f"A{n}", **one} for n, one in enumerate(automations)]
+    # Switched off, so that none runs here: one that listens to every state would start itself.
+    made = [{"id": f"a{n}", "alias": f"A{n}", "initial_state": False, **one} for n, one in enumerate(automations)]
     assert await async_setup_component(hass, "automation", {"automation": made})
     await hass.async_block_till_done()
 
@@ -917,22 +918,24 @@ def on_state(entity_id: str = "input_button.ok") -> list[dict]:
     return [{"trigger": "state", "entity_id": entity_id}]
 
 
-@pytest.mark.parametrize("helper", ["input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene"])
+HELPERS = ("input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene")
+
+
+@pytest.mark.parametrize("helper", HELPERS)
 async def test_a_helper_reaches_what_the_automation_it_sets_off_moves(hass, helper):
     """@accept 4"""
     await helpers(hass, [{"triggers": on_state(helper), "actions": UNLOCK}])
     assert asking.touched(hass, helper) == {"lock.front"}
-    others = {"input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene"} - {helper}
-    assert not any(asking.touched(hass, other) for other in others)
+    assert not any(asking.touched(hass, other) for other in HELPERS if other != helper)
 
 
 async def test_a_helper_that_moves_a_lock_asks_on_the_panel(hass, mqtt_mock, panel_entry):
     """@accept 4: the question names what the helper sets off; one that switches a lamp acts at once."""
     lamp = [{"action": "light.turn_on", "target": {"entity_id": "light.lamp"}}]
-    await helpers(
-        hass, [{"triggers": on_state(), "actions": UNLOCK}, {"triggers": on_state("input_boolean.mode"), "actions": lamp}]
-    )
-    presses, turns = async_mock_service(hass, "input_button", "press"), async_mock_service(hass, "input_boolean", "toggle")
+    mode = {"triggers": on_state("input_boolean.mode"), "actions": lamp}
+    await helpers(hass, [{"triggers": on_state(), "actions": UNLOCK}, mode])
+    presses = async_mock_service(hass, "input_button", "press")
+    turns = async_mock_service(hass, "input_boolean", "toggle")
     steps = {
         "ok": [{"action": "input_button.press", "target": {"entity_id": "input_button.ok"}}],
         "mode": [{"action": "input_boolean.toggle", "target": {"entity_id": "input_boolean.mode"}}],
@@ -950,7 +953,7 @@ async def test_a_helper_that_moves_a_lock_asks_on_the_panel(hass, mqtt_mock, pan
     [
         {"trigger": "template", "value_template": "{{ is_state('input_boolean.mode', 'on') }}"},
         {"trigger": "template", "value_template": "{{ states.input_boolean.mode.state == 'on' }}"},
-        {"trigger": "template", "value_template": "{{ states.input_boolean | selectattr('state', 'eq', 'on') | list }}"},
+        {"trigger": "template", "value_template": "{{ states.input_boolean | list }}"},
         {"trigger": "template", "value_template": "{{ states('input_boolean.' ~ 'mode') == 'on' }}"},
         {"trigger": "template", "value_template": "{% set x = 'a' %}{{ is_state(x, 'on') }}"},
         {"trigger": "template", "value_template": "{{ label_entities('night') | list }}"},

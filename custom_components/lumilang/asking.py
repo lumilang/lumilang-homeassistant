@@ -384,7 +384,8 @@ def _listen(ears: _Ears, value: Any, template: bool = False) -> None:
         if kind == "event":
             events = value.get("event_type")
             events = events if isinstance(events, (list, tuple, set)) else [events]
-            if any(isinstance(one, Template) or one in _ANY_STATE for one in events):
+            kinds = [one.template if isinstance(one, Template) else str(one) for one in events]  # a plain name too
+            if any("{" in one or one in _ANY_STATE for one in kinds):
                 about = _Ears()
                 _listen(about, value.get("event_data"))
                 ears.any |= not about.names
