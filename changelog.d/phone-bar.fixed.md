@@ -1,1 +1,0 @@
-- On a phone the menu ⋮ of the design editor is on the screen again: version 0.4.9 had pushed it off the edge, and with it the history, the themes and editing with your own AI. *Ask AI* and *Share* are icons there.
