@@ -68,7 +68,7 @@ describe("a device the assistant may not see", () => {
 
   it("says at the field what goes to the AI, and how many did not", async () => {
     const { drafts, toasts, wish } = open([DRAWN], [{ entity: "sensor.printer_state", name: "Printer state" }], 7);
-    expect(await screen.findByText(/devices here and in your wish go to your AI/)).toBeTruthy();
+    expect(await screen.findByText(/matching devices go to your AI, exposed or not/)).toBeTruthy();
     await wish();
     await waitFor(() => expect(drafts).toHaveLength(1));
     expect(toasts).toEqual([expect.stringMatching(/^7 more devices/)]);

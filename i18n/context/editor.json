@@ -426,7 +426,8 @@
     "said": "what the assistant says it cannot do, in its own words",
     "tile": "a JSON example of a tile, kept as it is",
     "kind": "which kind of device: picks the wording",
-    "dashboard": "A Home Assistant dashboard's title"
+    "dashboard": "A Home Assistant dashboard's title",
+    "ai.sends_which": "The key behind the sentence that names of matching devices go to the AI: it opens the exact list."
   },
   "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a link to the steps follows it.",
   "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a link to the steps follows it.",

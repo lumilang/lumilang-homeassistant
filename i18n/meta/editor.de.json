@@ -9484,9 +9484,9 @@
     "sha": "479ec9087f7f"
   },
   "ai.named": {
-    "by": "claude-opus-5-6",
+    "sha": "b33d6e7cdf4f",
     "review": "machine",
-    "sha": "5797c20175d2"
+    "by": "claude-opus-5-6"
   },
   "ai.sends": {
     "by": "claude-opus-5-6",

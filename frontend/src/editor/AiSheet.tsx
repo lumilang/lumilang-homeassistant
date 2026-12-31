@@ -430,7 +430,7 @@ export function AiSends({ wish, placed }: { wish: string; placed: string[] }) {
     </details>
   );
   return <>
-    <p class="muted own-ai named"><span>{t("ai.named")}</span> <button type="button" class="btn text" onClick={() => { setOpen(true); void load(); }}>{t("ai.sends")}</button></p>
+    <p class="muted own-ai named"><span>{t("ai.named")}</span> <button type="button" class="btn text" onClick={() => { setOpen(true); void load(); }}>{t("ai.sends_which")}</button></p>
     {open && (
       <Dialog title={t("ai.sends")} onClose={() => setOpen(false)} footer={<button type="button" class="btn" onClick={() => setOpen(false)}>{t("common.close")}</button>}>
         <p style={{ marginTop: 0 }}>{t("ai.sends_what")}</p>
