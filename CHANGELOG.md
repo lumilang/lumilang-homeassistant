@@ -37,7 +37,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - With *Connect* you choose how long your AI may read your home: 1 hour, 1, 3, 7 or 14 days. The time starts when the AI connects, and it has up to a day to do so instead of 10 minutes. The page *Design with AI (MCP)* shows which AI has access and until when, with *Extend* and *End access*, and Home Assistant tells you when one connects. An AI you just ended gets back in only after *Allow again*. Connections you already have stay until you end them.
 - The AI can now show a live camera in a design: just name the camera in your request. The camera must be exposed to your
   assistant. The AI never sees its picture.
-- **3D printer card:** a home with a 3D printer now finds a ready card for it under *Edit dashboard → Add card → LumiLang*: the camera's picture, state, progress and time left, temperatures, pause, stop and light. Stopping asks first. It works with Creality K1/K2, Bambu Lab, Moonraker (Klipper), OctoPrint and PrusaLink; what a printer does not offer is left out
+- **3D printer card:** a home with a 3D printer now finds a ready card for it under *Edit dashboard → Add card → LumiLang*: the camera's picture, state, progress and time left, temperatures, pause, stop and light. Stopping asks first. It works with Creality K1/K2, Bambu Lab, Moonraker (Klipper), OctoPrint and PrusaLink; what a printer does not offer is left out.
 - Design with AI: when a try of your AI has errors and could not be drawn, the card now lists them. Before, nothing
   appeared and it looked as if your AI had stopped. This needs an updated LumiLang service.
 
