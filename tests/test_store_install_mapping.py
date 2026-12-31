@@ -11,6 +11,7 @@ from pathlib import Path
 from homeassistant.util.yaml import parse_yaml
 import pytest
 
+from custom_components.lumilang.assistant_document import scripted
 from custom_components.lumilang.files import FILES, SCREENS_DIR
 
 from .fake_store import DOCUMENT, ITEM, OLD_VERSION, SAMPLE, SHARE_TOKEN, SHARED_ITEM, SHARED_VERSION, VERSION
@@ -199,17 +200,21 @@ async def test_an_update_that_brings_code_is_not_taken(hass, store_env):
 
 
 async def test_a_file_put_in_by_hand_may_hold_code_and_says_so(hass, store_env):
-    """A `map` with an entry called `script` is no code. @req HA-76"""
-    icon = {"type": "label", "id": "i", "text": {"$": "outdoor_temp", "map": {"script": "a"}}}
-    plain = {**DOCUMENT, "root": {**DOCUMENT["root"], "children": [icon]}}
-
+    """@req HA-76"""
     def put() -> None:
         folder = Path(hass.config.path(*SCREENS_DIR))
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "mine.lumi.json").write_text(json.dumps({**DOCUMENT, "script": "import lumilang"}))
-        (folder / "plain.lumi.json").write_text(json.dumps(plain))
+        (folder / "plain.lumi.json").write_text(json.dumps(DOCUMENT))
 
     await hass.async_add_executor_job(put)
     await hass.data[FILES].async_poll()
     rows = (await store_env.ws("screens/list"))["result"]["screens"]
     assert {r["file"]: r["code"] for r in rows} == {"mine.lumi.json": True, "plain.lumi.json": False}
+
+
+def test_only_a_document_or_a_node_carries_code():
+    """A word `script` among values or names is none.  @req HA-76"""
+    node = {**DOCUMENT["root"], "script": "x = 1"}
+    assert scripted({**DOCUMENT, "script": "x = 1"}) and scripted({**DOCUMENT, "root": node})
+    assert not scripted(DOCUMENT) and not scripted({**DOCUMENT, "state": {"script": "mdi:script"}})
