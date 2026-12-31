@@ -1,1 +1,0 @@
-- If keeping a new version overwrote the wrong screen before this was fixed, the last saved copy of that screen now appears under *Earlier versions* in its editor, where you can bring it back.

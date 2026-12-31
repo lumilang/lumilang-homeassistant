@@ -5,6 +5,7 @@ import type { Hass } from "../hass";
 import type { Key } from "../i18n";
 import { Card } from "../settings/Settings";
 import { ShareSheet } from "../store/ShareSheet";
+import { useSharing } from "../store/sharing";
 import { boardById, onGlass } from "../model/boards";
 import { Icon } from "../ui/Icon";
 import { useSubscription } from "../util";
@@ -15,7 +16,7 @@ import { useScreenEditor } from "./ScreenEdit";
  * device page's own entities, and name and room the device registry's: one value, written from either place. */
 export function PanelPage({ panelId }: { panelId: string }) {
   const { api, t, hass, navigate, boards } = useApp();
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState(false), shareOff = useSharing().off;
   const [fleet, setFleet] = useState<Fleet | null>(null);
   const [designs, setDesigns] = useState<Design[]>([]);
   const [change, setChange] = useState(false);
@@ -51,7 +52,7 @@ export function PanelPage({ panelId }: { panelId: string }) {
           <button class="btn" onClick={() => setChange(true)}>{t("panel.change")}</button>
           {edit && <button class="btn out" onClick={edit}>{t("screen.edit")}</button>}
           {editor.canAsk(p.file) && <button class="btn out" onClick={() => editor.ask(p.file!)}><Icon name="robot-outline" />{t("ask_ai.open")}</button>}
-          {api.sharePublish && shows && <button class="btn out" onClick={() => setSharing(true)}><Icon name="share-variant" />{t("sharing.share")}</button>}
+          {api.sharePublish && shows && <button class="btn out" title={shareOff} aria-disabled={!!shareOff || undefined} onClick={() => setSharing(true)}><Icon name="share-variant" />{t("sharing.share")}</button>}
           <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
         </div>
       </section>

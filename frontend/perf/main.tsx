@@ -5,7 +5,7 @@
  * ?store=1 starts on the home with no designs (with &first=1: the first open's one display, HA-55), keeps them in localStorage (a reload finds them) and exposes window.__api,
  * for perf/layouts.mjs; ?path=/design/<id> reopens one. ?lib=1: the pinned `ha` library (custom_components/lumilang/vendor) on boards
  * that announce what it needs, for perf/libtile.mjs. ?light: HA in light mode (else dark); window.__setDark(b) switches it live.
- * ?lang=<code>: HA's language; en-XA is the pseudo-locale (perf/pseudo.mjs), window.__t the page's translator. */
+ * ?ones: every tile 1×1, the densest page. ?lang=<code>: HA's language; en-XA is the pseudo-locale (perf/pseudo.mjs), window.__t the page's translator. */
 import { render } from "preact";
 import catalogue from "../../tests/fixtures/board_catalogue.json";
 import fx from "../../tests/fixtures/browser_compiler.json";
@@ -73,6 +73,8 @@ const design: Design = {
   id: name, rev: 1, panels: [], area_id: "kitchen", ...f.designs[name],
   ...(q.get("board") ? { board: q.get("board")! } : {}), ...(q.get("layout") ? { layout: q.get("layout") as Design["layout"] } : {}), ...(q.get("theme") ? { theme: q.get("theme")! } : {}), ...(q.get("look") ? { look: q.get("look")! } : {}),
 };
+// ?ones: every tile 1×1, so a screen holds as many as its glass takes (perf/resize.mjs: 24 on a 7").
+if (q.has("ones")) design.pages = design.pages.map((pg) => ({ ...pg, tiles: pg.tiles.map(({ at: _, ...x }) => ({ ...x, size: "1x1" as const })) }));
 const store = q.has("store");
 if (q.get("lang") === "en-XA") addCatalogue("en-XA", pseudo(STRINGS.en as Record<string, string>));
 (window as any).__t = translator(hass.language);

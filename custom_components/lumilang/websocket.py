@@ -1399,7 +1399,12 @@ def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     """The screen files a panel can show: kept from an assistant, installed from the store or written by hand."""
     found = hass.data[FILES].screens
     rows = [
-        {"file": name, "origin": _origin(found[name].sidecar or {}), "board": drawn_for.of_screen(hass, found[name])}
+        {
+            "file": name,
+            "origin": _origin(found[name].sidecar or {}),
+            "board": drawn_for.of_screen(hass, found[name]),
+            "code": bool((found[name].document or {}).get("script")),  # on a node the panel ignores it
+        }
         for name in sorted(found)
     ]
     connection.send_result(msg["id"], {"screens": rows})
@@ -1781,6 +1786,12 @@ def would_run(hass: HomeAssistant, steps: list[dict[str, Any]], variables: dict[
 
     out = []
     for step in steps:
+        if "if" in step and all(isinstance(c, dict) and "value_template" in c for c in step["if"]):
+            holds = all(
+                str(text(c["value_template"])).strip().lower() in ("true", "1", "yes", "on") for c in step["if"]
+            )
+            out += would_run(hass, step.get("then" if holds else "else") or [], variables)
+            continue
         action = text(step.get("action") or step.get("service"))
         if not action:
             out.append(next(iter(step), "step"))
@@ -1809,6 +1820,7 @@ TRIES: HassKey[dict[tuple[int, int | str], TrySession]] = HassKey(f"{DOMAIN}_tri
         vol.Optional("area_id"): str,
         vol.Optional("session"): SESSION,
         vol.Optional("caps", default=list): [str],  # as designs/compile takes them
+        vol.Optional("acts", default=False): bool,  # the person said that taps may control their devices (trying.py)
     }
 )
 @websocket_api.require_admin
@@ -1836,7 +1848,9 @@ async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     def send_note(lines: list[str]) -> None:
         connection.send_message(websocket_api.event_message(msg["id"], {"would_run": lines}))
 
-    session = TrySession(hass, spec, ref, area_id, send, connection.context(msg), send_error, send_note)
+    from .trying import EditorTry  # trying -> card imports this module
+
+    session = EditorTry(hass, connection, msg, spec, ref, area_id, send, send_error, send_note)
     session.caps = frozenset(msg["caps"])
     key = (id(connection), msg.get("session") or msg["id"])
     if key in hass.data[TRIES]:
@@ -1871,7 +1885,8 @@ async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_try_emit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """What the editor's renderer sends as a panel's `up/`: a tap pages, or names what it would run; nothing else."""
+    """What the editor's renderer sends as a panel's `up/`: a tap pages, names what it would run, or, once the
+    person allowed it, runs it as them (trying.py); nothing else."""
     which = msg.get("session") or msg.get("subscription")
     session = hass.data[TRIES].get((id(connection), which)) if which is not None else None
     if session is None:

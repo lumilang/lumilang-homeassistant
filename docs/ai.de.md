@@ -63,7 +63,7 @@ Energiefluss auf dem Wohnzimmer-Panel“.
 
 Für eine gezeichnete Karte brauchst du ein eigenes Dashboard (die erzeugte *Übersicht* lässt sich nicht bearbeiten):
 *Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf*, öffnen, **Dashboard bearbeiten**,
-**Karte hinzufügen**, den Reiter **Nach Karte**, `LumiLang` suchen und die LumiLang-Karte wählen. Tippe in
+**Karte hinzufügen**, den Reiter **Nach Karte**, `LumiLang` suchen und die Karte **LumiLang** wählen. Tippe in
 **Beschreibe deine Karte mit einem Satz**, wähle in der Liste neben **Machen** `LumiLang cards` (sie erscheint ab zwei
 KI-Tasks) und dann **Machen**.
 

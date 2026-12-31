@@ -43,12 +43,20 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
     const pages = await ask(text);
     if (pages) { setText(""); onDraft(pages); }
   };
+  // The newest word first: the wait, then why the last wish brought nothing, then a draft that still waits to be kept.
   // While the answer is awaited the strip says how long, with the way to stop: in the add keys' place, so that nothing grows.
   const aside = unseen ? null : busy ? (
     <div class="alert" role="status">
       <Icon name="creation" />
       <span class="grow" title={t("ai.waiting", { s: waited })}>{t("ai.waiting_line", { s: waited })}</span>
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
+    </div>
+  ) : said ? (
+    <div class="alert warn" role="alert" title={said}>
+      <Icon name="alert-circle-outline" />
+      <span class="grow">{said}</span>
+      {cut && <LimitDocs />}
+      <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
     </div>
   ) : drafted ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
@@ -57,7 +65,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
       <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
     </div>
-  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span>{cut && <LimitDocs />}<button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
+  ) : null;
   const line = (
     <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">

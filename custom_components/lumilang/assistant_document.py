@@ -248,7 +248,7 @@ class Sources:
     def __init__(self, document: dict[str, Any], side: dict[str, Any]) -> None:
         self.values, self.rows = _written(document, side)
         self.reported = _reported_rows(document, self.values)
-        self.scripted = bool(document.get("script"))
+        self.scripted = scripted(document)
 
     def of(self, src: Any) -> set[str] | None:
         """The links written whole that `src` can come to; None when it cannot be told where it leads."""
@@ -265,13 +265,28 @@ class Sources:
         return links
 
 
+def scripted(document: Any) -> bool:
+    """Whether the document carries a `script`, at its top or on a node: code, not a drawing. Read without recursion,
+    since somebody else wrote how deep it goes. A `map`'s or a value's own word `script` is none."""
+    waiting: list[Any] = [document]
+    while waiting:
+        found = waiting.pop()
+        if isinstance(found, dict):
+            if found.get("script") and (found is document or "type" in found):
+                return True
+            waiting.extend(found.values())
+        elif isinstance(found, list):
+            waiting.extend(found)
+    return False
+
+
 def refusal(document: dict[str, Any], sidecar: dict[str, Any] | None = None) -> str | None:
     """Why no assistant's document like this is taken, None when it is. It is judged as a panel gets it: one with
     library parts, whose own names and links show only once they are written out, is never taken as it is."""
     if not isinstance(document, Written) and needs_writing(document):
         return "it holds library parts, `scale`, `ticks` or `needle`, and is judged only once they are written out"
     side = sidecar or {}
-    if document.get("script"):
+    if scripted(document):
         return "script: it could put a link together; do it without one"
     if isinstance(icons := document.get("icons"), dict) and "provider" in icons:
         return "icons.provider: the panel would ask an address outside the house for each icon"

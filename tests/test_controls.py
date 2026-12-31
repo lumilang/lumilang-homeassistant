@@ -228,7 +228,7 @@ async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
     assert named_entity(hass, "e.aaaaaa") is None
 
 
-async def test_a_key_leaves_room_for_what_a_screen_shows(hass):
+async def test_a_key_leaves_room_for_what_a_screen_shows(hass):  # @req HA-296
     """And an id that fits stays the key. A player that switches on and off keeps its readable id in its verb."""
     for entity_id, attribute in {
         "camera.k2pro_8588_chamber_camera": "entity_picture",
@@ -1040,7 +1040,7 @@ async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(
 ):
     _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("light.sofa.toggle"))))["entry_id"])
     assert await ok(ws, type=f"{DOMAIN}/screens/list") == {
-        "screens": [{"file": file, "origin": "assistant", "board": "dlc35010r"}]
+        "screens": [{"file": file, "origin": "assistant", "board": "dlc35010r", "code": False}]
     }
     shown = await ok(ws, type=f"{DOMAIN}/screens/assign", file=file, panel_ids=["disp-b2"])
     assert shown["panels"][0]["file"] == file and shown["reports"] == {"disp-b2": None}

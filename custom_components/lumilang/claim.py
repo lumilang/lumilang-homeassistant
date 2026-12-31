@@ -12,6 +12,7 @@ memory for a quarter of an hour, `apply` writes. Nothing is written by a review.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 import hashlib
@@ -231,6 +232,7 @@ class Pad:
     runs: list[dict[str, list[dict[str, str]]]] = field(default_factory=list)
     own: dict[str, Any] | None = None  # what Home Assistant holds for the screen an entry edits (screen_read.source)
     board: str | dict[str, Any] | None = None  # the glass it was drawn for, where the history says it
+    colours: dict[str, Any] | None = None  # the theme message it was drawn in, where the history says it
 
 
 def _wanted(path: str) -> bool:
@@ -490,7 +492,8 @@ class Claims:
             raise ClaimError("failed")
         for pad in pads:
             await self._keep_own(pad)
-            pad.board = self._drawn_for(entry_id, pad)
+            pad.board = self._drawn(entry_id, pad, drawn_for.of_entry)
+            pad.colours = self._drawn(entry_id, pad, lambda e: e.get("theme"))
         for pad in pads:  # a key that names an entity of this house is bound to it, as Try it and a preview draw it
             own = pad.sidecar.get("bindings") or {}
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]  # judged below as a panel gets them
@@ -509,12 +512,12 @@ class Claims:
         ref = self.hass.data[HISTORY].get(entry_id).get("screen") if entry_id else None
         return await self._describe(claim_id, kind, pads, origin, ref)
 
-    def _drawn_for(self, entry_id: str | None, pad: Pad) -> str | dict[str, Any] | None:
-        """The glass of the newest picture of this version."""
+    def _drawn(self, entry_id: str | None, pad: Pad, what: Callable[[dict[str, Any]], Any]) -> Any:
+        """What the history says of the newest picture of this version: its glass, or the colours it was drawn in."""
         history = self.hass.data[HISTORY]
         found = [history.get(entry_id)] if entry_id else reversed(history.entries)
         return next(
-            (b for e in found if (entry_id or e.get("pad_version") == pad.sha) and (b := drawn_for.of_entry(e))),
+            (b for e in found if (entry_id or e.get("pad_version") == pad.sha) and (b := what(e))),
             None,
         )
 
@@ -701,6 +704,7 @@ class Claims:
                         "runs": runs,
                         **({"origin": pad.origin} if pad.origin else {}),
                         **({"board": pad.board} if pad.board else {}),
+                        **({"colours": pad.colours} if pad.colours else {}),
                     },
                     "bindings": pad.sidecar.get("bindings") or {},
                     "actions": {v: a for v, a in (pad.sidecar.get("actions") or {}).items() if v in runs},

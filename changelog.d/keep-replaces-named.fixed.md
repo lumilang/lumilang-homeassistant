@@ -1,1 +1,0 @@
-- Keeping a new version of a screen your AI made replaces that screen. Before, it could overwrite another one called "assistant", and the screen you meant stayed as it was. The version before is now under *Earlier versions* in the screen's editor. A name with ä, ö, ü or ß is written ae, oe, ue or ss in the file name instead of a dash.

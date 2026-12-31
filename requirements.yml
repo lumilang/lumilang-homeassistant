@@ -212,7 +212,7 @@ requirements:
     text: requirements/HA-33.md
 
   - id: HA-34
-    title: "While a design is edited, the glass works as on a panel but never acts on Home Assistant; editing a tile and using one are told apart by a mode, and both work by touch"
+    title: "Trying a design acts on the home only after the person allowed it, only by their own tap and only within their rights; editing never acts"
     status: next
     kind: capability
     projects: [ha]
@@ -777,7 +777,7 @@ requirements:
     text: requirements/HA-117.md
 
   - id: HA-118
-    title: "Home Assistant shows the LumiLang mark for the integration and for its Designs sidebar entry"
+    title: "Home Assistant shows the LumiLang mark for the integration and for its Displays sidebar entry"
     status: done
     kind: capability
     projects: [ha]
@@ -821,7 +821,7 @@ requirements:
     text: requirements/HA-132.md
 
   - id: HA-134
-    title: "The Panels section of Designs shows the added panels, and no empty waiting notice"
+    title: "The Panels section of Displays shows the added panels, and no empty waiting notice"
     status: next
     kind: capability
     projects: [ha]
@@ -935,7 +935,7 @@ requirements:
     text: requirements/HA-148.md
 
   - id: HA-149
-    title: "An assistant can only ask for a save; a person confirms it in Home Assistant"
+    title: "Nothing a connected assistant makes is saved or put on a panel unattended: a person confirms it in Home Assistant"
     status: next
     kind: capability
     projects: [ha]
@@ -1028,7 +1028,7 @@ requirements:
     text: requirements/HA-162.md
 
   - id: HA-163
-    title: "Designs shows the LumiLang account: an invitation to connect it, or who is signed in"
+    title: "Displays shows the LumiLang account: an invitation to connect it, or who is signed in"
     status: next
     kind: capability
     projects: [ha]
@@ -1036,7 +1036,7 @@ requirements:
     text: requirements/HA-163.md
 
   - id: HA-164
-    title: "A store design is previewed on a board it was made for, or on the one the person picks"
+    title: "A preview shows a design as a panel would show it, on the glass it was made for or on the one the person picks"
     status: next
     kind: capability
     projects: [ha]
@@ -1060,7 +1060,7 @@ requirements:
     text: requirements/HA-166.md
 
   - id: HA-167
-    title: "Designs offers Design with AI (MCP) at the top, and the page says how to connect and what the assistant can do"
+    title: "Displays offers Design with AI (MCP) at the top, and the page says how to connect and what the assistant can do"
     status: next
     kind: capability
     projects: [ha]
@@ -1344,6 +1344,62 @@ requirements:
     projects: [ha]
     depends_on: [HA-174, HA-210]
     text: requirements/HA-292.md
+
+  - id: HA-295
+    title: "A panel that lost its connection to the home comes back as the same panel"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-91, HA-291]
+    text: requirements/HA-295.md
+
+  - id: HA-296
+    title: "Every device of the home can be put on a design, whatever it is called and whether or not it has a room"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-32, HA-211]
+    text: requirements/HA-296.md
+
+  - id: HA-297
+    title: "What is stored is explained in one place, the privacy page, and a step says only what the person decides there"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-18, HA-281]
+    text: requirements/HA-297.md
+
+  - id: HA-298
+    title: "A design is on the panel in the colours its preview was drawn in, never in those of the design before it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-82, HA-164]
+    text: requirements/HA-298.md
+
+  - id: HA-299
+    title: "Changing what a panel shows starts from what is on it, with that panel chosen and in its colours"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-48, HA-121]
+    text: requirements/HA-299.md
+
+  - id: HA-300
+    title: "A person who made a design finds the way to put it on a Home Assistant dashboard"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-300.md
+
+  - id: HA-301
+    title: "On a phone every action of a page is on the screen, in every language and with long names"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-203]
+    text: requirements/HA-301.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

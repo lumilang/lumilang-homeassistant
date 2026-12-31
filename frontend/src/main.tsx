@@ -44,7 +44,11 @@ export class DisplaysPanel extends HTMLElement {
   get hass(): Hass | undefined { return this._hass; }
   set narrow(n: boolean) { this._narrow = n; this._schedule(); }
   set route(r: Route) { this._route = r; this._schedule(); }
-  set panel(_p: unknown) {}
+  /** Home Assistant loads the card (`config.card`) with a page it opens. A tab that was open before the integration came has
+   *  not got it, so the card would be missing until a reload: the same address, so it runs once. */
+  set panel(p: { config?: { card?: string } | null } | undefined) {
+    if (p?.config?.card) import(/* @vite-ignore */ p.config.card).catch(() => {});
+  }
 
   connectedCallback() {
     window.addEventListener("location-changed", this._onLocation);

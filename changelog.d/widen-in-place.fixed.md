@@ -1,1 +1,0 @@
-- Letting your own AI open designs no longer disconnects it. An AI that so far read only the devices you chose keeps its connection when you press *Extend access*; before, a new connection had to be taken within ten minutes, and without that none was left.

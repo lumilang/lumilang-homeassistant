@@ -1,1 +1,0 @@
-- *Continue with AI* for a screen you kept from your AI: in its menu, in its editor and on the panel's page. It gives you the prompt that opens exactly this screen and says whether your AI is connected. When you keep the new version, the window says which panel will show it, and a new design asks you for a name.
