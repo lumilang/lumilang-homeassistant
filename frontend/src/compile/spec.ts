@@ -249,7 +249,7 @@ const takingRoom = (node: Obj, deep = 0): Obj[] => {
 
 /** spec.py LOCK_COPY: the dimmed copy of a key that locks takes the live key's place. */
 const LOCK_COPY = /^\{(\(.*\) \|\| )?\w+_works==0\}$/;
-const MOMENTS_MOST = 32, KEYS_MOST = 4;
+const KEYS_MOST = 4, MOMENTS_MOST = 512;
 const HIDDEN_ASKS = /^(?:(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^']*'))$/;
 const HIDDEN_DEEP = /[^|(\s]\s*\(|\)\s*[^|)\s]|\?/;
 type Ask = [key: string, oneOf: boolean, these: Set<string | number>];
@@ -261,7 +261,7 @@ function shownFor(kid: Obj): Ask[] {
   const out: Ask[] = [];
   for (const term of cond.slice(1, -1).replace(/[()]/g, " ").split("||")) {
     const asks = term.split("&&").map((part) => HIDDEN_ASKS.exec(part.trim())), [first] = asks;
-    if (asks.length === 1 && first?.[2]) out.push([first[2], !first[1], new Set([0])]);
+    if (asks.length === 1 && first?.[2]) out.push([first[2], !first[1], new Set([0, "''"])]);
     else if (first && asks.every((a) => a?.[3] && a[3] === first[3] && (asks.length === 1 || a[4] === "!="))) {
       out.push([first[3]!, first[4] === "!=", new Set(asks.map((a) => (a![5]!.startsWith("'") ? a![5]! : Number(a![5]))))]);
     }
@@ -275,7 +275,7 @@ function moments(node: Obj, kids: Obj[]): Obj[][][] {
   const asks = new Map((node.children as Json[]).map((k) => [k as Obj, k && typeof k === "object" ? shownFor(k as Obj) : []]));
   const values = new Map<string, Set<string | number>>();
   for (const of of asks.values()) for (const [key, oneOf, these] of of) if (oneOf) values.set(key, new Set([...(values.get(key) ?? []), ...these]));
-  return [...values.keys()].sort().slice(0, KEYS_MOST).filter((key) => values.get(key)!.size <= MOMENTS_MOST).map((key) =>
+  return [...values.keys()].sort().slice(0, KEYS_MOST).filter((key) => values.get(key)!.size * kids.length <= MOMENTS_MOST).map((key) =>
     [...values.get(key)!, null].map((v) => kids.filter((k) => (asks.get(k) ?? []).every(([on, oneOf, these]) => on !== key || these.has(v as string) === oneOf))));
 }
 

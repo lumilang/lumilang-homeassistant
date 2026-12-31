@@ -771,7 +771,7 @@ def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
     return out[:DRAWN_MOST]
 
 
-MOMENTS_MOST, KEYS_MOST = 32, 4  # values of one key, and keys, a node's parts are reckoned for
+KEYS_MOST, MOMENTS_MOST = 4, 512  # the keys a node's parts are reckoned for, and parts times values of one key
 # One plain question of a `hidden`: `page != 1`, `room == 'Hall'`, `busy`, `!busy`.
 HIDDEN_ASKS = re.compile(r"(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^']*')")
 # Where leaving out the brackets would change what a `hidden` says: a bracket beside anything but `||`, or a choice.
@@ -789,7 +789,7 @@ def _shown_for(kid: dict[str, Any]) -> list[tuple[str, bool, set[Any]]]:
     for term in re.sub(r"[()]", " ", cond[1:-1]).split("||"):
         asks = [HIDDEN_ASKS.fullmatch(part.strip()) for part in term.split("&&")]
         if len(asks) == 1 and asks[0] and (key := asks[0][2]):
-            out.append((key, not asks[0][1], {0.0}))
+            out.append((key, not asks[0][1], {0.0, "''"}))
         elif all(a and a[3] and a[3] == asks[0][3] for a in asks):
             values = {a[5] if a[5][0] == "'" else float(a[5]) for a in asks}
             if len(asks) == 1 or all(a[4] == "!=" for a in asks):  # `a != 1 && a != 2` hides all but the two
@@ -812,7 +812,7 @@ def _moments(node: dict[str, Any], kids: list[dict[str, Any]]) -> list[list[list
             for v in [*values[key], None]
         ]
         for key in sorted(values)[:KEYS_MOST]
-        if len(values[key]) <= MOMENTS_MOST
+        if len(values[key]) * len(kids) <= MOMENTS_MOST
     ]
 
 

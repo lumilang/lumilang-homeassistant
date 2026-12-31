@@ -122,6 +122,11 @@ async def test_the_editor_is_told_of_a_drawing_too_tall(hass, ws, mqtt_mock):  #
     assert finding["index"] == 0
 
 
+# Hidden for each of 32 values of four keys: the most moments a part can ask to be reckoned for.
+ASKS = " || ".join(" && ".join(f"{k}!={n}" for n in range(32)) for k in "abcd")
+HIDES = {"type": "label", "hidden": f"{{{ASKS}}}"}
+
+
 def _repeats(deep, count, inner):
     for _ in range(deep):
         inner = {"type": "repeat", "count": count, "children": [inner]}
@@ -136,6 +141,7 @@ def _repeats(deep, count, inner):
         [_repeats(6, 64, {"type": "col", "children": [_repeats(6, 64, {"type": "label"})]})],
         [_repeats(6, 64, {"type": "label", "hidden": True})] * 2000,
         [_repeats(2000, 2, {"type": "label"})],
+        [{"type": "col", "children": [HIDES, _repeats(1, 15, {"type": "label"})]} for _ in range(150)],
     ],
 )
 def test_repeats_in_repeats_are_not_written_out(kids):
