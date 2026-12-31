@@ -115,6 +115,7 @@
     "editor.try.skipped": "Follows editor.try.banner in the strip under the glass, on two lines together: how many pages with nothing on them are left out ({n}).",
     "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
     "connect.unlinked": "In the Connect a screen dialog: the values that no device fills yet; {what} is their names, comma separated.",
+    "connect.away": "In the list of devices, in place of a value: the device gives none now. One or two words, no capital.",
     "connect.other_devices": "In the Connect a screen dialog, over the list of the devices that fit but are no likely match, under the suggested ones.",
     "connect.type_for_more": "In the Connect a screen dialog, at the end of a long list of devices: {n} is how many are not listed.",
     "connect.use_suggested": "Button that connects every open value to the device suggested first; {n} is how many.",

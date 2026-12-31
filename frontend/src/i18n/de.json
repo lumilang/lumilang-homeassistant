@@ -1580,6 +1580,7 @@
   "connect.slider_named": "Regler „{name}“",
   "connect.filter_buttons": "Geräte für {button} filtern",
   "connect.all_devices": "Alle Geräte",
+  "connect.away": "nicht erreichbar",
   "connect.other_devices": "Andere Geräte",
   "connect.type_for_more": "{n, plural, one {# weiteres} other {# weitere}}: Tippe einen Namen, um es zu finden.",
   "connect.found": "{n, plural, one {# Treffer} other {# Treffer}}",

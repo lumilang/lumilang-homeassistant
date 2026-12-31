@@ -68,15 +68,29 @@ export function buttonChoices(t: T, hass: Hass | undefined, button: ConnectButto
   }));
 }
 
+/** A value as the tiles write it: a number with the language's decimal mark, nothing made shorter or rounded. */
+export function shownValue(value: unknown, language?: string): string {
+  const s = String(value);
+  if (!/^-?\d+(\.\d+)?$/.test(s) || s.length > 15) return s;
+  return Number(s).toLocaleString(language, { useGrouping: false, minimumFractionDigits: (s.split(".")[1] ?? "").length, maximumFractionDigits: 15 });
+}
+
+/** What an entity says now, in the person's language; one that is away says so, and no unit after it. */
+function nowOf(t: T, hass: Hass, s: Hass["states"][string]): string {
+  if (s.state === "unavailable" || s.state === "unknown") return t("connect.away");
+  const unit = s.attributes.unit_of_measurement, plain = shownValue(s.state, hass.language);
+  return `${(plain === s.state && !unit && hass.formatEntityState?.(s)) || plain}`.slice(0, 24) + (unit ? ` ${unit}` : "");
+}
+
 /** Every entity a value could be read from: Home Assistant's best first, then the rest by name. */
-export function valueChoices(hass: Hass | undefined, need: ConnectNeed): Choice[] {
+export function valueChoices(t: T, hass: Hass | undefined, need: ConnectNeed): Choice[] {
   const all = Object.values(hass?.states ?? {}).filter((s) => need.domain === "*" || s.entity_id.split(".")[0] === need.domain);
   const best = new Map(need.candidates.filter((c) => !c.unlike && c.state !== "unavailable" && c.state !== "unknown").map((c, i) => [c.entity_id, i]));
   const unlike = new Set(need.candidates.filter((c) => c.unlike).map((c) => c.entity_id)), kind = (u: unknown) => (/^°[CF]$/.test(String(u)) ? "°" : u);
   const gives = (s: (typeof all)[number]) => !need.unit || kind(s.attributes.unit_of_measurement) === kind(need.unit) || attributesOf(s).length > 0;
   return all.map((s) => {
-    const name = friendlyName(hass!, s.entity_id), room = roomOf(hass!, s.entity_id), unit = s.attributes.unit_of_measurement;
-    return { id: s.entity_id, likely: best.has(s.entity_id), unlike: !best.has(s.entity_id) && (unlike.has(s.entity_id) || !gives(s)), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: `${String(s.state).slice(0, 20)}${unit ? ` ${unit}` : ""}` };
+    const name = friendlyName(hass!, s.entity_id), room = roomOf(hass!, s.entity_id);
+    return { id: s.entity_id, likely: best.has(s.entity_id), unlike: !best.has(s.entity_id) && (unlike.has(s.entity_id) || !gives(s)), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: nowOf(t, hass!, s) };
   }).sort((a, b) => (best.get(a.id) ?? 99) - (best.get(b.id) ?? 99) || a.text.localeCompare(b.text));
 }
 
