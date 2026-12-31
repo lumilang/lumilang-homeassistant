@@ -11,6 +11,7 @@ import { screenName } from "../home/PanelRow";
 import { formatTime } from "../hass";
 import { Claim } from "../editor/Claim";
 import { ShareSheet } from "../store/ShareSheet";
+import { useSharing } from "../store/sharing";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
@@ -154,7 +155,7 @@ export function ConnectAi() {
   const [sel, setSel] = useState<string | null>(null);
   const [keeping, setKeeping] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null), shareOff = useSharing().off;
   // Following the newest: a new picture is shown as it lands, until the person picks an older one.
   const [follow, setFollow] = useState(true);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -327,7 +328,7 @@ export function ConnectAi() {
                     </>
                   )}
                   {api.claimReview && <button class="btn" onClick={() => setKeeping(entry.id)}><Icon name="content-save-outline" />{t("assist.keep")}</button>}
-                  {api.sharePublish && <button class="btn out" onClick={() => setSharing(entry.id)}><Icon name="share-variant" />{t("sharing.share")}</button>}
+                  {api.sharePublish && <button class="btn out" title={shareOff} aria-disabled={!!shareOff || undefined} onClick={() => setSharing(entry.id)}><Icon name="share-variant" />{t("sharing.share")}</button>}
                 </div>
               )}
               <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>

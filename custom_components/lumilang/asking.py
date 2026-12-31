@@ -83,7 +83,9 @@ SYSTEM_WORDS = re.compile(r"(?:^|_)(?:delete|purge|reboot|reload|remove|restart|
 SYSTEM_KEYS = frozenset({"restart", "update"})  # the device classes of a button that does the same to a device
 
 # In a template: what names everything, or a room's, a label's, a device's or an integration's entities in one go.
-MANY = re.compile(r"\ball\b|\b(?:area|floor|label|device|integration)_(?:entities|devices|areas)\b|\bstates\s*[.|]", re.I)
+MANY = re.compile(
+    r"\ball\b|\b(?:area|floor|label|device|integration)_(?:entities|devices|areas)\b|\bstates\s*[.|]", re.I
+)
 
 # --- which devices ask -----------------------------------------------------------------------------------------------
 

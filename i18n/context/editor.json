@@ -287,7 +287,8 @@
     "dash.self_2": "Step 2; use Home Assistant's own words.",
     "dash.self_3": "Step 3; the card's YAML follows.",
     "dash.copy": "Button that copies the card's YAML.",
-    "dash.overview": "Home Assistant's own name of its first dashboard, in the list of dashboards."
+    "dash.overview": "Home Assistant's own name of its first dashboard, in the list of dashboards.",
+    "setup.title_panel": "Title of the dialog in which the devices on one panel are chosen. {panel} is the panel's name, e.g. \"Kitchen panel\"."
   },
   "placeholders": {
     "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",

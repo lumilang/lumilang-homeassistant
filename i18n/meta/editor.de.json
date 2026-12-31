@@ -450,6 +450,12 @@
     "review": "machine",
     "by": "claude"
   },
+  "setup.title_panel": {
+    "sha": "818023f5687a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "setup.step": {
     "sha": "59124cb2aaaa",
     "review": "machine",
@@ -8256,6 +8262,16 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "sharing.closed": {
+    "sha": "02d07d19fb11",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "sharing.unknown": {
+    "sha": "fca04969e0e1",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "sharing.untitled": {
     "sha": "c8df86a7cec0",
     "review": "machine",
@@ -9383,7 +9399,7 @@
   "ai.declined": {
     "by": "claude-opus-5-6",
     "review": "machine",
-    "sha": "10a233d6f8dc"
+    "sha": "1aeda2be1ff8"
   },
   "missing.title": {
     "by": "claude-opus-5-6",

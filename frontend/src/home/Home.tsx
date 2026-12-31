@@ -5,7 +5,7 @@ import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, Share
 import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById, boardOfScreen } from "../model/boards";
+import { boardById, boardOfPanel, boardOfScreen } from "../model/boards";
 import type { CompilerInfo } from "../compile/index";
 import { localCompile } from "../model/layout";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
@@ -20,6 +20,7 @@ import { BoardPicker } from "./BoardPicker";
 import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
+import { useSharing } from "../store/sharing";
 import { AddToDashboard } from "./AddToDashboard";
 import { AddPanel } from "./AddPanel";
 import { InstallDialog } from "./InstallDialog";
@@ -104,6 +105,17 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const fail = (e: any) => toast(t("common.error", { reason: e?.message ?? String(e) }));
   let remembered: string | null = null;
   try { remembered = localStorage.getItem(REMEMBERED); } catch { /* storage blocked */ }
+
+  /** A new design for `p`, from what it shows now: its devices step at once, in the panel's colours. The board step first
+   * where its glass is not known, or an earlier release does not say what it shows. */
+  const startFrom = async (p: Panel) => {
+    setChange(null);
+    const from = (await api.panelLook?.(p.panel_id).catch(() => null))?.shows;
+    const start = { panel_id: p.panel_id, area_id: p.area_id ?? null };
+    if (!from || !p.display?.w || !p.display.h) return setPicker(start);
+    const name = freeName((p.area_id && hass.areas?.[p.area_id]?.name) || p.name, designs!.map((d) => d.name));
+    setSetup({ ...start, name, board: boardOfPanel(p, boards), from, panel_name: p.name });
+  };
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */
   const finish = async (c: Choice) => {
@@ -215,7 +227,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {fleet && <OtherPanels fleet={fleet} />}
       <PanelsFoot since={fleet?.listening_since} />
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
-      {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
+      {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); const p = s.from && panels.find((x) => x.panel_id === s.panel_id); if (p) setChange(p); else setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       {sharing && <ShareSheet source={sharing} board={sharing.kind === "file" ? boardOfScreen(boards, panels, files.find((f) => f.file === sharing.id)) : undefined} onClose={() => setSharing(null)} />}
       {guide && <AddPanel fleet={fleet} onDesign={designs.length ? setChange : undefined} onClose={() => setGuide(false)} />}
@@ -227,7 +239,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
       {showFile && <ShowFileOnPanels file={showFile} panels={panels} onPanels={setPanels} onClose={() => setShowFile(null)} />}
       {change && <ChangeDesign panel={panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)}
-        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
+        onPick={() => void startFrom(change)}
         onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
       {onDash && <AddToDashboard design={onDash} onClose={() => setOnDash(null)} />}
       {del && (
@@ -246,6 +258,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
   design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
+  const { off: shareOff } = useSharing();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
   const mine = panels.filter((p) => p.design_id === d.id);
   const b = boardById(boards, d.board);
@@ -274,7 +287,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
         { label: t("design.open"), icon: "pencil", run: () => navigate(`/design/${d.id}`) },
         ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
         ...(onDashboard ? [{ label: t("dash.menu"), icon: "view-dashboard", run: onDashboard }] : []),
-        ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", run: onShare }] : []),
+        ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", off: shareOff, run: onShare }] : []),
         { label: t("home.install"), icon: "usb", run: onInstall },
         { label: t("design.duplicate"), icon: "content-copy", run: onDuplicate },
         ...(onCopyLayout ? [{ label: t("design.copy_layout"), icon: "content-paste", run: onCopyLayout }] : []),

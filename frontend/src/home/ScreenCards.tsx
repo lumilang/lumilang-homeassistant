@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Board, ConnectCheck, Panel, ScreenFile } from "../api/types";
 import { useApp } from "../context";
+import { useSharing } from "../store/sharing";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import type { CompilerInfo } from "../compile/index";
 import { boardOfScreen } from "../model/boards";
@@ -40,6 +41,7 @@ export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShar
   screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void; onAsk?: () => void;
 }) {
   const { t, boards } = useApp();
+  const { off: shareOff } = useSharing();
   const mine = panels.filter((p) => p.file === screen.file);
   const board = boardOfScreen(boards, panels, screen);
   const name = screenName(screen.file);
@@ -47,7 +49,7 @@ export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShar
     ...(onEdit ? [{ label: t("screen.edit"), icon: "pencil", run: onEdit }] : []),
     ...(onAsk ? [{ label: t("ask_ai.open"), icon: "robot-outline", run: onAsk }] : []),
     ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
-    ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", run: onShare }] : []),
+    ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", off: shareOff, run: onShare }] : []),
     ...(onConnect ? [{ label: t("connect.open"), icon: "link-variant", run: onConnect }] : []),
   ];
   return (
