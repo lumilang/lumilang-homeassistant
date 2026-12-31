@@ -639,7 +639,7 @@
   "common.loading": "Lädt…",
   "time.now": "gerade eben",
   "common.menu": "Menü",
-  "home.remembered": "Dieser Browser ist das virtuelle Panel {id}.",
+  "home.remembered": "Dieser Browser ist das Panel „{name}“.",
   "home.remembered_open": "Öffnen",
   "home.this_browser": "Diesen Browser als Panel nutzen",
   "editor.glass_to_light": "Vorschau im hellen Modus",
