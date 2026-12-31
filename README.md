@@ -144,13 +144,20 @@ rm lumilang.zip
 
 ### Try new versions early
 Every new version comes out as a pre-release first. You are only offered it if you ask for it, and it may still have
-faults. It works in the Marketplace and in HACS, once LumiLang is installed there:
-1. *Settings → Devices & services → Devices*: open the *LumiLang* that belongs to the Marketplace or HACS, not a panel.
-2. Show its disabled entities, open *Pre-release* and enable it. It appears as a switch about half a minute later.
-3. Turn the switch on. A pre-release is then offered like any other update.
+faults. In the Marketplace:
+1. *Settings → Marketplace → Installed*, open *LumiLang*.
+2. *⋮ → Include pre-releases*, then *Include*.
+3. *Update* is there as soon as a pre-release is out. Restart Home Assistant when it asks you to.
 
-When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, turn the
-switch off: you keep the version you have until a newer stable one comes out.
+<img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/include-pre-releases.png" width="700" alt="LumiLang's page in the Marketplace with its menu open. Include pre-releases stands below Install another version.">
+
+When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, choose
+*⋮ → Exclude pre-releases*: you keep the version you have until a newer stable one comes out. To go back at once, choose
+*⋮ → Install another version*, pick the version and restart. A design that uses something new may not show on a panel
+until you update again.
+
+In HACS it is a switch, off and hidden at first: *Settings → Devices & services → HACS*, open the device *LumiLang*, show
+its disabled entities and enable *Pre-release*. Half a minute later, turn the switch on.
 
 ### Add a panel
 Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
