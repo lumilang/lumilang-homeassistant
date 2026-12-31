@@ -162,11 +162,13 @@ In *Try it* nothing reaches a device until you say so. The first tap on a
 control asks once: "Taps here will control real devices. Continue?" That tap
 itself is not carried out. After *Yes, control devices* every further tap acts
 at once, as you and with your rights in Home Assistant; locks, doors, gates,
-valves, sirens and alarms still ask every time, and a tap that fails says why
+valves, sirens, alarms and anything that reaches a whole room or Home Assistant
+itself still ask every time, and a tap that fails says why
 beside your finger. After *Look only* a tap is named instead — "This tap would
 turn on Kitchen ceiling." — with a button that turns control on.
 The two keys under the glass, *Look only* and *Control*, show the choice and
-change it; going back to *Look only* also ends what a tap still has running. The
+change it. Going back to *Look only* also ends what a tap still has running; a
+script of your own that the tap started runs on to its end in Home Assistant. The
 yes is kept for you in this browser, for the designs you gave it on and what
 you add to them by hand: a design from somebody else, or one an AI changed,
 asks again. Values on the glass are live in both. A mode switch, not a gesture, tells editing from
