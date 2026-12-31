@@ -203,8 +203,7 @@ describe("The preview before anything is connected (HA-166)", () => {
     const api: any = { connectCheck: vi.fn(async () => unbound), connectScreen: vi.fn() };
     const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: HASS, boards: [] };
     render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
-    expect(await screen.findByText("Preview with sample values")).toBeTruthy();
-    expect(screen.getByRole("note").textContent).toContain("Living room temperature 22");
+    await waitFor(() => expect(screen.getByRole("note").textContent).toContain("Example values until you connect them: Living room temperature 22"));
     expect(screen.getByText("Living room temperature", { selector: "b" })).toBeTruthy();
     await line("t");
     expect(screen.getByText("The preview shows a made-up 22.")).toBeTruthy();
@@ -237,6 +236,13 @@ describe("Where a value stands on the screen (HA-145)", () => {
     const at = places.get("layer")!;
     expect(at.name).toBe("Layer");
     expect(at.boxes[0].x).toBeGreaterThan(200);
+  });
+  it("names no button of the same window as the way into it", () => {
+    const own = tagged({ root: { type: "row", children: [{ type: "button", id: "f1", on: { tap: { set: { sel: 1 } } } }, { type: "button", id: "off", text: "None", on: { tap: { set: { sel: 0 } } } }] },
+      layers: [{ hidden: "{sel == 0}", root: { type: "row", children: [{ type: "button", id: "back", text: "Back", on: { tap: { set: { sel: 0 } } } }, { type: "button", id: "go", text: "Print", on: { tap: { emit: "file.print" } } }] } }] } as any);
+    const all = [box("off", 0, 40, 90, 30), box("back", 0, 90, 90, 30)];
+    expect(placesOf(own.uses, all, ["file.print"], 480, 320).get("file.print")!.off[0]).toMatchObject({ why: "cond", after: undefined });
+    expect(wayTo(own.uses, [box("f1", 0, 0, 90, 30), all[0]], { why: "cond", id: "go" })).toMatchObject({ y: 0 });
   });
   it("reads the lines from the top", () => expect(inOrder(keys, places, 320)).toEqual(["noz", "layer", "print.stop"]));
 });

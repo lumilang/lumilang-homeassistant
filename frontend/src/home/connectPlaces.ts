@@ -5,7 +5,7 @@ import { keysIn } from "../compile/value";
 import type { Box } from "../model/layout";
 
 /** Which nodes show a key: `shown` as content, `used` only by what it changes (hidden, a colour, a place). */
-interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; /** The same as written, for what would show it. */ veils: Map<string, string[]>; sets: Map<string, string[]>; /** Nodes a press acts on, and all within: their words name the button, never a value beside it. */ taps: Set<string>; /** The popup (layer) a node is in, by its number from 1; none on the screen itself. */ layer: Map<string, number>; /** The containers around a node, the inner first, and the first words each holds. */ kin: Map<string, string[]>; heads: Map<string, string[]>; /** Which of several rows alike it stands in, from 1. */ rows: Map<string, number>; /** Nodes in the order they are written. */ seq: Map<string, number>; /** The words written right before a value in its own text, and which value of that text it is. */ said: Map<string, { word: string; nth: number }> }
+interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; /** The same as written, for what would show it. */ veils: Map<string, string[]>; sets: Map<string, string[]>; /** Nodes a press acts on, and all within: their words name the button, never a value beside it. */ taps: Set<string>; /** The popup (layer) a node is in, by its number from 1; none on the screen itself. */ layer: Map<string, number>; /** The containers around a node, the inner first, and the first words each holds. */ kin: Map<string, string[]>; heads: Map<string, string[]>; /** Which of several rows alike it stands in, from 1. */ rows: Map<string, number>; /** Nodes in the order they are written. */ seq: Map<string, number>; /** The words written right before a value in its own text, and which value of that text it is. */ said: Map<string, { word: string; nth: number }>; /** What a tap on a node sets, `<id> <key>`. */ puts: Map<string, Json>; /** What a caption-less text stands beside. */ spot: Map<string, "picture" | "bar"> }
 /** A part of a `shapes` drawing, which the engine draws on the drawing's own node: where in it, in the design's own numbers. */
 interface InShapes { on: string; at: [number, number]; anchor: [number, number]; w: Json; h: Json; chars: number }
 export interface Tagged { document: Json; uses: Uses }
@@ -27,7 +27,7 @@ const unitish = (s: string) => /^\s*(°\s?[CF]|%|Std\.?|Min\.?|Sek\.?|hrs|hours|
 
 /** The document with an id on every node, and which of them show or send what. */
 export function tagged(document: Json): Tagged {
-  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), veils: new Map(), sets: new Map(), taps: new Set(), layer: new Map(), kin: new Map(), heads: new Map(), rows: new Map(), seq: new Map(), said: new Map() };
+  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), veils: new Map(), sets: new Map(), taps: new Set(), layer: new Map(), kin: new Map(), heads: new Map(), rows: new Map(), seq: new Map(), said: new Map(), puts: new Map(), spot: new Map() };
   let n = 0;
   const add = (to: Map<string, string[]>, key: string, id: string) => { const l = to.get(key) ?? []; if (!l.includes(id)) l.push(id); to.set(key, l); };
   const read = (v: Json, id: string, aside: boolean): Json => {
@@ -81,6 +81,8 @@ export function tagged(document: Json): Tagged {
     const row = around.find((a) => a.row)?.row;
     if (row) uses.rows.set(id, row);
     if (typeof v.text === "string" && v.text.includes("{")) say(v.text);
+    const beside = around[0]?.v.children, i = Array.isArray(beside) ? beside.indexOf(v) : -1, next = (d: number) => JSON.stringify((beside as Json[])?.[i + d] ?? null);
+    if (i >= 0 && v.type === "label") { if (/"type":"image"/.test(next(-1)) && !/"src":"mdi:/.test(next(-1))) uses.spot.set(id, "picture"); else if (/^\{[^]*"type":"bar"/.test(next(1))) uses.spot.set(id, "bar"); }
     const up = around[0]?.v.children, like = Array.isArray(up) ? up.filter((c) => isObj(c) && c.type === v.type && Array.isArray(c.children) && c.children.length === (Array.isArray(v.children) ? v.children.length : -1)) : [];
     around.unshift({ id, v, row: like.length > 2 ? like.indexOf(v) + 1 || undefined : undefined });
     veils.push(...by);
@@ -88,7 +90,7 @@ export function tagged(document: Json): Tagged {
     if (veils.length) { uses.hides.set(id, [...new Set(veils)]); uses.veils.set(id, [...written]); }
     // A tap may name what it sends in short: "tap": "axis.home".
     if (isObj(v.on)) Object.values(v.on).forEach((a) => typeof a === "string" && !a.includes("{") && add(uses.shown, a, id));
-    if (isObj(v.on)) Object.values(v.on).forEach((a) => isObj(a) && isObj(a.set) && Object.keys(a.set).forEach((k) => add(uses.sets, k, id)));
+    if (isObj(v.on)) Object.values(v.on).forEach((a) => isObj(a) && isObj(a.set) && Object.entries(a.set).forEach(([k, to]) => { add(uses.sets, k, id); uses.puts.set(`${id} ${k}`, to); }));
     if (typeof v.text === "string" && !v.text.includes("{") && wordy(v.text)) uses.words.set(id, v.text.trim());
     const turns = typeof v.text === "string" && v.text.includes("{") ? [...v.text.matchAll(/'([^'{}]+)'/g)].map((m) => m[1].trim()).filter(wordy) : [];
     if (turns.length) uses.turns.set(id, [...new Set(turns)].join(" / "));
@@ -164,6 +166,14 @@ export function stateShowing(uses: Uses, id: string, state: Record<string, unkno
     }
   }
   return Object.keys(want).length ? want : null;
+}
+
+/** The parts whose tap can show a hidden one by setting `key`: not those of its own window ("Back" closes it), nor one that
+ * sets just what hides it. */
+function openers(uses: Uses, id: string, key: string): string[] {
+  const own = uses.layer.get(id);
+  return (uses.sets.get(key) ?? []).filter((x) => x !== id && !(own && uses.layer.get(x) === own)
+    && !(uses.veils.get(id) ?? []).some((v) => new RegExp(`(^|[^\\w.])${key.replace(/[.]/g, "\\.")}\\s*==\\s*'?${String(uses.puts.get(`${x} ${key}`))}'?\\s*(\\}|\\|)`).test(v)));
 }
 
 /** How far a word stands from a value; one right of or below it counts double: a caption mostly stands above or before. */
@@ -243,7 +253,7 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
     const page = pageOf(uses, id, pages);
     // On another page: that is where it is, whatever else hides it there. The page shown is the one whose nodes are drawn.
     if (page !== undefined && ![...uses.veils.keys()].some((other) => whole.has(other) && pageOf(uses, other, pages) === page)) return { why: "page", id, page };
-    const way = veil.filter((k) => k !== pages?.key).flatMap((k) => uses.sets.get(k) ?? []).find((x) => x !== id && byId.has(x));
+    const way = veil.filter((k) => k !== pages?.key).flatMap((k) => openers(uses, id, k)).find((x) => byId.has(x));
     const box = way ? byId.get(way)![0] : undefined;
     return { why: "cond", id, after: way && box && (uses.inner.get(way) ?? inside(box)) };
   };
@@ -285,8 +295,10 @@ export function pageNames(uses: Uses, document: Json, pages: Pages): Map<number,
 }
 /** The part a key is named by: the first that has a caption, else the first. */
 export function namedBy(uses: Uses, key: string): string {
-  const ids = uses.shown.get(key) ?? uses.used.get(key) ?? [];
-  return ids.find((id) => uses.heads.get(id)?.length) ?? ids[0] ?? "";
+  const ids = uses.shown.get(key) ?? uses.used.get(key) ?? [], pages = pagesOf(uses);
+  // Where the list has it, by its first place: a file's name on page 1 is not "Latest files" because page 4 shows it too.
+  const here = pages ? ids.filter((id) => pageOf(uses, id, pages) === pageOf(uses, ids[0], pages)) : ids;
+  return here.find((id) => uses.heads.get(id)?.length) ?? ids[0] ?? "";
 }
 /** Titles that are alike told apart by what stands around each part, then by its row, then by its number among them. */
 export function toldApart(uses: Uses, plain: Map<string, string>, words: { head: (title: string, head: string, key: string) => string; row: (title: string, n: number) => string; nth: (title: string, n: number, of: number) => string }): Map<string, string> {
@@ -315,7 +327,7 @@ const ASIDE_ONLY = new Set(["w0_"]);
 export function wayTo(uses: Uses, tree: Drawn[], off: Off | undefined, pages: Pages | null = pagesOf(uses)): Box | undefined {
   if (off?.why !== "cond") return;
   const over = Math.max(0, ...tree.map((n) => (n.name && !n.hidden ? uses.layer.get(n.name) ?? 0 : 0))); // under an open popup nothing leads on
-  for (const k of uses.hides.get(off.id) ?? []) if (k !== pages?.key) for (const id of uses.sets.get(k) ?? []) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id && (uses.layer.get(id) ?? 0) >= over); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
+  for (const k of uses.hides.get(off.id) ?? []) if (k !== pages?.key) for (const id of openers(uses, off.id, k)) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id && (uses.layer.get(id) ?? 0) >= over); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
 }
 
 /** The page the glass shows now, by which page's nodes are drawn: its own tabs turn it too. */

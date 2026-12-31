@@ -42,6 +42,11 @@ _ALIKE = (
     ("energy", "energie", "verbrauch"),
     ("volume", "lautstarke"),
     ("target", "soll", "sollwert", "setpoint", "set", "ziel", "zielwert", "eingestellt", "eingestellte"),
+    ("pause", "pausieren", "anhalten"),
+    ("resume", "fortsetzen", "weiter", "continue"),
+    ("stop", "stopp", "stoppen", "abbrechen", "cancel", "abort"),
+    ("start", "starten"),
+    ("home", "homing", "referenz"),
     ("eta", "finish", "finishes", "endzeit", "endet"),
 )
 _CANON = {word: group[0] for group in _ALIKE for word in group}
@@ -55,6 +60,7 @@ _CLOCK = re.compile(r"\b(?:fertig|done|ready|finished|finishes|complete|ends?|en
 _BOTH = {"restzeit": {"left", "time"}}
 _TIMES = frozenset({"ms", "s", "min", "h", "d"})
 _WHEN = frozenset({"timestamp", "date", "duration"})
+ACTIONS = frozenset({"pause", "resume", "stop", "start", "home"})
 STRONG = 3
 MARGIN = 2
 
@@ -237,3 +243,23 @@ def suggest(hass: HomeAssistant, ports: list[dict[str, Any]], device: str | None
         else:
             out.open[key] = "several" if found else "no_match"
     return out
+
+
+def suggest_press(hass: HomeAssistant, text: str, candidates: list[dict[str, Any]], devices: set[str | None]) -> str | None:
+    """The control a button's own words name ("Stopp" is the printer's "Stop print"), to be offered to the person and
+    never filled in: what the button does has to be what the entity does, each of its words has to be in the entity's
+    name ("Home Z" is not "Home XY"), and only one may fit. Never a lock, an alarm or a door."""
+    plain = unicodedata.normalize("NFKD", (text or "").lower()).encode("ascii", "ignore").decode()
+    asked = {_CANON.get(w, w) for w in re.findall(r"[a-z0-9]+", plain)}
+    if not asked & ACTIONS:
+        return None
+    names = {e.state.entity_id: e for e in entities(hass)}
+    fits = []
+    for c in candidates:
+        if c["safety"] or not (e := names.get(c["entity_id"])) or (devices and e.device not in devices):
+            continue
+        bare = unicodedata.normalize("NFKD", e.state.name.lower()).encode("ascii", "ignore").decode()
+        does = e.words | {_CANON.get(w, w) for w in re.findall(r"[a-z0-9]+", bare)}
+        if asked <= does and len(presses := [r for r in c["controls"] if r.endswith(".press")]) == 1:
+            fits.append(presses[0])
+    return fits[0] if len(fits) == 1 else None

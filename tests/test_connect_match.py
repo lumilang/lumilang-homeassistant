@@ -308,3 +308,26 @@ async def test_only_an_admin_gets_a_picked_cameras_picture_and_only_a_cameras(
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     refused = await ask(guest, {"cam": "camera.door"})
     assert refused["error"]["code"] == "unauthorized" and "door" not in json.dumps(refused)
+
+
+async def test_a_buttons_words_offer_the_one_press_that_does_that(hass):
+    entry = MockConfigEntry(domain="demo")
+    entry.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("demo", "p")}, name="K2 Printer")
+    found = []
+    for name in ("Pause Resume Print", "Stop Print", "Home XY"):
+        ent = er.async_get(hass).async_get_or_create(
+            "button", "demo", name, device_id=dev.id, suggested_object_id=f"k2 {name}"
+        )
+        hass.states.async_set(ent.entity_id, "unknown", {"friendly_name": f"K2 Printer {name}"})
+        found.append({"entity_id": ent.entity_id, "safety": False, "controls": [f"{ent.entity_id}.press"]})
+    offers = {t: connect_match.suggest_press(hass, t, found, {dev.id}) for t in ("Pause", "Fortsetzen", "Stopp", "Home XY")}
+    assert offers == {
+        "Pause": "button.k2_pause_resume_print.press",
+        "Fortsetzen": "button.k2_pause_resume_print.press",
+        "Stopp": "button.k2_stop_print.press",
+        "Home XY": "button.k2_home_xy.press",
+    }
+    for words in ("Drucken", "Home Z", "Home alle", "+", "Vorheizen PLA", ""):
+        assert connect_match.suggest_press(hass, words, found, {dev.id}) is None, words
+    assert connect_match.suggest_press(hass, "Stopp", [{**found[1], "safety": True}], {dev.id}) is None

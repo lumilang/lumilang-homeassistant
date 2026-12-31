@@ -15,7 +15,7 @@ import { reachable } from "../model/panels";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
 import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo, type Off } from "./connectPlaces";
-import { OffArrow, PartsOverlay } from "./ConnectParts";
+import { OffArrow, PartsOverlay, points } from "./ConnectParts";
 import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { useAskPictures } from "../ui/AskPictures";
@@ -213,6 +213,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   /** Opens a row and brings it into view; from the preview the row is what a press meets. */
   const openRow = (key: string | null) => {
     setOpen(key);
+    setHover(null);
     if (example && example.key !== key) setExample(null);
     goal.current = key ? { key, tries: 0 } : null;
     if (key) setTimeout(bring, 0);
@@ -230,6 +231,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     }
     if (said) return said.word;
     const heading = parts.uses.heads.get(namedBy(parts.uses, key))?.[0];
+    if (!drawnIn && !heading && parts.uses.spot.has(namedBy(parts.uses, key))) return undefined; // said by its place
     return drawnIn ? names.current.at.get(key) || near : heading || near || names.current.at.get(key);
   };
   const needTitle = (n: ConnectCheck["needs"][number]): string => titles.get(n.key) ?? needPlain(n);
@@ -239,6 +241,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     if (n.domain === "camera") return t("connect.camera");
     const near = beside(n.key, n.near);
     if (near) return near;
+    const spot = parts.uses.spot.get(namedBy(parts.uses, n.key));
+    if (spot) return t(`connect.text_${spot}`);
     if (n.unit && n.key.length < 5) return t("connect.value_unit", { unit: n.unit }); // "pct" is no name
     if (n.key.length > 2) return words(n.key);
     return t(n.control === "arc" ? "connect.value_dial" : n.control === "slider" ? "connect.value_slider" : "connect.value_screen");
@@ -247,8 +251,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const sampleText = (n: ConnectCheck["needs"][number]): string =>
     typeof samples[n.key] === "number" ? `${needTitle(n)} ${samples[n.key]}` : needTitle(n);
   /** One row: what it is on the screen, the device behind it and what it says now; open, everything about it. */
-  const row = (key: string, title: string, from: string, value: string, body: () => ComponentChildren) => (
-    <div class={`crow${(hover ?? open) === key ? " lit" : ""}`} key={key} data-row={key} onMouseEnter={() => setHover(key)} onMouseLeave={() => setHover(null)}>
+  const row = (key: string, title: string, from: string, value: string, body: () => ComponentChildren, offer?: ComponentChildren) => (
+    <div class={`crow${(hover ?? open) === key ? " lit" : ""}`} key={key} data-row={key} onPointerEnter={(e) => points(e) && setHover(key)} onPointerLeave={(e) => points(e) && setHover(null)}>
       <button type="button" class="crow-head" aria-expanded={open === key} onClick={() => openRow(open === key ? null : key)} onFocus={() => setHover(key)} onBlur={() => setHover(null)}>
         <b>{title}</b>
         <span class={`from${from ? "" : " none"}`}>{from || t("connect.not_yet")}</span>
@@ -256,6 +260,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         <span class="val">{value}</span>
         <Icon name={open === key ? "chevron-up" : "chevron-down"} />
       </button>
+      {offer}
       {open === key && body()}
     </div>
   );
@@ -263,7 +268,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const offWords = (o: Off): string =>
     o.why === "page" ? t("connect.on_page", { n: pages!.at.indexOf(o.page!) + 1 })
       : o.why === "scroll" ? t(`connect.off_${o.dir!}`)
-        : o.why === "under" ? t("connect.under_popup") : o.after ? t("connect.shown_after", { name: o.after }) : t("connect.hidden_now");
+        : o.why === "under" ? t("connect.under_popup") : o.after ? t("connect.shown_after", { name: o.after }) : t(parts.uses.layer.has(o.id) ? "connect.in_window" : "connect.hidden_now");
   const OFF_ICON = { page: "file-document-outline", scroll: "swap-vertical", cond: "eye-off-outline", under: "eye-off-outline" } as const;
   /** Under a line's name, with an icon: where its part is while the glass does not show it, and how many more there are. */
   const whereLine = (key: string) => {
@@ -328,7 +333,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         {fitText(mapping?.controls[b.key]) && <p class="muted">{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
         <p class="crow-key">{t("connect.key", { key: b.key })}</p>
       </div>
-    ));
+    ), !now && b.suggested ? <button type="button" class="btn text crow-offer" onClick={() => pickButton(b.key, b.suggested!)}>
+      {t("connect.take_offer", { name: `${nameOf(entityOf(b.suggested))} · ${controlLabel(t, b.suggested.slice(entityOf(b.suggested).length + 1))}` })}</button> : undefined);
   };
   const lit = hover ?? open, litOff = lit && !places.get(lit)?.boxes.length ? places.get(lit)?.off[0] : undefined;
   const partOf = (key: string, title: string, isOpen: boolean) => { const place = places.get(key)!; return { key, title, open: isOpen, place, way: place && !place.boxes.length ? wayTo(parts.uses, tree ?? [], place.off[0]) : undefined }; };
@@ -390,7 +396,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     </>
   );
   const sampleNames = [...new Set(sampled.map(sampleText))];
-  const previewName = t(sampled.length ? "connect.preview_samples" : "adopt.preview");
+  const previewName = t("connect.preview");
 
   return (
     <Dialog wide title={t("connect.title")} onClose={onClose}
@@ -404,7 +410,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       {question}
       <div class="adopt places">
         <div class="adopt-form" ref={form}>
-          <p class="muted" style={{ marginTop: 0 }}>{t("connect.body")}</p>
+          <p class="muted" style={{ marginTop: 0 }}>{t(globalThis.matchMedia?.("(hover: none)").matches ? "connect.body_touch" : "connect.body")}</p>
           {/* once a design is read, its text folds away: what matters then is what it needs */}
           {pasted && (check ? <details class="connect-paste"><summary>{t("connect.other")}</summary>{pasteBox}</details> : pasteBox)}
           {(pasted || !source?.panel_id || newFile) && (
@@ -433,7 +439,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
               {folds.map((f) => {
                 const open = shownIn(f.id), left = f.lines.filter((n) => !filled(n)).length;
                 return <section class="fold" key={String(f.id)} data-group={String(f.id)}>
-                  <button type="button" class="fold-head" aria-expanded={open} onClick={() => setFolded(new Map(folded).set(f.id, !open))}>
+                  <button type="button" class={`fold-head${!open && f.lines.some((n) => n.key === lit) ? " lit" : ""}`} aria-expanded={open} onClick={() => setFolded(new Map(folded).set(f.id, !open))}>
                     <b>{f.name}</b><span class="muted">{left ? t("connect.fold_open", { n: left }) : t("connect.fold_done", { n: f.lines.length })}</span><Icon name={open ? "chevron-up" : "chevron-down"} />
                   </button>
                   {open && f.lines.map(anyRow)}
@@ -462,8 +468,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         </div>
         <section class="adopt-preview" aria-label={previewName}>
           <h3 class="sect">{previewName}</h3>
-          {!!sampled.length && <p class="connect-samples" role="note">
-            <span class="chip warn">{t("connect.sample_chip")}</span> {sampleNames.length > 4 ? t("connect.sample_many", { n: sampleNames.length }) : t("connect.sample_note", { what: sampleNames.join(", ") })}</p>}
+          <p class="muted" role="note">{sampled.length ? sampleNames.length > 4 ? t("connect.sample_many", { n: sampleNames.length }) : t("connect.sample_note", { what: sampleNames.join(", ") }) : t("connect.preview_note")}</p>
           {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
           {check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
             <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>
@@ -481,7 +486,6 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           </div>}
           {example && <p class="connect-samples" role="note"><span class="chip warn">{t("connect.example")}</span> {t("connect.example_note")}{" "}
             <button type="button" class="btn text" onClick={() => { goal.current = null; setExample(null); }}>{t("connect.example_off")}</button></p>}
-          <p class="muted">{t(sampled.length && !Object.keys(check?.values ?? {}).length ? "connect.preview_taps" : "connect.preview_note")}</p>
         </section>
       </div>
     </Dialog>

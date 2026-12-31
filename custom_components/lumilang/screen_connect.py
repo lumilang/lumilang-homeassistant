@@ -374,6 +374,10 @@ def check(
         if len(near) == 1:  # one device fills it: its own controls come first
             found.sort(key=lambda c: (e := ents.async_get(c["entity_id"])) is None or e.device_id not in near)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
+        if port["key"] not in buttons and (
+            offer := connect_match.suggest_press(hass, str(port.get("name_hint") or hint.get("text") or ""), found, near)
+        ):
+            words["suggested"] = offer
         found_buttons.append({**port, "candidates": found, **words})
     for key, verb in own.items():  # a lamp's switch follows the lamp its button was given
         name = _entity_of(buttons.get(verb)) if verb else None

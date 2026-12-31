@@ -21,23 +21,46 @@ function around(b: Box, w: number, h: number): Box {
   return { x, y, w: Math.min(W, w - 1 - x), h: Math.min(H, h - 1 - y) };
 }
 
+/** Whether there is a pointer that points without pressing: with a finger the last tap alone says which part is meant. */
+export const points = (e: { pointerType: string }) => e.pointerType === "mouse" && !globalThis.matchMedia?.("(hover: none)").matches;
+
 export function PartsOverlay({ parts, lit, w, h, onLit, onPick }: { parts: Part[]; lit: string | null; w: number; h: number; onLit: (key: string | null) => void; onPick: (key: string) => void }) {
   const id = useId();
   const boxesOf = (p: Part) => (p.place.boxes.length ? p.place.boxes : p.way ? [p.way] : []);
   const at = parts.find((p) => p.key === lit);
-  const on = (at ? boxesOf(at) : []).map((b) => around(b, w, h));
-  const r = Math.min(w, h) * 0.015;
-  return (
-    <svg class="parts" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+  // The ring stands off the part, so that a thin line of text is not under it.
+  const off = Math.min(w, h) * 0.008, edge = Math.min(w, h) * 0.01;
+  const on = (at ? boxesOf(at) : []).map((b) => around(b, w, h)).map((b) => {
+    const x = Math.max(edge, b.x - off), y = Math.max(edge, b.y - off);
+    return { x, y, w: Math.min(b.x + b.w + off, w - edge) - x, h: Math.min(b.y + b.h + off, h - edge) - y };
+  });
+  const r = Math.min(w, h) * 0.015, arm = Math.min(w, h) * 0.035;
+  const corners = (b: Box) => {
+    const a = Math.min(arm, b.w / 3, b.h / 3), R = b.x + b.w, B = b.y + b.h;
+    return `M${b.x} ${b.y + a}V${b.y}H${b.x + a}M${R - a} ${b.y}H${R}V${b.y + a}M${R} ${B - a}V${B}H${R - a}M${b.x + a} ${B}H${b.x}V${B - a}`;
+  };
+  const all = parts.flatMap((p) => boxesOf(p).map((b) => ({ p, b: around(b, w, h) })));
+  // The name stands above the ring, else below it, never on the value; a part as high as the glass has it in the list only.
+  const first = [...on].sort((a, b) => a.y - b.y)[0], room = 0.17;
+  const above = !!first && first.y / h > room, below = !!first && !above && 1 - (first.y + first.h) / h > room;
+  const right = !!first && first.x + first.w / 2 > w / 2;
+  return <>
+    <svg class={`parts${on.length ? " picked" : ""}`} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       {!!on.length && <>
-        <mask id={id}><rect width={w} height={h} fill="#fff" />{on.map((b) => <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={r} fill="#000" />)}</mask>
+        <mask id={id}><rect class="keep" width={w} height={h} />{on.map((b) => <rect class="cut" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} />)}</mask>
         <rect class="dim" width={w} height={h} mask={`url(#${id})`} />
       </>}
+      {all.filter(({ p }) => p.open && p.key !== lit).map(({ b }) => <><path class="corner under" d={corners(b)} /><path class="corner" d={corners(b)} /></>)}
+      {on.map((b) => <g class="ring"><rect class="edge" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} /><rect class="line" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} /></g>)}
       {/* the largest first, so a number inside a ring is the one a press meets */}
-      {parts.flatMap((p) => boxesOf(p).map((b) => ({ p, b: around(b, w, h) }))).sort((x, y) => y.b.w * y.b.h - x.b.w * x.b.h).map(({ p, b }) => (
+      {all.sort((x, y) => y.b.w * y.b.h - x.b.w * x.b.h).map(({ p, b }) => (
         <rect class={`part${p.open ? " open" : ""}${p.key === lit ? " lit" : ""}`} data-part={p.key} x={b.x} y={b.y} width={b.w} height={b.h} rx={r}
-          onPointerEnter={(e) => e.pointerType === "mouse" && onLit(p.key)} onPointerLeave={(e) => e.pointerType === "mouse" && onLit(null)} onClick={() => onPick(p.key)}><title>{p.title}</title></rect>
+          onPointerEnter={(e) => points(e) && onLit(p.key)} onPointerLeave={(e) => points(e) && onLit(null)} onClick={() => onPick(p.key)}><title>{p.title}</title></rect>
       ))}
     </svg>
-  );
+    {at && (above || below) && <span class="part-name" aria-hidden="true" style={{
+      [right ? "right" : "left"]: `${100 * (right ? 1 - (first.x + first.w) / w : first.x / w)}%`,
+      [above ? "bottom" : "top"]: `calc(${100 * (above ? 1 - first.y / h : (first.y + first.h) / h)}% + 6px)`,
+    }}>{at.title}</span>}
+  </>;
 }
