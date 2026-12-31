@@ -26,15 +26,15 @@ export interface Fault { say: string; texts: string[] }
  * to read), as the engine measured it: the sentences the AI is asked to mend, once. [] where it is good, or cannot be
  * drawn here. Of a drawing with `pages` each is measured, and a fault not on all of them says where it is.  @req HA-270 */
 export async function faultsIn(api: Api, board: Board, page: Page, wears: Wears = {}, pages?: Pages): Promise<Fault[]> {
-  const found: Fault[][] = [];
+  const found: (Fault[] | null)[] = [];  // null: a page that could not be drawn, of which nothing is known
   for (const n of pages?.values ?? [null]) {
     const shot = await drawn(api, board, page, wears, "measured", pages && n !== null ? { [pages.key]: n } : undefined).catch(() => null);
     const d = shot?.density ?? 1, tree = (shot?.tree ?? []).map((n) => ({ ...n, x: n.x / d, y: n.y / d, w: n.w / d, h: n.h / d }));
-    found.push(tree.length ? faultsOf(tree, board.w, board.h, Math.ceil((6.5 * board.dpi) / 25.4)) : []);
+    found.push(tree.length ? faultsOf(tree, board.w, board.h, Math.ceil((6.5 * board.dpi) / 25.4)) : null);
   }
-  if (!pages) return found[0];
-  const same = (f: Fault) => JSON.stringify([f.say, f.texts]), everywhere = found[0].filter((f) => found.every((on) => on.some((o) => same(o) === same(f))));
-  const own = found.map((on, i) => on.filter((f) => !everywhere.some((e) => same(e) === same(f))).map((f) => ({ ...f, say: `where ${pages.key} is ${pages.values[i]}: ${f.say}` })));
+  if (!pages) return found[0] ?? [];
+  const same = (f: Fault) => JSON.stringify([f.say, f.texts]), measured = found.filter((on) => on !== null), everywhere = (measured[0] ?? []).filter((f) => measured.length > 1 && measured.every((on) => on.some((o) => same(o) === same(f))));
+  const own = found.map((on, i) => (on ?? []).filter((f) => !everywhere.some((e) => same(e) === same(f))).map((f) => ({ ...f, say: `where ${pages.key} is ${pages.values[i]}: ${f.say}` })));
   // The worst of each page before the rest of the first: the integration takes twelve in all.
   return [...everywhere, ...own.flatMap((on) => on.slice(0, 1)), ...own.flatMap((on) => on.slice(1))].slice(0, 12);
 }

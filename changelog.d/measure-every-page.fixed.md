@@ -1,1 +1,1 @@
-- **Every page of an AI drawing is checked before you see it.** A text that is cut off or a key too small to press was found, and mended, only on the page the drawing opens on. Now up to four pages are measured.
+- **More pages of an AI drawing are checked before you see it.** Without a look at the picture, up to four pages are now measured for a text that is cut off or a key too small to press, not only the one the drawing opens on.

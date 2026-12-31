@@ -48,6 +48,11 @@ it("measures every page and says where a fault is, unless it is on all of them",
   states.length = 0;
   expect((await faultsIn(api, board, page)).map((f) => f.texts)).toEqual([["menu"]]);  // one page: as before
   expect(states).toEqual([{ level: 7, page: 1 }]);
+  // A page that could not be drawn says nothing of the others: what is on all that were drawn is said once.
+  trees = [[], [key("menu", 20)], [key("menu", 20)]];
+  expect((await faultsIn(api, board, page, {}, pages)).map((f) => f.say.split(" at ")[0])).toEqual(["the control [0] is 20 by 60 px"]);
+  trees = [];
+  expect(await faultsIn(api, board, page, {}, pages)).toEqual([]);
   // Twelve at most, and each page has its worst among them.
   trees = [0, 1, 2].map((p) => [0, 1, 2, 3, 4, 5].map((i) => text(`${p}${i}`, 320 + 30 * i)));
   const many = await faultsIn(api, board, page, {}, pages);
