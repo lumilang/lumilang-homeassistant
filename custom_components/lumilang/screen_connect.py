@@ -85,7 +85,9 @@ class ConnectError(Exception):
         self.numbers = numbers or {_REASON.get(code, "reason"): detail}
 
 
-def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]], str]:
+def read(
+    text: str, state: dict[str, Any] | None = None, connected: frozenset[str] = frozenset()
+) -> tuple[dict[str, Any], list[dict[str, Any]], str]:
     """(the document, its needs, where they came from: `needs` or `document`); ConnectError for one that does not
     parse, naming why and where."""
     if len(text) > MAX_PASTE:
@@ -136,7 +138,9 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
         hint = keys.get(port["key"], {})
         port |= {k: hint[k] for k in ("unit", "range") if k in hint}
     taken = {p["key"] for p in ports}
-    verbs = sorted(v for v in emit_verbs(document) if v not in taken and not controls.is_name(v))[:MAX_BUTTONS]
+    verbs = [v for v in emit_verbs(document) if v not in taken and not controls.is_name(v)]
+    # `connected`: the buttons that have a control already; the limit leaves none of them out.
+    verbs = sorted(sorted(verbs, key=lambda v: (v not in connected, v))[: max(MAX_BUTTONS, len(connected))])
     for v in verbs:
         span = verb_hints.get(v, {}).get("range")
         ports.append(
@@ -453,6 +457,8 @@ def check(
             values.pop(key, None)
             if key in was and verb not in (before.get("controls") or {}):
                 values[key] = was[key]  # linked without its button: that link is not the button's to end
+        if (gone := _entity_of(values.get(key))) and hass.states.get(gone) is None:
+            values.pop(key)  # no row shows it, so the person could not take it out: said below as ended
     listed = {p["key"] for p in ports if p["direction"] == "out"}
     more = 0 if asked else sum(1 for v in emit_verbs(document) if v not in listed and not controls.is_name(v))
     findings = [
@@ -687,6 +693,11 @@ async def async_source(
     return text, {"state": screen.get("state") or {}}, {k: studio.get(k) or {} for k in ("values", "controls")}
 
 
+def _connected(side: dict[str, Any], chosen: dict[str, Any]) -> frozenset[str]:
+    """The buttons that have a control: as the design was connected last, and as many as the sheet can have chosen."""
+    return frozenset((side.get("connect") or {}).get("controls") or {}) | frozenset(sorted(chosen)[:MAX_BUTTONS])
+
+
 def _value_of(binding: Any) -> Any:
     """A kept binding as the sheet's value: an entity, its attribute, its shape; None for a template or a source."""
     if isinstance(binding, str):
@@ -719,8 +730,8 @@ async def async_connect(
     panel = _panel(hass, panel_id)
     if "store" in side:  # a store design is mapped again on its own sheet, against its pinned version
         raise ConnectError("bad_document", "a store design: use its Re-map devices", "connect_store_design")
-    document, ports, _ = read(text, state or side.get("state"))
     controls_asked = dict(mapping.get("controls") or {})
+    document, ports, _ = read(text, state or side.get("state"), _connected(side, controls_asked))
     if set(allow) != set(controls_asked):  # the person is shown each button, and allows exactly those
         raise ConnectError("bad_mapping", "allow lists exactly the buttons of the mapping")
     if unlisted := sorted(set(controls_asked) - {p["key"] for p in ports if p["direction"] == "out"}):
@@ -823,8 +834,9 @@ async def ws_connect_check(
     """The Connect sheet's rows for a screen: pasted, a file, or what a panel shows."""
     try:
         text, side, kept = await async_source(hass, msg.get("document"), msg.get("file"), msg.get("panel_id"))
-        document, ports, source = read(text, msg.get("state", side.get("state")))
         mapping = msg.get("mapping") or kept
+        connected = _connected(side, mapping.get("controls") or {})
+        document, ports, source = read(text, msg.get("state", side.get("state")), connected)
         if msg["live"]:
             values = live_values(hass, document, ports, mapping.get("values") or {})
             connection.send_result(msg["id"], {"values": values})

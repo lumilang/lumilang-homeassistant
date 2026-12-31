@@ -82,7 +82,8 @@ def _itself(holder: str) -> bool:
 # second net: what a binary sensor or a cover is, its class says (connect_match.entities).
 _PART = r"(?:s|en|sensor|kontakt|contact|status|state|antrieb|steuerung|motor|schlie(?:ss|ß)er|(?:ö|oe)ffner|opener)"
 _GUARDS = re.compile(
-    r"(?<![^\W\d_])(?:(?:un|dead|pad|door|smart)?(?:lock|bolt)(?:s|ed|ing)?|gates?|openers?|(?:dis)?armed|disarm"
+    r"(?<![^\W\d_])(?:(?:un|dead|pad|door|smart)?(?:lock|bolt|latch)(?:s|ed|ing)?|gates?|openers?|(?:dis)?armed|disarm"
+    r"|valves?|\w*ventil|schranken?|pforten?|security|sicherheits\w*"
     r"|burglar|intrusion|(?:un)?scharf|puertas?|cerradura|porta|portail|porte|portone|serrure|\w*deur|entrance|einfahrt"
     r"|\w*tamper\w*|\w*garagen?\w*|\w*alarm\w*|\w*siren\w*|\w*einbruch\w*|\w*(?:ver|ent)?riegel\w*"
     rf"|\w*schl(?:o|ö|oe|ie)(?:ss|ß)\w*|\w*(?<!out)(?<!in)door{_PART}?|\w*t(?:ü|ue)r{_PART}?"
@@ -364,7 +365,7 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                 for holder in _HOLDER.finditer(text):
                     itself = _itself(holder[0])
                     for name in _shown(holder[0]):
-                        key, after = _scoped(prefix, name), text[holder.end() :]
+                        key, after = _scoped(prefix, name), text[holder.end() : holder.end() + 120]
                         rest = _HOLDER.split(after, maxsplit=2)
                         if len(rest) > 1 and _JOIN.match(rest[0]):
                             after = rest[1]
