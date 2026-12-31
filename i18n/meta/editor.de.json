@@ -2969,9 +2969,9 @@
     "by": "legacy"
   },
   "home.remembered": {
-    "sha": "6b84cbda460d",
+    "sha": "d2ef94712d6d",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-6"
   },
   "home.remembered_open": {
     "sha": "acfe1b406141",

@@ -338,7 +338,7 @@ export interface Panel {
   /** Why it needs attention: each open repair of it, by its translation key (websocket.py `_attention`). */
   attention?: { issue_id: string; key: string | null; placeholders?: Record<string, string> }[];
   /** The glass it announced: its size, and the features (`caps`) a document for it may use. */
-  display?: { w: number; h: number; dpi?: number; shape?: string; caps?: string[] } | null;
+  display?: { w: number; h: number; dpi?: number; shape?: string; nodes?: number; caps?: string[] } | null;
 }
 
 /** What was added to a screen being edited, and what fills it. */

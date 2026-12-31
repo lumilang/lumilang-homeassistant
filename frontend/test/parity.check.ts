@@ -18,7 +18,7 @@ const fx = JSON.parse(readFileSync(join(ROOT, "tests/fixtures/browser_compiler.j
 const pinned = readFileSync(join(ROOT, "custom_components/lumilang/library.py"), "utf8").match(/^LIB_HA_VERSION = "([^"]+)"/m)![1];
 const lib = JSON.parse(readFileSync(join(ROOT, `custom_components/lumilang/vendor/ha-${pinned}.lib.json`), "utf8"));
 const states = Object.fromEntries(fx.states.map((s: any) => [s.entity_id, s]));
-const ctx = contextOf({ texts: { ...D.tiles.TEXTS, ...fx.texts }, translations: fx.translations, temp_unit: fx.temp_unit,
+const ctxOf = (name: string) => contextOf({ texts: { ...D.tiles.TEXTS, ...fx.texts, ...fx.design_texts[name] }, translations: fx.translations, temp_unit: fx.temp_unit,
   library: { version: lib.version, sha256: "", components: lib.components, classes: lib.classes }, themes: { themes: {}, default: null, default_dark: null }, scripts: fx.scripts, outlines: fx.outlines }, states, fx.registry);
 const GLASSES: Record<string, any> = { dark: looks.message(null, "dark"), light: looks.message(null, "light"), seed: { seed: "#009ac7" } };
 
@@ -37,7 +37,7 @@ describe("the browser's compile is designs/compile's", () => {
     const name = f.slice(0, -5);
     it(name, () => {
       const runs = JSON.parse(readFileSync(join(DIR, f), "utf8"));
-      const spec = specOf(fx.designs[name]);
+      const spec = specOf(fx.designs[name]), ctx = ctxOf(name);
       let screens = 0;
       for (const run of runs) {
         const d = display(run.board);
