@@ -142,6 +142,11 @@ class Grant:
     timers: list[CALLBACK_TYPE] = field(default_factory=list, repr=False)
     editing: tuple[dict[str, Any], set[str]] | None = field(default=None, repr=False)  # the screen read, its doc ids
     editing_op: int | None = field(default=None, repr=False)  # `ops` when it was read: that call named it
+    before: set[str] = field(default_factory=set, repr=False)  # the versions of that screen there were when it was read
+
+    def who(self) -> dict[str, str]:
+        """The assistant as a person can check it: its own name and the host its sign-in came from, where known."""
+        return {k: v for k, v in (("name", self.name), ("host", self.host)) if v}
 
     def chosen_end(self, start: float) -> float | None:
         """The end the person chose, counted from `start`; None where they chose none."""
@@ -573,6 +578,7 @@ class Assistants:
                 caught_up=True,
                 theme=self.look(link),
                 when=v["at"] if isinstance(v.get("at"), str) else None,
+                by=link.who(),
             )
             added += 1
         link.missed = []
@@ -1021,6 +1027,7 @@ class Assistants:
         if ref is not None:
             link.editing = (ref, {d["id"] for d in answer["documents"] if isinstance(d.get("id"), str)})
             link.editing_op = link.ops
+            link.before = {e["id"] for e in self.hass.data[HISTORY].of_screen(ref)}
             self.notify()  # `_touch` told the pages of the call; which screen it named is news too
         return answer
 
@@ -1070,7 +1077,10 @@ class Assistants:
         )
         board, state, touch = args.get("board"), args.get("state"), args.get("touch_errors")
         drawn = looks.check_message(args.get("theme")) if isinstance(args.get("theme"), dict) else None
-        entry = await self.hass.data[HISTORY].async_add(
+        history = self.hass.data[HISTORY]
+        others = [e for e in history.of_screen(ref) if e["link"] != link.id[:8]] if ref else []
+        beside = next((e.get("by") or {} for e in reversed(others) if e["id"] not in link.before), None)
+        entry = await history.async_add(
             link.id,
             document,
             shots,
@@ -1085,6 +1095,8 @@ class Assistants:
             if isinstance(args.get("made_at"), str)
             else None,  # a push sent late, once HA was back
             screen=ref,
+            by=link.who(),
+            beside=beside,
         )
         answer = {"entry_id": entry["id"], "findings": found, "errors": entry["errors"], "warnings": entry["warnings"]}
         if isinstance(wanted := args.get("save"), dict):

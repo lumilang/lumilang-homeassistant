@@ -1015,7 +1015,6 @@
   "cai.status.start": "Make a link to begin",
   "cai.status.connect": "Waiting for your assistant to connect",
   "cai.status.connected": "Connected. Waiting for its first picture",
-  "cai.earlier": "Earlier link",
   "cai.live": "Connected",
   "cai.no_link": "No link open",
   "cai.keys": "Use the arrow keys to step through the versions.",
@@ -1953,5 +1952,14 @@
   "ask_ai.panel": "Panel: {name}",
   "ask_ai.after": "The new version appears under Design with AI. It replaces this design only once you keep it.",
   "screen.by_hand": "Here you change texts, remove parts and add devices. To move or resize something, use your AI.",
-  "claim.on_panels": "{panels} then shows the new version."
+  "claim.on_panels": "{panels} then shows the new version.",
+  "another.connect": "Connect another AI",
+  "another.waits": "Waiting for another AI",
+  "another.full": "Up to {n} AIs can be connected. End one first.",
+  "another.how": "Add LumiLang to the other AI with this address and sign in there with the same LumiLang account:",
+  "another.same": "An AI that is already connected needs no second connection on another device: there it uses the one it has.",
+  "handoff.waiting_many": "Your AIs are connected. Send one of them this prompt:",
+  "handoff.line.many": "{n} AIs connected",
+  "handoff.beside": "{name} also sent a version of this design after this AI had read it. This version does not contain those changes.",
+  "handoff.beside_nameless": "Another AI also sent a version of this design after this AI had read it. This version does not contain those changes."
 }

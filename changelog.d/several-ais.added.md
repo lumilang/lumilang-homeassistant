@@ -1,0 +1,1 @@
+- The page *Design with AI (MCP)* lists every AI that has access, each with its own end, and *Connect another AI* adds one, up to 4 at once. Each version says which AI made it, and a version tells you when another AI changed the same design meanwhile.

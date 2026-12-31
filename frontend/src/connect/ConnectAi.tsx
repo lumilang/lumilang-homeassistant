@@ -14,7 +14,8 @@ import { ShareSheet } from "../store/ShareSheet";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
-import { AiHandoffPick } from "../editor/AiHandoff";
+import { AiHandoffPick, besideText } from "../editor/AiHandoff";
+import { makerOf } from "../editor/Lifetime";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
 import { Examples, Lead, Setup } from "./GettingStarted";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
@@ -289,8 +290,6 @@ export function ConnectAi() {
           <ul class="plain" ref={list} aria-describedby="df-cai-keys"
             onKeyDown={(ev) => { if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); move(ev.key === "ArrowDown" ? 1 : -1); } }}>
             {entries.map((e, i) => (
-              <>
-                {i > 0 && e.link !== entries[i - 1].link && <li class="cai-sep" role="separator">{t("cai.earlier")}</li>}
                 <li>
                   <button data-id={e.id} class={`cai-ver${e.id === sel ? " on" : ""}${e.id === fresh ? " fresh" : ""}`} aria-current={e.id === sel ? "true" : undefined}
                     tabIndex={e.id === sel ? 0 : -1} onClick={() => pick(e.id)}>
@@ -298,13 +297,13 @@ export function ConnectAi() {
                     <span class="grow">
                       <span class="cai-vname">{t("cai.version", { n: n - i })}{i === 0 && <span class="chip info">{t("cai.newest")}</span>}</span>
                       <span class="muted cai-time">{formatTime(hass, e.time)}</span>
+                      {makerOf(t, e.by) && <span class="muted cai-time cai-by">{makerOf(t, e.by)}</span>}
                       {e.edited && <span class="muted cai-time">{editedFrom(e, entries, t)}</span>}
                       {/* Only a version with something to fix carries a chip: a green "No findings" on each was noise. */}
                       {(e.errors > 0 || e.warnings > 0 || (e.touch_errors ?? 0) > 0) && <span class={`chip ${e.errors ? "err" : "warn"}`}>{countsText(e, t)}</span>}
                     </span>
                   </button>
                 </li>
-              </>
             ))}
           </ul>
           {dropped > 0 && <p class="muted cai-dropped" role="note">{t("cai.dropped", { n: String(dropped) })}</p>}
@@ -314,10 +313,11 @@ export function ConnectAi() {
           {entry && (
             <>
               <div class="cai-bar">
-                <h2 class="grow">{t("cai.version", { n: n - index })}<span class="muted"> · {formatTime(hass, entry.time)}</span></h2>
+                <h2 class="grow">{t("cai.version", { n: n - index })}<span class="muted"> · {[formatTime(hass, entry.time), makerOf(t, entry.by)].filter(Boolean).join(" · ")}</span></h2>
                 {!follow && <button class="btn text" onClick={() => pick(entries[0].id)}><Icon name="arrow-up" />{t("cai.to_newest")}</button>}
                 {more.length > 0 && <Menu class="more" label={t("cai.more")} items={more} />}
               </div>
+              {entry.beside && <p class="muted" role="note">{besideText(t, entry.beside)}</p>}
               {(showable || api.claimReview || api.sharePublish) && (
                 <div class="cai-acts">
                   {showable && (

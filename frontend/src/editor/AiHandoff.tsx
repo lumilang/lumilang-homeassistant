@@ -7,7 +7,7 @@
  * Keep writes a screen file next to the design; the design itself is not written, and the card says so. */
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Assistant, AssistEntry, Design, LinkStatus, Panel } from "../api/types";
+import type { Assistant, AssistEntry, Design, LinkStatus, Maker, Panel } from "../api/types";
 import { useApp } from "../context";
 import { formatTime, friendlyName, type Hass } from "../hass";
 import type { T } from "../i18n";
@@ -15,7 +15,7 @@ import { screenName } from "../home/PanelRow";
 import { Icon } from "../ui/Icon";
 import { countsText, Picture } from "./AssistHistory";
 import { Claim } from "./Claim";
-import { Asks, called, lifeText, Lifetime, LIFETIME } from "./Lifetime";
+import { Asks, called, lifeText, Lifetime, LIFETIME, makerOf } from "./Lifetime";
 import { LinkPanel, type MadeLink } from "./LinkSheet";
 
 /** Seconds without a call after which the card says nothing was heard. A guess to be set after a run with a real
@@ -198,6 +198,38 @@ function Access({ it, onChanged }: { it: Assistant; onChanged: () => void }) {
   );
 }
 
+/** What a version lacks because another assistant sent one of the same design after this one's had read it. */
+export const besideText = (t: T, by: Maker) => { const name = makerOf(t, by); return name ? t("handoff.beside", { name }) : t("handoff.beside_nameless"); };
+
+/** One more assistant beside those connected: the same way in as for the first, opened by a press. While one is awaited,
+ * and where no more fit, the button says so and does nothing. */
+function Another({ status, waiting, onAllow, onCancel, asked, onChanged }: { status: LinkStatus; waiting: Assistant | undefined; onAllow: () => void; onCancel: () => void; asked: string | null; onChanged: () => void }) {
+  const { t, hass } = useApp();
+  const [open, setOpen] = useState(false);
+  const max = status.max ?? 4, full = !waiting && status.assistants.filter((a) => !a.ended).length >= max;
+  if (!waiting && !status.signed_in) return null;
+  const until = waiting?.expires_at ? formatTime(hass, waiting.expires_at * 1000, { date: true }) : null;
+  return (
+    <div class="handoff-another">
+      <button class="btn out" disabled={!!waiting || full} aria-expanded={waiting || full ? undefined : open} onClick={() => setOpen(!open)}>
+        <Icon name={waiting ? "clock-outline" : "plus"} />{t(waiting ? "another.waits" : "another.connect")}
+      </button>
+      {full && <p class="muted" role="status">{t("another.full", { n: max })}</p>}
+      {waiting && (
+        <>
+          <Asks it={waiting} onYes={onAllow} />
+          {asked && <p class="muted" role="alert">{asked}</p>}
+          <p class="muted">{until && `${t("handoff.line.left", { time: until })}. `}{t("another.how")}</p>
+          <AddressLine address={status.address} />
+          <p class="muted">{t("another.same")}</p>
+          <button class="btn text" onClick={onCancel}>{t("common.cancel")}</button>
+        </>
+      )}
+      {open && !waiting && !full && <LinkPanel designId={null} howTo={false} path part="now" onMade={() => { setOpen(false); onChanged(); }} />}
+    </div>
+  );
+}
+
 /** The connections, the trial link and what else is rare: opened only on request, so a closed card asks nothing. */
 function Details({ designId, onMade, made }: { designId: string; made: MadeLink | null; onMade: (m: MadeLink | null) => void }) {
   const { t } = useApp();
@@ -285,7 +317,8 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   }, [ready]);
   useEffect(() => { if (status?.assistants.some((a) => a.kind === "account" && a.first_seen === null)) setWasWaiting(true); else if (ready) setWasWaiting(false); }, [status]);
   // A connection that waits for its assistant: until when, and whether that ran out while this card watched.
-  const claim = ready ? undefined : status?.assistants.find((a) => a.kind === "account" && a.first_seen === null);
+  const waiting = status?.assistants.find((a) => a.kind === "account" && a.first_seen === null);
+  const claim = ready ? undefined : waiting;
   const [cancelled, setCancelled] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
   const expired = wasWaiting && !claim && !ready && !cancelled;
@@ -299,15 +332,16 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   const at = step ?? (!claim ? 1 : entries?.length ? 3 : 2);
   const cancel = async () => {
     setCancelled(true);
-    try { await api.linkRevoke!(claim!.id); } catch { /* the list says how it stands */ }
+    try { await api.linkRevoke!(waiting!.id); } catch { /* the list says how it stands */ }
     read();
   };
   const allow = async () => {
     setAsked(null);
-    try { await api.linkMove!(claim!.id); } catch (e) { setAsked((e as Error)?.message || String(e)); }
+    try { await api.linkMove!(waiting!.id); } catch (e) { setAsked((e as Error)?.message || String(e)); }
     read();
   };
   const lasts = lifeText(t, claim?.lifetime_s);
+  const readers = status?.assistants.filter(reads).length ?? 0;
   const phase = phaseOf({ status, design, base: ready ? base : null, fresh, now });
   const text = promptOf(t, design, panel, twice);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
@@ -392,10 +426,10 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     body = (
       <>
         <p class={`handoff-state ${phase}`} role="status"><span class="dot" aria-hidden="true" /><span>{{
-          waiting: t("handoff.waiting"),
+          waiting: t(readers > 1 ? "handoff.waiting_many" : "handoff.waiting"),
           home: t("handoff.home"),
           editing: t("handoff.editing"),
-          version: fresh ? <>{t("handoff.version", { n: number })} <span class="muted">{when} · {countsText(fresh, t)}</span></> : null,
+          version: fresh ? <>{t("handoff.version", { n: number })} <span class="muted">{[makerOf(t, fresh.by), when, countsText(fresh, t)].filter(Boolean).join(" · ")}</span></> : null,
           quiet: t("handoff.quiet"),
         }[phase]}</span></p>
         {which}
@@ -404,6 +438,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
             <div class="handoff-pic"><Picture entry={fresh} /></div>
             <div class="grow">
               <p>{diverged ? <>{t("handoff.diverged")} {t("handoff.diverged_loss")}</> : t("handoff.unchanged")}</p>
+              {fresh.beside && <p>{besideText(t, fresh.beside)}</p>}
               <div class="acts">
                 {diverged ? (
                   <>
@@ -432,6 +467,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     <div class="handoff-body">
       {body}
       {status?.assistants.filter(taken).map((a) => <Access key={a.id} it={a} onChanged={read} />)}
+      {status?.assistants.some(taken) && phase !== "never" && phase !== "signed_out" && <Another status={status} waiting={waiting} onAllow={allow} onCancel={cancel} asked={asked} onChanged={read} />}
       {phase !== "loading" && <Details designId={design.id} made={made} onMade={setMade} />}
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} onDone={() => { setGone((g) => new Set([...g, keeping])); setKept(keeping); setDismissed(false); }} />}
     </div>
@@ -441,7 +477,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   const ends = status?.assistants.filter(reads).map((a) => a.expires_at) ?? [];
   const last = ends.length && !ends.includes(null) ? Math.max(...(ends as number[])) : null;
   // The one line: the state in a few words, so that what needs the person is said without opening the card.
-  const [say, tone] = claim?.elsewhere ? [t("handoff.line.asks"), "warn"] : claim ? [until ? t("handoff.line.left", { time: until }) : t("handoff.line.waits"), "info"]
+  const [say, tone] = waiting?.elsewhere ? [t("handoff.line.asks"), "warn"] : claim ? [until ? t("handoff.line.left", { time: until }) : t("handoff.line.waits"), "info"]
     : phase === "ended" ? [t("handoff.line.ended"), "warn"]
     : expired ? [t("handoff.line.expired"), "warn"]
     : phase === "loading" ? ["", ""]
@@ -449,6 +485,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
     : phase === "reconnect" ? [t("handoff.line.reconnect"), "warn"]
     : phase === "version" ? [t("handoff.line.version"), "info"]
     : phase === "editing" ? [t("handoff.line.editing"), "ok"]
+    : readers > 1 ? [t("handoff.line.many", { n: readers }), "ok"]
     : last ? [t("handoff.line.until", { time: formatTime(hass, last * 1000, { date: true }) }), "ok"] : [t("cai.live"), "ok"];
   return (
     <details class={`card cai-conn handoff ${phase}`} data-phase={phase} open={open}>

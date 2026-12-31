@@ -328,7 +328,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
         {signedIn && <p>{t("link.signed_in", { name: signedIn.email && signedIn.name ? `${signedIn.name} (${signedIn.email})` : signedIn.email ?? signedIn.name ?? "?" })}</p>}
         <p>{t("path.reads")} {t("handoff.no_panel")}</p>
         {account !== "unreachable" && howLong}
-        {signedIn ? <button class="btn" disabled={busy || full} onClick={() => create("account")}><Icon name="link-variant" />{t("handoff.connect")}</button>
+        {signedIn ? <button class="btn" disabled={busy || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t("handoff.connect")}</button>
           : account === "unreachable" ? <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
           : <>{account === "signed_out" && <p role="status">{t("link.sign_in_ended")}</p>}<SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.main.title")} onDone={signedInHere} /></>}
         {full && <p class="muted" role="status">{t("link.full", { n: status?.max ?? 4 })}</p>}
@@ -342,7 +342,6 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
           <section class="link-list" aria-labelledby="df-link-list">
             <h4 id="df-link-list">{t("link.list")}</h4>
             <ul class="plain">{list(open)}</ul>
-            {signedIn && !waiting && !full && connected.some((a) => a.kind === "account") && <>{howLong}<button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button></>}
           </section>
         )}
         {connected.length > 0 && unknown}

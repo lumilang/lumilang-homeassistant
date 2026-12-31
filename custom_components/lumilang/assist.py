@@ -300,15 +300,25 @@ async def _shown(
     return None
 
 
+def _rows(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """The entries, newest first. One kept before versions named their assistant says who it was while that connection
+    is still there; one a person edited here is nobody else's."""
+    from .link import ASSISTANTS  # it imports this module
+
+    live = {grant.id[:8]: grant.who() for grant in hass.data[ASSISTANTS].grants.values()}
+    return [
+        listed(e) if e["edited"] else {**listed(e), "by": live.get(e["link"], {}) | e.get("by", {})}
+        for e in reversed(hass.data[HISTORY].entries)
+    ]
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{T}/list"})
 @websocket_api.require_admin
 @callback
 def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The entries, newest first, without document, state or pictures; `dropped`: older ones the caps pushed out."""
     history = hass.data[HISTORY]
-    connection.send_result(
-        msg["id"], {"entries": [listed(e) for e in reversed(history.entries)], "dropped": history.dropped}
-    )
+    connection.send_result(msg["id"], {"entries": _rows(hass), "dropped": history.dropped})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{T}/subscribe"})
@@ -320,7 +330,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
     @callback
     def send() -> None:
-        entries = [listed(e) for e in reversed(history.entries)]
+        entries = _rows(hass)
         connection.send_message(
             websocket_api.event_message(msg["id"], {"entries": entries, "dropped": history.dropped})
         )

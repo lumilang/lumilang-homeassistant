@@ -431,11 +431,16 @@ export interface LinkPreview {
   sha: string;
 }
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
+export interface Maker { name?: string; host?: string }
 export interface AssistEntry {
   /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
   save_request?: { name: string | null; at: string };
   /** The screen of this home it is an edit of; `id` and `rev` (a design's) tell which design and from which revision. */
   screen?: { name: string; kind?: "design" | "file"; id?: string; rev?: number };
+  /** The assistant that made it, as it calls itself and where it signed in from; empty where that is not known. */
+  by?: Maker;
+  /** Another assistant sent a version of the same screen after this one had read it: this one lacks what that one changed. */
+  beside?: Maker;
   id: string;
   time: string;
   link: string;

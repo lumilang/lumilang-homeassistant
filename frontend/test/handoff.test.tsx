@@ -372,3 +372,43 @@ describe("the card", () => {
     expect(screen.getByText("Your AI reads your home and your designs. It never controls anything. Nothing is saved until you say so. Nothing from this connection reaches a panel before you confirm it.")).toBeTruthy();
   });
 });
+
+describe("several assistants", () => {
+  beforeEach(() => localStorage.clear());
+  const second = (over: Partial<Assistant> = {}) => reader({ id: "l2", name: "ChatGPT", host: "chatgpt.com", ...over });
+  const button = (name: RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
+  it("lists each with its own end, says how many, and connects one more with a time of its own", async () => {
+    const { api } = mount(status({ assistants: [reader({ host: "claude.ai" }), second()] }));
+    await waitFor(() => expect(document.querySelector(".handoff .chip")!.textContent).toBe("2 AIs connected"));
+    expect(document.querySelectorAll(".handoff-access").length).toBe(2);
+    expect(screen.getAllByRole("button", { name: "End access" }).length).toBe(2);
+    fireEvent.click(button(/Connect another AI/));
+    fireEvent.change(await screen.findByLabelText("Access lasts"), { target: { value: "3600" } });
+    fireEvent.click(button(/^Connect$/));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ all: true }), "s", expect.objectContaining({ kind: "account", lifetime_s: 3600 })));
+  });
+
+  it("says on the button that one is awaited, and lets the person stop waiting", async () => {
+    const { api, link } = mount(status({ assistants: [reader(), second({ first_seen: null, name: null, ops: 0, expires_at: Date.now() / 1000 + 600 })] }));
+    await waitFor(() => expect(button(/^Waiting for another AI$/).disabled).toBe(true));
+    fireEvent.click(button(/^Cancel$/));
+    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l2"));
+    await link(status({ assistants: [reader(), second({ first_seen: null, elsewhere: { name: "ChatGPT", revoked: true } as any })] }));
+    expect(document.querySelector(".handoff .chip")!.textContent).toBe("Waits for your yes");
+  });
+
+  it("says how many fit when no more do", async () => {
+    mount(status({ max: 2, assistants: [reader(), second()] }));
+    await screen.findByText("Up to 2 AIs can be connected. End one first.");
+    expect(button(/Connect another AI/).disabled).toBe(true);
+  });
+
+  it("names who made a new version, and says what the other assistant changed meanwhile", async () => {
+    const { versions } = mount(status({ assistants: [reader(), second()] }));
+    await waitFor(() => expect(phase()).toBe("waiting"));
+    await versions([entry({ by: { name: "ChatGPT", host: "chatgpt.com" }, beside: { name: "Claude" } })]);
+    expect(document.querySelector(".handoff-state")!.textContent).toContain("ChatGPT (chatgpt.com)");
+    expect(document.querySelector(".handoff-version")!.textContent).toContain("Claude also sent a version of this design");
+  });
+});

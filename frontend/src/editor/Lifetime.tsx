@@ -1,5 +1,5 @@
 /* How long an assistant may read this home (HA-176): the person's choice with Connect and with Extend. */
-import type { Assistant } from "../api/types";
+import type { Assistant, Maker } from "../api/types";
 import { useApp } from "../context";
 import type { T } from "../i18n";
 
@@ -13,6 +13,9 @@ export const lifeText = (t: T, seconds: number | null | undefined) => { const fo
 /** An assistant as a person can check it: its own name, which is only its claim, and the host its sign-in came from. */
 export const called = (t: T, it: { name: string | null; host?: string | null }) =>
   it.host ? `${it.name ?? t("link.item.nameless")} (${it.host})` : it.name ?? t("link.item.nameless");
+
+/** The assistant that made a version; null where that is not known. */
+export const makerOf = (t: T, by: Maker | undefined) => (by?.name || by?.host ? called(t, { name: by.name ?? null, host: by.host }) : null);
 
 /** An assistant that wants the waiting connection and gets it only with the person's yes: it belongs to another home, or the person ended it a moment ago. */
 export function Asks({ it, onYes }: { it: Assistant; onYes: () => void }) {

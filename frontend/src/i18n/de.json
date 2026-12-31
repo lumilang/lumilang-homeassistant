@@ -1015,7 +1015,6 @@
   "cai.status.start": "Erstelle einen Link, um zu beginnen",
   "cai.status.connect": "Warte, bis sich dein Assistent verbindet",
   "cai.status.connected": "Verbunden. Warte auf sein erstes Bild",
-  "cai.earlier": "Früherer Link",
   "cai.live": "Verbunden",
   "cai.no_link": "Kein Link offen",
   "cai.keys": "Mit den Pfeiltasten durch die Versionen gehen.",
@@ -1953,5 +1952,14 @@
   "ask_ai.panel": "Panel: {name}",
   "ask_ai.after": "Die neue Version erscheint unter „Mit KI gestalten“. Sie ersetzt dieses Design erst, wenn du sie behältst.",
   "screen.by_hand": "Hier änderst du Texte, entfernst Teile und fügst Geräte hinzu. Zum Verschieben oder Vergrößern nimm deine KI.",
-  "claim.on_panels": "{panels} zeigt dann die neue Version."
+  "claim.on_panels": "{panels} zeigt dann die neue Version.",
+  "another.connect": "Weitere KI verbinden",
+  "another.waits": "Wartet auf eine weitere KI",
+  "another.full": "Bis zu {n} KIs können verbunden sein. Beende zuerst eine davon.",
+  "another.how": "Trage LumiLang mit dieser Adresse bei der anderen KI ein und melde dich dort mit demselben LumiLang-Konto an:",
+  "another.same": "Eine schon verbundene KI braucht auf einem weiteren Gerät keine zweite Verbindung: Sie nutzt dort die vorhandene.",
+  "handoff.waiting_many": "Deine KIs sind verbunden. Schick einer davon diesen Prompt:",
+  "handoff.line.many": "{n} KIs verbunden",
+  "handoff.beside": "{name} hat auch eine Version dieses Designs geschickt, nachdem diese KI es gelesen hat. Deren Änderungen fehlen in dieser Version.",
+  "handoff.beside_nameless": "Eine andere KI hat auch eine Version dieses Designs geschickt, nachdem diese KI es gelesen hat. Deren Änderungen fehlen in dieser Version."
 }

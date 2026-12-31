@@ -96,6 +96,8 @@ class AssistHistory:
         edited: bool = False,
         source: dict[str, Any] | None = None,
         screen: dict[str, Any] | None = None,
+        by: dict[str, str] | None = None,
+        beside: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """Keep one version; the entry, dropping the oldest while over the caps (counted). The same document sent again
         for the link's newest entry, or a pad version the link has already, is no new version: its pictures fill that
@@ -140,6 +142,9 @@ class AssistHistory:
             "edited": edited,  # saved from the editor here (base_version: the version it was edited from)
             "source": source,  # {item, version} of a store version this came from (reuse), else None
             **({"screen": screen} if screen else {}),  # the screen of this home this is an edit of (screen_read)
+            **({"by": by} if by else {}),  # {name?, host?} of the assistant: its connection may be gone tomorrow
+            # who else sent a version of that screen after this one's assistant had read it: this one lacks it
+            **({"beside": beside} if beside is not None else {}),
             "document": document,
             "renderings": renderings,
             "findings": findings,
@@ -181,6 +186,11 @@ class AssistHistory:
 
     def get(self, entry_id: str) -> dict[str, Any] | None:
         return next((e for e in self.entries if e["id"] == entry_id), None)
+
+    def of_screen(self, screen: dict[str, Any]) -> list[dict[str, Any]]:
+        """What assistants sent as edits of this screen, oldest first; not what a person made of it here."""
+        ref = (screen["kind"], screen["id"])
+        return [e for e in self.entries if not e["edited"] and (s := e.get("screen")) and (s["kind"], s["id"]) == ref]
 
     async def async_save_request(self, entry: dict[str, Any], name: str | None) -> None:
         """`entry` waits for a person to save it (HA-149): the newest request of its connection is the only one. Nothing

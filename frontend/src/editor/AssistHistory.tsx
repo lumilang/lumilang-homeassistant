@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { AssistEntry, Board, Panel, TryNote, TryQuestion, TrySession, TryStatus } from "../api/types";
 import { useApp } from "../context";
 import { formatTime } from "../hass";
+import { makerOf } from "./Lifetime";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -152,7 +153,7 @@ export function AssistHistory({ board, panels, onClose }: { board: Board; panels
           <li>
             <Picture entry={e} />
             <div class="grow">
-              <div>{formatTime(hass, e.time, { date: true })}{e.caught_up ? ` · ${t("assist.caught_up")}` : ""}</div>
+              <div>{formatTime(hass, e.time, { date: true })}{e.caught_up ? ` · ${t("assist.caught_up")}` : ""}{makerOf(t, e.by) ? ` · ${makerOf(t, e.by)}` : ""}</div>
               <span class={`chip ${e.errors ? "err" : e.warnings ? "warn" : "ok"}`}>{countsText(e, t)}</span>
             </div>
             <button class="btn text" onClick={() => tryIt(e)}>{t("assist.try")}</button>

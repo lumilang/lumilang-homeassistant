@@ -725,7 +725,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .handoff-toggle .i { transition: transform .15s ease-out; }
 .handoff[open] > summary .handoff-toggle .i { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .handoff-toggle .i { transition: none; } }
-.handoff-body { display: grid; gap: 12px; max-width: 720px; }
+.handoff-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.handoff-body > * { max-width: 720px; }
+.handoff-body > .handoff-access, .handoff-body > .handoff-another { max-width: none; } /* one line each where there is room */
 .cai-conn .handoff-body { padding: 14px 0 4px; }
 .handoff p { margin: 0; line-height: 1.45; }
 .lifetime { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); }
@@ -733,8 +735,12 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .link-asks { display: grid; gap: 8px; justify-items: start; }
 .link-asks p { margin: 0; }
 .link-asks .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.handoff-access { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+.handoff-access { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+.handoff-another > * { max-width: 720px; }
+.handoff-another { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 10px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
 .handoff-access:first-child { padding-top: 0; border-top: 0; }
+.handoff-access > p { flex: 1 1 240px; }
+.cai-by { overflow-wrap: anywhere; }
 .handoff-access .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .handoff-prompt { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: var(--df-radius); background: var(--df-hover); }
 .handoff-prompt .text { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
@@ -794,8 +800,6 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-vhead { display: flex; align-items: center; gap: 8px; padding: 0 6px 8px; }
 .cai-vhead .sect { margin: 0; }
 .cai-versions ul { display: grid; gap: 2px; }
-.cai-sep { display: flex; align-items: center; gap: 8px; margin: 10px 6px 4px; font-size: 12px; color: var(--secondary-text-color); }
-.cai-sep::after { content: ""; flex: 1; height: 1px; background: var(--divider-color); }
 .cai-ver { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: 8px; border: 1px solid transparent; border-radius: var(--df-radius);
   background: none; color: inherit; font: inherit; cursor: pointer; transition: background .15s; }
 .cai-ver:hover { background: var(--df-hover); }

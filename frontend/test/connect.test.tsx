@@ -231,10 +231,10 @@ describe("Connect your own AI", () => {
     // An older version picked: a new one is announced but not jumped to.
     fireEvent.click(screen.getByText("Version 1"));
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function)));
-    push([entry({ id: "c", link: "l2" }), entry({ id: "b" }), entry({ id: "a" })]);
+    push([entry({ id: "c", link: "l2", by: { name: "ChatGPT", host: "chatgpt.com" } }), entry({ id: "b" }), entry({ id: "a" })]);
     await screen.findByText("Version 3");
     expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function));
-    expect(screen.getByText("Earlier link")).toBeTruthy();
+    expect(screen.getByText("ChatGPT (chatgpt.com)")).toBeTruthy(); // who made it, in the list
     fireEvent.click(screen.getByText("Go to newest"));
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "c" }), expect.any(Function)));
   });
