@@ -80,7 +80,29 @@ def test_the_page_guide_leaves_the_look_to_the_wish_and_the_locks_to_the_code():
     assert 'hidden":"{busy}"' not in guide and "{!busy}" not in guide  # the code locks, the answer need not
     assert "2 to 4 words" in guide and "camera" not in guide  # a drawing has no camera input here
     assert "Shapes: what is only looked at" in guide  # a page is told how to draw, as the website's AI is
-    assert len(guide.encode()) < 19_000  # the whole style and the drawing part; the card's text leaves them out
+    assert len(guide.encode()) < 21_100  # the whole style and the drawing part; the card's text leaves them out
+
+
+def test_the_page_guide_says_when_a_page_becomes_several_and_a_card_stays_one():
+    page, card = ((HERE / name).read_text() for name in ("draft_page_guide.md", "draft_guide.md"))
+    assert "## One page or several" in page and '"set":{"page":1}' in page and "lie in one `box`" in page
+    assert "A card is one page" in card and "## One page or several" not in card
+
+
+async def test_pages_in_one_box_are_built_and_reckoned_one_at_a_time(home):  # noqa: F811
+    def page(n):
+        key = {**KEY, "id": f"go{n}", "height": 180}
+        size = {"at": [50, 50], "width": "100%", "height": "100%"}
+        return {"type": "col", **size, "hidden": f"{{page != {n}}}", "children": [LABEL, key]}
+
+    box = {"type": "box", "width": "fill", "height": "fill", "children": [page(0), page(1)]}
+    keys = [{**KEY, "id": f"to{n}", "on": {"tap": {"set": {"page": n}}}} for n in (0, 1)]
+    bar = {"type": "row", "width": "fill", "children": keys}
+    pages = answer(children=[box, bar], state={"page": 0})
+    built = draft.build(home, pages, allowed(home), glass=DLC)
+    assert draft.overflow(tile_of(built)["node"], DLC) == 0  # two pages of 180 px: only one shows
+    text = json.dumps(built)
+    assert '"{page != 1}"' in text and '"page": 1' in text  # the pages and their keys reach the document
 
 
 async def test_a_page_keeps_the_faces_the_panel_draws_and_a_card_does_not(home):  # noqa: F811
