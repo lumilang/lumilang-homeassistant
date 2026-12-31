@@ -37,7 +37,7 @@ GUARDS = frozenset(
 ENDS = re.compile(
     r"cancel|abort|stop|quit|kill|halt|delet|remov|eras|wipe|clear|reset|format|restart|reboot|shut_?down|power_?off"
     r"|turn_?off|emergency|abbr[ue]ch|abbrech|beend|l[oö]e?sch|entfern|zur(?:ue|ü|u)ck_?setz|werks|neu_?start|not_?aus"
-    r"|aus_?schalt|herunter_?fahr"
+    r"|aus_?schalt|herunter_?fahr|terminat|purg|discard|factory|(?:^|_)end(?:_|$)|verw[ei]rf|verworf|leeren"
 )
 LOOKS = frozenset({"binary_sensor", "camera", "light", "sensor"})  # nothing ends by showing one of these
 # A kind, not a name: "with a camera" does not mean the one entity called "Camera".

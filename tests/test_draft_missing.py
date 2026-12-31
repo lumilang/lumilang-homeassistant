@@ -78,7 +78,24 @@ async def test_only_what_the_wish_names_is_ticked(home, printer, wish, ticked): 
     assert {e for e, m in found.items() if m["tick"]} == ticked
 
 
-@pytest.mark.parametrize("name", ["Abbrechen", "Druck abbrechen", "Stop", "Delete", "Werkseinstellungen", "Restart"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Abbrechen",
+        "Druck abbrechen",
+        "Stop",
+        "Delete",
+        "Werkseinstellungen",
+        "Restart",
+        "End print",
+        "Terminate",
+        "Purge",
+        "Discard",
+        "Factory",
+        "Verwerfen",
+        "Leeren",
+    ],
+)
 async def test_what_stops_or_deletes_is_not_ticked_though_the_wish_names_it(home, printer, name):  # noqa: F811
     entity = printer("button", "x", f"Printer {name}")
     found = by_id(look(home, ["button"], f"a button for Printer {name}"))
