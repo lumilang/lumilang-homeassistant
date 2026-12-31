@@ -510,9 +510,6 @@ class Store:
             "next": answer.get("next") if isinstance(answer.get("next"), str) else None,
         }
 
-    async def async_document(self, version: str) -> dict[str, Any]:
-        return (await self.async_preview(version))[0]
-
     async def async_preview(self, version: str) -> tuple[dict[str, Any], dict[str, Any]]:
         """A version's document and the sample values it carries (empty where it has none, or none that can be read)."""
         if version in self._docs:

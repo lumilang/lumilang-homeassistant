@@ -119,7 +119,7 @@ async def test_a_list_and_a_design_come_back_checked(hass, fake):
             "seq": 2,
         }
     ]
-    assert (await s.async_document(VER))["id"] == "clock"
+    assert (await s.async_preview(VER))[0]["id"] == "clock"
     assert all(p != "/x" for p, _ in fake.hits), "the blob's address is built here, not taken from the answer"
 
 
@@ -164,7 +164,7 @@ def test_every_refusal_has_its_sentence():
 
 async def test_an_unknown_design_is_not_found(hass, fake):
     with pytest.raises(store.StoreError) as err:
-        await store.Store(hass, fake.base).async_document("33333333-3333-4333-8333-333333333333")
+        await store.Store(hass, fake.base).async_preview("33333333-3333-4333-8333-333333333333")
     assert err.value.code == "not_found"
 
 
@@ -179,20 +179,20 @@ async def test_a_slow_store_times_out(hass, fake, monkeypatch):
 async def test_a_design_over_the_cap_is_refused_by_its_size_and_by_its_bytes(hass, fake, monkeypatch):
     fake.declared = store.MAX_DOC + 1
     with pytest.raises(store.StoreError) as err:
-        await store.Store(hass, fake.base).async_document(VER)
+        await store.Store(hass, fake.base).async_preview(VER)
     assert err.value.code == "too_big"
     fake.declared = None
     monkeypatch.setattr(store, "MAX_DOC", 10)  # declared size 10+ is honest here, so the stream cap answers
     fake.blob = _blob()
     with pytest.raises(store.StoreError) as err:
-        await store.Store(hass, fake.base).async_document(VER)
+        await store.Store(hass, fake.base).async_preview(VER)
     assert err.value.code == "too_big"
 
 
 async def test_a_document_no_panel_accepts_is_refused(hass, fake):
     fake.blob = _blob({"lumilang": 2, "id": "x", "root": {}})
     with pytest.raises(store.StoreError) as err:
-        await store.Store(hass, fake.base).async_document(VER)
+        await store.Store(hass, fake.base).async_preview(VER)
     assert err.value.code == "bad_document"
 
 
@@ -200,7 +200,7 @@ async def test_a_design_in_an_older_document_format_is_refused_and_the_log_says_
     """A design published before `facet` became `lumilang`: the card names the code, the log the reason."""
     fake.blob = _blob({"facet": 1, "id": "clock", "root": {"type": "label", "id": "a", "text": "12:00"}})
     with pytest.raises(store.StoreError) as err:
-        await store.Store(hass, fake.base).async_document(VER)
+        await store.Store(hass, fake.base).async_preview(VER)
     assert err.value.code == "bad_document"
     said = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert any("cannot be read" in m and "'lumilang' must be 1" in m and ITEM in m for m in said), said
@@ -209,7 +209,7 @@ async def test_a_design_in_an_older_document_format_is_refused_and_the_log_says_
 async def test_bytes_that_do_not_hash_to_their_address_are_refused(hass, fake):
     fake.tamper = True
     with pytest.raises(store.StoreError) as err:
-        await store.Store(hass, fake.base).async_document(VER)
+        await store.Store(hass, fake.base).async_preview(VER)
     assert err.value.code == "hash"
 
 

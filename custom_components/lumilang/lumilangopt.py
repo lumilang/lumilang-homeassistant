@@ -37,7 +37,6 @@ PASSES = ("notes", "defaults", "lists", "classes", "lines")  # the default set, 
 BOARD = ("when", "hidden")  # first, when the panel's size classes are known
 SIZE_CLASSES = ("round", "compact", "regular", "wide", "portrait", "landscape")  # the panel's order: a later one wins
 OPTIONAL = ("split",)
-TOP_DATA = frozenset({"state", "globals", "lumilang", "id", "meta"})  # top-level keys that hold no expressions
 SHAPE_KIDS = ("polygon", "line", "box")
 MAX_LINE_POINTS = 16  # SPEC §5: a line takes 2 to 16 points
 
@@ -367,9 +366,6 @@ def p_lines(doc: dict[str, Any], **_: Any) -> dict[str, int]:
 
 
 # --- split (option) ----------------------------------------------------------------
-
-_CMP = {"eq": "==", "ne": "!=", "gt": ">", "lt": "<", "ge": ">=", "le": "<="}
-
 
 def _flag_expr(v: Any) -> str | None:
     """A `hidden` value string as expression text with the same truth, or None."""

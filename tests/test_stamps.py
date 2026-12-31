@@ -5,6 +5,8 @@ from __future__ import annotations
 from custom_components.lumilang import stamps
 from custom_components.lumilang.stamps import Clock, Stamp, Table
 
+from .fake_panel import read_dn
+
 
 def test_a_counter_wraps_and_the_later_stamp_still_wins():
     assert stamps.after(1, 65535) and not stamps.after(65535, 1)
@@ -45,9 +47,9 @@ def test_a_clock_passes_what_it_sees_and_resumes_past_what_it_stored():
 
 
 def test_a_payload_without_its_reserved_keys_and_its_stamp():
-    data, stamp = stamps.read_dn({"page": 2, "~o": "h", "~n": 70000, "~t": 12})
+    data, stamp = read_dn({"page": 2, "~o": "h", "~n": 70000, "~t": 12})
     assert data == {"page": 2} and stamp == Stamp("h", 70000 % 65536, 12)
-    assert stamps.read_dn({"page": 2}) == ({"page": 2}, None)
+    assert read_dn({"page": 2}) == ({"page": 2}, None)
     assert stamps.read({"o": "pp", "n": 1}) is None and stamps.read({"o": "p", "n": True}) is None
 
 
