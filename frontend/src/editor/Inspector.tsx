@@ -224,6 +224,7 @@ const WIDGET_NAMES: readonly string[] = PROPOSED;
 
 export function Inspector(p: InspectorProps) {
   const { t, hass } = useApp();
+  const keys = useKeyboard();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
   const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
@@ -324,7 +325,7 @@ export function Inspector(p: InspectorProps) {
         <div class="emptyins" style={{ paddingTop: 24 }}>
           <Icon name="gesture-tap" />
           <div>{t("inspector.nothing")}</div>
-          <p class="fine">{t("editor.keys")}</p>
+          {keys && <p class="fine">{t("editor.keys")}</p>}
         </div>
       </div>
     );
