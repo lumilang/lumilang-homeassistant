@@ -70,6 +70,10 @@ class AssistHistory:
         for listener in list(self._listeners):
             listener()
 
+    def announce(self) -> None:
+        """Tell the open pages again: what waits from the studio stands in the same list (studio.py, HA-100)."""
+        self._changed()
+
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.entries, self.dropped, self._gone = data.get("entries", []), data.get("dropped", 0), data.get("gone", [])

@@ -2952,6 +2952,36 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
   },
+  "exceptions.studio_not_waiting.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "01767fda4b0a"
+  },
+  "exceptions.studio_value_not_shared.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d297db20562d"
+  },
+  "exceptions.studio_panel_gone.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d87b900c6448"
+  },
+  "exceptions.studio_design_refused.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b7521ff3afe9"
+  },
+  "config_panel.text.show_asked_title": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2bbe7e20e193"
+  },
+  "config_panel.text.show_asked": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "10ca504a4d82"
+  },
   "issues.board_refused.title": {
     "sha": "e3b48b0d8551",
     "review": "machine",

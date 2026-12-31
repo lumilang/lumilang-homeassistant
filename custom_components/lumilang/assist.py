@@ -32,6 +32,7 @@ from . import (
     display as displays,
     drawn_for,
     messages,
+    picture_sources,
     screen_read,
     stamps,
     theme as looks,
@@ -44,6 +45,7 @@ from .designs import board_display, board_ref
 from .lumilang import LumiLangError, parse_document, state_keys
 from .preview import PREVIEWS, PreviewSession, _panel, in_use
 from .spec import PAGE_VERBS
+from .studio import STUDIO
 from .transport import read_message
 from .trying import SIREN
 from .websocket import BOARD, SESSION, SYSTEM_PREFIX, TRIES, TrySession
@@ -292,6 +294,32 @@ class DocumentTry(_Document, TrySession):
         self.hass.loop.call_soon(self._tell, event)
 
 
+class WaitingLook(TrySession):
+    """A design of the studio that waits for a yes, as its panel would show it: its shared values live, no linked
+    picture, its buttons drawn as they look once they are allowed; a tap turns a page at most.  @req HA-100"""
+
+    def __init__(self, hass: HomeAssistant, entry: dict[str, Any], panel: Any, *args: Any, **kw: Any) -> None:
+        super().__init__(hass, {}, panel.display.as_dict(), None, *args, **kw)
+        self.entry, self.panel = entry, panel
+
+    async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
+        entry = self.entry
+        side = {"bindings": entry["bindings"], "state": entry["state"]}
+        async with self._writing:
+            document = await async_write_out(self.hass, parse_document(entry["document"]))
+            document = await self.hass.async_add_executor_job(picture_sources.held, document, side, [])
+        if self.closed:
+            return
+        display = board_display(board_ref(self.ref))
+        self.stamped = stamps.STATE_STAMP_CAP in display.caps
+        self._stop_screen()
+        live = parse_bindings(self.hass, entry["bindings"])
+        self._bindings = BindingSet(self.hass, live, self._bound_changed, (display.w, display.h), document=document)
+        self.state = {**entry["state"], **self._bindings.async_start()}
+        worn = self.panel.colours_payload({})
+        self._put(json.loads(worn) if worn else None, document)
+
+
 class DocumentPreview(_Document, PreviewSession):
     """An entry on a real panel's glass, as a preview is: not retained, the saved screen back when it ends."""
 
@@ -354,11 +382,18 @@ async def _shown(
 @websocket_api.require_admin
 @callback
 def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The entries, newest first, without document, state or pictures; `dropped`: older ones the caps pushed out."""
+    """The entries, newest first, without document, state or pictures; `dropped`: older ones the caps pushed out;
+    `waiting`: the studio's designs that wait for a yes (HA-100)."""
+    connection.send_result(msg["id"], _listing(hass))
+
+
+def _listing(hass: HomeAssistant) -> dict[str, Any]:
     history = hass.data[HISTORY]
-    connection.send_result(
-        msg["id"], {"entries": [listed(e) for e in reversed(history.entries)], "dropped": history.dropped}
-    )
+    return {
+        "entries": [listed(e) for e in reversed(history.entries)],
+        "dropped": history.dropped,
+        "waiting": hass.data[STUDIO].waiting(),
+    }
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{T}/subscribe"})
@@ -370,10 +405,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
     @callback
     def send() -> None:
-        entries = [listed(e) for e in reversed(history.entries)]
-        connection.send_message(
-            websocket_api.event_message(msg["id"], {"entries": entries, "dropped": history.dropped})
-        )
+        connection.send_message(websocket_api.event_message(msg["id"], _listing(hass)))
 
     connection.subscriptions[msg["id"]] = history.async_listen(send)
     connection.send_result(msg["id"])
@@ -410,21 +442,23 @@ async def ws_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Try it on an entry: events as `designs/try`'s, and `designs/try_emit` reaches the same session."""
-    if (entry := await _shown(hass, connection, msg)) is None:
-        return
+    """Try it on an entry: events as `designs/try`'s, and `designs/try_emit` reaches the same session. One that waits
+    for a yes is only looked at, on its panel's glass: `acts` counts for nothing there."""
     send_event = lambda event: connection.send_message(websocket_api.event_message(msg["id"], event))  # noqa: E731
-    session = DocumentTry(
-        hass,
-        entry,
-        _ref_of(entry, msg.get("board")),
-        callback(lambda leaf, payload: send_event({"leaf": leaf, "payload": payload})),
-        context=connection.context(msg),
-        send_error=callback(lambda text: send_event({"error": text})),
-        send_note=callback(lambda lines: send_event({"would_run": lines})),
-        tell=callback(send_event),
-        acts=msg["acts"],
-    )
+    send = callback(lambda leaf, payload: send_event({"leaf": leaf, "payload": payload}))
+    said = {"context": connection.context(msg), "send_error": callback(lambda text: send_event({"error": text}))}
+    session: TrySession
+    if (asked := hass.data[STUDIO].asked(msg["entry_id"])) is not None:
+        if (panel := _panel(hass, asked["panel_id"])) is None:
+            messages.send_error(connection, msg["id"], "not_loaded", "panel_not_set_up", panel_id=asked["panel_id"])
+            return
+        session = WaitingLook(hass, asked, panel, send, **said)
+    elif (entry := await _shown(hass, connection, msg)) is not None:
+        note = callback(lambda lines: send_event({"would_run": lines}))
+        ref = _ref_of(entry, msg.get("board"))
+        session = DocumentTry(hass, entry, ref, send, callback(send_event), send_note=note, acts=msg["acts"], **said)
+    else:
+        return
     key = (id(connection), msg.get("session") or msg["id"])
     if key in hass.data[TRIES]:
         messages.send_error(connection, msg["id"], "invalid_design", "try_running", session=key[1])
