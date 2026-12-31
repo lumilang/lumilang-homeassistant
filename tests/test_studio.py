@@ -288,12 +288,13 @@ async def test_its_picture_has_the_shared_values_and_no_linked_picture(
     assert (await send(cloud, mapping={"controls": {"lamp": "light.a.toggle"}}))["ok"]
     (waiting,) = hass.data[STUDIO].waiting()
     looking = await hass_ws_client(hass)
-    await looking.send_json({"id": 1, "type": "lumilang/assist/try", "entry_id": waiting["id"]})
+    look = {"type": "lumilang/assist/try", "entry_id": waiting["id"], "acts": True, "session": "look"}
+    await looking.send_json({"id": 1, **look})
     assert (await looking.receive_json())["success"]
     got = {}
     while "dn/lumilang/state" not in got:
         event = (await looking.receive_json())["event"]
-        got[event["leaf"]] = event["payload"]
+        got |= {event["leaf"]: event["payload"]} if "leaf" in event else {}
     assert json.loads(got["dn/lumilang/state"])["temp"] == 21.5
     assert "pictures.example" not in got["dn/lumilang/doc"]
     drawn = json.loads(got["dn/lumilang/doc"])["root"]["children"][-1]
@@ -302,12 +303,17 @@ async def test_its_picture_has_the_shared_values_and_no_linked_picture(
     toggled = async_mock_service(hass, "light", "toggle")
     tap = json.dumps({"v": "lamp", "doc": "hall"})
     await looking.send_json(
-        {"id": 2, "type": "lumilang/designs/try_emit", "subscription": 1, "leaf": "up/lumilang/emit", "payload": tap}
+        {"id": 2, "type": "lumilang/designs/try_emit", "session": "look", "leaf": "up/lumilang/emit", "payload": tap}
     )
     while (reply := await looking.receive_json())["type"] != "result":
         pass
     await hass.async_block_till_done()
-    assert reply["success"] and not toggled  # a tap in the picture runs nothing
+    assert reply["success"] and not toggled  # a tap in the picture runs nothing, whatever the page said about acting
+    for number, act in enumerate(({"type": "try_act", "on": True}, {"type": "try_confirm", "token": "x"}), 3):
+        await looking.send_json({"id": number, "session": "look", **act, "type": f"lumilang/assist/{act['type']}"})
+        while (reply := await looking.receive_json())["type"] != "result":
+            pass
+        assert reply["error"]["code"] == "not_found"  # nor can it be told to
 
 
 async def test_what_waits_outlasts_a_restart_and_runs_out(ws, hass, cloud, mqtt_mock, studio_on, freezer):  # noqa: F811
