@@ -442,10 +442,10 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   const last = ends.length && !ends.includes(null) ? Math.max(...(ends as number[])) : null;
   // The one line: the state in a few words, so that what needs the person is said without opening the card.
   const [say, tone] = claim?.elsewhere ? [t("handoff.line.asks"), "warn"] : claim ? [until ? t("handoff.line.left", { time: until }) : t("handoff.line.waits"), "info"]
+    : phase === "ended" ? [t("handoff.line.ended"), "warn"]
     : expired ? [t("handoff.line.expired"), "warn"]
     : phase === "loading" ? ["", ""]
     : phase === "signed_out" || phase === "never" ? [t("handoff.line.none"), ""]
-    : phase === "ended" ? [t("handoff.line.ended"), "warn"]
     : phase === "reconnect" ? [t("handoff.line.reconnect"), "warn"]
     : phase === "version" ? [t("handoff.line.version"), "info"]
     : phase === "editing" ? [t("handoff.line.editing"), "ok"]

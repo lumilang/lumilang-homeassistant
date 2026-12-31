@@ -31,8 +31,8 @@ export function Lifetime({ value, onChange, more = false }: { value: number; onC
   const { t } = useApp();
   return (
     <label class="lifetime">{t(more ? "life.more" : "life.label")}
-      <select value={value} onChange={(e) => onChange(Number((e.target as HTMLSelectElement).value))}>
-        {CHOICES.map(([seconds, key]) => <option value={seconds}>{t(key)}</option>)}
+      <select value={String(value)} onChange={(e) => onChange(Number((e.target as HTMLSelectElement).value))}>
+        {CHOICES.map(([seconds, key]) => <option value={String(seconds)}>{t(key)}</option>)}
       </select>
     </label>
   );

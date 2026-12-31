@@ -155,7 +155,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     render(<App.Provider value={{ api, t: translator("en"), toast: vi.fn() } as any}><LinkPanel designId={null} howTo={false} path part="now" /></App.Provider>);
     const choice = await screen.findByLabelText("Access lasts") as HTMLSelectElement;
     expect([...choice.options].map((o) => o.text)).toEqual(["1 hour", "1 day", "3 days", "7 days", "14 days"]);
-    expect(choice.selectedOptions[0].text).toBe("7 days");
+    expect(choice.value).toBe("604800"); // 7 days, chosen already
     fireEvent.change(choice, { target: { value: "3600" } });
     fireEvent.click(screen.getByText("Connect"));
     expect(await screen.findByText(/Another Home Assistant of your account still waits/)).toBeTruthy();

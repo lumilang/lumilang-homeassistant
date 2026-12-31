@@ -921,9 +921,7 @@ class Assistants:
                 raise RelayError("bad_answer")
         except RelayError as err:
             _LOGGER.info("ending an assistant's connection: %s", err.code)
-            if (
-                err.code == "grant_taken"
-            ):  # it waited in another home, whose assistant was faster: ended there
+            if err.code == "grant_taken":  # it waited in another home, whose assistant was faster: ended there
                 self.ending.pop(link_id, None)
                 self._save()
                 return None
