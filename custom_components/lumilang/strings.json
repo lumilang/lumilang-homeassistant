@@ -1129,15 +1129,15 @@
     },
     "screen_refused_memory": {
       "title": "{panel} has too little memory free for its screen",
-      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built or restarts."
+      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This notice goes away by itself once the panel shows a design again or restarts."
     },
     "screen_refused_settings": {
       "title": "{panel} could not open Settings: too little memory free",
-      "description": "**Why:** {panel} had too little memory free to open Settings. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open Settings again. This repair closes itself when Settings opens or the panel restarts."
+      "description": "**Why:** {panel} had too little memory free to open Settings. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open Settings again. This notice goes away by itself once Settings opens or the panel restarts."
     },
     "screen_refused_app": {
       "title": "{panel} could not open the app {what}: too little memory free",
-      "description": "**Why:** {panel} had too little memory free to open its app {what}. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open the app again. This repair closes itself when the app opens or the panel restarts."
+      "description": "**Why:** {panel} had too little memory free to open its app {what}. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open the app again. This notice goes away by itself once the app opens or the panel restarts."
     },
     "screen_refused_unreadable": {
       "title": "{panel} could not read its screen",

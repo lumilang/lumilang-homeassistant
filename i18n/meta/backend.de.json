@@ -2166,7 +2166,7 @@
     "by": "legacy"
   },
   "issues.screen_refused_memory.description": {
-    "sha": "4dd2fa44ba4d",
+    "sha": "27756ca2559f",
     "review": "machine",
     "by": "claude"
   },
@@ -2176,7 +2176,7 @@
     "by": "claude"
   },
   "issues.screen_refused_settings.description": {
-    "sha": "191342511c50",
+    "sha": "5ddeefb1e84c",
     "review": "machine",
     "by": "claude"
   },
@@ -2186,7 +2186,7 @@
     "by": "claude"
   },
   "issues.screen_refused_app.description": {
-    "sha": "ab1d6658aafe",
+    "sha": "8060f75aeee7",
     "review": "machine",
     "by": "claude"
   },

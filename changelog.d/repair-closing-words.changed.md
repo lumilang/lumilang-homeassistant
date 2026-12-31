@@ -1,0 +1,1 @@
+- The repairs for too little memory on a panel say in simpler words when they go away (HA-302).
