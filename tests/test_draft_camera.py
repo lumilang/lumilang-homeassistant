@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.lumilang import draft
-from tests.test_draft import allowed, answer, home, tile_of, ws  # noqa: F401
+from tests.test_draft import Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 
 GLASS = {"w": 800, "h": 480, "dpi": 217}
 IMAGE = {"type": "image", "src": "{cam}", "alt": "Printer camera", "fit": "cover", "width": "fill", "height": 200}
@@ -155,3 +155,14 @@ async def test_a_kept_screen_with_a_camera_takes_a_second_wish(camera):
 
 
 LABEL = {"type": "label", "text": "{level}", "font": "body"}
+
+
+async def test_a_picture_makes_room_for_what_is_under_it_without_a_second_request(camera, asking):  # noqa: F811
+    room = draft.glass_room(GLASS)["h"]
+    rows = [{"type": "box", "height": 40, "children": []}] * 4
+    high = room - 4 * 40 + 30
+    ai = Ai(drawn({**IMAGE, "height": high}, *rows) | {"root": {"type": "col", "gap": 0, "children": [
+        {**IMAGE, "height": high}, *rows
+    ]}})  # fmt: skip
+    said = await asking(ai, glass=GLASS)
+    assert len(ai.asked) == 1 and "scrolls" not in said[-1]["made"] and not said[-1]["made"]["mended"]

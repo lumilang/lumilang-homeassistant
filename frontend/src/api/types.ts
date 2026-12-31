@@ -782,7 +782,7 @@ export type ConnectValue = string | { entity_id: string; attribute?: string; sca
 /** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
 export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
 export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
-export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean;
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; /** The design has a source of its own for it (a template, a forecast): kept until a device is picked. */ own_source?: boolean; near?: string; control?: string; degrees?: boolean;
   /** The author's words for a person; why Home Assistant left it open. */ description?: string; group?: string; open?: "several" | "no_match" | "your_choice"; /** Nothing of the right kind is in this home. */ lacks?: "target" | "match" }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
 export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** What its words name: offered, never filled in. */ suggested?: string }

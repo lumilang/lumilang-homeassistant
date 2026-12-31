@@ -355,6 +355,7 @@ def check(
     start: dict[str, Any] | None = None,
     leave: frozenset[str] = frozenset(),
     earlier: dict[str, Any] | None = None,
+    sources: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The sheet: each need with what could fill it and what is filled now, each button with its controls, what the
     screen shows with the mapping as it is (live values, shaped), and what is wrong. A button is only ever offered one,
@@ -363,7 +364,9 @@ def check(
     gets the unit or scale the screen asks for. `device`: the one the person says most values come from;
     `asked`: the needs are the author's own list; `start`: what the design itself starts with, shown before
     anything made up; `leave`: the values the person disconnected, which are not filled again; `earlier`:
-    the mapping it was last connected with."""
+    the mapping it was last connected with; `sources`: the bindings of its own that no device stands for: kept until
+    the person picks a device, never filled."""
+    sources = sources or {}
     area, places = panel_area(hass, panel_id), Places(hass)
     key_hints, verb_hints = connect_hints.read(document)
     numeric = numeric_keys(document)
@@ -412,7 +415,7 @@ def check(
                 c["unlike"] = True  # to be picked by hand, never offered
             if fit.by_hand(key, c["entity_id"]):
                 c["by_hand"] = True  # offered by itself, never filled in with others
-        if key not in values and key not in leave and auto and (propose or device):
+        if key not in values and key not in leave and key not in sources and auto and (propose or device):
             values[key] = _fitted(hass, port, auto, key in numeric)
             guessed.append(key)
             used.add(auto)
@@ -425,6 +428,7 @@ def check(
                 "safety": is_safety_port(port),
                 "candidates": found,
                 "picked": key in values,
+                **({"own_source": True} if key in sources and key not in values else {}),
                 "near": hint.get("near", ""),
                 **({"open": fit.open[key]} if key in fit.open and key not in values else {}),
                 **fit.lacks(key, [c for c in found if c["state"] not in AWAY and not c.get("unlike")]),
@@ -466,7 +470,7 @@ def check(
         for verb in sorted(set(buttons) - listed)
     ]
     out_mapping = {"values": values, "controls": {k: v for k, v in buttons.items() if k in listed}}
-    findings += _findings(hass, document, ports, out_mapping)
+    findings += _findings(hass, document, ports, out_mapping, frozenset(sources))
     for key in own:  # no row of the sheet shows it, so a link that ends or goes elsewhere is said
         old, now = _entity_of(was.get(key)), _entity_of(values.get(key))
         if old and old != now:
@@ -474,9 +478,9 @@ def check(
             findings.append(
                 {"code": "link_changed" if now else "link_ended", "level": "warning", "detail": key, **names}
             )
-    shown = live_values(hass, document, ports, values)
+    shown = live_values(hass, document, ports, values, sources)
     made_up = screen_samples.samples(document, "–") | (start or {})
-    wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)  # its own state too
+    wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values) - set(sources)  # its own state too
     return {
         "needs": needs,
         "devices": fit.devices[:MAX_DEVICES],
@@ -497,17 +501,27 @@ def _called(hass: HomeAssistant, entity_id: str) -> str:
 
 
 def live_values(
-    hass: HomeAssistant, document: dict[str, Any], ports: list[dict[str, Any]], values: dict[str, Any]
+    hass: HomeAssistant,
+    document: dict[str, Any],
+    ports: list[dict[str, Any]],
+    values: dict[str, Any],
+    sources: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """What the screen shows for the values as they are connected now; nothing is matched for it."""
+    read = {p["key"] for p in ports if p["direction"] == "in"}
+    own = {k: b for k, b in (sources or {}).items() if k in read and k not in values}
     try:
-        return async_values(hass, parse_bindings(hass, _bindings(hass, document, ports, values)))
+        return async_values(hass, parse_bindings(hass, own | _bindings(hass, document, ports, values)))
     except (vol.Invalid, ConnectError):
         return {}
 
 
 def _findings(
-    hass: HomeAssistant, document: dict[str, Any], ports: list[dict[str, Any]], mapping: dict[str, Any]
+    hass: HomeAssistant,
+    document: dict[str, Any],
+    ports: list[dict[str, Any]],
+    mapping: dict[str, Any],
+    sourced: frozenset[str] = frozenset(),
 ) -> list[dict[str, str]]:
     out = []
     try:
@@ -520,7 +534,7 @@ def _findings(
         except ConnectError as err:
             out.append({"code": err.code, "level": "error", "detail": err.detail})
     for port in ports:
-        if port["direction"] == "in" and port["required"] and port["key"] not in mapping["values"]:
+        if port["direction"] == "in" and port["required"] and port["key"] not in {*mapping["values"], *sourced}:
             out.append({"code": "missing_required", "level": "error", "detail": port["key"]})
     return out
 
@@ -707,6 +721,13 @@ def _value_of(binding: Any) -> Any:
     return {k: binding[k] for k in VALUE_FIELDS if k in binding}
 
 
+def _own_sources(side: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """The bindings no device of the sheet stands for (a template, a forecast), but for those the person has now given
+    a device."""
+    held = side.get("bindings") or {}
+    return {k: b for k, b in held.items() if k not in values and _value_of(b) is None}
+
+
 def _panel(hass: HomeAssistant, panel_id: str | None) -> Any:
     panel = next((p for p in _loaded(hass) if p.panel_id == panel_id), None) if panel_id else None
     if panel is None:
@@ -738,7 +759,15 @@ async def async_connect(
         raise ConnectError("bad_mapping", f"{', '.join(unlisted)}: not a button the sheet lists")
     values = dict(mapping.get("values") or {})
     _shape_picks(hass, document, ports, values, controls_asked)
-    bindings = _bindings(hass, document, ports, values)
+    held = side.get("bindings") or {}
+    own = _own_sources(side, values)
+    # A value left as it was keeps what the sheet does not know of its binding (a default, a map).
+    more = {
+        k: {f: v for f, v in b.items() if f not in VALUE_FIELDS}
+        for k, b in held.items()
+        if k in values and isinstance(b, dict) and _value_of(b) == values[k]
+    }
+    bindings = own | {k: b | more.get(k, {}) for k, b in _bindings(hass, document, ports, values).items()}
     allowed = {verb: _control(hass, document, verb, spec) for verb, spec in controls_asked.items()}
     missing = [p["key"] for p in ports if p["direction"] == "in" and p["required"] and p["key"] not in bindings]
     if missing:
@@ -747,8 +776,8 @@ async def async_connect(
     sidecar["state"] = _own_start(document, connect_notes.start(text)) | (
         state if state is not None else side.get("state") or {}
     )
-    ported = {p["key"] for p in ports}  # a binding the sheet does not show (a template, a forecast) stays
-    bindings = {**{k: b for k, b in (side.get("bindings") or {}).items() if k not in ported}, **bindings}
+    ported = {p["key"] for p in ports}  # a binding the sheet does not show stays
+    bindings = {**{k: b for k, b in held.items() if k not in ported}, **bindings}
     if bindings:
         sidecar["bindings"] = bindings
     inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
@@ -838,7 +867,8 @@ async def ws_connect_check(
         connected = _connected(side, mapping.get("controls") or {})
         document, ports, source = read(text, msg.get("state", side.get("state")), connected)
         if msg["live"]:
-            values = live_values(hass, document, ports, mapping.get("values") or {})
+            values = mapping.get("values") or {}
+            values = live_values(hass, document, ports, values, _own_sources(side, values))
             connection.send_result(msg["id"], {"values": values})
             return
         fresh, device = "connect" not in side, msg.get("device")
@@ -859,6 +889,7 @@ async def ws_connect_check(
             noted,
             frozenset(msg["leave"]) | empty,
             kept,
+            _own_sources(side, mapping.get("values") or {}),
         )
         answer["kept"] = "connect" in side
         drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview

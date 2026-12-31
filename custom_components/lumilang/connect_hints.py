@@ -125,7 +125,7 @@ def _unit_word(text: Any) -> str | None:
 def _shown(holder: str) -> list[str]:
     """The keys a placeholder shows, without those it only asks (`a` of `{a == 1 ? '-' : b}`)."""
     names = list(dict.fromkeys(keys_in(holder)))
-    if len(names) > ASKED:
+    if len(names) < 2 or len(names) > ASKED:  # one is shown whatever it asks
         return names
     asks = r"(?<![\w.]){}\s*(?:==|!=|<|>|\?|&&|\|\|)"
     return [n for n in names if not re.search(asks.format(re.escape(n)), holder)] or names[:1]

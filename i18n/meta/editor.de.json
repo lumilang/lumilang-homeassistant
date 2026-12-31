@@ -7931,6 +7931,11 @@
     "review": "machine",
     "sha": "dd58189acaca"
   },
+  "change.nolook.cut_off": {
+    "sha": "6d0a959a90d5",
+    "review": "machine",
+    "by": "claude"
+  },
   "change.failed.ai_none": {
     "by": "claude-sonnet-5-5",
     "review": "machine",
@@ -9421,42 +9426,97 @@
     "by": "claude"
   },
   "ai.cut_off": {
-    "sha": "997c1e565b21",
+    "sha": "e5a9a1339e6f",
     "review": "machine",
     "by": "claude"
   },
   "ai.unfinished": {
-    "sha": "8aeb3d240aa6",
+    "sha": "9c466275f80f",
     "review": "machine",
     "by": "claude"
   },
-  "ai.limit.agent": {
-    "sha": "d27dd1f32808",
+  "ai.limit.short": {
+    "sha": "386f4e506849",
     "review": "machine",
     "by": "claude"
   },
-  "ai.limit.task": {
-    "sha": "2e6cb1784f8d",
-    "review": "machine",
-    "by": "claude"
-  },
-  "ai.limit.no_model": {
-    "sha": "bdef4a98b292",
+  "ai.limit.low": {
+    "sha": "6c8c0797c56a",
     "review": "machine",
     "by": "claude"
   },
   "ai.limit.how": {
-    "sha": "0b974cdca3bf",
+    "sha": "30e12f483ac3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.title": {
+    "sha": "270081776297",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.what": {
+    "sha": "5c457f3e567c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.what_unknown": {
+    "sha": "a5485a04f63e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.step_open": {
+    "sha": "24c6a6a5f5f7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.step_switch": {
+    "sha": "a1f56b834e28",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.step_set": {
+    "sha": "b734d058fc15",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.step_end": {
+    "sha": "d7e781e243bd",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.open": {
+    "sha": "e709319406df",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.done": {
+    "sha": "ad1f9e4c3ca3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.what_now": {
+    "sha": "f42148c5762e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.high": {
+    "sha": "db8136e6927e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.docs": {
+    "sha": "75c3e88b3bfb",
     "review": "machine",
     "by": "claude"
   },
   "change.failed.ai_cut_off": {
-    "sha": "c1e19fe11942",
+    "sha": "cd97f5f28648",
     "review": "machine",
     "by": "claude"
   },
   "change.failed.ai_unfinished": {
-    "sha": "a463ab7e2147",
+    "sha": "89537a45c712",
     "review": "machine",
     "by": "claude"
   },
@@ -9922,6 +9982,16 @@
   },
   "connect.away": {
     "sha": "5e6017027437",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "connect.own_source": {
+    "sha": "5238eb75bc35",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "connect.own_source_note": {
+    "sha": "6f3a5d3f5307",
     "review": "machine",
     "by": "claude-opus-5-6"
   }

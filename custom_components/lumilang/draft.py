@@ -375,6 +375,13 @@ def tightened(answer: dict[str, Any], over: int) -> dict[str, Any] | None:
     return None
 
 
+def less_high(answer: dict[str, Any], over: int, glass: dict[str, Any]) -> dict[str, Any] | None:
+    """`answer` with its highest picture less high by what the drawing is too tall, as long as most of it stays; no
+    second request is needed for that. None where that is not enough.  @req HA-257"""
+    root = draft_read.smaller_picture(answer.get("root"), over, glass_room(glass)["dpi"])
+    return None if root is None else {**answer, "root": root}
+
+
 def fit_fault(over: int, glass: dict[str, Any]) -> str:
     """What the AI is told of a drawing that is too tall, in the form of its other faults."""
     return (
@@ -1886,10 +1893,14 @@ async def async_make(
             spec = build(hass, answer, allowed | set(mine), glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
-            if over and (closer := tightened(answer, over)):
+            for closer in (tightened(answer, over), less_high(answer, over, glass)) if over and glass else ():
+                if closer is None:
+                    continue
                 fits = build(hass, closer, allowed | set(mine), glass=glass)
                 if not spec_overflow(fits, glass):
                     answer, spec, over = closer, fits, 0
+                    rows = await async_rows(hass, spec)
+                    break
             if first is None and over and not faults:
                 # Valid but taller than the glass: sent back once. It is kept until the second answer is better.
                 first, faults, card = (answer, spec, rows, over), [fit_fault(over, glass)], answer

@@ -452,4 +452,18 @@ describe("The list by page (HA-145)", () => {
     const need: any = { key: "t", direction: "in", domain: "*", unit: "°C", candidates: [] };
     expect(valueChoices(translator("de"), hass, need).map((c) => c.now)).toEqual(["nicht erreichbar", "21,3 °C"]);
   });
+
+  it("a value with a source of its own counts as filled, says so, and gives way only to a device that is picked", async () => {
+    const own = (mapping: ConnectMapping): ConnectCheck => ({ ...answer(mapping), values: { door: "Shut" }, buttons: [],
+      needs: [{ key: "door", direction: "in", domain: "lock", required: false, safety: false, picked: "door" in mapping.values, near: "Door", ...("door" in mapping.values ? {} : { own_source: true }), candidates: [] }] });
+    const api: any = { connectCheck: vi.fn(async (input: any) => own(input.mapping ?? { values: {}, controls: {} })), connectScreen: vi.fn() };
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass: HASS, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    const row = await line("door");
+    expect(row.querySelector(".from")!.textContent).toBe("Own source");
+    expect(screen.queryByText("1 value open")).toBeNull();
+    expect(row.textContent).toContain("Shut");
+    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "front" } });
+    fireEvent.click(document.querySelector('[data-choice="lock.front"]')!);
+    await waitFor(() => expect(row.querySelector(".from")!.textContent).toBe("Front door"));
+  });
 });

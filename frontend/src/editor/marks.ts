@@ -281,8 +281,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   const sev = focus && extras && laid.tiles.length ? s.severity[laid.tiles[0].index] : undefined;
   const corner = sev ? [{ type: "col", width: "fill", height: "fill", padding: "0.2mm", align: s.round ? "center" : "end", children: [{ type: "label", text: "!", class: [`mk_bad_${sev}`], width: "3mm", height: "3mm" }] }] : [];
   const over = { type: "col", width: "fill", height: "fill", padding: root.padding, gap: root.gap, align: root.align, children: flow };
-  // An empty page's own text sits where the cells go.
-  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { ...k, text: "" } : k)) } : root;
+  // An empty page's own text sits where the cells go: its room stays, or the dots under it would rise into the cells.
+  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { type: "box", width: "fill", height: "fill" } : k)) } : root;
   return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { type: "box", width: "fill", height: "fill", children: [base, over, ...corner] } };
 }
 
