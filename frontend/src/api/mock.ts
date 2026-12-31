@@ -92,8 +92,8 @@ export function mockApi(opts: {
     if (themes.some((x) => x.id !== except && x.name.toLowerCase() === name.toLowerCase()))
       throw new ApiError("invalid_theme", `a theme is already called '${name}'`);
   };
-  // Every save a version, the last HISTORY_MAX kept, as designs.py does (lumilang-ha issue 247).
-  const HISTORY_MAX = 50;
+  // Every save a version, the last HISTORY_MAX kept, as versions.py does (lumilang-ha issue 247).
+  const HISTORY_MAX = 100;
   const history = new Map<string, { versions: Design[]; saves: number }>();
   const record = (d: Design) => {
     const h = history.get(d.id) ?? { versions: [], saves: 0 };
