@@ -3891,9 +3891,52 @@
      ]
     }
    ]
+  },
+  "decimal_comma": {
+   "name": "Heizung",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Heizung",
+     "tiles": [
+      {
+       "entity": "climate.living",
+       "size": "1x1"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x1"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.kitchen"
+      }
+     ]
+    },
+    {
+     "title": "Wohnzimmer",
+     "layout": "focus",
+     "tiles": [
+      {
+       "entity": "climate.living"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "design_texts": {
+  "decimal_comma": {
+   "decimal": ","
   }
  },
  "glasses": {
+  "decimal_comma": [
+   "dark"
+  ],
   "kitchen": [
    "dark",
    "light"
