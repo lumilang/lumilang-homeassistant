@@ -104,7 +104,14 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
         }
       }
       // After an error the wish can be sent again as it is: what goes along stands with the error.
-      if (state === "error" && !(await page.locator(".addslot .alert .own-ai.named").isVisible())) fail("what goes to the AI is not said beside the error");
+      if (state === "error") {
+        const says = await rect(page.locator(".addslot .alert .own-ai.named")), box = await rect(page.locator(".addslot .alert"));
+        if (!says || !inside(says, box)) fail("what goes to the AI is not in sight beside the error");
+        // However long the error is.
+        await page.locator(".addslot .alert .grow").evaluate((e) => { e.textContent = `${e.textContent} `.repeat(6); });
+        const long = await rect(page.locator(".addslot .alert .own-ai.named"));
+        if (!long || !inside(long, await rect(page.locator(".addslot .alert")))) fail("a long error pushes what goes to the AI out of sight");
+      }
       // the controls of the line itself
       for (const el of await page.locator(".ailine input, .ailine button:not(.named button), .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
       glasses.set(state, R.glass); measured++;
