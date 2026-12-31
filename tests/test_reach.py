@@ -1,4 +1,4 @@
-"""What Displays says when no panel shows up: the address to type there, and why none finds it (HA-291)."""
+"""What Displays says when no panel shows up: the address to type there, and why none finds it.  @req HA-291"""
 
 from __future__ import annotations
 
