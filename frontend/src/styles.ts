@@ -624,6 +624,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
 .addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
 .addslot .alert.warn:has(.own-ai) { flex-wrap: wrap; }
+.addslot .alert.warn:has(.own-ai) .grow { max-height: 110px; } /* a long error scrolls by itself: what goes to the AI stays in sight */
 .addslot .alert .own-ai { flex: 1 1 100%; margin: 0; display: flex; align-items: center; gap: 0 6px; }
 .addslot .alert .own-ai > span { flex: 1; min-width: 0; }
 .addslot .alert.draft { background: var(--df-sel); }
