@@ -1,4 +1,0 @@
-- A screen sent, *Identify* or an answered alert no longer cuts short the time a panel stays lit after your presence sensors stop seeing someone.
-- An alert raised while a panel is away, or one the panel restarts under, lights the screen when the panel is back.
-- When an automation turns *Screen on* off during an alert, the screen now goes dark once the alert ends.
-- The *Presence wakes a panel* blueprint turns the screen on again every 15 seconds, so a panel with short timers no longer dims with someone there. Import the blueprint again to get this.

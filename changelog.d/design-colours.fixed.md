@@ -1,1 +1,0 @@
-- A design your AI made has the same colours on the panel as in its preview. Before, the panel kept the colours of the design it showed before, so tiles could turn white and a clock could not be read. This also holds for screens from the store, screen files you wrote yourself and previews on the panel.

@@ -86,8 +86,9 @@ async def test_a_connection_made_with_a_picked_list_reads_no_screen(ws, cloud, d
     assert not got["ok"] and got["error"]["code"] == "reconnect_needed"
 
 
-async def test_no_call_of_the_cloud_writes_a_screen(ws, hass, cloud, design):
+async def test_no_call_of_the_cloud_writes_a_screen(ws, hass, cloud, design, panel_entry, mqtt_mock):  # @req HA-149
     link = await connect(ws)
+    shown = list(published(mqtt_mock, "dn/lumilang/doc"))
     before, designs = files(hass), json.dumps(hass.data[DESIGNS].list())
     got = await read(cloud, link, name="Living Room")
     made = await cloud.ask(
@@ -97,6 +98,8 @@ async def test_no_call_of_the_cloud_writes_a_screen(ws, hass, cloud, design):
     for op in ("claim/apply", "claim.apply", "screens.save", "assist/save"):
         assert not (await cloud.ask(op, link_id=link, claim_id="x", mode="replace"))["ok"]
     assert files(hass) == before and json.dumps(hass.data[DESIGNS].list()) == designs
+    await hass.async_block_till_done()
+    assert list(published(mqtt_mock, "dn/lumilang/doc")) == shown  # and no panel was sent anything
 
 
 async def test_an_edit_shows_the_homes_values_and_waits_for_the_persons_yes(
