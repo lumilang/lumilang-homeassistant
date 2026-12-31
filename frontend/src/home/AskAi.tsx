@@ -3,13 +3,14 @@ import { useEffect, useState } from "preact/hooks";
 import type { LinkStatus, Panel } from "../api/types";
 import { Prompt } from "../connect/GettingStarted";
 import { useApp } from "../context";
+import { ownPrompt } from "../editor/ownPrompt";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { screenName } from "./PanelRow";
 
 /** `screens.read` takes the file as a name, so the prompt means this one screen also where two have one name. */
 export const filePrompt = (t: T, file: string, panel?: string): string =>
-  [t("ask_ai.prompt"), t("ask_ai.design", { name: screenName(file), id: file }), ...(panel ? [t("ask_ai.panel", { name: panel })] : [])].join("\n");
+  ownPrompt(t, { name: screenName(file), id: file }, panel);
 
 export function AskAi({ file, panels, onClose }: { file: string; panels: Panel[]; onClose: () => void }) {
   const { t, api, navigate } = useApp();
@@ -31,6 +32,7 @@ export function AskAi({ file, panels, onClose }: { file: string; panels: Panel[]
       </p>}
       <p>{t("ask_ai.lead")}</p>
       <Prompt text={filePrompt(t, file, on || undefined)} />
+      <p class="muted">{t("handoff.chatgpt")}</p>
       <p class="muted">{t("ask_ai.after")}</p>
     </Dialog>
   );

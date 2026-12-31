@@ -98,7 +98,8 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     grant = hub.arrive()
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    assert prompt == f"Use the LumiLang MCP server to edit this LumiLang design.\nDesign: Abcd\nPanel: {panel_name}"
+    first, last = "Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.", "If I haven't said what to change, ask me once you have shown it."
+    assert re.fullmatch(rf"{re.escape(first)}\nDesign: Abcd \(id [^ ()]+\)\nPanel: {re.escape(panel_name)}\n{re.escape(last)}", prompt), prompt
     assert "Your AI is connected. Send it this prompt:" in card.inner_text()
     card.get_by_role("button", name="Copy prompt").first.click()  # the second copies the example
     assert page.evaluate("navigator.clipboard.readText()") == prompt
@@ -185,8 +186,8 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     page.locator(".handoff").first.wait_for(timeout=60_000)
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    want = "Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design."
-    assert prompt == f"{want}\nDesign: Abcd de\nPanel: {panel_name}"
+    assert prompt.startswith("Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design über seinen Namen. Zeig es mir zuerst.\nDesign: Abcd de (Kennung ")
+    assert prompt.endswith(f")\nPanel: {panel_name}\nWenn ich nicht geschrieben habe, was sich ändern soll, frag mich, sobald du es gezeigt hast.")
     text = page.locator(".handoff").first.inner_text()
     assert "Deine KI ist verbunden. Schick ihr diesen Prompt:" in text and "Display" not in text
     shot(page, "12-german")
