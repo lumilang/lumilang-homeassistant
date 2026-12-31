@@ -91,6 +91,7 @@ class AssistHistory:
         touch_errors: int | None = None,
         pad_version: str | None = None,
         caught_up: bool = False,
+        again: bool = False,
         theme: dict[str, Any] | None = None,
         when: str | None = None,
         edited: bool = False,
@@ -99,9 +100,10 @@ class AssistHistory:
     ) -> dict[str, Any]:
         """Keep one version; the entry, dropping the oldest while over the caps (counted). The same document sent again
         for the link's newest entry, or a pad version the link has already, is no new version: its pictures fill that
-        entry if it had none, else it stands (a picture for another board is an entry of its own).
+        entry if it had none, else it stands (a picture for another board is an entry of its own). A pad version drawn
+        already that comes back after another one is a return to that state, an entry of its own (`again`: known to be).
         `when`: the time the version was made (a caught-up one is placed among the others by it); default now."""
-        same = self._newest(link, digest(document)) or self._pad(link, pad_version)
+        same = self._newest(link, digest(document)) or (None if again else self._pad(link, pad_version, when))
         if same is not None and (
             not renderings or not same["renderings"] or drawn_name(same["board"]) == drawn_name(board)
         ):
@@ -162,11 +164,36 @@ class AssistHistory:
         mine = next((e for e in reversed(self.entries) if e["link"] == link[:8]), None)
         return mine if mine is not None and mine["version"] == version else None
 
-    def _pad(self, link: str, pad_version: str | None) -> dict[str, Any] | None:
-        """The link's entry from this pad version (a push sent late after a catch-up pulled it), else None."""
+    def _pad(self, link: str, pad_version: str | None, when: str | None) -> dict[str, Any] | None:
+        """The link's entry from this pad version when that is the pad's newest here (a catch-up pulled it before its
+        push came), or whenever the push says it was made earlier (`when`), else None: a return to that state."""
         if not pad_version:
             return None
-        return next((e for e in self.entries if e["link"] == link[:8] and e.get("pad_version") == pad_version), None)
+        found = None
+        for e in self.entries:
+            if e["link"] == link[:8] and e.get("pad_version"):
+                same = e["pad_version"] == pad_version
+                found = (found or e) if same else found if when else None
+        return found
+
+    def lacks(self, link: str, versions: list[tuple[int, str]], seen: int) -> dict[int, bool]:
+        """Which of a pad's versions (number, hash; oldest first) the history lacks: {number: whether an earlier
+        version held the same files}. Such a return is matched by its place among the link's entries, and only when
+        its number is above `seen`: one dropped or deleted later is not pulled back."""
+        mine = [e.get("pad_version") for e in self.entries if e["link"] == link[:8]]
+        out: dict[int, bool] = {}
+        before: set[str] = set()
+        at = 0  # the entries before this one are matched
+        for seq, sha in versions:
+            again = sha in before
+            before.add(sha)
+            if sha in mine[at:]:
+                at = mine.index(sha, at)
+                while at < len(mine) and mine[at] == sha:  # one version drawn on several boards
+                    at += 1
+            elif (again and seq > seen) or not self.has(sha):
+                out[seq] = again
+        return out
 
     def has(self, version: str) -> bool:
         """Whether an entry holds this document (HA's hash) or came from this pad version, or one did that was

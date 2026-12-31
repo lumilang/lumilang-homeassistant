@@ -72,6 +72,7 @@ KEPT = (
     "origin",
     "first_seen",
     "last_used",
+    "seen",
     "shares",
     "others",
     "mode",
@@ -118,6 +119,8 @@ class Grant:
     others: int = 0  # connections from another address than the first
     ops: int = 0
     missed: list[dict[str, Any]] = field(default_factory=list)  # pad versions the cloud has and the history lacks
+    seen: dict[str, int] = field(default_factory=dict)  # by pad: the last version number that was caught up with
+    listed: dict[str, int] = field(default_factory=dict, repr=False)  # the last number each pad had when asked
     pad_gone: bool = False  # the cloud no longer has the pad
     mode: str | None = (
         None  # HA's light or dark as the person who made the link sees it: the look an assistant draws in
@@ -447,18 +450,39 @@ class Assistants:
             return
         grant.pad_gone = False
         history = self.hass.data[HISTORY]
-        grant.missed = [
-            {"pad_id": pad.get("pad_id"), "seq": v.get("seq"), "sha": v["sha256"], "at": v.get("at")}
-            for pad in (result or {}).get("pads", [])
-            if isinstance(pad, dict)
-            for v in pad.get("versions", [])
-            if isinstance(v, dict)
-            and isinstance(v.get("sha256"), str)
-            and not history.has(v["sha256"])
-            and not (v.get("seq") == 1 and grant.origin)  # the start HA uploaded
-        ]
+        grant.missed, grant.listed = [], {}
+        for pad in (result or {}).get("pads", []):
+            if not isinstance(pad, dict):
+                continue
+            versions = [
+                v
+                for v in pad.get("versions", [])
+                if isinstance(v, dict) and isinstance(v.get("sha256"), str) and type(v.get("seq")) is int
+            ]
+            if not versions:
+                continue
+            versions.sort(key=lambda v: v["seq"])
+            if versions[0]["seq"] == 1 and grant.origin:
+                await history.async_known(versions[0]["sha256"])  # the start HA uploaded
+            pad_id = str(pad.get("pad_id"))
+            grant.listed[pad_id] = versions[-1]["seq"]
+            lacks = history.lacks(grant.id, [(v["seq"], v["sha256"]) for v in versions], grant.seen.get(pad_id, 0))
+            grant.missed += [
+                {"pad_id": pad_id, "seq": v["seq"], "sha": v["sha256"], "at": v.get("at"), "again": lacks[v["seq"]]}
+                for v in versions
+                if v["seq"] in lacks
+            ]
+        if not grant.missed:
+            self._caught_up(grant)
         if grant.missed:
             self.audit(f"Assistant {grant.id[:8]}: {len(grant.missed)} versions were missed")
+
+    def _caught_up(self, grant: Grant) -> None:
+        """The history has every version the pads had when they were asked."""
+        grant.missed = []
+        if grant.seen != grant.listed:
+            grant.seen = dict(grant.listed)
+            self._save()
 
     async def catch_up(self, link_id: str) -> int:
         """Pull each missed version and keep it as an entry marked caught up; how many were new. Not drawn here:
@@ -471,7 +495,7 @@ class Assistants:
             document = await self._pull_document(link_id, v["pad_id"], v["seq"])
             if document is None:
                 continue
-            if history.has(digest(document)):
+            if not v["again"] and history.has(digest(document)):
                 await history.async_known(v["sha"])  # held already: not pulled again on the next reconnect
                 continue
             own = (await self.own_sidecar(link.origin))["actions"]
@@ -484,11 +508,12 @@ class Assistants:
                 None,
                 pad_version=v["sha"],
                 caught_up=True,
+                again=v["again"],
                 theme=self.look(link),
                 when=v["at"] if isinstance(v.get("at"), str) else None,
             )
             added += 1
-        link.missed = []
+        self._caught_up(link)
         return added
 
     async def _pull_document(self, link_id: str, pad_id: str, seq: int) -> dict[str, Any] | None:
