@@ -61,8 +61,9 @@ interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number
 /** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass if it fits. */
 function underGlass(el: HTMLElement | null, high: number): number | undefined {
   const g = el?.querySelector(".glass")?.getBoundingClientRect(), r = el?.getBoundingClientRect();
-  if (!g || !r || !g.width || g.width >= 480 || g.bottom + 10 + high > r.bottom) return undefined;
-  return g.bottom - r.top + el!.scrollTop + 10;
+  const end = el?.querySelector(".pager")?.getBoundingClientRect().bottom ?? g?.bottom ?? 0; // under the row that says the page too
+  if (!g || !r || !g.width || g.width >= 480 || end + 10 + high > r.bottom) return undefined;
+  return end - r.top + el!.scrollTop + 10;
 }
 
 export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, design: Design) {
@@ -125,7 +126,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   };
 
   /** The design's session on the glass. Only a finger's emit leaves it, but for the page turns the glass did itself. */
-  const session = (design: Design, board: Board, page: number): LocalSession => ({
+  const session = (design: Design, board: Board, page: number, at = page): LocalSession => ({ // `at`: the page shown now, where one opened anew goes on
     name: JSON.stringify([again, (design as { area?: unknown }).area ?? null, design.pages, design.theme, design.look, page]),
     start: async (onMessage) => {
       finger.current.at = -Infinity; // the tap before was meant for the session before
@@ -137,7 +138,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
         if (finger.current.down) later = window.setTimeout(() => truth(payload), 200); // not under a finger
         else onMessage("dn/lumilang/patch", payload);
       };
-      const s = await api.tryIt({ design, board: board.id, page, ...(board.caps?.length ? { caps: board.caps } : {}), ...(acts ? { acts } : {}) },
+      const s = await api.tryIt({ design, board: board.id, page: at, ...(board.caps?.length ? { caps: board.caps } : {}), ...(acts ? { acts } : {}) },
         (leaf, payload) => (leaf === "true" ? truth(payload) : onMessage(leaf, payload)));
       const own: TrySession = {
         ...s,

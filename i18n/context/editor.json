@@ -1,5 +1,8 @@
 {
   "prefixes": {
+    "pager.": "Under a design's picture: which of its pages is shown.",
+    "editor.go_page": "The button beside a selected tile that opens another page on the panel: it shows that page in the editor.",
+    "editor.dots": "The screen reader's name of the row of page dots on the panel's picture.",
     "ask_ai.": "Going on with a kept design in the person's own AI: the prompt to paste, whether an AI is connected, and what happens to the new version.",
     "credit.": "Under a shared design: whose design it was made from, and on how many panels it shows. Short.",
     "picks.": "Headings on top of Community Designs: the design we picked and the starter designs.",

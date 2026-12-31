@@ -18,6 +18,7 @@ import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, 
 import { OffArrow, PartsOverlay, points } from "./ConnectParts";
 import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
+import { PAGER_SMALL, Pager, pagerRoom } from "../ui/Pager";
 import { useAskPictures } from "../ui/AskPictures";
 
 /** The most a paste or file is read, so a huge one cannot freeze the page; the design itself is measured without its
@@ -346,7 +347,9 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   </>;
   const pageAt = pages ? Math.max(0, pages.at.indexOf(shownPage ?? page ?? pages.at[0])) : 0;
   const turn = (step: number) => { const to = pages?.at[pageAt + step]; if (to !== undefined) { goal.current = null; setPage(to); } };
-  const px = glass ? thumbScale(glass, Math.min(420, (globalThis.innerWidth || 1024) - 64)) : 1;
+  // The keys stand beside the glass, in the column's own width.
+  const column = Math.min(420, (globalThis.innerWidth || 1024) - 64), small = column < PAGER_SMALL;
+  const px = glass ? thumbScale(glass, column - pagerRoom(small, !!pages).w) : 1;
   const scrolls = !!tree?.some((n) => n.scroll && n.type !== "label" && ((n.scroll_y_max ?? 0) > 0 || (n.scroll_x_max ?? 0) > 0));
   const wheel = (e: WheelEvent) => {
     if (!scrolls || !glass) return;
@@ -354,6 +357,16 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), k = glass.w / r.width;
     void control.current?.scroll((e.clientX - r.left) * k, (e.clientY - r.top) * k, 0, Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)));
   };
+
+  const shown = check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
+    <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>
+      <PanelPreview board={glass} screen={drawn} laid={laid.current} scrolls control={(c) => { control.current = c; }} onTree={(nodes) => {
+        const now = JSON.stringify(nodes.map((n) => [n.name, n.x, n.y, n.w, n.h, n.hidden]));
+        if (now !== seen.current) { seen.current = now; setTree(nodes); }
+      }} pan={pages ? { prev: pageAt > 0, next: pageAt < pages.at.length - 1, turn } : null} />
+      {overlay}
+    </Glass>
+  </div>;
 
   type Line = ConnectCheck["needs"][number] | ConnectButton;
   const filled = (n: Line) => !!(n.direction === "in" ? mapping?.values[n.key] : mapping?.controls[n.key]);
@@ -471,20 +484,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           <h3 class="sect">{previewName}</h3>
           <p class="muted" role="note">{sampled.length ? sampleNames.length > 4 ? t("connect.sample_many", { n: sampleNames.length }) : t("connect.sample_note", { what: sampleNames.join(", ") }) : t("connect.preview_note")}</p>
           {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
-          {check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
-            <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>
-              <PanelPreview board={glass} screen={drawn} laid={laid.current} scrolls control={(c) => { control.current = c; }} onTree={(nodes) => {
-                const now = JSON.stringify(nodes.map((n) => [n.name, n.x, n.y, n.w, n.h, n.hidden]));
-                if (now !== seen.current) { seen.current = now; setTree(nodes); }
-              }} pan={pages ? { prev: pageAt > 0, next: pageAt < pages.at.length - 1, turn } : null} />
-              {overlay}
-            </Glass>
-          </div>}
-          {pages && <div class="row connect-pager" role="group" aria-label={t("connect.pages")}>
-            <button type="button" class="icb" aria-label={t("connect.page_back")} disabled={pageAt === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
-            <span role="status">{t("connect.page_of", { n: pageAt + 1, total: pages.at.length })}</span>
-            <button type="button" class="icb" aria-label={t("connect.page_on")} disabled={pageAt === pages.at.length - 1} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
-          </div>}
+          {check && glass && drawn && (pages ? <Pager at={pageAt} count={pages.at.length} names={pages.at.map((id) => called.get(id))} onTurn={turn} small={small}>{shown}</Pager> : shown)}
           {example && <p class="connect-samples" role="note"><span class="chip warn">{t("connect.example")}</span> {t("connect.example_note")}{" "}
             <button type="button" class="btn text" onClick={() => { goal.current = null; setExample(null); }}>{t("connect.example_off")}</button></p>}
         </section>
