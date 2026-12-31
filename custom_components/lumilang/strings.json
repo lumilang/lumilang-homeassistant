@@ -1170,6 +1170,14 @@
     "page_not_built": {
       "title": "The Displays page is missing from this LumiLang installation",
       "description": "**Why:** this copy of LumiLang came from git, which holds no built Displays page, so the sidebar has no Displays entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip]({releases_url})) and restart Home Assistant."
+    },
+    "board_refused": {
+      "title": "A new board can't sign in: its install link belongs to another board",
+      "description": "**Why:** each install link is for one board, and another board has already used this one. The board ({panel}) shows only its waiting screen.\n\n**Fix:** open [Displays → Panels](/lumilang/panels), make a new link with *Add a panel* and install the board again."
+    },
+    "board_refused_added": {
+      "title": "{panel} was installed again but can't sign in",
+      "description": "**Why:** this board is already added as {panel}, so a new install link can't add it a second time. The board shows only its waiting screen.\n\n**Fix:** remove {panel} under [Displays → Panels](/lumilang/panels). The board then adds itself with the new link, within a few minutes."
     }
   },
   "device_automation": {

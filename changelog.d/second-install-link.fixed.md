@@ -1,0 +1,1 @@
+- A board whose first installation did not finish now signs in with a new install link. If a board can't sign in with its link, Settings → Repairs says why and what to do.

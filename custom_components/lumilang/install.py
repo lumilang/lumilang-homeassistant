@@ -337,6 +337,12 @@ class Installs:
             if now <= r.adoptable_until
         ]
 
+    def outdates(self, newer: str, older: str) -> bool:
+        """Both are links no board has completed, `newer` the later one: a board that was flashed again with it did not
+        finish the first (#33). Not while the first one's claim is being answered."""
+        new, old, lock = self.reserved.get(newer), self.reserved.get(older), self._claim_locks.get(older)
+        return new is not None and old is not None and new.made > old.made and not (lock and lock.locked())
+
     def is_reserved(self, panel_id: str | None) -> bool:
         return panel_id in self.reserved
 

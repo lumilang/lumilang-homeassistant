@@ -19,6 +19,8 @@ from .tiles import Entity
 ENTITY_MISSING = "entity_missing"
 ENTITY_DISABLED = "entity_disabled"  # the same repair and fix, its own words
 SCREEN_REFUSED = "screen_refused"
+BOARD_REFUSED = "board_refused"
+BOARD_REFUSED_ADDED = "board_refused_added"
 DESIGN_TOO_LARGE = "design_too_large"
 THEME_WALKED = "theme_walked"
 ROTATION_REVERTED = "rotation_reverted"
@@ -67,6 +69,23 @@ def refusal_key(report: dict[str, Any]) -> str:
     what, why = report.get("what"), report.get("why")
     kind = "image" if what == "image" else REFUSAL_KIND.get(str(why))
     return f"{SCREEN_REFUSED}_{kind}" if kind else SCREEN_REFUSED
+
+
+def async_board_refused(hass: HomeAssistant, panel_id: str, added: str | None) -> None:
+    """A board brought an install link's login it cannot use: it is an added panel already, or another board has it."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"{BOARD_REFUSED}.{panel_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=BOARD_REFUSED_ADDED if added else BOARD_REFUSED,
+        translation_placeholders={"panel": added or panel_id},
+    )
+
+
+def async_board_admitted(hass: HomeAssistant, panel_id: str) -> None:
+    ir.async_delete_issue(hass, DOMAIN, f"{BOARD_REFUSED}.{panel_id}")
 
 
 def async_design_too_large(hass: HomeAssistant, entry_id: str, panel: str, size: int, limit: int) -> None:

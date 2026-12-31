@@ -35,6 +35,7 @@ from homeassistant.helpers.storage import Store
 
 from . import mqtt_codec as codec
 from .const import DOMAIN, MAX_MESSAGE, TOPIC_ROOT
+from .repairs import async_board_admitted, async_board_refused
 from .wslink import PATH, SERVER_HEADER, SUBPROTOCOL, Secrets
 
 _LOGGER = logging.getLogger(__name__)
@@ -498,7 +499,10 @@ class Link:
             reason = f"its will is not under {TOPIC_ROOT}/<client id>/up/"
         elif not self.secrets.bind(account, panel_id):
             reason = f"this login signed in as {self.secrets.bound(account) or 'another panel'} before"
+            if self.secrets.bound(account) or self.secrets.added_as(panel_id):
+                async_board_refused(self.hass, panel_id, self.secrets.added_as(panel_id))
         else:
+            async_board_admitted(self.hass, panel_id)
             return True
         if (account, reason) not in self.refused:  # once per login, reason and start
             self.refused.add((account, reason))

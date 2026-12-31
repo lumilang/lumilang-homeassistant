@@ -2931,5 +2931,25 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "issues.board_refused.title": {
+    "sha": "3ff224695597",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.board_refused.description": {
+    "sha": "e5a82dc09073",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.board_refused_added.title": {
+    "sha": "02b4bf06eb1e",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.board_refused_added.description": {
+    "sha": "427c299651e4",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   }
 }
