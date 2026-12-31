@@ -184,6 +184,23 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
     shot(page, "10-page-design-with-ai", card_only=False)
     page.set_viewport_size(PHONE)
     shot(page, "11-page-phone", card_only=False)
+
+    # a version that does not say which design it is of is not guessed: the person chooses (HA-148)
+    grant = next(i for i, g in hub.grants.items() if g["claimed"])
+    document = hub.ask(grant, "screens.read", name="Zebra")["result"]["documents"][0]
+    shots = [{"board": "480x320", "png": PNG}]
+    made = hub.ask(grant, "history.add", document={**document, "id": "scene"}, renderings=shots)
+    assert made["ok"], made
+    choice = page.get_by_label("This version belongs to")
+    choice.wait_for(timeout=20_000)
+    choice.scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+    shot(page, "11a-belongs-phone", card_only=False)
+    page.set_viewport_size(DESK)
+    page.wait_for_timeout(500)
+    shot(page, "11b-belongs", card_only=False)
+    choice.select_option(label="Zebra")
+    choice.wait_for(state="detached", timeout=10_000)
     page.context.close()
 
 
