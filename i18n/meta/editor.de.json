@@ -9239,12 +9239,12 @@
     "by": "claude"
   },
   "ai.limit.short": {
-    "sha": "7b1f5392f716",
+    "sha": "386f4e506849",
     "review": "machine",
     "by": "claude"
   },
-  "ai.limit.rest": {
-    "sha": "6f462c432303",
+  "ai.limit.low": {
+    "sha": "6c8c0797c56a",
     "review": "machine",
     "by": "claude"
   },

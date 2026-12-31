@@ -124,7 +124,7 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       if (state.startsWith("low")) {
         const box = await rect(page.locator(".ailine .ai-limit"));
         if (!box) fail("the warning is not shown");
-        else for (const q of ["span", ".btn"]) if (!inside(await rect(page.locator(`.ailine .ai-limit > ${q}`)), box)) fail(`the warning's ${q} is cut`);
+        else for (const q of [h > 780 ? ".whole" : ".low", ".btn"]) if (!inside(await rect(page.locator(`.ailine .ai-limit > ${q}`)), box)) fail(`the warning's ${q} is cut`);
       }
       // the controls of the line itself
       for (const el of await page.locator(".ailine input, .ailine button:not(.named button), .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
