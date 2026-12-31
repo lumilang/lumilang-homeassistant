@@ -295,7 +295,7 @@ async def test_the_panel_asks_size_and_format_and_one_fetch_serves_both(
     calls = snapshot.await_count
     again = await client.get(token_path(url) + "?w=200&h=100&fmt=jpeg", headers={"If-None-Match": jpeg.headers["ETag"]})
     assert again.status == HTTPStatus.NOT_MODIFIED and snapshot.await_count == calls  # one fetch made both
-    assert calls == 3  # the first, the jpeg asked for the first time, the next one
+    assert calls == 2  # the first, made in the other format too when that was asked for, and the next one
     assert snapshot.await_args.args[2:] == (None, None)  # a source smaller than the box is not asked to grow
 
 
@@ -986,6 +986,19 @@ async def test_a_paper_panel_keeps_its_pace_beside_a_faster_one(hass, clock):  #
             await hass.async_block_till_done(wait_background_tasks=True)
             clock.now += 0.1
     assert 10 <= len(seen) <= 13
+
+
+async def test_a_camera_asked_at_a_pace_is_asked_once_not_once_a_size(hass, clock):  # @req HA-303 HA-170
+    """Two sizes asked 2 s apart, from a camera whose picture stands still: a battery wakes once in 5 s, not twice."""
+    feed = camera_feed.CameraFeed(hass)
+    first, second = (feed.link("camera.door", box, "contain", 5.0) for box in ((320, 240), (64, 48)))
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png())) as source:
+        while clock.now < 1028:
+            for token in (first, second) if clock.now >= 1002 else (first,):
+                assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+                await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.5
+    assert 5 <= source.await_count <= 7
 
 
 async def test_the_same_picture_is_made_once(hass, clock, monkeypatch):  # @req HA-303

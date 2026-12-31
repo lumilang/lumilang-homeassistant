@@ -355,6 +355,7 @@ class Slot:
     at: tuple[float, float] = CENTER
     raw: _Raw = field(default_factory=_Raw)  # the camera's own, shared
     made: bytes = b""  # the digest of the source's picture `bodies` were made from
+    used: float = 0.0  # `raw.at` of the source's picture it had last
     formats: dict[str, float] = field(default_factory=dict)  # format -> when last asked (monotonic)
     bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
     fetched: float | None = None  # monotonic start of the last fetch
@@ -373,7 +374,7 @@ class Slot:
             return 0.0
         failing = max(SLOW_FACTOR * self.took, min(FAILED_MAX_SECONDS, 2.0**self.failures)) if self.failures else 0.0
         ready = self.fetched + max(self.pace, 1 / MOST_FPS, WORK_FACTOR * max(self.work, self.crowd), failing)
-        if self.raw.data is not None and self.raw.digest == self.made:  # else another size fetched a newer one
+        if self.raw.data is not None and self.raw.at == self.used:  # else another size fetched since
             ready = max(ready, self.raw.ready())
         return max(0.0, ready - now)
 
@@ -600,11 +601,15 @@ class CameraFeed:
         enough for every size (`_hint`)."""
         raw = slot.raw
         if raw.task is not None:
+            slot.used = raw.at
             return await asyncio.shield(raw.task)
-        if raw.data is not None and raw.digest != slot.made and monotonic() < max(raw.at + slot.pace, raw.ready()):
+        fresh = raw.data is not None and monotonic() < max(raw.at + slot.pace, raw.ready())
+        if fresh and (raw.at != slot.used or any(fmt not in slot.bodies for fmt in slot.formats)):
+            slot.used = raw.at
             return raw.data
         raw.asked = self._hint(slot)
         raw.data, raw.at = None, monotonic()
+        slot.used = raw.at
 
         async def take() -> bytes:
             try:
@@ -677,7 +682,8 @@ class CameraFeed:
             made = hashlib.sha256(raw).digest()
             if made != slot.made or any(fmt not in slot.bodies for fmt in formats):  # else what is there is of it
                 slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, slot.at, formats)
-                slot.made, slot.work = made, monotonic() - began
+                slot.made = made
+            slot.work = monotonic() - began  # next to nothing for a picture that stands still
         except TimeoutError:
             slot.error = "source timed out"
         except Refused as err:
