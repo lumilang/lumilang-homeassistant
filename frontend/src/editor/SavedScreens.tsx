@@ -51,7 +51,7 @@ export function SavedScreens({ current, onAdd, onClose }: { current: string; onA
 
 /** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
  * draft; nothing of the design is changed here. */
-export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string, limit?: boolean) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
+export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string, limit?: string) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
   const { t, hass, api } = useApp();
   const [known, setKnown] = useState<Agents | null>(null);
   const [agent, setAgent] = useState("");
