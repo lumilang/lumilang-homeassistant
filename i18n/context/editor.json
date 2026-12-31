@@ -454,6 +454,7 @@
     "kind": "which kind of device: picks the wording",
     "dashboard": "A Home Assistant dashboard's title",
     "clock": "a tile as JSON, for the time (untranslated)",
+    "change.nolook.camera": "Said after a drawing: the AI was not shown a picture of the screen because a camera is on it.",
     "ai.sends_which": "The key behind the sentence that names of matching devices go to the AI: it opens the exact list."
   },
   "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a link to the steps follows it.",

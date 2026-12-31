@@ -1759,6 +1759,7 @@
   "change.keys": "Keys changed: {keys}.",
   "change.nolook.no_glass": "The assistant did not look again: this drawing has no panel to draw it on.",
   "change.nolook.by_hand": "The assistant did not look again: the screen uses a device you did not share with it.",
+  "change.nolook.camera": "The AI didn't check this design by eye, because it shows a camera. The camera's picture stays private.",
   "change.nolook.slow": "The assistant did not look again: the drawing took too long.",
   "change.nolook.no_pictures": "The assistant did not look again: this assistant cannot read pictures.",
   "change.nolook.picture": "The assistant did not look again: the picture of the screen did not arrive in time.",
