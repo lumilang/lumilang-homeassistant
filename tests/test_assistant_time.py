@@ -6,7 +6,7 @@ its connection reaches a panel."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 import json
 import time
 
@@ -99,6 +99,37 @@ async def test_an_assistant_just_ended_is_let_in_again_only_by_the_person(ws, ha
     await ok(ws, type=f"{T}/move", link_id=again)
     row = listed(await status(ws))[again]
     assert row["expires_at"] == pytest.approx(time.time() + DAY, abs=2) and row["host"] == "a.example"
+
+
+async def test_the_time_runs_from_the_first_call_when_nobody_said_who_took_it(ws, hass, cloud, freezer):
+    """Planted: `handle` leaves the end empty. Watched: the assistant read on for good, as the hub never said a word."""
+    link = await chosen(ws)
+    cloud.hook = lambda op, args: {"grants": []} if op == proto.GRANT_LIST else None
+    hass.data[links.ASSISTANTS].grants[link].told = True  # no news, and nothing asks for it
+    assert await reads(cloud, link)
+    assert listed(await status(ws))[link]["expires_at"] == pytest.approx(time.time() + DAY, abs=2)
+    freezer.tick(timedelta(seconds=DAY + 1))  # the clock alone, before any timer ran
+    assert not await reads(cloud, link)
+
+
+async def test_the_service_cannot_lengthen_what_the_person_chose(ws, hass, cloud):
+    """Planted: the hub's end taken as it is. Watched: a day became a year, at the claim, later and with Extend."""
+    far = datetime.fromtimestamp(time.time() + 365 * DAY, UTC).isoformat()
+
+    async def says(link: str, **row) -> float:
+        args = {"grant_id": link, "claimed_at": datetime.fromtimestamp(time.time(), UTC).isoformat(), **row}
+        await cloud.ws.send_str(json.dumps({"t": "evt", "name": proto.EVENT_GRANT_CLAIMED, "args": args}))
+        await settled(lambda: hass.data[links.ASSISTANTS].grants[link].name)
+        await hass.async_block_till_done()
+        return listed(await status(ws))[link]["expires_at"]
+
+    link, day = await chosen(ws), pytest.approx(time.time() + DAY, abs=3)
+    assert await says(link, name="A", until=far, claimed_at=far) == day
+    assert await says(link, name="A", until=far) == day
+    cloud.hook = lambda op, args: {"grant_id": link, "until": far} if op == proto.GRANT_EXTEND else None
+    got = await ok(ws, type=f"{T}/extend", link_id=link, lifetime_s=3 * DAY)
+    assert got["expires_at"] == pytest.approx(time.time() + 3 * DAY, abs=3)
+    assert await says(link, until=far) == pytest.approx(time.time() + 3 * DAY, abs=3)
 
 
 async def test_an_ended_connection_stays_in_the_list_and_is_extended_for_the_same_assistant(ws, hass, cloud, freezer):

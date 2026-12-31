@@ -143,6 +143,10 @@ class Grant:
     editing: tuple[dict[str, Any], set[str]] | None = field(default=None, repr=False)  # the screen read, its doc ids
     editing_op: int | None = field(default=None, repr=False)  # `ops` when it was read: that call named it
 
+    def chosen_end(self, start: float) -> float | None:
+        """The end the person chose, counted from `start`; None where they chose none."""
+        return start + self.lifetime if self.lifetime else None
+
     def over(self) -> bool:
         """Whether its time is up: it reads nothing, and is kept a while so that the person can extend it."""
         return (
@@ -491,8 +495,10 @@ class Assistants:
         )
         if at is None:
             return
-        # A hub from before the choice names no end: then Home Assistant keeps the chosen one alone.
-        until = _epoch(row.get("until")) or grant.until or (at + grant.lifetime if grant.lifetime else None)
+        # The chosen end holds here: the hub may name an earlier one, never a later one, and one from before the choice
+        # names none.
+        ends = (_epoch(row.get("until")), grant.until or grant.chosen_end(min(at, time.time())))
+        until = min((end for end in ends if end), default=None)
         moved, grant.until = until != grant.until, until
         grant.first_seen = grant.first_seen or at
         grant.name, grant.host = grant.name or _name(row.get("name")), grant.host or _host(row.get("host"))
@@ -872,7 +878,8 @@ class Assistants:
             raise RelayError("bad_answer")
         if link_id not in self.grants:  # revoked while the hub was asked
             raise RelayError("unknown_link")
-        grant.until = until
+        grant.lifetime = lifetime
+        until = grant.until = min(until, time.time() + lifetime)  # never longer than the person just chose
         self._arm(grant)
         self._save()
         self.relay.keep()
@@ -989,6 +996,9 @@ class Assistants:
         link.ops += 1
         if link.kind == proto.KIND_ACCOUNT:  # the news of its claim may not have come; a trial link's is an event
             link.first_seen = link.first_seen or time.time()
+            if link.until is None and link.lifetime:
+                link.until = link.chosen_end(time.time())
+                self._arm(link)
             if not link.told:
                 self.hass.async_create_background_task(self._resync(), "lumilang assistant resync")  # who it is
         self._touch(link)
