@@ -358,6 +358,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     void control.current?.scroll((e.clientX - r.left) * k, (e.clientY - r.top) * k, 0, Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)));
   };
 
+  const previewName = t("connect.preview");
   const shown = check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
     <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>
       <PanelPreview board={glass} screen={drawn} laid={laid.current} scrolls control={(c) => { control.current = c; }} onTree={(nodes) => {
@@ -410,7 +411,6 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     </>
   );
   const sampleNames = [...new Set(sampled.map(sampleText))];
-  const previewName = t("connect.preview");
 
   return (
     <Dialog wide title={t("connect.title")} onClose={onClose}
