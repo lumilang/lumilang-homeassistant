@@ -1129,7 +1129,15 @@
     },
     "screen_refused_memory": {
       "title": "{panel} hat zu wenig Speicher frei für seinen Bildschirm",
-      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet oder neu startet."
+    },
+    "screen_refused_settings": {
+      "title": "{panel} konnte die Einstellungen nicht öffnen: zu wenig Speicher frei",
+      "description": "**Warum:** {panel} hatte zu wenig Speicher frei, um die Einstellungen zu öffnen. Vielleicht belegt ihn das Design, das es gerade zeigt.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design und öffne die Einstellungen dann noch einmal. Diese Reparatur schließt sich selbst, sobald sich die Einstellungen öffnen oder das Panel neu startet."
+    },
+    "screen_refused_app": {
+      "title": "{panel} konnte die App {what} nicht öffnen: zu wenig Speicher frei",
+      "description": "**Warum:** {panel} hatte zu wenig Speicher frei, um seine App {what} zu öffnen. Vielleicht belegt ihn das Design, das es gerade zeigt.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design und öffne die App dann noch einmal. Diese Reparatur schließt sich selbst, sobald sich die App öffnet oder das Panel neu startet."
     },
     "screen_refused_unreadable": {
       "title": "{panel} konnte seinen Bildschirm nicht lesen",

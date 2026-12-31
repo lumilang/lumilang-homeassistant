@@ -62,10 +62,23 @@ REFUSAL_KIND = {
 }
 
 
+# The parts of what Home Assistant sends a panel, as its refusals name them; any other `what` is a screen of its own.
+SENT = ("doc", "document", "state", "patch", "theme", "image", "time")
+
+
+def own_screen(report: dict[str, Any]) -> bool:
+    """Whether the panel refused Settings or one of its apps for memory, rather than something it was sent."""
+    what = str(report.get("what") or "document")
+    return report.get("why") == "no_memory" and what not in SENT and not what.startswith("state/")
+
+
 def refusal_key(report: dict[str, Any]) -> str:
-    """The translation key for a refusal: a camera picture first, then the code's kind."""
+    """The translation key for a refusal: a camera picture first, then a screen of the panel's own, then the code's
+    kind."""
     what, why = report.get("what"), report.get("why")
     kind = "image" if what == "image" else REFUSAL_KIND.get(str(why))
+    if own_screen(report):
+        kind = "settings" if what == "settings" else "app"
     return f"{SCREEN_REFUSED}_{kind}" if kind else SCREEN_REFUSED
 
 

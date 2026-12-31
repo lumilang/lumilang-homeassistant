@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.repairs import DOMAIN as REPAIRS
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang.const import DOMAIN
@@ -57,6 +58,52 @@ async def test_a_refused_screen_raises_a_repair_with_the_reason(hass, panel_entr
     fire(hass, "up/lumilang/report", {"t": "built", "id": "ha_kitchen", "nodes": 40})
     await hass.async_block_till_done()
     assert _issues(hass) == {}
+
+
+def _short(hass, what: str) -> None:
+    figures = {"asked": 700, "free": 16812, "largest": 8704, "reserve": 23384, "lowest": 1912}
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": what, "why": "no_memory", "bytes": 0, **figures})
+
+
+@pytest.mark.parametrize(("what", "key"), [("settings", "settings"), ("clock-faces", "app")])
+async def test_a_screen_of_the_panels_own_is_named_and_its_repair_ends_when_it_opens(hass, panel_entry, what, key):
+    """@req HA-299"""
+    fire(hass, "up/lumilang/report", {"t": "built", "id": "ha_1", "nodes": 3})
+    _short(hass, what)
+    await hass.async_block_till_done()
+    (issue,) = _issues(hass).values()
+    assert issue.translation_key == f"screen_refused_{key}" and issue.translation_placeholders["what"] == what
+    render = hass.states.get("sensor.kitchen_panel_last_render")
+    assert render.state == "refused" and render.attributes["free"] == 16812
+
+    fire(hass, "up/lumilang/report", {"t": "opened", "what": "another"})
+    await hass.async_block_till_done()
+    assert len(_issues(hass)) == 1
+    fire(hass, "up/lumilang/report", {"t": "opened", "what": what})
+    await hass.async_block_till_done()
+    assert _issues(hass) == {}
+    render = hass.states.get("sensor.kitchen_panel_last_render")
+    assert render.state == "built" and render.attributes["nodes"] == 3
+    assert hass.states.get("sensor.kitchen_panel_screen").state == "ha_1"
+
+
+@pytest.mark.parametrize("what", ["settings", "doc"])
+async def test_a_restart_ends_the_repair_for_memory(hass, panel_entry, freezer, what):
+    """@req HA-299"""
+    _short(hass, what)
+    freezer.tick(60)
+    fire(hass, "up/health", {"up_ms": 3_000_000})  # still the run that refused it
+    fire(hass, "up/health", {"up_ms": 1000}, retain=True)  # an old one the broker kept says nothing of now
+    await hass.async_block_till_done()
+    assert len(_issues(hass)) == 1
+    fire(hass, "up/health", {"up_ms": 20_000})
+    await hass.async_block_till_done()
+    assert _issues(hass) == {}
+    _short(hass, what)  # refused again in the new run: it stays
+    freezer.tick(10)
+    fire(hass, "up/health", {"up_ms": 30_000})
+    await hass.async_block_till_done()
+    assert len(_issues(hass)) == 1
 
 
 async def test_without_mqtt_a_repair_points_to_it(hass, entry):

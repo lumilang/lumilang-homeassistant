@@ -1,0 +1,1 @@
+- When a panel has too little memory to open its Settings or an app, the repair says which one could not open and what to do. It closes by itself when that opens later or the panel restarts (HA-299).
