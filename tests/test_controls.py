@@ -228,7 +228,7 @@ async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
     assert named_entity(hass, "e.aaaaaa") is None
 
 
-async def test_a_key_leaves_room_for_what_a_screen_shows(hass):
+async def test_a_key_leaves_room_for_what_a_screen_shows(hass):  # @req HA-296
     """And an id that fits stays the key. A player that switches on and off keeps its readable id in its verb."""
     for entity_id, attribute in {
         "camera.k2pro_8588_chamber_camera": "entity_picture",
