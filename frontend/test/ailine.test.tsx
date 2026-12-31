@@ -109,6 +109,25 @@ describe("the AI line", () => {
     expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
   });
 
+  it("shows why the second wish brought nothing, over the first draft that still waits, and keeps the wish", async () => {
+    const answers = ['{"tiles": ["switch.coffee"]}', "I cannot do that."];
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => answers.shift()!)} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    const send = async (text: string) => {
+      fireEvent.input(line(), { target: { value: text } });
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    };
+    await send("the coffee machine");
+    await screen.findByText(/The AI's draft, not saved yet/);
+    await send("something nicer");
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toContain("did not become a design");
+    expect(line().value).toBe("something nicer");
+    fireEvent.click(within(said).getByRole("button", { name: "Close" }));
+    expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
+  });
+
   it("sends the design's pages along when the person replaces them, and only then", async () => {
     const asked: any[] = [];
     const answers = [() => '{"tiles": ["switch.coffee"]}'];

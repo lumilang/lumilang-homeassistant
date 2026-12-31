@@ -1384,6 +1384,14 @@ requirements:
     depends_on: [HA-82, HA-164]
     text: requirements/HA-298.md
 
+  - id: HA-300
+    title: "A person who made a design finds the way to put it on a Home Assistant dashboard"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-300.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
