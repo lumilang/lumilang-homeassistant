@@ -935,7 +935,7 @@ requirements:
     text: requirements/HA-148.md
 
   - id: HA-149
-    title: "Nothing an assistant makes is saved or put on a panel unattended: a person confirms it in Home Assistant"
+    title: "Nothing a connected assistant makes is saved or put on a panel unattended: a person confirms it in Home Assistant"
     status: next
     kind: capability
     projects: [ha]
