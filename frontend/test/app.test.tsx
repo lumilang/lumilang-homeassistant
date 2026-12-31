@@ -1216,7 +1216,7 @@ describe("the editor", () => {
     await drawn(2);
     const title = () => document.getElementById("df-p-title") as HTMLInputElement;
     fireEvent.change(title(), { target: { value: "Saved" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     await waitFor(() => expect(resolve).toBeTypeOf("function"));
     fireEvent.change(title(), { target: { value: "Not saved" } }); // an edit while the save is on its way
     fireEvent.click(screen.getByRole("button", { name: "Displays" }));
