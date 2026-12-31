@@ -70,7 +70,7 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
     </div>
   ) : null;
   const line = (
-    <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
+    <form class={`ailine${unseen ? " unseen" : ""}${said ? " said" : drafted || opens ? " waits" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
         <Icon name="creation" />
         <input id={AI_LINE} ref={input} type="text" value={text} aria-label={t("ailine.label")} placeholder={t("ailine.label")} autocomplete="off"
