@@ -888,7 +888,7 @@
   "ai.broken": "{name} is set up, but Home Assistant could not start it. Often its key was refused, or the provider cannot be reached.",
   "ai.open_integration": "Open {name}",
   "ai.guarded": "What opens, unlocks or disarms is drawn only when you ask for it. It asks before it acts.",
-  "ai.named": "Devices you name go to your AI with name and room this once, even ones you have not exposed.",
+  "ai.named": "Devices you have not exposed but name go to your AI with only their name and room this once.",
   "ai.named_more": "{n, plural, one {One more device matches} other {# more devices match}} your wish and did not go to the AI. Name single ones to include them.",
   "ai.drafted": "The assistant's draft is in the design. Undo takes it back.",
   "ai.own_ask": "Prefer your own AI, such as Claude Code or ChatGPT?",

@@ -888,7 +888,7 @@
   "ai.broken": "{name} ist eingerichtet, aber Home Assistant konnte sie nicht starten. Oft wurde der Schlüssel abgelehnt, oder der Anbieter ist nicht erreichbar.",
   "ai.open_integration": "{name} öffnen",
   "ai.guarded": "Was öffnet, aufschließt oder unscharf schaltet, wird nur gezeichnet, wenn du es verlangst. Es fragt, bevor es etwas tut.",
-  "ai.named": "Geräte, die du nennst, gehen diesmal mit Name und Raum an deine KI, auch nicht freigegebene.",
+  "ai.named": "Nicht freigegebene Geräte, die du nennst, gehen diesmal nur mit Name und Raum an deine KI.",
   "ai.named_more": "{n, plural, one {Ein weiteres Gerät passt} other {# weitere Geräte passen}} zu deinem Wunsch und {n, plural, one {ging} other {gingen}} nicht an die KI. Nenne einzelne, damit sie dabei sind.",
   "ai.drafted": "Der Vorschlag des Assistenten ist im Design. Rückgängig nimmt ihn zurück.",
   "ai.own_ask": "Lieber deine eigene KI, etwa Claude Code oder ChatGPT?",

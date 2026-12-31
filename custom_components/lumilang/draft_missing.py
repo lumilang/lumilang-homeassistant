@@ -1,6 +1,6 @@
 """What a wish needs and Assist may not see: found here, by Home Assistant, for the person who asked.
 
-`along`: what a wish for a design's tiles names goes to the AI with that one request, by id, name, room and unit.
+`along`: what a wish for a design's tiles names goes to the AI with that one request, by id, name and room.
 @req HA-294
 
 `find`: for a drawn screen the AI says only which kind of device was not in its list. The entities that could be meant
@@ -179,8 +179,6 @@ def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
         row = {"entity": state.entity_id, "name": state.name[:80]}
         if room := room_of(hass, state.entity_id):
             row["room"] = room[:60]
-        if unit := state.attributes.get("unit_of_measurement"):
-            row["unit"] = str(unit)[:12]
         rows.append(row)
     return rows, max(0, len(found) - ALONG)
 
