@@ -344,10 +344,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .page-key svg { box-sizing: border-box; width: 48px; height: 48px; border: 2px solid var(--primary-text-color); border-radius: 50%; background: var(--card-background-color); fill: currentColor; box-shadow: var(--df-shadow); }
 .page-key:hover svg, .edge-l .page-key.back svg, .edge-r .page-key.on svg { background: var(--primary-text-color); color: var(--card-background-color); }
 .page-key:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 1px; }
-.pager.keys-under { min-width: 0; }
-.pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 48px / 48px 1fr 48px; column-gap: 0; row-gap: 6px; }
-.pager.keys-under > .pager-at { margin-top: -36px; margin-bottom: 12px; }
-.pager.keys-under .pager-line { max-width: calc(100% - 112px); }
 .pager.small > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
 .pager.small .page-key { width: 44px; height: 44px; }
 .pager.small .page-key svg { width: 36px; height: 36px; }
@@ -362,6 +358,10 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
   .pager.auto .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.auto .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
   .pager.auto .pg-at { font-size: 14px; line-height: 20px; }
 }
+.pager.keys-under { min-width: 0; }
+.pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 44px / 44px 1fr 44px; column-gap: 0; row-gap: 6px; }
+.pager.keys-under > .pager-at { margin-top: -34px; margin-bottom: 10px; }
+.pager.keys-under .pager-line { max-width: calc(100% - 104px); }
 .pager.lone > .pager-in { grid-template-columns: 0 auto 0; column-gap: 0; }
 .icb.sm { width: 32px; height: 32px; }
 .banner { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
@@ -1013,7 +1013,7 @@ textarea.inp.code { font-size: 12.5px; }
 .fold-head b { flex: 1; }
 .crow-offer { margin: 0 0 6px 4px; max-width: 100%; height: auto; min-height: 40px; white-space: normal; text-align: start; }
 .fold-head.lit, .fold-head.lit .muted { background: var(--lit); color: white; border-radius: 8px; }
-.crow-body { display: grid; gap: 8px; padding: 0 10px 14px; }
+.crow-body { display: grid; gap: 8px; padding: 8px 10px 14px; }
 .crow-body p { margin: 0; }
 .cpick { display: grid; gap: 6px; }
 .cpick .inp { width: 100%; box-sizing: border-box; }

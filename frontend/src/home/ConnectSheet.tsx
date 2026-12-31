@@ -356,7 +356,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const turn = (step: number) => { const to = pages?.at[pageAt + step]; if (to !== undefined) { goal.current = null; setPage(to); } };
   // The keys stand beside the glass; in a narrow column under it, and the glass has the whole width.
   const under = column < 480;
-  const px = glass ? thumbScale(glass, Math.min(600, column - (under ? 0 : pagerRoom(false, !!pages).w))) : 1;
+  const px = glass ? thumbScale(glass, Math.min(600, column - (under ? 0 : pagerRoom(true, !!pages).w))) : 1;
   const scrolls = !!tree?.some((n) => n.scroll && n.type !== "label" && ((n.scroll_y_max ?? 0) > 0 || (n.scroll_x_max ?? 0) > 0));
   const wheel = (e: WheelEvent) => {
     if (!scrolls || !glass) return;
@@ -491,7 +491,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           <h3 class="sect">{previewName}</h3>
           <p class="muted" role="note">{sampled.length ? sampleNames.length > 4 ? t("connect.sample_many", { n: sampleNames.length }) : t("connect.sample_note", { what: sampleNames.join(", ") }) : t("connect.preview_note")}</p>
           {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
-          {check && glass && drawn && (pages ? <Pager at={pageAt} count={pages.at.length} names={pages.at.map((id) => called.get(id))} onTurn={turn} small={false} under={under}>{shown}</Pager> : shown)}
+          {check && glass && drawn && (pages ? <Pager at={pageAt} count={pages.at.length} names={pages.at.map((id) => called.get(id))} onTurn={turn} small under={under}>{shown}</Pager> : shown)}
           {example && <p class="connect-samples" role="note"><span class="chip warn">{t("connect.example")}</span> {t("connect.example_note")}{" "}
             <button type="button" class="btn text" onClick={() => { goal.current = null; setExample(null); }}>{t("connect.example_off")}</button></p>}
         </section>
