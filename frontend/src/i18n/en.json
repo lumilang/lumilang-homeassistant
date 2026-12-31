@@ -1728,7 +1728,7 @@
   "change.step.correcting": "Correcting a fault in the first drawing…",
   "change.step.checking": "Checking the drawing…",
   "change.look": "Let the assistant look at its own picture and correct it",
-  "change.look_note": "The assistant is sent a picture of the screen it drew, up to twice, and may change it. The picture shows the names and values on the screen, so they go to your AI provider, which keeps pictures by its own rules. This takes about half a minute longer and costs up to two more requests (at most four for one wish).",
+  "change.look_note": "The assistant is sent a picture of the screen it drew, up to twice, and may change it. The picture shows the names and values on the screen, also those on its other pages (up to four pages in the one picture), so they go to your AI provider, which keeps pictures by its own rules. This takes about half a minute longer and costs up to two more requests (at most four for one wish).",
   "change.step.looking": "Looking at it again ({n} of {of})…",
   "change.use": "Use it as it is",
   "change.improved": "Improved: {why}",
