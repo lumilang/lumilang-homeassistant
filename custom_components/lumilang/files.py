@@ -32,6 +32,7 @@ from .calls import async_problems, checked
 from .const import DOMAIN
 from .lumilang import parse_document
 from .spec import SPEC_SCHEMA
+from .theme import MODES, TOKEN_NAME
 from .write_out import WriteOutError, async_write_out, needs_writing
 
 SCREENS_DIR = ("lumilang", "screens")
@@ -79,6 +80,14 @@ STORE_PIN = vol.Schema(
 )
 
 AGREED = {vol.Required("entity_id"): str, vol.Optional("registry"): str}
+HEX = vol.All(str, vol.Match(r"^#[0-9a-fA-F]{6}\Z"))
+COLOURS = vol.Schema(
+    {
+        vol.Optional("seed"): HEX,
+        vol.Optional("mode"): vol.In(MODES),
+        vol.Required("colors"): vol.All({vol.All(str, vol.Match(TOKEN_NAME)): HEX}, vol.Length(max=64)),
+    }
+)
 # Where an assistant's work came from when it was claimed (HA-82): a screen file pair only a claim may replace.
 CLAIM_PIN = vol.Schema(
     {
@@ -88,6 +97,7 @@ CLAIM_PIN = vol.Schema(
         vol.Optional("board"): vol.Any(str, dict),  # the glass it was drawn for (drawn_for.py)
         # Its actions and templates were held against the design it started from; without it, whose they are is unknown.
         vol.Optional("actions"): "design",
+        vol.Optional("colours"): COLOURS,  # the theme message it was drawn in, which a panel showing it wears
         # What the person was shown it operates, and agreed to: each control's name with its device (controls.judged).
         # No other name runs, whatever the document says later.
         vol.Optional("controls"): {str: AGREED},
