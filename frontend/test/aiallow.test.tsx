@@ -55,6 +55,19 @@ it("saves a lock the AI drew only after the one click", async () => {
   await waitFor(() => expect(saves).toHaveBeenCalledTimes(1));
 });
 
+it("asks once for all that opens or disarms, and one click allows all of it", async () => {
+  const { saves } = open('{"tiles": ["lock.front_door", "alarm_control_panel.home", "switch.coffee"]}');
+  await ask();
+  const allow = await screen.findAllByRole("button", { name: "Allow all and continue" });
+  expect(allow).toHaveLength(1);
+  expect(allow[0].closest(".alert")!.textContent).toMatch(/Can open or unlock: Front door\. Can disarm: Alarm\./);
+  fireEvent.click(allow[0]);
+  await waitFor(() => expect(save().disabled).toBe(false));
+  expect(screen.queryByRole("button", { name: "Allow all and continue" })).toBeNull();
+  fireEvent.click(save());
+  await waitFor(() => expect(saves).toHaveBeenCalledTimes(1));
+});
+
 it("still asks after the page was left and the unsaved draft restored", async () => {
   open(LOCK);
   await ask();
