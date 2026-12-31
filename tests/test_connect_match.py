@@ -148,9 +148,9 @@ async def test_a_large_home_is_matched_quickly_and_counts_name_nobody(hass):
     device(hass, "K2 Drucker")
     document, ports, _ = read(PRINTER)
     hints, _ = connect_hints.read(document)
-    start = time.perf_counter()
+    start = time.process_time()
     found = connect_match.suggest(hass, [{**p, "near": hints.get(p["key"], {}).get("near")} for p in ports])
-    took = time.perf_counter() - start
+    took = time.process_time() - start
     print("matched", len(hass.states.async_all()), "entities in", round(took * 1000), "ms")
     assert took < 2
     assert "sensor." not in json.dumps(found.counts()) and "Drucker" not in json.dumps(found.counts())
@@ -669,6 +669,10 @@ async def test_disconnected_by_hand_stays_so_and_what_was_filled_is_told(hass):
 MANY = "+".join(f"a{i}" for i in range(10_000))
 
 
+# Seconds of work: the code as it is takes up to 2.6, code that reads the text or the home once per value 10 and more.
+LINEAR = 6
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -683,9 +687,9 @@ MANY = "+".join(f"a{i}" for i in range(10_000))
     ids=["spaces", "open", "inner", "names", "sum", "choices", "values"],
 )
 async def test_a_long_text_is_read_at_once(hass, text):
-    start = time.perf_counter()
+    start = time.process_time()  # what this process worked, not how busy the machine was
     sheet(hass, screen(label("{v}"), label(text)))
-    assert time.perf_counter() - start < 2
+    assert time.process_time() - start < LINEAR
 
 
 async def test_only_so_many_buttons_are_listed_and_the_rest_are_counted(hass):
@@ -700,11 +704,11 @@ async def test_a_design_of_many_values_is_matched_at_once(hass):
     for i in range(2_000):
         name = f"Room {i} temperature {i % 7}"
         hass.states.async_set(f"sensor.t{i}", "20", {"friendly_name": name, "unit_of_measurement": "°C"})
-    ports = [{**IN, "key": f"v{i}", "name_hint": f"Room {i} temperature", "unit": "°C"} for i in range(64)]
+    ports = [{**IN, "key": f"v{i}", "name_hint": f"Room {i} temperature", "unit": "°C"} for i in range(500)]
     connect_match.tokens.cache_clear()
-    start = time.perf_counter()
+    start = time.process_time()
     connect_match.suggest(hass, ports)
-    assert time.perf_counter() - start < 1
+    assert time.process_time() - start < LINEAR
 
 
 FLIP = {"type": "button", "id": "b", "text": "Lamp", "on": {"tap": {"emit": "lamp", "set": {"on": "{1 - on}"}}}}
@@ -733,10 +737,10 @@ async def test_a_switchs_earlier_link_is_kept_or_its_end_is_said(hass, before, n
 
 
 async def test_a_long_text_with_many_values_is_not_copied_for_each(hass):
-    text = "".join(f"{{a{i}}}" for i in range(20_000))
-    start = time.perf_counter()
+    text = "".join(f"{{a{i}}}" for i in range(20_000)) + " word" * 200_000 + "\N{THERMOMETER}"
+    start = time.process_time()
     connect_hints.read(json.loads(screen(label(text))))
-    assert time.perf_counter() - start < 2
+    assert time.process_time() - start < LINEAR
 
 
 async def test_a_button_that_is_connected_is_listed_past_the_limit(hass):
