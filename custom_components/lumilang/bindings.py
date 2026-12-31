@@ -104,7 +104,7 @@ _LOGGER = logging.getLogger(__name__)
 
 PICTURED = ("camera", "media_player")  # what camera_feed.py has a picture of
 AS_TYPES = ("auto", "bool", "number", "string", "state")
-PAPER_PACE = 5.0  # s between the pictures of an e-paper panel at the least
+SLOW_PACE = 5.0  # s between the pictures of an e-paper panel, or one short of memory, at the least
 FORECAST_EVERY = timedelta(minutes=30)  # a forecast changes slowly; this also turns "Today" over within the half hour
 FORECASTS = ("daily", "hourly")  # a forecast binding's `type`
 SOURCES: dict[str, Source] = {
@@ -584,9 +584,9 @@ class BindingSet:
         on_reason: Callable[[str, str | None], None]
         | None = None,  # why a camera's key has no picture (camera_feed.py)
         document: dict[str, Any] | None = None,  # its image elements say how each camera's picture sits
-        paper: bool = False,  # an e-paper glass: every picture is a slow repaint that wears it
+        slow: bool = False,  # the panel bears few pictures: e-paper, which each wears, or short of memory
     ) -> None:
-        self.paper = paper
+        self.slow = slow
         self.pictures = picture_styles(document)
         self.hass = hass
         self.on_reason = on_reason
@@ -595,6 +595,7 @@ class BindingSet:
         self.on_change = on_change
         self.values: dict[str, Any] = {}
         self._unsubs: list[Callable[[], None]] = []
+        self._cameras: list[Callable[[], None]] = []
         self._fetched: dict[
             str, float
         ] = {}  # a forecast's or a history's entity: when its last read started (monotonic)
@@ -665,13 +666,30 @@ class BindingSet:
             b.camera,
             box,
             fit if fit in FITS else b.fit,
-            max(b.pace or 0.0, PAPER_PACE if self.paper else 0.0),
+            max(b.pace or 0.0, SLOW_PACE if self.slow else 0.0),
             rotated,
             fault=faults,
             on_reason=self.on_reason if faults else None,
             position=position,
         )
-        self._unsubs.append(stop)
+        self._cameras.append(stop)
+
+    @callback
+    def async_slow(self, slow: bool) -> None:
+        """Give the cameras' pictures seldom, or as they come again: each gets a new link."""
+        if slow == self.slow:
+            return
+        self.slow = slow
+        if not self._cameras:
+            return
+        self._stop_cameras()
+        for b in (cameras := [b for b in self.bindings if b.camera]):
+            self._start_camera(b)
+        self.on_change({b.key: self.values[b.key] for b in cameras})
+
+    def _stop_cameras(self) -> None:
+        while self._cameras:
+            self._cameras.pop()()
 
     def _start_forecasts(self) -> None:
         hourly = any(b.forecast and b.kind == "hourly" for b in self.bindings)
@@ -807,6 +825,7 @@ class BindingSet:
 
     @callback
     def async_stop(self) -> None:
+        self._stop_cameras()
         while self._unsubs:
             self._unsubs.pop()()
         for task in self._tasks:

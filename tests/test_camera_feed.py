@@ -27,7 +27,7 @@ from custom_components.lumilang import camera_feed
 from custom_components.lumilang.camera_feed import ISSUE_HTTP, PATH, rgb565
 from custom_components.lumilang.const import DOMAIN
 
-from .conftest import published
+from .conftest import fire, published
 from .test_init import DOC, device_id
 
 
@@ -1065,8 +1065,52 @@ def test_a_held_request_ends_long_before_a_panel_gives_up():  # @req HA-303
 async def test_an_e_paper_panel_keeps_a_slow_picture(hass):  # @req HA-303
     from custom_components.lumilang import bindings
 
-    for paper, pace in ((False, 0.0), (True, bindings.PAPER_PACE)):
+    for paper, pace in ((False, 0.0), (True, bindings.SLOW_PACE)):
         parsed = bindings.parse_bindings(hass, {"cam": {"camera": "camera.door"}})
         with patch.object(bindings, "async_bind", return_value=("", lambda: None)) as bind:
-            bindings.BindingSet(hass, parsed, lambda _diff: None, (400, 300), paper=paper).async_start()
+            bindings.BindingSet(hass, parsed, lambda _diff: None, (400, 300), slow=paper).async_start()
         assert bind.call_args.args[5] == pace
+
+
+def paces(hass) -> set[float]:
+    return {link.pace for link in hass.data[DOMAIN]["camera"].links.values() if link.ends > camera_feed.monotonic()}
+
+
+@pytest.mark.parametrize(
+    ("topic", "said"),
+    [
+        ("up/health", {"up_ms": 60_000, "heap": 60_000, "heap_min": 21_000}),
+        ("up/lumilang/report", {"t": "refused", "what": "image", "why": "no_room"}),
+        ("up/lumilang/report", {"t": "refused", "what": "patch", "why": "no_memory"}),
+    ],
+    ids=["little", "picture", "memory"],
+)
+async def test_a_panel_short_of_memory_gets_few_pictures_until_it_restarts(  # @req HA-303
+    hass, mqtt_mock, panel_entry, freezer, topic, said
+):
+    await urls(hass)
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 90_000, "heap_min": 60_000})
+    first = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    assert paces(hass) == {0.0}
+    fire(hass, topic, said)
+    await rotate(hass)
+    assert paces(hass) == {5.0}
+    link = json.loads(published(mqtt_mock, "dn/lumilang/patch")[-1][0])["cam"]
+    assert link != first
+    await show_camera(hass, mqtt_mock, {"camera": "camera.door"})  # another design: still
+    assert paces(hass) == {5.0}
+    freezer.tick(120)
+    fire(hass, "up/health", {"up_ms": 10_000, "heap": 90_000, "heap_min": 60_000})
+    await rotate(hass)
+    assert paces(hass) == {0.0}
+
+
+async def test_a_panel_with_much_memory_keeps_its_pictures_whatever_it_refuses(  # @req HA-303
+    hass, mqtt_mock, panel_entry
+):
+    await urls(hass)
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 6_000_000, "heap_min": 20_000})
+    await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": "image", "why": "no_room"})
+    await hass.async_block_till_done()
+    assert paces(hass) == {0.0}
