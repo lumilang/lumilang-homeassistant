@@ -49,3 +49,14 @@ describe("the boxes of a drawn page", () => {
     expect([...document.querySelectorAll(".glass .tile.hit")].map((e) => e.getAttribute("data-index"))).toEqual(["2"]);
   });
 });
+
+describe("the note on a camera without a picture", () => {  // @verifies HA-170
+  it("has a row of its own under the design, outside what holds the page's name", () => {
+    const laid = { page: 0, tiles: [tileAt(0)] }, ctx = { hass: fakeHass(), t: translator("en") } as unknown as AppCtx;
+    render(<Ctx.Provider value={ctx}><Canvas {...props(0, laid)} pictureNote="No picture" /></Ctx.Provider>);
+    const note = document.querySelector(".picture-fault")!;
+    expect(note.textContent).toBe("No picture");
+    expect(note.closest(".stage")).toBeNull();
+    expect(note.previousElementSibling!.classList.contains("stage")).toBe(true);
+  });
+});

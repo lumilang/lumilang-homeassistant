@@ -13,7 +13,7 @@ import { AiSends, OwnAi, useAgents, useAsk } from "./AiSheet";
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, filled, placed = [], drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
+export function AiLine({ name, board, filled, placed = [], free, drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
   /** Gets the line and the `aside` (draft, answer, error) to put in the add buttons' place, so that nothing grows. */
   children: (ai: { line: ComponentChildren; aside: ComponentChildren }) => ComponentChildren;
   /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
@@ -24,6 +24,8 @@ export function AiLine({ name, board, filled, placed = [], drafted, opens, unsee
   filled?: boolean;
   /** The entities on the page shown: the rest of their devices goes to the AI with a wish. */
   placed?: string[];
+  /** How many small tiles still fit on that page, asked when a wish is sent. */
+  free?: () => number;
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
   /** Which devices an answer brought that can open, unlock or disarm, as a sentence: they wait for a yes. Empty for none. */
@@ -37,7 +39,7 @@ export function AiLine({ name, board, filled, placed = [], drafted, opens, unsee
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, bad, waited, cancel, clear } = useAsk(name, board, agent, placed, filled);
+  const { ask, busy, said, bad, waited, cancel, clear } = useAsk(name, board, agent, placed, free, filled);
   const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
   const limit = useLimit(agent, bad === "cut" || !!steps);
   const input = useRef<HTMLInputElement>(null);

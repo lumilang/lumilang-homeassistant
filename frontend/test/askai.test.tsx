@@ -7,7 +7,8 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { openIds, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, type Device } from "../src/editor/AiSheet";
+import { openIds, keyIcon, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, happenedOf, leftOut, noFacts, ontoOf, partsFirst, roomOn, type Device } from "../src/editor/AiSheet";
+import { translator } from "../src/i18n";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -89,7 +90,7 @@ describe("a draft beside what the page has", () => {
     expect(at(d(one), "bigger", [{ tiles: [{ entity: "sensor.a", size: "2x1" }] }] as Page[])).toBeNull();
     expect(at(d(one), "a new page with the camera")).toBeNull();
     expect(at(d(one), "Die Kamera auf einer zweiten Seite")).toBeNull();
-    expect(at(d(one), "camera", [...camera, ...camera])).toBeNull();
+    expect(at(d(one), "zwei Seiten mit der Kamera")).toBeNull();
   });
 });
 
@@ -451,5 +452,78 @@ describe("Ask AI with the recorded answer, in the app", () => {
     expect(await within(sheet).findByText(/Your AI sent no design/)).toBeTruthy();
     expect(sheet.textContent).not.toContain("second try");
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe("what an answer brought, by page and code (HA-308)", () => {
+  const board = { w: 480, h: 480, dpi: 170, touch: true, shape: "rect" } as any;
+  const many = Array.from({ length: 14 }, (_, i) => `button.k2_part${i}`);
+  const ids = ["camera.k2", "button.k2_pause", "button.k2_stop", "light.k2", "fan.k2", "sensor.k2_bed", "light.kitchen", ...many];
+  const states: any = Object.fromEntries(ids.map((id) => [id, { entity_id: id, state: "on", attributes: { friendly_name: id } }]));
+  const entities: any = Object.fromEntries(ids.map((id) => [id, { entity_id: id, device_id: id.includes("k2") ? "printer" : "kitchen" }]));
+  const hass = { states, entities, devices: {}, areas: {} } as any;
+  const mine = { id: "d", name: "D", board: "b", layout: "grid", pages: [{ title: "Drucker", tiles: [{ entity: "camera.k2", size: "2x2" }] }] } as any;
+  const devices: Device[] = ids.map((entity) => ({ entity, name: entity }));
+
+  it("tells the AI which device the page's is, its other parts first, and how many places are free", () => {
+    expect(partsFirst(devices, ["camera.k2"], hass).at(-1)!.entity).toBe("light.kitchen");
+    const said = ontoOf(devices.slice(0, 7), ["camera.k2"], roomOn(mine, 0, board, hass), hass, translator("en"));
+    expect(said).toContain("Its other parts are: button.k2_pause, button.k2_stop, light.k2, fan.k2, sensor.k2_bed.");
+    expect(said).not.toContain("light.kitchen");
+    expect(roomOn(mine, 0, board, hass)).toBeGreaterThan(0);
+  });
+
+  it("fills the free places first and puts only the rest on a page of its own", () => {
+    const n = roomOn(mine, 0, board, hass), draft = [{ title: "Steuerung", tiles: ["camera.k2", ...many].map((entity) => ({ entity, size: "1x1" })) }] as Page[];
+    const after = besides(mine, draft, 0, board, hass, "Steuerung hinzufügen")!;
+    expect(after[0].tiles.map((x) => x.entity)).toEqual(["camera.k2", ...many.slice(0, n)]);
+    expect(after[1].tiles.map((x) => x.entity)).toEqual(many.slice(n));
+    const h = happenedOf(mine.pages, after, noFacts());
+    expect(h.added[0]).toMatchObject({ page: 1, slot: 2, entity_id: "button.k2_part0", kind: "device" });
+    expect(h.moved_to_page).toBe(2);
+  });
+
+  it("fills the page also where the AI split its answer into pages itself, as Haiku does", () => {
+    const n = roomOn(mine, 0, board, hass), tile = (entity: string) => ({ entity, size: "1x1" });
+    const after = besides(mine, [{ tiles: many.slice(0, n).map(tile) }, { title: "Mehr", tiles: many.slice(n).map(tile) }] as Page[], 0, board, hass, "füge Steuerung hinzu")!;
+    expect(after.map((p) => p.tiles.length)).toEqual([1 + n, many.length - n]);
+    expect(after[1].title).toBe("Mehr");
+  });
+
+  it("keeps a hold that opens a page of the answer, at the page's new place, and drops it only with the page", () => {
+    const tile = (entity: string, page?: number) => ({ entity, size: "1x1", ...(page ? { hold: { page } } : {}) });
+    const home = { ...mine, pages: [{ tiles: [{ entity: "light.x" }] }, ...mine.pages] } as any, n = roomOn(home, 1, board, hass);
+    const first = many.slice(0, n + 1).map((e, i) => tile(e, [2, 3, 1][i])), more = [tile("sensor.last", 1)];
+    const after = besides(home, [{ tiles: first }, { tiles: [tile("camera.k2")] }, { tiles: more }] as Page[], 1, board, hass, "Steuerung hinzufügen")!;
+    // The two pages there were, one for the rest, and the answer's third; its second brought only the camera that is there.
+    expect(after).toHaveLength(4);
+    expect(after[1].tiles.slice(1, 4).map((x) => x.hold)).toEqual([undefined, { page: 4 }, { page: 2 }]);
+    expect(after[3].tiles).toEqual([{ entity: "sensor.last", size: "1x1", hold: { page: 2 } }]);
+    expect(home.pages[0]).toBe(after[0]);
+  });
+
+  it("names what was left out by code", () => {
+    const got = readDraft('{"tiles": ["camera.k2", "fan.none", {"missing": "sensor", "name": "Chamber"}]}', states, devices, translator("en"));
+    expect(leftOut(got.faults, got.pages, ["camera.k2"])).toEqual([
+      { asked: "fan.none", reason: "not_offered" }, { asked: "Chamber", reason: "no_such_device" }, { asked: "camera.k2", entity_id: "camera.k2", reason: "already_there" }]);
+  });
+});
+
+describe("the icon of a button the AI put on a page", () => {  // @verifies HA-308
+  const plain = { attributes: { friendly_name: "K2" } };
+  it.each([
+    ["button.k2_pause_resume_print", undefined, "mdi:pause"], ["button.k2_x", "Druck stoppen", "mdi:stop"], ["button.k2_x", "Druck abbrechen", "mdi:stop"],
+    ["button.k2_resume", undefined, "mdi:play"], ["button.k2_home_xy", undefined, "mdi:home"], ["button.k2_move_left", undefined, "mdi:arrow-left"],
+  ])("%s, called %s: %s", (id, name, icon) => expect(keyIcon(id, plain, name)).toEqual({ icon }));
+  it("leaves the device's own icon, a word it does not know, a device called Home, and anything that is no button", () => {
+    expect(keyIcon("button.k2_pause", { attributes: { icon: "mdi:cog" } })).toEqual({});
+    expect(keyIcon("button.k2_identify", plain)).toEqual({});
+    expect(keyIcon("button.home_printer_identify", plain)).toEqual({});
+    expect(keyIcon("light.k2_pause", plain)).toEqual({});
+  });
+  it("is on the tile of a draft, and the answer's own icon wins", () => {
+    const states = Object.fromEntries(["button.k2_pause", "button.k2_stop"].map((id) => [id, { entity_id: id, state: "unknown", ...plain }]));
+    const tiles = readDraft(JSON.stringify({ tiles: [{ entity: "button.k2_pause" }, { entity: "button.k2_stop", icon: "mdi:close" }] }), states).pages![0].tiles;
+    expect(tiles.map((x) => x.icon)).toEqual(["mdi:pause", "mdi:close"]);
   });
 });

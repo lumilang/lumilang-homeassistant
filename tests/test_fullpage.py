@@ -203,13 +203,12 @@ def test_a_round_key_does_what_its_tile_does():  # @req HA-47
     doc, actions = screen["document"], screen["actions"]
     cells = doc["root"]["children"][0]["children"][1]["children"]
     light, lock, alarm = (c["children"][0] for c in cells)
-    assert (light["type"], lock["type"], alarm["type"]) == (ROUNDS["tile"], ROUNDS["guard"], ROUNDS["opener"])
+    assert (light["type"], lock["type"], alarm["type"]) == (ROUNDS["tile"], ROUNDS["tile"], ROUNDS["opener"])
     circle = {k: doc["components"][n["type"]]["root"] for k, n in (("light", light), ("lock", lock), ("alarm", alarm))}
     assert circle["light"]["on"] == {"tap": "tap"} and "'turn_on' if" in actions["t0.tap"][0]["action"]
-    # A lock asks for a second tap through its confirm sheet; locked, the tap only opens it.
-    assert circle["lock"]["on"]["tap"] == {"set": {"sheet": "{on}"}, "emit": "tap"}
-    confirm = next(x for x in doc["layers"] if x["id"] == "t1s")
-    assert "t1.unlock" in json.dumps(confirm) and actions["t1.unlock"][0]["action"] == "lock.unlock"
+    # A lock's tap goes to Home Assistant, which asks on the panel before it unlocks (asking.py): no sheet asks too.
+    assert circle["lock"]["on"] == {"tap": "tap"} and actions["t1.tap"][0]["else"][0]["action"] == "lock.unlock"
+    assert not [x for x in doc["layers"] if x["id"] == "t1s"] and "t1.unlock" not in actions
     # An alarm wears its arm state's tone, says it under the key, and opens its arm sheet.
     assert circle["alarm"]["class"][:2] == ["chip", "round_key"] and "armed_away" in json.dumps(screen["bindings"])
     assert circle["alarm"]["on"] == {"tap": {"set": {"sheet": 1}}} and any(x["id"] == "t2s" for x in doc["layers"])

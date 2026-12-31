@@ -92,6 +92,19 @@ describe("the AI line", () => {
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling", "switch.coffee"]]));
   });
 
+  it("makes no page of an answer that only repeats the page: asks once more, then says so (HA-308)", async () => {
+    const api = nativeApi({ designs: [kitchen] }), asked: any[] = [];
+    render(<Harness api={api} hass={home(claude, () => '{"tiles": ["light.kitchen_ceiling"]}', asked)} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    fireEvent.input(line(), { target: { value: "add controls" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText(/The AI found nothing new/)).toBeTruthy();
+    expect(asked.filter((m) => m.type === "lumilang/draft/ask")).toHaveLength(2);
+    expect(line().value).toBe("add controls");
+    expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
+  });
+
   it("shows why the second wish brought nothing, over the first draft that still waits, and keeps the wish", async () => {
     const answers = ['{"tiles": ["switch.coffee"]}', "I cannot do that."];
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => answers.shift()!)} start="/design/k1" />);

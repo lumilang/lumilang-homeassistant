@@ -15,6 +15,7 @@ import { statusLine, useIssueTitle } from "../home/PanelRow";
 import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
+import { useKeyboard } from "../ui/useKeyboard";
 import type { Obj } from "../compile/py";
 import { toneVar } from "./Glass";
 import { isDrawing } from "../model/drawing";
@@ -224,6 +225,7 @@ const WIDGET_NAMES: readonly string[] = PROPOSED;
 
 export function Inspector(p: InspectorProps) {
   const { t, hass } = useApp();
+  const keys = useKeyboard();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
   const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
@@ -324,7 +326,7 @@ export function Inspector(p: InspectorProps) {
         <div class="emptyins" style={{ paddingTop: 24 }}>
           <Icon name="gesture-tap" />
           <div>{t("inspector.nothing")}</div>
-          <p class="fine">{t("editor.keys")}</p>
+          {keys && <p class="fine">{t("editor.keys")}</p>}
         </div>
       </div>
     );

@@ -1430,7 +1430,7 @@ requirements:
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-154, HA-155]
+    depends_on: [HA-103, HA-154, HA-155]
     text: requirements/HA-306.md
 
   - id: HA-307
@@ -1440,6 +1440,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-110, HA-170]
     text: requirements/HA-307.md
+
+  - id: HA-308
+    title: "A request to add something to a page means the devices on it, fills its free places first, and says what came of it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-185, HA-290, HA-294]
+    text: requirements/HA-308.md
 
   - id: HA-310
     title: "A number on a panel is written with the decimal mark of the home's language, also while a finger changes it"

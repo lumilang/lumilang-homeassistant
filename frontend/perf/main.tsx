@@ -40,6 +40,7 @@ if (houseN) {
     roomOf[id] = room.toLowerCase().replace(/ /g, "_");
   }
 }
+let used: string[] = [];  // what the page shows, as the AI's line said when it asked
 const hass: any = {
   states,
   entities: Object.fromEntries(Object.keys(states).map((id) => [id, { entity_id: id, area_id: roomOf[id] ?? "kitchen" }])),
@@ -54,13 +55,15 @@ const hass: any = {
   callWS: async (m: any) => {
     const ai = q.get("ai");
     if (ai && m.type === "conversation/agent/list") return { agents: ai === "none" ? [] : [{ id: "conversation.claude", name: "Claude" }] };
+    if (ai && m.type === "lumilang/draft/devices") used = m.used ?? [];
     if (ai && m.type === "lumilang/draft/devices") return { devices: Object.entries(states).map(([entity, s]: [string, any]) => ({ entity, name: s.attributes.friendly_name ?? entity })) };
     if (m.type === "lumilang/draft/limit" && (ai === "low" || ai === "cut")) return { model: "claude-haiku-5-5", limit: ai === "low" ? 3000 : 19400, small: ai === "low", name: "Claude conversation" };
     if (ai && m.type === "lumilang/draft/ask") {
       if (ai === "cut") return { response: { response_type: "error", data: { code: "unknown", why: "cut" } } };
       if (ai === "slow") return new Promise(() => {});
       if (ai === "error") throw { code: "home_assistant_error", message: "The assistant could not be reached just now, the service answered with a long explanation that goes on and on so that the line has to hold it." };
-      const id = Object.keys(states).find((k) => k.startsWith("switch.") || k.startsWith("fan.")) ?? Object.keys(states)[3];
+      // A device the page does not show yet: an answer that holds only what is there makes no draft (HA-308).
+      const id = Object.keys(states).find((k) => /^(switch|fan|light|sensor)\./.test(k) && !used.includes(k)) ?? Object.keys(states)[3];
       return { response: { speech: { plain: { speech: JSON.stringify({ tiles: [id] }) } } } };
     }
     throw { code: "unknown_command", message: "Unknown command." };
