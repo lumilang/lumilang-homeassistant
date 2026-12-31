@@ -186,6 +186,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
             {files.map((f) => (
               <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels} info={info}
                 onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
+                onAsk={editor.canAsk(f.file, files) ? () => editor.ask(f.file) : undefined}
                 onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
                 onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
             ))}

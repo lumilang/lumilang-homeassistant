@@ -640,6 +640,7 @@ class Claims:
             "pads": out,
             "existing": existing,
             "same": bool(existing) and same,
+            "named": bool(design or edits),
             "blocked": any(p.problems for p in pads),
             "keep_seconds": KEEP_S,
         }

@@ -34,6 +34,7 @@ function mount(review: ClaimReview, extra: Record<string, unknown> = {}) {
     claimReview: vi.fn(async () => review),
     claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "lumilang/screens", undo: [], handed_over: true })),
     claimUndo: vi.fn(async () => {}),
+    listPanels: vi.fn(async () => []),
     ...extra,
   };
   const ctx: any = { api, t: translator("en"), toast: vi.fn() };
@@ -63,7 +64,7 @@ describe("Keep as a design (HA-82)", () => {
     const api = mount(REVIEW);
     await screen.findByText(/can no longer be edited/);
     expect(screen.queryByLabelText(/Replace/)).toBeNull();
-    fireEvent.input(screen.getByLabelText("Name of the screen file"), { target: { value: "hall" } });
+    fireEvent.input(screen.getByLabelText("Name of the design"), { target: { value: "hall" } });
     fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText(/1 screen file saved in lumilang\/screens/);
     expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "hall" });
@@ -71,12 +72,30 @@ describe("Keep as a design (HA-82)", () => {
 
   it("replaces an earlier claim and offers undo", async () => {
     const api = mount({ ...REVIEW, existing: ["kitchen"], same: true }, { claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "f", undo: ["kitchen"], handed_over: false })) });
-    await screen.findByText(/Replace kitchen; the old copy is kept for undo/);
+    await screen.findByText(/Replace kitchen\. The old version stays under Earlier versions\./);
     fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText(/the cloud could not be told/);
     expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "replace", name: "kitchen" });
     fireEvent.click(screen.getByText("Undo: bring back the old kitchen"));
     await waitFor(() => expect(api.claimUndo).toHaveBeenCalledWith("kitchen"));
+  });
+
+  it("says which panel then shows the new version, and asks for a name only for a new design", async () => {
+    mount({ ...REVIEW, existing: ["kitchen"], same: true }, { listPanels: vi.fn(async () => [{ panel_id: "p1", name: "Hall panel", file: "kitchen.lumi.json" }, { panel_id: "p2", name: "Other", file: null }]) });
+    expect(await screen.findByText("Hall panel then shows the new version.")).toBeTruthy();
+    expect(screen.queryByLabelText("Name of the design")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Save as a new design"));
+    expect((screen.getByLabelText("Name of the design") as HTMLInputElement).value).toBe("kitchen");
+  });
+
+  it("leaves the name empty and waits for one where nothing gives it", async () => {
+    mount({ ...REVIEW, name: "assistant", named: false });
+    const keep = () => screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON") as HTMLButtonElement;
+    const name = (await screen.findByLabelText("Name of the design")) as HTMLInputElement;
+    expect(name.value).toBe("");
+    expect(keep().disabled).toBe(true);
+    fireEvent.input(name, { target: { value: "Evening" } });
+    expect(keep().disabled).toBe(false);
   });
 
   it("does not choose beforehand to replace a screen that only has the same name", async () => {

@@ -49,7 +49,7 @@ async def test_the_screen_the_review_named_is_replaced_and_no_other(
     hass, ws, cloud, link, panel_entry, mqtt_mock, sent
 ):  # @req HA-82
     review = await review_of(ws, cloud, link, "abend new")
-    assert review["existing"] == ["abend"]
+    assert review["existing"] == ["abend"] and review["named"] is True
     await panel_entry.runtime_data.async_show_file("abend.lumi.json")
     done = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", **sent)
     assert [f["stem"] for f in done["files"]] == done["undo"] == ["abend"]
@@ -86,6 +86,7 @@ async def test_a_name_in_use_is_no_reason_to_replace(ws, cloud, link):  # @req H
     other = await connect(ws)
     review = await review_of(ws, cloud, other, "a new idea")
     assert review["existing"] == ["assistant"] and review["same"] is False
+    assert review["named"] is False  # the person names it
 
 
 async def test_a_long_name_is_replaced_as_it_is(hass, ws, cloud, link):  # @req HA-82

@@ -50,6 +50,7 @@ export function PanelPage({ panelId }: { panelId: string }) {
         <div class="row wrap">
           <button class="btn" onClick={() => setChange(true)}>{t("panel.change")}</button>
           {edit && <button class="btn out" onClick={edit}>{t("screen.edit")}</button>}
+          {editor.canAsk(p.file) && <button class="btn out" onClick={() => editor.ask(p.file!)}><Icon name="robot-outline" />{t("ask_ai.open")}</button>}
           {api.sharePublish && shows && <button class="btn out" onClick={() => setSharing(true)}><Icon name="share-variant" />{t("sharing.share")}</button>}
           <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
         </div>
