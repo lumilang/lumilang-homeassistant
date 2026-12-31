@@ -190,7 +190,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [changeDrafted, setChangeDrafted] = useState<string | null>(null);
   /** What the assistant's look told of itself (a look that did not happen, the keys it changed), shown with the draft's Keep and Undo. */
   const [draftedTold, setDraftedTold] = useState("");
-  const [draftedLimit, setDraftedLimit] = useState(false);
+  const [draftedLimit, setDraftedLimit] = useState<string>();
   const [panels, setPanels] = useState<Panel[]>([]);
   const [compare, setCompare] = useState(false);
   const [sizing_, setSizeOpen] = useState(false);
@@ -1574,7 +1574,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, told, undefined, false);
-        setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told); setDraftedLimit(!!limited);
+        setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told); setDraftedLimit(limited);
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}

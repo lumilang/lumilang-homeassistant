@@ -34,7 +34,17 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import ai_limits, assistant_document, draft_icons, draft_look, draft_missing, draft_read, pictures, vector_icons
+from . import (
+    ai_limits,
+    assistant_document,
+    draft_camera,
+    draft_icons,
+    draft_look,
+    draft_missing,
+    draft_read,
+    pictures,
+    vector_icons,
+)
 from .ai import SETTINGS
 from .const import CONF_AI_ALL, DOMAIN
 from .designs import DESIGNS, pages_of, renamed
@@ -365,6 +375,13 @@ def tightened(answer: dict[str, Any], over: int) -> dict[str, Any] | None:
     return None
 
 
+def less_high(answer: dict[str, Any], over: int, glass: dict[str, Any]) -> dict[str, Any] | None:
+    """`answer` with its highest picture less high by what the drawing is too tall, as long as most of it stays; no
+    second request is needed for that. None where that is not enough.  @req HA-257"""
+    root = draft_read.smaller_picture(answer.get("root"), over, glass_room(glass)["dpi"])
+    return None if root is None else {**answer, "root": root}
+
+
 def fit_fault(over: int, glass: dict[str, Any]) -> str:
     """What the AI is told of a drawing that is too tall, in the form of its other faults."""
     return (
@@ -407,6 +424,8 @@ def prompt(
         else f"The card is {width} px wide. Words on it are in the language `{language}`."
     )
     parts = [guide, draft_missing.RULE, f"# This request\n{size}"]
+    if any(s.domain == "camera" for s in shared(hass)):
+        parts.append(draft_camera.RULE)
     parts.append(_data("home", home(hass, wish, used)))
     if card:
         if devices(card):
@@ -623,13 +642,18 @@ def _moment(
     }
 
 
-def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs: Any = None) -> dict[str, Any]:
-    """The binding of one input, written here from what the answer names; `inputs` are those its drawing shows."""
+def _input(
+    hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs: Any = None, is_image: bool = False
+) -> dict[str, Any]:
+    """The binding of one input, written here from what the answer names; `inputs` are those its drawing shows,
+    `is_image`: an image shows this one."""
     if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
         raise Faults([f'inputs.{name}: write {{"entity": …}}'])
     e, attribute = spec["entity"], spec.get("attribute")
     if e not in allowed or (state := hass.states.get(e)) is None:
         raise Faults([f"inputs.{name}: there is no entity {str(e)[:80]} in the data"])
+    if camera := draft_camera.binding(state, attribute, is_image):
+        return camera
     if attribute is None or attribute == "state":
         timed = state.attributes.get("device_class") == "timestamp"
         moment = _moment(hass, f"states('{e}')", state.state, timed, _lasts(state, None))
@@ -1307,9 +1331,13 @@ def build(
 
     shown = draft_read.reads(answer.get("root"))
     seen = {n: i for n, i in named.items() if n in shown} if isinstance(named := answer.get("inputs"), dict) else {}
-    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen)))
+    images = draft_camera.shown(answer.get("root"))
+    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen, n in images)))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
+    if shown_cameras := draft_camera.cameras(bindings):
+        answer = {**answer, "root": draft_camera.marked(answer.get("root"), shown_cameras)}
+        faults += draft_camera.astray(answer["root"], shown_cameras)
     root, named, unnamed = draft_icons.named(hass, answer, _symbol, allowed)
     bindings |= named
     if not isinstance(root, dict) or not isinstance(root.get("type"), str):
@@ -1331,6 +1359,10 @@ def build(
         for kid in root.get("children") or [] if root["type"] == "row" else []:
             if isinstance(kid, dict) and kid.get("type") == "col":
                 kid.setdefault("justify", "center")  # beside a symbol, not above it
+        if shown_cameras:
+            most = glass_room(glass) if glass else {"w": 460, "h": 460, "dpi": 160}
+            root, wrong = draft_camera.framed(hass, root, bindings, (most["w"], most["h"]), most["dpi"])
+            faults += wrong
         if root["type"] == "col":
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
@@ -1861,10 +1893,14 @@ async def async_make(
             spec = build(hass, answer, allowed | set(mine), glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
-            if over and (closer := tightened(answer, over)):
+            for closer in (tightened(answer, over), less_high(answer, over, glass)) if over and glass else ():
+                if closer is None:
+                    continue
                 fits = build(hass, closer, allowed | set(mine), glass=glass)
                 if not spec_overflow(fits, glass):
                     answer, spec, over = closer, fits, 0
+                    rows = await async_rows(hass, spec)
+                    break
             if first is None and over and not faults:
                 # Valid but taller than the glass: sent back once. It is kept until the second answer is better.
                 first, faults, card = (answer, spec, rows, over), [fit_fault(over, glass)], answer
@@ -1894,7 +1930,8 @@ async def async_make(
         "unshared": sorted({*shown_as["unshared"], *(m["name"] for m in lacks["matches"])})[:5],
     }
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
-    # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
+    # nothing the person kept from the AI (a picture cannot hide a name as a text can), no camera (its picture is not
+    # for it), and a draw that left time.
     skipped = None
     if msg.get("look"):
         skipped = (
@@ -1902,6 +1939,8 @@ async def async_make(
             if not (glass and who)
             else "by_hand"
             if mine
+            else "camera"
+            if '"camera":' in json.dumps(spec["pages"])
             else "slow"
             if time.monotonic() - began >= draft_look.DRAW_S
             else "no_pictures"

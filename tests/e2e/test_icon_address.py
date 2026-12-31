@@ -69,6 +69,8 @@ def test_a_design_that_is_only_looked_at_asks_no_address_for_its_icons(stack, ha
         page.get_by_role("button", name="Connect a design").click()
         sheet = page.get_by_role("dialog")
         for provider in (OUTSIDE, HOME):
+            if provider is HOME:  # a design that was read has folded its text away
+                sheet.get_by_text("Another design", exact=True).click()
             sheet.locator("textarea").fill(json.dumps(screen("Looked at", provider)))
             sheet.locator("canvas, img").first.wait_for(timeout=60_000)
             page.wait_for_timeout(5000)

@@ -2,9 +2,10 @@
 person's AI is asked once or twice whether it is good or what to change, and each valid change replaces the screen.
 
 Nothing is sent before the person asks, and a picture only on their say-so, each time. The picture is a rendering of
-a screen that holds no camera (a drawing has no camera input) and no device the person does not share with the AI; it is
-bytes in memory and a private temporary file for one call, never stored. What the AI answers is not trusted: a patch
-reaches `/root`, `/title` and `/note` only, goes through the same `build` as a drawing, and a refused one is dropped.
+a screen that holds no camera (a drawing with one is never looked at) and no device the person does not share with the
+AI; it is bytes in memory and a private temporary file for one call, never stored. What the AI answers is not trusted:
+a patch reaches `/root`, `/title` and `/note` only, goes through the same `build` as a drawing, and a refused one is
+dropped.
 """  # @req HA-257
 
 from __future__ import annotations
