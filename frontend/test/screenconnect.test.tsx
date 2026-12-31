@@ -121,11 +121,12 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
 
   it("a screen file no panel shows can be connected again from Change design; a store design cannot (HA-145)", async () => {
     const onConnect = vi.fn();
-    const api: any = { listScreens: vi.fn(async () => [{ file: "night.lumi.json", origin: "file" }, { file: "shop.lumi.json", origin: "store" }]), subscribeThemes: vi.fn(async () => () => {}) };
+    const api: any = { listScreens: vi.fn(async () => [{ file: "night.lumi.json", origin: "file", code: true }, { file: "shop.lumi.json", origin: "store" }]), subscribeThemes: vi.fn(async () => () => {}) };
     const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: { ...HASS, areas: {} }, boards: [] };
     render(<App.Provider value={ctx}><ChangeDesign panel={{ ...PANEL, file: null } as any} designs={[]} onClose={() => {}} onConnect={onConnect} /></App.Provider>);
     fireEvent.click(await screen.findByRole("button", { name: "Connect night" }));
     expect(onConnect).toHaveBeenCalledWith("night.lumi.json");
+    expect(screen.getAllByText("This file contains code.")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Connect shop" })).toBeNull();
   });
 

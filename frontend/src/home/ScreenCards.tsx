@@ -59,6 +59,7 @@ export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShar
         <div class="dmeta">
           <b>{name}</b>
           <span class="muted">{t(FROM[screen.origin])}</span>
+          {screen.code && <span class="muted">{t("screen.has_code")}</span>}
           <span class={`chip ${mine.length ? "ok" : ""}`} style={{ justifySelf: "start" }}>
             {mine.length ? t("design.card.on", { panels: mine.map((p) => p.name).join(", ") }) : t("design.card.none")}
           </span>
