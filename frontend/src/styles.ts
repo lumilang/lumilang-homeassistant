@@ -476,8 +476,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .stage.plain .tile.hit.refused { outline-color: var(--error-color); }
 .stage.plain .tile.hit.leaves { outline-color: var(--warning-color); }
-/* What a resize does, on the held tile's upper edge: over the glass, so the tile under it is seen whole. */
-.size-note { position: absolute; left: 4px; z-index: 6; width: max-content; padding: 4px 10px; border-radius: 14px; pointer-events: none; font-size: 13px; line-height: 20px; white-space: nowrap;
+/* What a resize does, on the held tile's upper edge, so that it is seen whole; the glass does not cut it. */
+.glass:has(.size-note) { overflow: visible; }
+.glass:has(.size-note) :is(canvas.render, .paper, .ink) { border-radius: inherit; }
+.size-note { position: absolute; top: -26px; left: 4px; z-index: 6; width: max-content; padding: 4px 10px; border-radius: 14px; pointer-events: none; font-size: 13px; line-height: 20px; white-space: nowrap;
   background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .size-note.right { left: auto; right: 4px; }
 .tile.hit.refused .size-note { background: var(--error-color); }

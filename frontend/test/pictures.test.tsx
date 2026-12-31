@@ -56,9 +56,23 @@ describe("the editor's canvas draws the camera picture (HA-170)", () => {
     expect(stops[0]).not.toHaveBeenCalled(); // its link still answers
     pushes[1]({ "t0.pic": "https://ha.example/b" });
     await waitFor(() => expect(link(wide)).toBe("https://ha.example/b"));
-    expect(stops[0]).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(stops[0]).toHaveBeenCalledTimes(1), { timeout: 3000 });
     cleanup();
     expect(stops[1]).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the links it had when the new ones are refused: those have ended", async () => {
+    let push: (v: Record<string, unknown>) => void = () => {}, n = 0;
+    const stop = vi.fn();
+    const api = { subscribePictures: vi.fn(async (_i: unknown, cb: typeof push) => { if (n++) throw new Error("no"); push = cb; return stop; }) };
+    const { seen, rerender } = mount(api, BINDINGS);
+    await waitFor(() => expect(api.subscribePictures).toHaveBeenCalledTimes(1));
+    push({ "t0.pic": "https://ha.example/a" });
+    await waitFor(() => expect(seen.overlay!({ ...SCREEN, bindings: BINDINGS } as Screen).values!["t0.pic"]).toBeTruthy());
+    const wide = { "t0.pic": { ...BINDINGS["t0.pic"], width: 300 } };
+    rerender(wide);
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+    expect(seen.overlay!({ ...SCREEN, bindings: wide } as Screen).values!["t0.pic"]).toBeUndefined();
   });
 
   it("asks for nothing while the screen binds no camera, and starts again when one is added", async () => {

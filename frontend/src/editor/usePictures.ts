@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Api, Design, Screen } from "../api/types";
 
+/** A link the glass has just left may still be asked for once; ended at once, that would read as a fault. */
+const AFTER_MS = 1000;
+
 /** A camera without a picture: the tile it is on where its key says so, and why. `camera` null: no links at all. */
 export interface Missing { index: number | null; camera: string | null; reason: string }
 
@@ -36,7 +39,9 @@ export function usePictures(api: Api, design: Design | null, board: string | und
       .subscribePictures({ design: latest.current, board, page }, (values, reasons) => {
         if (gone) return;
         if (Object.keys(values).length) {
-          endBefore();
+          const old = before.current;
+          before.current = null;
+          if (old) setTimeout(old, AFTER_MS);
           setGot((p) => ({ want, of, values: { ...(p.want === want ? p.values : {}), ...values } }));
         }
         if (reasons && Object.keys(reasons).length) setMissing((p) => {

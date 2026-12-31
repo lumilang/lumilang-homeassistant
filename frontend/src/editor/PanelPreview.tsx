@@ -463,6 +463,11 @@ export function PanelPreview(p: PreviewProps) {
             if (w && drawing >= w.seq && meter.tree) {
               // The screen just sent, on the glass with its outlines in one task: its tiles where this very frame put them.
               if (f) put(f);
+              // The renderer lays a camera's picture in with the frame after a document's first: both before the browser paints.
+              if (f && Object.values((w.s as { bindings?: Record<string, { camera?: unknown } | null> }).bindings ?? {}).some((b) => b?.camera)) {
+                const g = await panel.frame(0);
+                if (g) put(g);
+              }
               const boxes = boxesOf(meter.tree());
               pending.current = null; // only once the boxes are in hand: a tree() that throws is asked again next frame
               if (!sizingShown.current) rest.current = { page: w.laid.page, level: level.current };

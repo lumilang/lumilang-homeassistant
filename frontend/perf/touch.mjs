@@ -117,6 +117,20 @@ try {
   await strip.page.context().close();
 
   const big = await open("stress30");
+  await check("Edit layout: a finger keeps the grip while its tile goes to another row, and the size it showed is the one made", async () => {
+    const tile = big.page.locator(S('.glass .tile.hit[data-index="2"]')), y = async () => Math.round((await tile.boundingBox()).y);
+    await big.touch.tap(await centre(tile));
+    await settle(big.page);
+    const at = await y(), b = await tile.boundingBox(), grip = await centre(big.page.locator(S(".glass .tile.hit.sel .handle")));
+    await big.page.evaluate(() => { window.__lost = 0; addEventListener("pointercancel", () => window.__lost++, true); });
+    await big.touch.drag(grip, [grip[0] + b.width, grip[1]], { hold: 0, steps: 14 });
+    await settle(big.page, 600);
+    assert.equal(await big.page.evaluate(() => window.__lost), 0, "the browser cancelled the finger's drag");
+    assert.match(await tile.getAttribute("aria-label"), /2×1/);
+    assert.notEqual(await y(), at, "it went to another row");
+    await big.page.locator(S('button[aria-label="Undo"]')).click();
+    await settle(big.page, 600);
+  });
   await check("Try it: a swipe in from the screen's right edge pages, and runs nothing", async () => {
     // The header is the time (HA-50): no arrows; a swipe turns the page, the dots say where it is.
     await big.page.locator(S('button:has-text("Try it")')).click();

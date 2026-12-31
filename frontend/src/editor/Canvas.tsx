@@ -236,6 +236,14 @@ export function Canvas(p: CanvasProps) {
   const pageLen = p.design.pages[p.page]?.tiles.length ?? 0;
   // Only a tile of the design page shown is offered: its boxes can be the last page's while the compile of this one is on its way.
   const placed = pageTiles.flatMap((lt) => { const b = boxes.get(lt.index); return b && lt.index >= p.firstIndex && lt.index < p.firstIndex + pageLen ? [{ lt, b }] : []; });
+  // The targets stand in the order the tiles are read. While a grip is held they keep the order they had: an element moved
+  // in the page loses the pointer it holds, and a finger's drag would end there.
+  const order = useRef<number[]>([]);
+  if (!p.sizing) order.current = placed.map(({ lt }) => lt.index);
+  else {
+    const at = (i: number) => { const k = order.current.indexOf(i); return k < 0 ? order.current.length : k; };
+    placed.sort((x, y) => at(x.lt.index) - at(y.lt.index));
+  }
   const fromLocal = p.slots?.from != null ? p.slots.from - p.firstIndex : null;
   const moves = (i: number) => free || fromLocal == null || fromLocal < 0 || fromLocal >= pageLen || (i !== fromLocal && i !== fromLocal + 1);
   // The trailing new page (HA-3) offers its first cell on every glass, drawn by the renderer from the browser's compile;

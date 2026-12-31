@@ -280,8 +280,8 @@ theme from one colour or one press of Random; changing single colours is there f
   it stays), the edge lit; it is dropped on the page shown. A move is one undo step.
 - **Resize** by dragging the corner handle: it snaps between `1x1` → `2x1` →
   `2x2` as the pointer crosses half a cell. The glass shows the
-  design at that size as it goes, real tiles and all, and letting go keeps it (HA-22). A note on the
-  tile's upper edge says the size and what it moves, or why the board refuses it. Sizes the board can't show don't snap.
+  design at that size as it goes, real tiles and all, and letting go keeps it (HA-22). A note
+  on the tile's upper edge says the size and what it moves, or why the board refuses it. Sizes the board can't show don't snap.
 - **Keyboard**, with a tile selected: arrow keys move it one place in the
   order (← →) or one row (↑ ↓); Shift+arrows resize; Delete removes (with
   undo); Enter opens the inspector's first field.
