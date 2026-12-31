@@ -25,10 +25,13 @@ export function readChoice(hass: Hass): TryChoice {
   if (id) try { v = localStorage.getItem(KEY + id) ?? v; } catch { /* private mode */ }
   return v === "on" || v === "look" ? v : null;
 }
+/** Every glass on the page follows the choice made at one of them. */
+const glasses = new Set<() => void>();
 function keepChoice(hass: Hass, choice: "on" | "look") {
   const id = hass.user?.id;
   kept.set(id ?? "", choice);
   if (id) try { localStorage.setItem(KEY + id, choice); } catch { /* private mode: kept for this visit */ }
+  glasses.forEach((follow) => follow());
 }
 export const forgetChoices = () => { kept.clear(); forgetKnown(); }; // tests
 
@@ -56,7 +59,7 @@ const SHOWN_MS = { ran: 2500, on: 8000, look: 8000, err: 12000 };
 
 interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number; n: number; under?: number;
   /** What the tap was made on: a yes given on this note is for it, not for what came to the glass since. */
-  of: Design }
+  of: Tried }
 
 /** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass if it fits. */
 function underGlass(el: HTMLElement | null, high: number): number | undefined {
@@ -111,8 +114,11 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   const choose = (next: "on" | "look", of = asking ?? design) => {
     if (next === "on") vouch(hass, of); // the design they were asked about, not one that came meanwhile
     now.current = next;
-    setChoiceState(next);
     keepChoice(hass, next);
+    apply(next);
+  };
+  const apply = (next: "on" | "look") => {
+    setChoiceState(next);
     setAsking(null);
     setSaid(null);
     const l = live.current;
@@ -124,6 +130,13 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
       failed(e);
     });
   };
+
+  const follow = useRef(() => {});
+  follow.current = () => {
+    const c = readChoice(hass);
+    if (c && c !== now.current) { now.current = c; apply(c); }
+  };
+  useEffect(() => { const f = () => follow.current(); glasses.add(f); return () => void glasses.delete(f); }, []);
 
   /** The design's session on the glass. Only a finger's emit leaves it, but for the page turns the glass did itself. */
   const session = (design: Tried, board: Board, page: number): LocalSession => ({

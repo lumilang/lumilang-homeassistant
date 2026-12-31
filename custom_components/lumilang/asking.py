@@ -17,7 +17,7 @@ automation, a scene, a button or a switch may open a door by a command, an event
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 import contextlib
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -106,6 +106,16 @@ def marks(hass: HomeAssistant, entity_ids: Iterable[str]) -> list[str]:
 
 def marked(hass: HomeAssistant) -> list[str]:
     return sorted(_marked(hass))
+
+
+@contextlib.contextmanager
+def beside(kinds: frozenset[str]) -> Iterator[None]:
+    """These kinds ask too, in what is judged inside."""
+    token = ALSO.set(kinds)
+    try:
+        yield
+    finally:
+        ALSO.reset(token)
 
 
 def asks(hass: HomeAssistant, entity_id: str) -> bool:

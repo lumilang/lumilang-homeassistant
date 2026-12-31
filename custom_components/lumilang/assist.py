@@ -45,6 +45,7 @@ from .lumilang import LumiLangError, parse_document, state_keys
 from .preview import PREVIEWS, PreviewSession, _panel, in_use
 from .spec import PAGE_VERBS
 from .transport import read_message
+from .trying import SIREN
 from .websocket import BOARD, SESSION, SYSTEM_PREFIX, TRIES, TrySession
 from .write_out import async_write_out
 
@@ -136,8 +137,19 @@ class DocumentTry(_Document, TrySession):
         sample), and each control with whether a tap acts, asks first, or why it does nothing."""
         keys = catalog.device_keys(self.written)
         unbound = sorted(k for k in keys if k not in self.live_keys and k not in self.own_state)
-        out = []
+        with asking.beside(SIREN):
+            out = await self._controls()
         kept = sorted(v for v in self._emits if v in self.held)
+        return {
+            "live": sorted(self.live_keys),
+            "unbound": [{"key": k, "sample": k in self.entry_state} for k in unbound],
+            "controls": out,
+            "kept": kept,
+        }
+
+    async def _controls(self) -> list[dict[str, Any]]:
+        """Each control: whether a tap acts, asks first, or why it does nothing."""
+        out = []
         for verb, e in sorted(self._emits.items()):
             # A kept design's own action runs once it is kept: it is not a control that does nothing.
             if verb in PAGE_VERBS or verb in self.held:
@@ -162,12 +174,7 @@ class DocumentTry(_Document, TrySession):
                 elif asking.touched(self.hass, entity_id) or self._wide(call):
                     row["asks"] = True
             out.append(row)
-        return {
-            "live": sorted(self.live_keys),
-            "unbound": [{"key": k, "sample": k in self.entry_state} for k in unbound],
-            "controls": out,
-            "kept": kept,
-        }
+        return out
 
     async def _may_not(self, entity_id: str) -> str | None:
         """Why the signed-in person may not control this entity, else None (Home Assistant's own permissions)."""
@@ -204,9 +211,13 @@ class DocumentTry(_Document, TrySession):
         if not self.acts:
             self._later({"would_run": [f"{call['action']} · {self._name(entity_id)}"]})
             return
-        if question := await self._question(call):
+        question = await self._question(call)
+        if not self.acts or self.closed:  # the person went back to looking while the names were read
+            return
+        if question:
             token = secrets.token_hex(8)
             self._asked = {token: (call, question)}  # only the newest question stands
+            self.hass.loop.call_later(asking.ASK_FOR, self._asked.pop, token, None)
             self._later({"ask": {"token": token, "verb": verb, **question}})
             return
         # After try_emit's answer, as a panel's tap does not wait for its action.
@@ -220,7 +231,11 @@ class DocumentTry(_Document, TrySession):
         return asking.wide(self.hass, call["action"], call["target"], call.get("data") or {})
 
     async def _question(self, call: dict[str, Any]) -> dict[str, Any] | None:
-        """What to ask before `call` runs on the real home; None where it touches nothing that asks."""
+        """What to ask before `call` runs on the real home; None where it touches nothing that asks. A siren asks too."""
+        with asking.beside(SIREN):
+            return await self._asks(call)
+
+    async def _asks(self, call: dict[str, Any]) -> dict[str, Any] | None:
         service, entity_id, data = call["action"], call["target"]["entity_id"], call.get("data") or {}
         reached = asking.called(self.hass, service, call["target"], data).get(entity_id) or set()
         if found := self._wide(call):

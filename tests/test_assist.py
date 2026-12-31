@@ -488,11 +488,14 @@ async def test_a_version_acts_only_once_the_person_said_so(hass, mqtt_mock, pane
     is void; a script that restarts Home Assistant asks each time.  @req HA-34"""
     hass.states.async_set("light.porch", "off", {"friendly_name": "Porch"})
     hass.states.async_set("lock.front", "locked", {"friendly_name": "Front"})
-    script = {"night": {"sequence": [{"action": "homeassistant.restart"}]}}
+    script = {
+        "night": {"sequence": [{"action": "homeassistant.restart"}]},
+        "loud": {"alias": "Loud", "sequence": [{"action": "siren.turn_on", "target": {"entity_id": "siren.roof"}}]},
+    }
     assert await async_setup_component(hass, "script", {"script": script})
     lit, unlocked = async_mock_service(hass, "light", "toggle"), async_mock_service(hass, "lock", "unlock")
     ran = async_mock_service(hass, "script", "turn_on")
-    verbs = ["light.porch.toggle", "lock.front.unlock", "script.night.run"]
+    verbs = ["light.porch.toggle", "lock.front.unlock", "script.night.run", "script.loud.run"]
     keys = [{"type": "button", "id": f"b{n}", "text": "x", "on": {"tap": v}} for n, v in enumerate(verbs)]
     document = {"lumilang": 1, "id": "d", "root": {"type": "col", "children": keys}}
     entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
@@ -517,6 +520,8 @@ async def test_a_version_acts_only_once_the_person_said_so(hass, mqtt_mock, pane
     assert len(lit) == 1
     await tap(verbs[2])
     assert (await next_note(client, "ask"))["wide"] == {"all": False, "where": []}
+    await tap(verbs[3])
+    assert (await next_note(client, "ask"))["also"] == ["siren.roof"]
     await tap(verbs[1])
     token = (await next_note(client, "ask"))["token"]
     await act(False)

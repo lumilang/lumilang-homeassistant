@@ -102,6 +102,16 @@ describe("Try it on real devices", () => {
     expect(pressed()).toBe("false");
   });
 
+  it("another glass on the page follows the choice at once", async () => {
+    yes();
+    const stage = { current: null }, api = { tryIt: vi.fn() };
+    const One = ({ name }: { name: string }) => { const c = useTryControl(stage, false, design); return <div aria-label={name} role="region"><TryBar control={c} more="" /></div>; };
+    render(<App.Provider value={{ api, t, hass, confirm: vi.fn(), toast: vi.fn() } as any}><One name="editor" /><One name="version" /></App.Provider>);
+    expect(screen.getAllByText("Taps control your real devices.")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Look only" })[1]!);
+    await waitFor(() => expect(screen.getAllByText("Look only: taps switch nothing.")).toHaveLength(2));
+  });
+
   it("sends only what a finger did: not on load, not by a timer", async () => {
     const m = await mount();
     await m.session.emit("up/lumilang/emit", '{"v":"t0.tap"}');
