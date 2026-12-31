@@ -21,9 +21,9 @@ import { demoEnergy, demoFeatured, demoSetup, demoStates } from "./demo";
 import { demoKnown } from "./demoValues";
 import { AI, entityOf, featuredFor, readyFor } from "./featured";
 import { DevicesStep } from "./Devices";
-import { compilerOf, GlassShot, useCompilerInfo, useInView, useShot, type Compiler } from "./draw";
+import { compilerOf, GlassShot, useCompilerInfo, useHeld, useInView, useShot, type Compiler } from "./draw";
 import { BUILTIN_STYLES, designOf, draft, initialChoice, naturalLayout, sampleOf, styleFor, type Choice, type Start } from "./model";
-import { holdRenderer, snapshotsFor, type Snapshots } from "./Snapshots";
+import { snapshotsFor, type Snapshots } from "./Snapshots";
 import { withLook } from "./remix";
 import { StoreCards } from "./StoreCards";
 import { STYLES } from "../compile/styles";
@@ -58,7 +58,7 @@ export function Setup(p: SetupProps) {
   const info = useCompilerInfo(api, themes);
   // One renderer for every drawing of the setup: the board's, started as the Displays page opened where it could be.
   const snaps = useMemo(() => snapshotsFor(api, board), [api, board.id]);
-  useEffect(() => holdRenderer(board), [board.id]);
+  useHeld(board);
   const [noRenderer, setNoRenderer] = useState<string | null>(null);
   useEffect(() => { snaps.ready().catch((e) => setNoRenderer(e?.message ?? String(e))); }, [snaps]);
   const compiler = useMemo(() => compilerOf(api, board, hass, info), [api, board, hass.states, info]);

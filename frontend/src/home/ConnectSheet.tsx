@@ -3,14 +3,13 @@
  * the range or unit HA fits, each button listed with the control it runs, a preview with the live values. Nothing runs
  * until "Allow and show", beside the count of buttons it allows: exactly the listed ones; which device fills what stays in
  * Home Assistant. */
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Board, ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { boardById, onGlass } from "../model/boards";
 import { reachable } from "../model/panels";
-import { GlassShot, useShot } from "../setup/draw";
-import { snapshotsFor } from "../setup/Snapshots";
+import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { PortRow } from "../store/PortRow";
 import { Dialog } from "../ui/Dialog";
@@ -35,7 +34,7 @@ export function fitText(spec: ConnectValue | ConnectControl | undefined): string
   return s && s.length === 4 ? `${s[0]}–${s[1]} → ${s[2]}–${s[3]}` : "";
 }
 
-export function ConnectSheet({ source, panels, onClose, onDone }: { source: ConnectSource | null; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
+export function ConnectSheet({ source, board, panels, onClose, onDone }: { source: ConnectSource | null; /** The glass a screen file is for, until a panel is picked. */ board?: Board; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
   const { t, api, boards, toast, hass } = useApp();
   const [text, setText] = useState("");
   const pasted = source === null;
@@ -99,14 +98,14 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
   // The chosen panel's own glass, as it announced it: a panel whose board the catalogue lacks is never drawn as another.
-  const known = boardById(boards, target?.board);
+  const known = target || !source?.file ? boardById(boards, target?.board) : board;
   const glass = known && target?.display?.w ? onGlass(known, target.display) : known;
-  const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
+  useHeld(glass);
   // What nothing fills shows a made-up value here, said as one; a panel is never sent it (HA-166).
   const samples = Object.fromEntries(Object.entries(check?.samples ?? {}).filter(([k]) => !(k in (check?.state ?? {})) && !(k in (check?.values ?? {}))));
   const sampled = check?.needs.filter((n) => n.key in samples) ?? [];
   const state = { ...samples, ...(check?.state ?? {}), ...(check?.values ?? {}) };
-  const drawn = useShot(snaps, JSON.stringify([glass?.id, check?.text ?? "", state]), async () => ({ screen: check ? { document: check.document as any, state, page: 0 } : null, crop: "glass" }), !!check);
+  const drawn = useShot(null, JSON.stringify([glass?.id, check?.text ?? "", state]), async () => ({ screen: check ? { document: check.document as any, state, page: 0 } : null, crop: "glass" }), !!check, glass && { api, board: glass });
   const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
 
   const { ask, question } = useAskPictures();
