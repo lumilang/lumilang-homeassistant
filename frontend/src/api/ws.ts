@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type WaitingDesign, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -181,6 +181,8 @@ export function wsApi(hass: () => Hass): Api {
     claimUndo: async (stem) => void (await call("claim/undo", { stem })),
     assistList: async () => (await call<{ entries: AssistEntry[] }>("assist/list")).entries,
     subscribeAssist: (cb) => subscribe<{ entries: AssistEntry[]; dropped?: number }>("assist/subscribe", (e) => cb(e.entries, e.dropped ?? 0)),
+    subscribeWaiting: (cb) => subscribe<{ waiting?: WaitingDesign[] }>("assist/subscribe", (e) => cb(e.waiting ?? [])),
+    studioAnswer: async (entry_id, show) => (await call<{ report: { t: string; why?: string } | null }>("studio/answer", { entry_id, show })).report,
     assistGet: (entry_id) => call("assist/get", { entry_id }),
     assistDelete: async (entry_id) => void (await call("assist/delete", { entry_id })),
     assistPreview: async (input, onEvent) => {

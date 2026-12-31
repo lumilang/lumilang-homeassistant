@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import json
+
+import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang import relay_protocol as proto
 from custom_components.lumilang.account import ACCOUNT
-from custom_components.lumilang.studio import STUDIO
+from custom_components.lumilang.assist_history import HISTORY, AssistHistory
+from custom_components.lumilang.studio import STUDIO, WAITS
 
 from .conftest import fire, published
-from .test_relay import CANARY, FakeAccount, cloud, ok, until, ws  # noqa: F401 - fixtures
+from .test_relay import CANARY, FakeAccount, call, cloud, ok, until, ws  # noqa: F401 - fixtures
 
 SCREEN = "0b7c6f1e-4d2a-4c55-9a51-3e2f8d1c0a11"
 DOCUMENT = {"lumilang": 1, "id": "hall", "root": {"type": "label", "id": "t", "text": "{temp}"}}
@@ -43,14 +48,46 @@ def serve(cloud, answer) -> list[dict]:  # noqa: F811
     return asked
 
 
-async def show(cloud, hass, mqtt_mock, follow: bool = False) -> dict:  # noqa: F811
-    """panel.show, with the panel's render report for the document it was sent."""
+async def send(cloud, version: int = 1, follow: bool = False, **more) -> dict:  # noqa: F811
+    """What the studio does: panel.show, and Home Assistant's answer to it."""
+    asked = {"panel": "disp-b2", "screen": SCREEN, "version": version, "follow": follow, **more}
+    return await cloud.ask(proto.PANEL_SHOW, **asked)
+
+
+async def yes(ws, hass, mqtt_mock, doc_id: str = "hall") -> dict:  # noqa: F811
+    """The person's yes to the one design that waits, with the panel's render report for the document it was sent."""
+    (waiting,) = hass.data[STUDIO].waiting()
     before = len(docs(mqtt_mock))
-    asked = {"panel": "disp-b2", "screen": SCREEN, "version": 1, "follow": follow}
-    asking = asyncio.create_task(cloud.ask(proto.PANEL_SHOW, **asked))
+    answering = asyncio.create_task(ok(ws, type="lumilang/studio/answer", entry_id=waiting["id"], show=True))
     await until(lambda: len(docs(mqtt_mock)) > before)
-    fire(hass, "up/lumilang/report", {"t": "built", "id": "hall", "nodes": 1})
-    return await asking
+    fire(hass, "up/lumilang/report", {"t": "built", "id": doc_id, "nodes": 1})
+    return await answering
+
+
+async def show(ws, cloud, hass, mqtt_mock, version: int = 1, follow: bool = False) -> dict:  # noqa: F811
+    """A design sent from the studio and said yes to: the answer the studio got."""
+    answer = await send(cloud, version, follow)
+    assert answer["ok"], answer
+    assert (await yes(ws, hass, mqtt_mock))["report"] == {"t": "built"}
+    return answer
+
+
+async def saved(cloud, version: int) -> None:  # noqa: F811
+    evt = {"t": "evt", "name": proto.EVENT_SCREEN_SAVED, "args": {"screen": SCREEN, "version": version}}
+    await cloud.ws.send_str(json.dumps(evt))
+
+
+def waits(hass) -> list[int]:
+    return [w["version"] for w in hass.data[STUDIO].waiting()]
+
+
+@pytest.fixture
+async def studio_on(ws, hass, cloud, panel_entry):  # noqa: F811
+    """An admin allowed the studio; `screen.get` answers the version asked for, its text naming it."""
+    asked = serve(cloud, lambda: screen(version=asked[-1]["version"], text=f"v{asked[-1]['version']} {{temp}}"))
+    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
+    await cloud.connected.wait()
+    return asked
 
 
 def docs(mqtt_mock) -> list[dict]:
@@ -75,11 +112,7 @@ async def test_a_linked_account_holds_the_socket_but_nothing_is_answered_until_a
         assert (answer["ok"], answer["error"]["code"]) == (False, "consent_missing")
 
 
-async def test_lists_and_shows_a_screen_with_its_values_then_follows_a_save(ws, hass, cloud, mqtt_mock, panel_entry):  # noqa: F811
-    current = {"screen": screen()}
-    asked = serve(cloud, lambda: current["screen"])
-    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
-    await cloud.connected.wait()  # allowed with an account linked: the socket opens without a link
+async def test_a_design_waits_for_a_yes_and_then_shows_its_values(ws, hass, cloud, mqtt_mock, panel_entry, studio_on):  # noqa: F811
     listed = (await cloud.ask(proto.PANELS_LIST))["result"]["panels"]
     assert listed == [
         {
@@ -89,37 +122,179 @@ async def test_lists_and_shows_a_screen_with_its_values_then_follows_a_save(ws, 
             "online": False,
             "screen": None,
             "following": False,
+            "waiting": None,
         }
     ]
-    shown = await show(cloud, hass, mqtt_mock, follow=True)
-    assert shown["ok"], shown
-    assert (shown["result"]["version"], shown["result"]["report"]) == (1, {"t": "built"})
-    assert asked == [{"screen": SCREEN, "version": 1}]  # exactly the version the studio named
-    assert docs(mqtt_mock)[-1]["root"]["text"] == "{temp}"
-    assert states(mqtt_mock)[-1]["temp"] == 21.5  # the canary sensor's value, not the studio's test value
+    before = len(docs(mqtt_mock))
+    result = (await send(cloud, follow=True))["result"]
+    assert (result["waiting"], result["version"], result["report"]) == (True, 1, None)
+    assert "shown_at" not in result  # it claims no picture
+    assert studio_on == [{"screen": SCREEN, "version": 1}]  # exactly the version the studio named
+    await hass.async_block_till_done()
+    assert len(docs(mqtt_mock)) == before  # nothing reached the panel
+    listed = (await cloud.ask(proto.PANELS_LIST))["result"]["panels"][0]
+    assert (listed["screen"], listed["waiting"]) == (None, {"screen": SCREEN, "version": 1})
 
+    assert (await yes(ws, hass, mqtt_mock))["report"] == {"t": "built"}
+    assert docs(mqtt_mock)[-1]["root"]["text"] == "v1 {temp}"
+    assert states(mqtt_mock)[-1]["temp"] == 21.5  # the canary sensor's value, not the studio's test value
     hass.states.async_set(CANARY, "23.0", {"unit_of_measurement": "°C", "device_class": "temperature"})
     await until(
         lambda: any(json.loads(p).get("temp") == 23.0 for p, _ in published(mqtt_mock, "dn/lumilang/patch") if p)
     )
-
-    current["screen"] = screen(version=2, text="{temp} °C")
-    await cloud.ws.send_str(
-        json.dumps({"t": "evt", "name": proto.EVENT_SCREEN_SAVED, "args": {"screen": SCREEN, "version": 2}})
-    )
-    await until(lambda: docs(mqtt_mock)[-1]["root"]["text"] == "{temp} °C")
-    assert asked[-1] == {"screen": SCREEN, "version": 2, "follow": True}  # the saved version, as a follow
     listed = (await cloud.ask(proto.PANELS_LIST))["result"]["panels"][0]
-    assert (listed["screen"], listed["following"]) == (SCREEN, True)
+    assert (listed["screen"], listed["following"], listed["waiting"]) == (SCREEN, True, None)
 
-    # A version an AI client wrote: the hub refuses it to a follow, and the panel keeps the person's own
-    current["screen"] = ("screen_not_followed", "send it to show it")
+
+async def test_a_followed_version_waits_and_the_newest_takes_the_place(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    await show(ws, cloud, hass, mqtt_mock, follow=True)
     before = len(docs(mqtt_mock))
-    saved = {"t": "evt", "name": proto.EVENT_SCREEN_SAVED, "args": {"screen": SCREEN, "version": 3}}
-    await cloud.ws.send_str(json.dumps(saved))
-    await until(lambda: asked[-1].get("version") == 3)
+    await saved(cloud, 2)
+    await until(lambda: waits(hass) == [2])
+    assert studio_on[-1] == {"screen": SCREEN, "version": 2, "follow": True}  # the saved version, as a follow
+    (first,) = hass.data[STUDIO].waiting()
+    assert first["newer"] and first["follow"]
+    await saved(cloud, 3)
+    await until(lambda: waits(hass) == [3])  # one a panel, never a pile
+    await saved(cloud, 2)  # a late one
     await asyncio.sleep(0.1)
-    assert len(docs(mqtt_mock)) == before
+    assert waits(hass) == [3]
+    late = await call(ws, type="lumilang/studio/answer", entry_id=first["id"], show=True)
+    assert late["error"]["code"] == "not_waiting"  # a yes counts for the version that was looked at
+    await hass.async_block_till_done()
+    assert len(docs(mqtt_mock)) == before and docs(mqtt_mock)[-1]["root"]["text"] == "v1 {temp}"
+    await yes(ws, hass, mqtt_mock)
+    assert docs(mqtt_mock)[-1]["root"]["text"] == "v3 {temp}"
+    assert hass.data[STUDIO]._panels()[0].screen["studio_follow"] is True
+
+    # A version an AI client wrote: the hub refuses it to a follow, and nothing waits
+    cloud.hook = lambda op, args: ("screen_not_followed", "send it to show it") if op == proto.SCREEN_GET else None
+    await saved(cloud, 4)
+    await asyncio.sleep(0.2)
+    assert waits(hass) == []
+
+
+async def test_a_no_shows_nothing_and_the_next_version_asks_again(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    await show(ws, cloud, hass, mqtt_mock, follow=True)
+    before = len(docs(mqtt_mock))
+    await saved(cloud, 2)
+    await until(lambda: waits(hass) == [2])
+    (waiting,) = hass.data[STUDIO].waiting()
+    await ok(ws, type="lumilang/studio/answer", entry_id=waiting["id"], show=False)
+    assert waits(hass) == [] and len(docs(mqtt_mock)) == before
+    await saved(cloud, 3)
+    await until(lambda: waits(hass) == [3])
+
+
+async def test_following_is_turned_off_at_once_and_on_without_a_picture(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    """The studio has no call that only turns it: it sends the screen again."""
+    await show(ws, cloud, hass, mqtt_mock)
+    before, fetched = len(docs(mqtt_mock)), len(studio_on)
+    for follow in (True, False):
+        assert (await send(cloud, follow=follow))["result"]["waiting"] is False
+        assert (await cloud.ask(proto.PANELS_LIST))["result"]["panels"][0]["following"] is follow
+    assert (len(docs(mqtt_mock)), len(studio_on), waits(hass)) == (before, fetched, [])
+    await send(cloud, follow=True)
+    assert (await send(cloud, version=2))["result"]["waiting"]  # another version waits, but follows no more
+    assert (await cloud.ask(proto.PANELS_LIST))["result"]["panels"][0]["following"] is False
+    # and other devices for the version that is up are another picture: they wait too
+    assert (await send(cloud, mapping={"values": {"temp": "sensor.other_1"}}))["error"]["code"] == "value_not_shared"
+    assert (await send(cloud, mapping={"controls": {"lamp": "light.a.toggle"}}))["result"]["waiting"]
+
+
+async def test_the_person_reads_what_it_asks_for(ws, hass, cloud, mqtt_mock, panel_entry):  # noqa: F811
+    asked = screen()
+    asked["document"] = json.dumps(
+        {
+            "lumilang": 1,
+            "id": "hall",
+            "root": {
+                "type": "col",
+                "children": [
+                    {"type": "image", "id": "p", "src": "https://pictures.example/a.png"},
+                    {"type": "label", "id": "t", "text": "{temp}"},
+                ],
+            },
+        }
+    )
+    serve(cloud, lambda: asked)
+    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
+    await cloud.connected.wait()
+    hass.states.async_set("light.a", "on", {"friendly_name": "Table lamp"})
+    assert (await send(cloud, mapping={"controls": {"lamp": "light.a.toggle"}}))["result"]["buttons_waiting"] == 1
+    (waiting,) = (await ok(ws, type="lumilang/assist/list"))["waiting"]
+    assert (waiting["panel"], waiting["display"]["w"], waiting["newer"]) == ("Kitchen panel", 480, False)
+    assert waiting["buttons"] == [{"verb": "lamp", "name": "Table lamp", "control": "toggle"}]
+    assert waiting["links"] == ["https://pictures.example/a.png"]
+    assert waiting["reads"] == [hass.states.get(CANARY).name]
+    assert "document" not in waiting
+
+
+async def test_its_picture_has_the_shared_values_and_no_linked_picture(
+    hass,
+    hass_ws_client,
+    ws,  # noqa: F811
+    cloud,  # noqa: F811
+    mqtt_mock,
+    panel_entry,
+):
+    linked = screen()
+    doc = json.loads(linked["document"])
+    doc["root"] = {
+        "type": "col",
+        "children": [{"type": "image", "id": "p", "src": "https://pictures.example/a.png"}, doc["root"]],
+    }
+    linked["document"] = json.dumps(doc)
+    serve(cloud, lambda: linked)
+    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
+    await cloud.connected.wait()
+    before = len(docs(mqtt_mock))
+    await send(cloud)
+    (waiting,) = hass.data[STUDIO].waiting()
+    looking = await hass_ws_client(hass)
+    await looking.send_json({"id": 1, "type": "lumilang/assist/try", "entry_id": waiting["id"]})
+    assert (await looking.receive_json())["success"]
+    got = {}
+    while "dn/lumilang/state" not in got:
+        event = (await looking.receive_json())["event"]
+        got[event["leaf"]] = event["payload"]
+    assert json.loads(got["dn/lumilang/state"])["temp"] == 21.5
+    assert "pictures.example" not in got["dn/lumilang/doc"]
+    assert len(docs(mqtt_mock)) == before  # looking at it shows nothing on the panel
+
+
+async def test_what_waits_outlasts_a_restart_and_runs_out(ws, hass, cloud, mqtt_mock, studio_on, freezer):  # noqa: F811
+    await send(cloud)
+    again = AssistHistory(hass)
+    await again.async_load()
+    assert [e["version"] for e in again.waiting] == [1] and hass.data[HISTORY].entries == []
+    notices = hass.data["persistent_notification"]
+    assert [i for i in notices if i.startswith("lumilang_show")] == ["lumilang_show_disp-b2"]
+    freezer.tick(WAITS + timedelta(seconds=1))
+    assert waits(hass) == []  # no yes counts any more
+    async_fire_time_changed(hass)
+    await until(lambda: hass.data[HISTORY].waiting == [])
+    assert not [i for i in notices if i.startswith("lumilang_show")]
+
+
+async def test_a_yes_checks_what_is_shared_now(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    await send(cloud)
+    before = len(docs(mqtt_mock))
+    await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["light"]})
+    (waiting,) = hass.data[STUDIO].waiting()
+    refused = await call(ws, type="lumilang/studio/answer", entry_id=waiting["id"], show=True)
+    assert refused["error"]["code"] == "value_not_shared" and len(docs(mqtt_mock)) == before
+
+
+async def test_only_an_admin_answers(ws, hass, cloud, studio_on, hass_ws_client, hass_read_only_access_token):  # noqa: F811
+    await send(cloud)
+    (waiting,) = hass.data[STUDIO].waiting()
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    await client.send_json({"id": 1, "type": "lumilang/studio/answer", "entry_id": waiting["id"], "show": True})
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
+    for op in ("studio/answer", "studio.answer", "panel.answer"):  # and no call of the cloud does
+        assert not (await cloud.ask(op, entry_id=waiting["id"], show=True))["ok"]
+    assert waits(hass) == [1]
 
 
 async def test_a_value_outside_the_allowance_shows_nothing(ws, hass, cloud, mqtt_mock, panel_entry):  # noqa: F811
@@ -138,10 +313,12 @@ async def test_withdrawing_refuses_at_once_and_no_panel_follows_any_more(ws, has
     serve(cloud, lambda: screen())
     await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
     await cloud.connected.wait()
-    assert (await show(cloud, hass, mqtt_mock))["ok"]
+    await show(ws, cloud, hass, mqtt_mock)
+    await send(cloud, version=2)
     status = await ok(ws, type="lumilang/studio/allow", allowed=False)
     assert (status["allowed"], status["consent"], status["state"]) == (False, None, "online")  # the socket, no rights
     assert hass.data[STUDIO].data["account"] is None  # a later allow is the admin's again
+    assert hass.data[HISTORY].waiting == []  # nor does anything wait any more
     answer = await cloud.ask(proto.PANEL_SHOW, panel="disp-b2", screen=SCREEN)
     assert answer["error"]["code"] == "consent_missing"
     panel = hass.config_entries.async_get_entry(panel_entry.entry_id).runtime_data
@@ -173,7 +350,7 @@ async def test_a_screen_sent_once_does_not_follow_a_later_save(ws, hass, cloud, 
     asked = serve(cloud, screen)
     await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
     await cloud.connected.wait()
-    assert (await show(cloud, hass, mqtt_mock))["ok"]  # sent once, follow off (the default)
+    await show(ws, cloud, hass, mqtt_mock)  # sent once, follow off (the default)
     before, fetched = len(docs(mqtt_mock)), len(asked)
     saved = {"t": "evt", "name": proto.EVENT_SCREEN_SAVED, "args": {"screen": SCREEN, "version": 2}}
     await cloud.ws.send_str(json.dumps(saved))

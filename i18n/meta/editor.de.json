@@ -9255,5 +9255,120 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "8dfe47439614"
+  },
+  "waiting.line": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e843014dd356"
+  },
+  "waiting.line_newer": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "29dbe8210ced"
+  },
+  "waiting.look": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b60e7b8ff239"
+  },
+  "waiting.title": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "7c74a010b410"
+  },
+  "waiting.from": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "c28583164e19"
+  },
+  "waiting.from_newer": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8a29e66dd71a"
+  },
+  "waiting.reads": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "1883e5f56b79"
+  },
+  "waiting.reads_none": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "572879225cbe"
+  },
+  "waiting.buttons": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "547fe73cc338"
+  },
+  "waiting.buttons_note": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "7e7b9ca4faf9"
+  },
+  "waiting.buttons_none": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "6836cd32e563"
+  },
+  "waiting.links": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "a2811f6260b8"
+  },
+  "waiting.links_note": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "8ea4fdc181d2"
+  },
+  "waiting.follow": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "7ad492e89139"
+  },
+  "waiting.offline": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "ff94922425b2"
+  },
+  "waiting.until": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "3c2e13262a3e"
+  },
+  "waiting.yes": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "471622025e84"
+  },
+  "waiting.no": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "a46a6a70ea83"
+  },
+  "waiting.gone": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b87bde8ce372"
+  },
+  "waiting.shown": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "9fcf7820dae9"
+  },
+  "waiting.not_drawn": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d261773cc63d"
+  },
+  "waiting.sent": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "258e698a5a4e"
+  },
+  "settings.studio.help": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "6617f0c3fcf8"
   }
 }

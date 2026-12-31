@@ -430,6 +430,27 @@ export interface LinkPreview {
   /** What `linkCreate` must quote: the exact answer that was looked at. */
   sha: string;
 }
+/** A design the LumiLang studio sent, waiting for the person's yes (studio.py, HA-100): its panel and what it asks for. */
+export interface WaitingDesign {
+  id: string;
+  panel_id: string;
+  panel: string;
+  online: boolean;
+  display: { w: number; h: number; dpi?: number; shape?: "rect" | "round"; touch?: boolean; color?: string };
+  version: number;
+  /** A newer version of the design the panel shows. */
+  newer: boolean;
+  /** Later versions are asked about too. */
+  follow: boolean;
+  at: string;
+  until: string;
+  /** The names of the entities it reads. */
+  reads: string[];
+  /** The controls it proposes; none runs before the person allows it under Connect. */
+  buttons: { verb: string; name: string; control: string }[];
+  /** Web addresses it names for pictures; none is loaded. */
+  links: string[];
+}
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
 export interface AssistEntry {
   /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
@@ -955,6 +976,10 @@ export interface Api {
   assistList?(): Promise<AssistEntry[]>;
   /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */
   subscribeAssist?(cb: (entries: AssistEntry[], dropped: number) => void): Promise<() => void>;
+  /** The studio's designs that wait for a yes, now and after every change; the unsubscribe. */
+  subscribeWaiting?(cb: (waiting: WaitingDesign[]) => void): Promise<() => void>;
+  /** The person's answer to one of them; after a yes the panel's render report, null when none came. */
+  studioAnswer?(entryId: string, show: boolean): Promise<{ t: string; why?: string } | null>;
   /** An entry with its picture(s), document and state. */
   assistGet?(entryId: string): Promise<{ renderings: { board: string; png: string }[] }>;
   assistDelete?(entryId: string): Promise<void>;

@@ -84,6 +84,16 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; font-size: 13px; background: var(--df-sel); }
 .alert.warn { background: color-mix(in srgb, var(--warning-color) 13%, transparent); }
 .alert.err { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
+.studio-waiting { display: grid; gap: 8px; padding-bottom: 0; }
+.studio-waiting .alert { align-items: center; flex-wrap: wrap; font-size: 14px; }
+.studio-waiting .alert > .grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.waiting-look { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px 24px; align-items: start; }
+.waiting-glass { display: grid; justify-items: center; min-width: 0; }
+.waiting-facts { overflow-wrap: anywhere; }
+.waiting-facts h3 { font-size: 14px; font-weight: 500; margin: 14px 0 2px; }
+.waiting-facts p { margin: 4px 0; }
+.waiting-facts ul { margin: 0; padding-left: 20px; }
+@media (max-width: 700px) { .waiting-look { grid-template-columns: minmax(0, 1fr); } }
 .alert svg { width: 20px; height: 20px; flex: none; }
 
 /* home */
