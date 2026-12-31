@@ -67,7 +67,7 @@ def _short(hass, what: str) -> None:
 
 @pytest.mark.parametrize(("what", "key"), [("settings", "settings"), ("clock-faces", "app")])
 async def test_a_screen_of_the_panels_own_is_named_and_its_repair_ends_when_it_opens(hass, panel_entry, what, key):
-    """@req HA-301"""
+    """@req HA-302"""
     fire(hass, "up/lumilang/report", {"t": "built", "id": "ha_1", "nodes": 3})
     _short(hass, what)
     await hass.async_block_till_done()
@@ -89,7 +89,7 @@ async def test_a_screen_of_the_panels_own_is_named_and_its_repair_ends_when_it_o
 
 @pytest.mark.parametrize("what", ["settings", "doc"])
 async def test_a_restart_ends_the_repair_for_memory(hass, panel_entry, freezer, what):
-    """@req HA-301"""
+    """@req HA-302"""
     _short(hass, what)
     freezer.tick(60)
     fire(hass, "up/health", {"up_ms": 3_000_000})  # still the run that refused it

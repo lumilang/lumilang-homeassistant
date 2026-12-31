@@ -1385,13 +1385,13 @@ requirements:
     depends_on: [HA-55]
     text: requirements/HA-300.md
 
-  - id: HA-301
+  - id: HA-302
     title: "A repair for too little memory names what could not open and ends when it opens or the panel restarts"
     status: done
     kind: capability
     projects: [ha]
     depends_on: [HA-11]
-    text: requirements/HA-301.md
+    text: requirements/HA-302.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

@@ -170,7 +170,7 @@ def digest(text: str) -> str:
     return f"{value:016x}"
 
 
-RESTART_SLACK = 5.0  # s: how late a health message may arrive and still not look like a restart (HA-301)
+RESTART_SLACK = 5.0  # s: how late a health message may arrive and still not look like a restart (HA-302)
 CLOCK_EVERY = timedelta(hours=1)  # the time goes out this often while a panel is online; never per minute (HA-40)
 
 OPTIMISE_INLINE = 32_000  # bytes: a smaller document is optimised on the loop (~20 ms), a larger one in the executor
@@ -1180,7 +1180,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._answer_waiters(report)
 
     @callback
-    def _refusal_over(self) -> None:  # @req HA-301
+    def _refusal_over(self) -> None:  # @req HA-302
         """What the panel had no memory for opened, or the panel restarted: the repair goes, and the last render is again
         that of what Home Assistant sent."""
         self._short_of = None
