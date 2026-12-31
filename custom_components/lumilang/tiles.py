@@ -3075,8 +3075,8 @@ def settle_camera(t: Tile, width_mm: float, height_mm: float, glass_mm: tuple[fl
 
 
 def camera(b: Build, span: int) -> Tile:
-    """A camera: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which closes
-    it too (`settle_camera` takes it away where it shows no more)."""
+    """A camera: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which
+    closes it too (`settle_camera` takes it away where it shows no more)."""
     e = b.entity.entity_id
     rows = 1 if b.size != "2x2" else 3 if b.rows_fit >= 3 else 2
     width, height = picture_box(b.size, b.width_mm, b.room_mm or rows * b.row_mm + (rows - 1) * b.gap_mm, b.dpi)
