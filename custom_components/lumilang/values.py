@@ -180,6 +180,8 @@ def numeric_keys_in(value: str) -> set[str]:
             continue  # a lone read: text or number, as the state is
         if re.match(r"\s*[!=]=\s*'", value[end:]):
             continue
+        if re.search(r"[?:]\s*$", value[:start]) and re.match(r"\s*[:}]", value[end:]):
+            continue  # one side of a choice, shown as it is: `{on == 0 ? 'Off' : phase}`
         out.add(name)
     return out
 

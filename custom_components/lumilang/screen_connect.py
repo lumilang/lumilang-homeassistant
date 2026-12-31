@@ -153,7 +153,8 @@ def _button_candidates(
                 "score": connect_hints.button_score(port["key"], hint, st.entity_id, st.name, run),
             }
         )
-    out.sort(key=lambda c: (c["entity_id"] not in picked, -c["score"], c["name"].lower(), c["entity_id"]))
+    # What the screen already reads comes first, unless another is called what the button says.
+    out.sort(key=lambda c: (-c["score"] - 4 * (c["entity_id"] in picked), c["name"].lower(), c["entity_id"]))
     safe = [c for c in out if not c["safety"]]
     near = [c for c in safe if c["entity_id"] in picked]
     one = near if len(near) == 1 else safe if len(safe) == 1 and domain != "*" else []
@@ -335,7 +336,9 @@ def check(
     own = {} if asked else connect_hints.own_state(document)
     reads = [p for p in ports if p["direction"] == "in" and p["key"] not in own]
     fit = connect_match.suggest(
-        hass, [{**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric} for p in reads], device
+        hass, [{**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric} for p in reads],
+        device,
+        str(document.get("title") or document.get("id") or ""),
     )
     for port in reads:
         found, auto = candidates(hass, port, area, places)
