@@ -278,6 +278,8 @@ export type PanelStatus = "online" | "offline" | "attention" | "unknown";
 export interface HomeSettings {
   ask: string[];
   ai_url: string;
+  /** The AI reads the names and rooms of the whole home, not only of what a wish can mean (HA-294). */
+  ai_everything?: boolean;
   /** Conversation agents that have LumiLang turned on. */
   agents: string[];
   /** Assistants (Settings → Voice assistants) whose agent has LumiLang turned on; null where Home Assistant does not let it be read. */
@@ -288,7 +290,7 @@ export interface HomeSettings {
   assistant_links: number;
   records: { sent: number; undeleted: number };
 }
-export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "ai_everything" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
 
 export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
 export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }
@@ -321,7 +323,7 @@ export interface Panel {
   /** The screen file it shows, where a file put its screen there. */
   file?: string | null;
   /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
-  connect?: { waiting: number; idle?: number } | null;
+  connect?: { waiting: number; idle?: number; /** It follows a design of the studio, which connecting it ends. */ follows?: boolean } | null;
   /** An assistant or the website put this screen up and nobody kept it yet; what `keepScreen` is given (HA-147). */
   unconfirmed?: string | null;
   board: string | null;
@@ -359,7 +361,7 @@ export interface ScreenDraft {
 }
 
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
-export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** It carries a `script`. */ code?: boolean }
+export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** Its size in px. */ glass?: { w: number; h: number }; /** It carries a `script`. */ code?: boolean }
 
 /** Why a panel the broker shows can't be added by hand (seen.py). */
 export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";
@@ -433,6 +435,27 @@ export interface LinkPreview {
   pad: { origin: { id: string; rev: number } | null; documents: number; sidecar: boolean; entity_ids: string[]; bytes: number } | null;
   /** What `linkCreate` must quote: the exact answer that was looked at. */
   sha: string;
+}
+/** A design the LumiLang studio sent, waiting for the person's yes (studio.py, HA-100): its panel and what it asks for. */
+export interface WaitingDesign {
+  id: string;
+  panel_id: string;
+  panel: string;
+  online: boolean;
+  display: { w: number; h: number; dpi?: number; shape?: "rect" | "round"; touch?: boolean; color?: string };
+  version: number;
+  /** A newer version of the design the panel shows. */
+  newer: boolean;
+  /** Later versions are asked about too. */
+  follow: boolean;
+  at: string;
+  until: string;
+  /** The names of the entities it reads. */
+  reads: string[];
+  /** The controls it proposes; none runs before the person allows it under Connect. */
+  buttons: { verb: string; name: string; control: string }[];
+  /** Web addresses it names for pictures; none is loaded. */
+  links: string[];
 }
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
 export interface AssistEntry {
@@ -973,13 +996,17 @@ export interface Api {
   assistList?(): Promise<AssistEntry[]>;
   /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */
   subscribeAssist?(cb: (entries: AssistEntry[], dropped: number) => void): Promise<() => void>;
+  /** The studio's designs that wait for a yes, now and after every change; the unsubscribe. */
+  subscribeWaiting?(cb: (waiting: WaitingDesign[]) => void): Promise<() => void>;
+  /** The person's answer to one of them; after a yes the panel's render report, null when none came. */
+  studioAnswer?(entryId: string, show: boolean): Promise<{ t: string; why?: string } | null>;
   /** An entry with its picture(s), document and state. */
   assistGet?(entryId: string): Promise<{ renderings: { board: string; png: string }[] }>;
   assistDelete?(entryId: string): Promise<void>;
   /** Preview on a panel, not retained; an entry with errors needs `confirm_errors`. Refused `in_use` unless `force`. */
   assistPreview?(input: { entry_id: string; panel_id: string; force?: boolean; mine?: boolean; confirm_errors?: boolean }, onEvent: (e: PreviewEvent) => void): Promise<{ stop: () => void }>;
   /** Try it on an entry: the same messages as `tryIt`. */
-  tryEntry?(input: { entry_id: string; board: string }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+  tryEntry?(input: { entry_id: string; board: string; acts?: boolean }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
   diagnostics(): Promise<Diagnostics>;
   /** "Delete what this Home Assistant sent": every setup record, at once. Absent: the integration predates it. */
   deleteSetupData?(): Promise<SetupData>;

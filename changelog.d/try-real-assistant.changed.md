@@ -1,0 +1,1 @@
+- *Try it* on a version your AI assistant made asks once before its first tap controls real devices, as in the editor. Until your yes, a tap only says what it would do; *Look only* and *Control* under the picture change it at any time.

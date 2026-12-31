@@ -49,6 +49,16 @@ describe("marks over a compiled document", () => {
     expect(ink.mk_cell_on["border-width"]).toBeGreaterThan(ink.mk_slot["border-width"]);
   });
 
+  it("puts no line around a tile that fills the glass, and its finding in the glass's corner, off its values", () => {
+    const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }]);
+    const s = { ...spec, focus: true, cells: false, severity: { [laid.tiles[0].index]: "warning" as const } };
+    const [, over, corner] = marked(doc, laid, s, 0).root.children;
+    expect(JSON.stringify(over)).not.toMatch(/"mk_t"|mk_bad/);
+    expect(corner).toMatchObject({ align: "end", children: [{ text: "!", class: ["mk_bad_warning"] }] });
+    expect(marked(doc, laid, { ...s, round: true }, 0).root.children[2].align).toBe("center");
+    expect(JSON.stringify(marked(doc, laid, { ...s, selected: laid.tiles[0].index }, 0))).toContain("mk_sel"); // the one chosen still shows
+  });
+
   it("leaves the document as it is when it has no root, or when the renderer took no marks", () => {
     const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }]);
     expect(marked(doc, laid, spec, LEVELS)).toBe(doc);
