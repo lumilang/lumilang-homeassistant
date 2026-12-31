@@ -238,8 +238,8 @@ def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_i
     try:
         names = ("unavailable", "flaky", "slow")
         page = _editor(chrome, stack, cameras(*({"entity": f"camera.fake_{n}", "size": "2x1"} for n in names)))
-        flaky = "Fake flaky: No picture: the camera could not make one (the camera could not be reached)."
-        slow = "Fake slow: No picture: the camera could not make one (the camera took too long)."
+        flaky = "Fake flaky gives no picture right now: it could not be reached."
+        slow = "Fake slow gives no picture right now: it takes too long."
         try:
             note = page.locator(".picture-fault").first
 
