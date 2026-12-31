@@ -906,7 +906,7 @@
   "ai.failed": "The assistant could not be asked: {reason}",
   "ai.cut_off": "The answer was longer than your AI may give, so it was cut off and there is no design. Allow longer answers, then ask again.",
   "ai.unfinished": "The answer was cut off in the middle, probably because your AI may not answer that long, so there is no design. Allow longer answers, then ask again.",
-  "ai.hint.haiku": "We do not recommend Haiku for the AI designer. Better take Sonnet or Opus.",
+  "ai.hint.haiku": "For drawing whole screens we do not recommend Haiku. Better take Sonnet or Opus.",
   "ai.hint.haiku_how": "How to choose a model",
   "ai.limit.low": "Complex screens get cut off: your AI may only give short answers.",
   "ai.limit.how": "How to change it",

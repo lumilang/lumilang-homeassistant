@@ -68,7 +68,7 @@ describe("a card asked of an AI", () => {
   it("advises against a Haiku, with our page on models, and says nothing of another model", async () => {
     vi.useFakeTimers();
     const { sent, root, go } = await open(() => ({ model: "claude-haiku-5-5", limit: 30000, small: false }), "de");
-    expect(root.textContent).toContain("Haiku empfehlen wir für den KI-Designer nicht. Nimm besser Sonnet oder Opus.");
+    expect(root.textContent).toContain("Für gezeichnete Karten empfehlen wir Haiku nicht. Nimm besser Sonnet oder Opus.");
     expect([...root.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toContain("https://lumilang.ai/de/home-assistant/ai/");
     go().click();
     expect(sent).toHaveLength(1);

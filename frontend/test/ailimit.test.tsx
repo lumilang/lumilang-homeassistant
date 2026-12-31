@@ -155,7 +155,7 @@ describe("how long the person's AI may answer", () => {
   });
 
   it("advises against a Haiku where the AI draws the screen itself, and says nothing where it adds tiles", async () => {
-    const haiku = { ...enough, model: "Claude Haiku 5.5" }, said = /We do not recommend Haiku for the AI designer\. Better take Sonnet or Opus\./;
+    const haiku = { ...enough, model: "Claude Haiku 5.5" }, said = /For drawing whole screens we do not recommend Haiku\. Better take Sonnet or Opus\./;
     change(app(haiku).ctx);
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.getByRole("link", { name: "How to choose a model" }).getAttribute("href")).toBe("https://lumilang.ai/home-assistant/ai/");
