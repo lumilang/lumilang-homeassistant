@@ -126,7 +126,8 @@ async def test_a_copy_saved_before_is_an_earlier_version_after_a_start(hass, ws,
         await claims.async_load()
         opened = await ok(ws, type="lumilang/screens/edit", file=file)
         assert [v["at"] for v in opened["versions"]] == [lost["at"]]
-    assert written(hass, "assistant") == before and claims._items["assistant"] == lost  # nothing replaced, nothing deleted
+    assert written(hass, "assistant") == before  # nothing replaced
+    assert claims._items["assistant"] == lost  # nothing deleted
     await ok(ws, type="lumilang/screens/edit_restore", file=file, version=opened["versions"][0]["id"])
     assert text_of(hass, "assistant") == "overwritten"
     assert len(screen_edit.versions(folder, file)) == 2  # the one it was put back over is kept as well
