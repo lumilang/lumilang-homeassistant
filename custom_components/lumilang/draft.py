@@ -1346,7 +1346,7 @@ def build(
     lists = {n for n, b in bindings.items() if n in given and "| list }}" in b.get("template", "")}
     drawn = answer.get("state") if isinstance(answer.get("state"), dict) else {}
     long = {n: (f"{n}_count", (given[n]["entity"], given[n].get("attribute"), given[n].get("count", 8))) for n in lists}
-    long |= {n: (str(len(v)), n) for n, v in drawn.items() if isinstance(v, list)}
+    long |= {n: (str(len(v)), n) for n, v in drawn.items() if isinstance(v, list) and n not in given}
     _rows_there_are(root, long)
     for name in lists:
         bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}

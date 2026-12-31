@@ -199,7 +199,7 @@ async def test_a_row_the_list_has_no_entry_for_is_hidden_beside_the_answers_own_
 
 
 def test_a_rule_too_long_to_stand_beside_another_stays_as_it_was():
-    long = "{" + " || ".join(f"l=='{n:02d}'" for n in range(10)) + "}"
+    long = "{l=='" + "x" * (draft_read.VALUE_BYTES - 10) + "'}"
     assert not draft_read.too_long({"hidden": long})
     assert draft._hidden_too(long, "i >= lines_count") == long
 
@@ -220,6 +220,7 @@ async def test_a_row_of_two_lists_is_there_while_one_of_them_has_an_entry(home):
     assert row({"b": same}) == "{i >= a_count}"  # two fields of one list
     assert row({"b": {**same, "count": 3}}) == "{i >= a_count && i >= b_count}"
     assert row({}, state={"b": ["One", "Two", "Three"]}) == "{i >= a_count && i >= 3}"  # a list the drawing holds
+    assert row({"b": same}, state={"b": []}) == "{i >= a_count}"  # the input is what is read
 
 
 async def test_the_rows_follow_a_list_that_is_empty_full_and_grows_again(home):
