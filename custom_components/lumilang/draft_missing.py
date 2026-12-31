@@ -155,8 +155,7 @@ def _kinds_said(wish: str) -> list[str]:
 
 def _tiers(hass: HomeAssistant, wish: str, used: Iterable[str], domains: set[str]) -> Iterator[list[str]]:
     """The entities a wish can mean beside those it names in full, the nearest first: of a device it names, of the
-        near = [e for r in sorted(_rooms(hass, wish)) for e in _in_room(entities, devices, r)]
-        yield [e.entity_id for e in near if wanted(e.entity_id)]
+    devices on the screen (the kinds it names first), of a kind it names in a room it names, and then anywhere."""
     entities, devices = er.async_get(hass), dr.async_get(hass)
 
     def of(held: set[str]) -> list[str]:
@@ -169,12 +168,8 @@ def _tiers(hass: HomeAssistant, wish: str, used: Iterable[str], domains: set[str
     shown = {entry.device_id for e in used if (entry := entities.async_get(e)) and entry.device_id}
     yield sorted(of(shown), key=lambda e: not wanted(e))
     if domains:
-        yield [
-            e.entity_id
-            for r in sorted(_rooms(hass, wish))
-            for e in _in_room(entities, devices, r)
-            if wanted(e.entity_id)
-        ]
+        near = [e for r in sorted(_rooms(hass, wish)) for e in _in_room(entities, devices, r)]
+        yield [e.entity_id for e in near if wanted(e.entity_id)]
         yield sorted(e for e in hass.states.async_entity_ids() if wanted(e))
 
 
