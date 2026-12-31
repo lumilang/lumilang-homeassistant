@@ -23,7 +23,7 @@ describe("a design of the studio waits for a yes (HA-100)", () => {
     const { studioAnswer } = await mount([design({ buttons: [{ verb: "lamp", name: "Table lamp", control: "toggle" }], links: ["https://pictures.example/a.png"], follow: true })]);
     fireEvent.click(await screen.findByText("Look at it"));
     const dialog = screen.getByRole("dialog");
-    for (const said of ["Hall", "Outside", "Table lamp: Toggle", "Connect", "https://pictures.example/a.png", "Later versions"]) expect(dialog.textContent).toContain(said);
+    for (const said of ["Hall", "Outside", "Table lamp: Toggle", "Connect", "https://pictures.example/a.png", "Later versions", "Connect ends that"]) expect(dialog.textContent).toContain(said);
     expect(studioAnswer).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Yes, show it on Hall"));
     expect(studioAnswer).toHaveBeenCalledWith("w1", true);

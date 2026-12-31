@@ -243,6 +243,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
               </ul>
             )}
           </>}
+          {target?.connect?.follows && <div class="alert" role="note">{t("connect.ends_follow", { panel: target.name })}</div>}
           {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}
         </div>
         <section class="adopt-preview" aria-label={previewName}>

@@ -250,6 +250,7 @@ class Studio:
             "screen": screen_id,
             "version": got.get("version"),
             "follow": follow,
+            "saved": saved,  # asked about only because the panel follows the screen
             "at": now.isoformat(),
             "until": (now + WAITS).isoformat(),
             "document": document,
@@ -270,10 +271,20 @@ class Studio:
         return next((e for e in self._standing() if e["id"] == entry_id), None)
 
     def _standing(self) -> list[dict[str, Any]]:
-        now = dt_util.utcnow()
+        if not self._allowed():
+            return []
+        now, panels = dt_util.utcnow(), {p.panel_id: p for p in self._panels()}
         return [
-            e for e in self.hass.data[HISTORY].waiting if self._allowed() and dt_util.parse_datetime(e["until"]) > now
+            e
+            for e in self.hass.data[HISTORY].waiting
+            if dt_util.parse_datetime(e["until"]) > now and not _left(e, panels.get(e["panel_id"]))
         ]
+
+    @callback
+    def shown(self, panel: Any) -> None:
+        """Another screen is on the panel: a version that waited only because it followed the last one waits no more."""
+        if any(e["panel_id"] == panel.panel_id and _left(e, panel) for e in self.hass.data[HISTORY].waiting):
+            self.hass.async_create_task(self._drop(panel.panel_id), "lumilang studio followed no more")
 
     def _waiting_for(self, panel_id: str) -> dict[str, Any] | None:
         return next((e for e in self._standing() if e["panel_id"] == panel_id), None)
@@ -488,6 +499,14 @@ async def async_setup(hass: HomeAssistant, assistants: Any) -> Studio:
 
 def _notice(panel_id: str) -> str:
     return f"{DOMAIN}_show_{panel_id}"
+
+
+def _left(entry: dict[str, Any], panel: Any) -> bool:
+    """Whether this design waits only because its panel followed the screen, and the panel follows it no longer: it was
+    connected (a screen file of this home then, HA-145), or shows something else."""
+    screen = (panel.screen if panel is not None else None) or {}
+    follows = screen.get(FOLLOW) and screen.get(SHOWN) == entry["screen"]
+    return panel is not None and bool(entry.get("saved")) and not follows
 
 
 def _forget(panel: Any) -> bool:

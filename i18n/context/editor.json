@@ -274,7 +274,9 @@
     "waiting.gone": "In the open dialog, when the design it shows was replaced or answered elsewhere.",
     "waiting.shown": "A short note after the yes. {panel} is a panel's name.",
     "waiting.not_drawn": "A short note after the yes. {panel} is a panel's name.",
-    "waiting.sent": "A short note after the yes. {panel} is a panel's name."
+    "waiting.sent": "A short note after the yes. {panel} is a panel's name.",
+    "waiting.follow_until": "As waiting.follow, for a design with buttons. {panel} is a panel's name. Connect is the button connect.open.",
+    "connect.ends_follow": "A note in the sheet that connects a design, where the panel follows a design of the studio. {panel} is a panel's name."
   },
   "placeholders": {
     "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",

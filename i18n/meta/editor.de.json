@@ -9370,5 +9370,15 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "6617f0c3fcf8"
+  },
+  "waiting.follow_until": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b0874601dd8b"
+  },
+  "connect.ends_follow": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "e1f3350b3165"
   }
 }

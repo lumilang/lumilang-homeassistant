@@ -1967,5 +1967,7 @@
   "waiting.gone": "Dieses Design wartet nicht mehr: Eine neuere Version ist an seiner Stelle, oder es wurde schon beantwortet.",
   "waiting.shown": "{panel} zeigt das Design.",
   "waiting.not_drawn": "{panel} hat das Design bekommen, konnte es aber nicht zeichnen.",
-  "waiting.sent": "An {panel} geschickt. Es hat noch nicht gemeldet, dass es das Design zeigt."
+  "waiting.sent": "An {panel} geschickt. Es hat noch nicht gemeldet, dass es das Design zeigt.",
+  "waiting.follow_until": "Auch spätere Versionen, die du im Studio speicherst, warten hier auf dein Ja, solange {panel} dem Design folgt. Erlaubst du seine Knöpfe mit „Verbinden“, endet das: Das Panel behält dann die Version, die es zeigt.",
+  "connect.ends_follow": "{panel} folgt diesem Design im LumiLang Studio. Ist es verbunden, behält das Panel diese Version und folgt nicht mehr. Eine spätere schickst du aus dem Studio neu."
 }

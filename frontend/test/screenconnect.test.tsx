@@ -29,14 +29,14 @@ function answer(mapping: ConnectMapping): ConnectCheck {
 
 const toast = vi.fn(), closed = vi.fn();
 
-function mount() {
+function mount(panel: Panel = PANEL) {
   const first: ConnectMapping = { values: { lamp_level: { entity_id: "light.bedroom", attribute: "brightness", scale: [0, 255, 0, 100], step: 1 } }, controls: { lamp: "light.bedroom.toggle" } };
   const api: any = {
     connectCheck: vi.fn(async (input: any) => answer(input.mapping ?? first)),
     connectScreen: vi.fn(async () => ({ file: "screen.lumi.json", shown: true, online: true, problem: null, buttons: [], unmapped: [] })),
   };
   const ctx: any = { api, t: translator("en"), toast, hass: HASS, boards: [] };
-  render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+  render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[panel]} onClose={closed} /></App.Provider>);
   return api;
 }
 
@@ -55,6 +55,16 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(Object.keys(sent.mapping.controls)).toEqual(["lamp"]);
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Shown on Bedroom as screen.lumi.json."));
     expect(closed).toHaveBeenCalled();
+  });
+
+  it("says that a design followed from the studio is followed no longer once connected (HA-100)", async () => {
+    mount({ ...PANEL, connect: { waiting: 1, follows: true } });
+    await screen.findByRole("button", { name: "Allow and show" });
+    expect(screen.getByText(/keeps this version and follows no longer/)).toBeTruthy();
+    cleanup();
+    mount();
+    await screen.findByRole("button", { name: "Allow and show" });
+    expect(screen.queryByText(/follows no longer/)).toBeNull();
   });
 
   it("a button set to Not allowed is neither allowed nor proposed again", async () => {

@@ -99,7 +99,7 @@ function Review({ design: w, gone, onClose }: { design: WaitingDesign; gone: boo
             <ul>{w.links.map((link) => <li class="waiting-link">{link}</li>)}</ul>
             <p>{t("waiting.links_note")}</p>
           </>}
-          {w.follow && <p>{t("waiting.follow")}</p>}
+          {w.follow && <p>{t(w.buttons.length ? "waiting.follow_until" : "waiting.follow", { panel: w.panel })}</p>}
           {!w.online && <p>{t("waiting.offline", { panel: w.panel })}</p>}
           <p class="muted">{t("waiting.until", { when: formatTime(hass, w.until, { date: true }) })}</p>
         </div>

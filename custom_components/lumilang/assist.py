@@ -28,7 +28,6 @@ from . import (
     asking,
     assistant_document,
     catalog,
-    connect_hints,
     controls,
     display as displays,
     drawn_for,
@@ -250,7 +249,7 @@ class DocumentTry(_Document, TrySession):
 
 class WaitingLook(TrySession):
     """A design of the studio that waits for a yes, as its panel would show it: its shared values live, no linked
-    picture, and a tap turns a page at most.  @req HA-100"""
+    picture, its buttons drawn as they look once they are allowed; a tap turns a page at most.  @req HA-100"""
 
     def __init__(self, hass: HomeAssistant, entry: dict[str, Any], panel: Any, *args: Any, **kw: Any) -> None:
         super().__init__(hass, {}, panel.display.as_dict(), None, *args, **kw)
@@ -264,8 +263,6 @@ class WaitingLook(TrySession):
             document = await self.hass.async_add_executor_job(picture_sources.held, document, side, [])
         if self.closed:
             return
-        if entry["mapping"]:  # its buttons are dimmed until they are allowed, as on the panel
-            document, _ = connect_hints.mark(document, set(PAGE_VERBS), set())
         display = board_display(board_ref(self.ref))
         self.stamped = stamps.STATE_STAMP_CAP in display.caps
         self._stop_screen()

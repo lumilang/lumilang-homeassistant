@@ -202,6 +202,37 @@ async def test_following_is_turned_off_at_once_and_on_without_a_picture(ws, hass
     assert (await send(cloud, mapping={"controls": {"lamp": "light.a.toggle"}}))["result"]["waiting"]
 
 
+async def test_connecting_a_followed_design_ends_following_and_says_so(
+    ws,  # noqa: F811
+    hass,
+    cloud,  # noqa: F811
+    mqtt_mock,
+    studio_on,
+    panel_entry,
+    tmp_path,
+):
+    hass.config.config_dir = str(tmp_path)
+    hass.states.async_set("light.a", "on", {"friendly_name": "Table lamp"})
+    assert (await send(cloud, follow=True, mapping={"controls": {}, "values": {"temp": CANARY}}))["ok"]
+    await yes(ws, hass, mqtt_mock)
+    (row,) = (await ok(ws, type="lumilang/panels/list"))["panels"]
+    assert row["connect"]["follows"] is True  # what the sheet's note goes by
+    await saved(cloud, 2)
+    await until(lambda: waits(hass) == [2])
+    mapping = {"values": {"temp": CANARY}, "controls": {}}
+    done = await ok(ws, type="lumilang/screens/connect", panel_id="disp-b2", mapping=mapping, allow=[])
+    assert done["shown"], done
+    assert panel_entry.runtime_data.file == done["file"]
+    await until(lambda: hass.data[HISTORY].waiting == [])  # what waited only because it followed
+    assert (await cloud.ask(proto.PANELS_LIST))["result"]["panels"][0]["following"] is False
+    (row,) = (await ok(ws, type="lumilang/panels/list"))["panels"]
+    assert "follows" not in row["connect"]
+    await saved(cloud, 3)
+    await asyncio.sleep(0.2)
+    assert waits(hass) == [] and panel_entry.runtime_data.file == done["file"]
+    assert (await send(cloud, version=3))["result"]["waiting"]  # sent again, it asks
+
+
 async def test_the_person_reads_what_it_asks_for(ws, hass, cloud, mqtt_mock, panel_entry):  # noqa: F811
     asked = screen()
     asked["document"] = json.dumps(
@@ -240,16 +271,15 @@ async def test_its_picture_has_the_shared_values_and_no_linked_picture(
 ):
     linked = screen()
     doc = json.loads(linked["document"])
-    doc["root"] = {
-        "type": "col",
-        "children": [{"type": "image", "id": "p", "src": "https://pictures.example/a.png"}, doc["root"]],
-    }
+    press = {"type": "button", "id": "b", "text": "Lamp", "on": {"tap": "lamp"}}
+    picture = {"type": "image", "id": "p", "src": "https://pictures.example/a.png"}
+    doc["root"] = {"type": "col", "children": [picture, doc["root"], press]}
     linked["document"] = json.dumps(doc)
     serve(cloud, lambda: linked)
     await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
     await cloud.connected.wait()
     before = len(docs(mqtt_mock))
-    await send(cloud)
+    assert (await send(cloud, mapping={"controls": {"lamp": "light.a.toggle"}}))["ok"]
     (waiting,) = hass.data[STUDIO].waiting()
     looking = await hass_ws_client(hass)
     await looking.send_json({"id": 1, "type": "lumilang/assist/try", "entry_id": waiting["id"]})
@@ -260,6 +290,8 @@ async def test_its_picture_has_the_shared_values_and_no_linked_picture(
         got[event["leaf"]] = event["payload"]
     assert json.loads(got["dn/lumilang/state"])["temp"] == 21.5
     assert "pictures.example" not in got["dn/lumilang/doc"]
+    drawn = json.loads(got["dn/lumilang/doc"])["root"]["children"][-1]
+    assert drawn == press  # drawn as it looks once it is allowed, not dimmed: the person is to judge it
     assert len(docs(mqtt_mock)) == before  # looking at it shows nothing on the panel
 
 
