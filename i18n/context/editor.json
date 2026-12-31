@@ -302,6 +302,7 @@
     "broker": "an MQTT broker's name",
     "cm": "a number",
     "limit": "a number of tokens",
+    "advice": "a number of tokens, the one to set (30,000)",
     "kb": "a number of kilobytes",
     "col": "a number",
     "cols": "a number",
