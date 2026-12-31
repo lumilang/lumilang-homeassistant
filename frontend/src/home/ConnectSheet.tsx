@@ -347,16 +347,17 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   };
   const lit = hover ?? open, litOff = lit && !places.get(lit)?.boxes.length ? places.get(lit)?.off[0] : undefined;
   const partOf = (key: string, title: string, isOpen: boolean) => { const place = places.get(key)!; return { key, title, open: isOpen, place, way: place && !place.boxes.length ? wayTo(parts.uses, tree ?? [], place.off[0]) : undefined }; };
+  // The keys stand beside the glass; in a narrow column under it, and the glass has the whole width.
+  const under = column < 480;
+  const px = glass ? thumbScale(glass, Math.min(600, column - (under ? 0 : pagerRoom(true, !!pages).w))) : 1;
+  const taken = (tree ?? []).filter((n) => !n.hidden && (n.type === "label" ? !!n.text : /^(slider|arc|bar|toggle|button)$/.test(n.type)));
   const overlay = tree && <>
-    <PartsOverlay w={W} h={H} round={glass?.shape === "round"} lit={lit} onLit={setHover} onPick={openRow}
+    <PartsOverlay w={W} h={H} px={px} taken={taken} round={glass?.shape === "round"} lit={lit} onLit={setHover} onPick={openRow}
       parts={[...needs.map((n) => partOf(n.key, needTitle(n), !mapping?.values[n.key])), ...buttons.map((b) => partOf(b.key, buttonTitle(b), !mapping?.controls[b.key]))].filter((p) => p.place)} />
     {litOff && <OffArrow off={litOff} now={shownPage} words={offWords(litOff)} />}
   </>;
   const pageAt = pages ? Math.max(0, pages.at.indexOf(shownPage ?? page ?? pages.at[0])) : 0;
   const turn = (step: number) => { const to = pages?.at[pageAt + step]; if (to !== undefined) { goal.current = null; setPage(to); } };
-  // The keys stand beside the glass; in a narrow column under it, and the glass has the whole width.
-  const under = column < 480;
-  const px = glass ? thumbScale(glass, Math.min(600, column - (under ? 0 : pagerRoom(true, !!pages).w))) : 1;
   const scrolls = !!tree?.some((n) => n.scroll && n.type !== "label" && ((n.scroll_y_max ?? 0) > 0 || (n.scroll_x_max ?? 0) > 0));
   const wheel = (e: WheelEvent) => {
     if (!scrolls || !glass) return;

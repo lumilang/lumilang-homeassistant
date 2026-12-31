@@ -198,6 +198,28 @@ async def test_a_time_is_never_filled_with_a_percentage_or_a_bare_number(hass, w
     assert ids["Print Progress"] not in got and ids["Working Layer"] not in got and ids["Nozzle Temperature"] not in got
 
 
+@pytest.mark.parametrize(
+    ("words", "start", "reading"),
+    [
+        ("Druckt · {job}", {"job": "Zahnradgehäuse"}, ("Print Job Time", "7200", "s")),
+        ("Druckt · {job}", {"job": "Zahnradgehäuse"}, ("Print Job", "7", None)),
+        ("Druckt · {job}", {}, ("Print Job Time", "7200", "s")),
+        ("Datei {job}", {}, ("Print Job", "7", None)),
+    ],
+)
+async def test_a_name_is_never_filled_with_a_number_or_a_duration(hass, words, start, reading):
+    device(hass, "K2", [*PRINTS, reading])
+    text = screen(label(words), label("Düse {nozzle}°C"), label("{progress}%"), label("Schicht {layer}"))
+    assert set(sheet(hass, text, start=start)["mapping"]["values"]) == {"nozzle", "progress", "layer"}
+
+
+async def test_a_name_is_filled_with_the_text_that_is_called_so(hass):
+    _, ids = device(hass, "K2", [*PRINTS, ("Print Job Time", "7200", "s"), ("Print Job", "Gear housing", None)])
+    text = screen(label("Druckt · {job}"), label("Düse {nozzle}°C"), label("{progress}%"))
+    values = sheet(hass, text, start={"job": "Zahnradgehäuse"})["mapping"]["values"]
+    assert values["job"] == ids["Print Job"]
+
+
 async def test_the_whole_is_never_filled_with_the_part(hass):
     text = screen(label("Schicht {layer} von {layers}"), label("Düse {nozzle}°C"), label("{progress}%"))
     _, ids = device(hass, "K2", PRINTS)

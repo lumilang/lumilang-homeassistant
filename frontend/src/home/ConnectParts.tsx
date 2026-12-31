@@ -24,7 +24,20 @@ function around(b: Box, w: number, h: number): Box {
 /** Whether there is a pointer that points without pressing: with a finger the last tap alone says which part is meant. */
 export const points = (e: { pointerType: string }) => e.pointerType === "mouse" && !globalThis.matchMedia?.("(hover: none)").matches;
 
-export function PartsOverlay({ parts, lit, w, h, round, onLit, onPick }: { parts: Part[]; lit: string | null; w: number; h: number; /** A round glass cuts the corners of a mark as wide as itself off: a circle marks that. */ round?: boolean; onLit: (key: string | null) => void; onPick: (key: string) => void }) {
+/** Where the name of a lit part stands: above, below or beside its ring, inside the glass, where it covers least of what
+ * the screen says (`taken`). `size` is the name's own, in panel px. Null where no place is free of the part itself. */
+export function namePlace(ring: Box, size: { w: number; h: number }, w: number, h: number, taken: Box[], gap: number): Box | null {
+  const right = ring.x + ring.w - size.w, up = ring.y - gap - size.h, down = ring.y + ring.h + gap, mid = ring.y + ring.h / 2 - size.h / 2;
+  const sides = ring.x + ring.w / 2 > w / 2 ? [right, ring.x] : [ring.x, right];
+  const spots = [...[up, down].flatMap((y) => sides.map((x) => ({ x, y }))), { x: ring.x - gap - size.w, y: mid }, { x: ring.x + ring.w + gap, y: mid }]
+    .map((p) => ({ x: Math.max(0, Math.min(p.x, w - size.w)), y: p.y, ...size, off: p.y === mid && (p.x < 0 || p.x + size.w > w) }))
+    .filter((p) => !p.off && p.y >= 0 && p.y + p.h <= h);
+  const over = (p: Box) => taken.reduce((sum, b) => sum + Math.max(0, Math.min(p.x + p.w, b.x + b.w) - Math.max(p.x, b.x)) * Math.max(0, Math.min(p.y + p.h, b.y + b.h) - Math.max(p.y, b.y)), 0);
+  const best = spots.map((p) => ({ p, n: Math.round(over(p)) })).sort((a, b) => a.n - b.n)[0];  // the order above settles a tie
+  return best ? { x: best.p.x, y: best.p.y, ...size } : null;
+}
+
+export function PartsOverlay({ parts, lit, w, h, px, taken, round, onLit, onPick }: { parts: Part[]; lit: string | null; w: number; h: number; /** CSS px a panel px takes. */ px: number; /** The texts and controls on the glass, which a name is kept off. */ taken: Box[]; /** A round glass cuts the corners of a mark as wide as itself off: a circle marks that. */ round?: boolean; onLit: (key: string | null) => void; onPick: (key: string) => void }) {
   const id = useId();
   const boxesOf = (p: Part) => (p.place.boxes.length ? p.place.boxes : p.way ? [p.way] : []);
   const at = parts.find((p) => p.key === lit);
@@ -46,10 +59,11 @@ export function PartsOverlay({ parts, lit, w, h, round, onLit, onPick }: { parts
   // A line of text keeps its own colours: ring and label mark it, only a larger part is tinted.
   const small = (b: Box) => b.h < h * 0.13;
   const all = parts.flatMap((p) => boxesOf(p).map((b) => ({ p, b: around(b, w, h) })));
-  // The name stands above the ring, else below it, never on the value; a part as high as the glass has it in the list only.
-  const first = [...on].sort((a, b) => a.y - b.y)[0], room = 0.17;
-  const above = !!first && first.y / h > room, below = !!first && !above && 1 - (first.y + first.h) / h > room;
-  const right = !!first && first.x + first.w / 2 > w / 2;
+  // The name stands off the ring, never on the value; a part as high as the glass has it in the list only.
+  const first = [...on].sort((a, b) => a.y - b.y)[0], text = at?.title ?? "";
+  const size = { w: Math.min(0.7 * w, (text.length * 7.6 + 18) / px), h: 22 / px };
+  const name = first && namePlace(first, size, w, h, taken.filter((b) => !(b.x < first.x + first.w && first.x < b.x + b.w && b.y < first.y + first.h && first.y < b.y + b.h)), 6 / px);
+  const ends = !!name && Math.abs(name.x + name.w - first!.x - first!.w) < 1, before = !!name && name.x + name.w < first!.x;
   return <>
     <svg class={`parts${on.length ? " picked" : ""}`} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       {!!on.length && <>
@@ -64,9 +78,8 @@ export function PartsOverlay({ parts, lit, w, h, round, onLit, onPick }: { parts
           onPointerEnter={(e) => points(e) && onLit(p.key)} onPointerLeave={(e) => points(e) && onLit(null)} onClick={() => onPick(p.key)}><title>{p.title}</title></rect>
       ))}
     </svg>
-    {at && (above || below) && <span class="part-name" aria-hidden="true" style={{
-      [right ? "right" : "left"]: `${100 * (right ? 1 - (first.x + first.w) / w : first.x / w)}%`,
-      [above ? "bottom" : "top"]: `calc(${100 * (above ? 1 - first.y / h : (first.y + first.h) / h)}% + 6px)`,
+    {at && name && <span class="part-name" aria-hidden="true" style={{
+      ...(ends || before ? { right: `${100 * (1 - (name.x + name.w) / w)}%` } : { left: `${(100 * name.x) / w}%` }), top: `${(100 * name.y) / h}%`,
     }}>{at.title}</span>}
   </>;
 }

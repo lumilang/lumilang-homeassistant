@@ -365,9 +365,14 @@ def check(
     # may ask anyway.
     own = {} if asked else connect_hints.own_state(document)
     reads = [p for p in ports if p["direction"] == "in" and p["key"] not in own]
+    begins = start or {}
     fit = connect_match.suggest(
         hass,
-        [{**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric} for p in reads],
+        [
+            {**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric}
+            | ({"sample": begins[p["key"]]} if p["key"] in begins else {})
+            for p in reads
+        ],
         device,
         str(document.get("title") or document.get("id") or ""),
     )

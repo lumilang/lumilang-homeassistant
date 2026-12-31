@@ -68,6 +68,8 @@ _ALIKE = (
     ("stop", "stopp", "stoppen", "abbrechen", "cancel", "abort"),
     ("start", "starten"),
     ("home", "homing", "referenz", "house", "haus"),
+    ("file", "filename", "datei", "dateiname", "druckdatei"),
+    ("title", "titel"),
     ("eta", "finish", "finishes", "endzeit", "endet"),
 )
 _CANON = {word: group[0] for group in _ALIKE for word in group}
@@ -96,6 +98,8 @@ _FORMULAS = (
     ("dust", re.compile(r"\bpm(?:\b|_|\s?\d)")),
 )
 _BOTH = {"restzeit": {"left", "time"}}
+_TEXT = frozenset({"file", "title"})  # what they name is written, never counted
+_TIMED = frozenset({"time", "eta", "left"})
 _TIMES = frozenset({"ms", "s", "min", "h", "d"})
 _WHEN = frozenset({"timestamp", "date", "duration"})
 ACTIONS = frozenset({"pause", "resume", "stop", "start", "home"})
@@ -220,18 +224,29 @@ def _unit_fits(port: dict[str, Any], st: State) -> int | None:
     return None if want else 0  # a thermostat's or a cover's number is an attribute: the person picks it
 
 
+def is_text(sample: Any) -> bool:
+    """Whether a design's own example value is words ("Gear housing"), not a number, a clock or a dash."""
+    return isinstance(sample, str) and any(map(str.isalpha, sample)) and not any(map(str.isdigit, sample))
+
+
 def wrong_kind(port: dict[str, Any], need: Need, entity: Entity) -> bool:
     """Whether an entity is another kind of thing than the value, however alike the names: a wrong value on a screen
     looks right, so an empty line is better. A target is never filled with what is measured, nor the other way round;
-    a time never with a percentage or a bare number; a device's battery only where a battery is meant."""
+    a time never with a percentage or a bare number; a device's battery only where a battery is meant; a name or a text never
+    with a number or a time, and nothing with a time that does not say so ("Job" is not "Job time")."""
     aims = entity.state.domain in _THERMOSTATS and port.get("unit") in _DEGREES  # it knows both, and which is meant
     if not aims and ("target" in need.named) != ("target" in entity.words):
         return True
     unit, kind = entity.state.attributes.get("unit_of_measurement"), entity.state.attributes.get("device_class")
     if (kind == "battery" or "battery" in entity.words) and "battery" not in need.named:
         return True
+    timed = unit in _TIMES or kind in _WHEN
+    if (is_text(port.get("sample")) or need.named & _TEXT) and (unit or timed or _is_number(entity.state.state)):
+        return True
+    if timed and "time" in entity.words and port.get("unit") not in _TIMES and not need.named & _TIMED:
+        return True
     if port.get("unit") in _TIMES or need.named & {"time", "eta"}:
-        if unit in _TIMES or kind in _WHEN:
+        if timed:
             return False
         return bool(unit) or _is_number(entity.state.state)
     return False
