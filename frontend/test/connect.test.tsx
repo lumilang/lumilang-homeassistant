@@ -159,7 +159,7 @@ describe("Connect your own AI", () => {
   it("names one of this home's designs in the card's prompt, so it can be pasted as it is (HA-148, HA-176)", async () => {
     const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
     mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
-    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abc"));
+    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abc (id d)\nIf I haven't said what to change, ask me once you have shown it."));
   });
 
   it("has one lead on the waiting page: the card where the home has a design, else the line; the steps once, the address once (HA-173, HA-176)", async () => {

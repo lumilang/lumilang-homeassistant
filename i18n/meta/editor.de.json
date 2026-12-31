@@ -77,24 +77,6 @@
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
   },
-  "ask_ai.prompt": {
-    "sha": "d06d7c56d1e3",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-31"
-  },
-  "ask_ai.design": {
-    "sha": "92b3293113ff",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-31"
-  },
-  "ask_ai.panel": {
-    "sha": "45e9f108184b",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-31"
-  },
   "ask_ai.after": {
     "sha": "1669437f2f15",
     "review": "machine",
@@ -2987,9 +2969,9 @@
     "by": "legacy"
   },
   "home.remembered": {
-    "sha": "6b84cbda460d",
+    "sha": "d2ef94712d6d",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-6"
   },
   "home.remembered_open": {
     "sha": "acfe1b406141",
@@ -8817,7 +8799,7 @@
     "date": "2026-12-29"
   },
   "handoff.prompt": {
-    "sha": "4139871bc009",
+    "sha": "b55e82115138",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
@@ -8830,6 +8812,18 @@
   },
   "handoff.prompt_panel": {
     "sha": "45e9f108184b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "handoff.prompt_ask": {
+    "sha": "db3b00f9117d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "handoff.chatgpt": {
+    "sha": "a7e61bf127b9",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
@@ -8925,7 +8919,7 @@
     "date": "2026-12-29"
   },
   "handoff.twice": {
-    "sha": "451e2565a6ba",
+    "sha": "fbc379be32cb",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"

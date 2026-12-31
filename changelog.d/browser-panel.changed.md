@@ -1,0 +1,1 @@
+- **A browser as a panel holds more on one page:** it was taken for the smallest board and split a page after about 15 tiles. It now says itself that it takes as much as the larger boards, so tiles that were moved to an extra page come back to the page you put them on.
