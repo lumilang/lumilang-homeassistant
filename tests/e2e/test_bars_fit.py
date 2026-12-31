@@ -95,3 +95,32 @@ def test_every_button_of_the_other_pages_bars_is_on_the_screen(stack, chrome, lo
         finally:
             page.context.close()
     assert not found, "\n".join(found)
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_row_under_the_design_fits_with_a_page_tile_picked(stack, ha, chrome, glass, design, language):  # noqa: F811
+    """On a laptop "Go to page 2" joins the row, and cut off the checkbox and the first key.  @req HA-240"""
+    tiles = [{"entity": "light.kitchen"}, {"tile": "page", "page": 2}]
+    did = design("Two pages", tiles, [{"entity": "light.kitchen"}])
+    page = open_page(chrome, stack, f"/lumilang/design/{did}", language)
+    try:
+        page.set_viewport_size({"width": 1366, "height": 650})
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        page.wait_for_timeout(500)
+        page.locator(".glass .tile.hit").nth(1).click()
+        page.locator(".under > .btn.out").wait_for()
+        cut = []
+        for width, height in [(1366, 650), (1280, 720), (1024, 600), (701, 600)]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(300)
+            row = page.locator(".under").evaluate("""(row) => {
+                const box = row.getBoundingClientRect();
+                const all = [...row.children].filter((e) => e.getClientRects().length);
+                const cut = (e) => { const r = e.getBoundingClientRect();
+                    return r.left < box.left - 0.5 || r.right > box.right + 0.5 || e.scrollWidth > e.clientWidth + 1; };
+                return { out: all.filter(cut).map((e) => e.innerText), high: box.height }; }""")
+            if row["out"] or (width == 1280 and row["high"] > 60):  # one line there
+                cut.append((width, height, row))
+        assert not cut
+    finally:
+        page.context.close()

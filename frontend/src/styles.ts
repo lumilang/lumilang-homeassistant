@@ -588,13 +588,16 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   section.center:not(:has(.selkeys)) .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; z-index: 2; min-height: 40px; background: var(--df-canvas); }
   section.center:has(.ailine:not(.waits) .own-ai.named) .addrow { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
-  .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
+  .under { gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
   .checks .lbl { display: none; }
-  .under .chk .lbl { font-size: 13px; line-height: 1.15; }
+  .under .chk .lbl { font-size: 13px; line-height: 1.15; width: min-content; }
   .under .seg { flex: none; } .under .seg button { white-space: nowrap; }
+  /* "Go to page 2" beside them: the two keys give up their icons before the row takes a second line from the design. */
+  .under:has(> .btn.out) .seg button > * { display: none; }
+  .under:has(> .btn.out) .seg button { padding: 0 6px; } .under > .btn.out { padding: 0 10px; }
 }
-@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
+@media (max-height: 780px) and (max-width: 700px) { .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; grid-template-rows: 100%; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
