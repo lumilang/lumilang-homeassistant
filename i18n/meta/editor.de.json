@@ -9909,5 +9909,15 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "b653984a21a0"
+  },
+  "connect.own_source": {
+    "sha": "5238eb75bc35",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "connect.own_source_note": {
+    "sha": "6f3a5d3f5307",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   }
 }
