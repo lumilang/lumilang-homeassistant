@@ -463,6 +463,8 @@ export interface AssistEntry {
   save_request?: { name: string | null; at: string };
   /** The screen of this home it is an edit of; `id` and `rev` (a design's) tell which design and from which revision. */
   screen?: { name: string; kind?: "design" | "file"; id?: string; rev?: number };
+  /** Where `screen` is not known: the screens its assistant had read by then, the last one last. */
+  read?: { name: string; kind: "design" | "file"; id: string }[];
   id: string;
   time: string;
   link: string;
@@ -545,10 +547,16 @@ export interface Assistant {
   /** What it calls itself: its own claim, never checked. */
   name: string | null;
   /** An assistant that wants this waiting connection and still belongs to another Home Assistant of the account. */
-  elsewhere?: { name: string | null } | null;
-  /** When it stops working: a trial link's end, or the end of an account connection's wait for its assistant; null once
-   * one has taken it, which lasts until the person revokes it. */
+  elsewhere?: { name: string | null; host?: string | null; /** The person ended it a moment ago. */ revoked?: boolean } | null;
+  /** The host its sign-in came from, checked by the service; `name` is only its own claim. */
+  host?: string | null;
+  /** The seconds the person chose; they run from the moment an assistant takes the connection. */
+  lifetime_s?: number | null;
+  /** When it stops working: a trial link's end, or for an account connection the end of its wait and then the end the
+   * person chose; null for one made before there was a choice, which lasts until the person revokes it. */
   expires_at: number | null;
+  /** Its time is up: it reads nothing, and the person can extend it. */
+  ended?: boolean;
   first_seen: number | null;
   last_used: number | null;
   /** Entities it was given when it was connected; null for one made before this was recorded. */
@@ -565,11 +573,15 @@ export interface Assistant {
    * editing, and that the call was this one's (HA-176). */
   editing?: { name: string; kind: "design" | "file"; id: string; rev?: number } | null;
   editing_op?: number | null;
+  /** Its last try, where the checker refused it and nothing was drawn (seconds; `message` in English, as its checker says it; `part`: the words on the part). */
+  refused?: { screen: { kind: "design" | "file"; id: string }; at: number; errors: number; problems: { message: string; code?: string; part?: string }[] } | null;
 }
 
 /** A connection that reads nothing: one being ended until the cloud confirms it, or one the cloud lists and Home
  * Assistant did not make. */
-export interface DeadLink { id: string; kind: "account" | "trial"; name: string | null }
+export interface DeadLink { id: string; kind: "account" | "trial"; name: string | null; host?: string | null;
+  /** It waits for its assistant in another Home Assistant of the account. */
+  waits?: boolean }
 
 export interface LinkStatus {
   /** The MCP server address a person pastes into their assistant; the same for everyone unless one is configured. */
@@ -974,8 +986,10 @@ export interface Api {
   /** Connect one assistant. A trial link's `url` carries its secret and this answer is the only time it is shown; an
    * account assistant's `url` is the shared MCP server address, and `expires_at` the end of its wait for the assistant.
    * `mode`: HA's light or dark as the person sees it, the look the assistant draws in. */
-  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial" }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
+  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial"; lifetime_s?: number; /** In place of one that still waits, here or in another home of the account. */ replace?: boolean }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
   linkRevoke?(linkId: string): Promise<void>;
+  /** Gives an account connection a new end, counted from now, also after it ended: the same assistant goes on. */
+  linkExtend?(linkId: string, lifetimeS: number): Promise<void>;
   /** Lets a connection made with a picked list read everything (`accepted`: that preview's hash); it stays the same connection. */
   linkWiden?(linkId: string, accepted: string): Promise<void>;
   /** Takes the assistant that wants a waiting connection from its other Home Assistant. */
@@ -999,6 +1013,8 @@ export interface Api {
   studioAnswer?(entryId: string, show: boolean): Promise<{ t: string; why?: string } | null>;
   /** An entry with its picture(s), document and state. */
   assistGet?(entryId: string): Promise<{ renderings: { board: string; png: string }[] }>;
+  /** The person says which screen of this home a version is of that did not say so itself. */
+  assistAssign?(entryId: string, kind: "design" | "file", screenId: string): Promise<void>;
   assistDelete?(entryId: string): Promise<void>;
   /** Preview on a panel, not retained; an entry with errors needs `confirm_errors`. Refused `in_use` unless `force`. */
   assistPreview?(input: { entry_id: string; panel_id: string; force?: boolean; mine?: boolean; confirm_errors?: boolean }, onEvent: (e: PreviewEvent) => void): Promise<{ stop: () => void }>;

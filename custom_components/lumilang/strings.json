@@ -773,7 +773,7 @@
       "message": "This LumiLang server does not support connecting with an account yet. A trial link works."
     },
     "link_waiting": {
-      "message": "Another connection of your account is still waiting for its assistant. End it in the list where you made it, or wait until its ten minutes are over."
+      "message": "Another connection of your account is still waiting for its assistant. End it in the list where you made it, or wait until its time is over."
     },
     "link_trial_limit": {
       "message": "Two trial links are open, and no more can be. Revoke one first."
@@ -945,6 +945,9 @@
     },
     "link_not_connected": {
       "message": "There is no such connected assistant."
+    },
+    "link_taken": {
+      "message": "An assistant was faster and has that connection now. End it in the Home Assistant where it waited."
     },
     "link_not_wanted": {
       "message": "The assistant no longer waits for this connection. Press Connect again, and ask the assistant again."
@@ -1323,6 +1326,9 @@
       "ask_reaches": "Includes: {names}",
       "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
       "ask_outside": "This works only while the panel is in the home network.",
+      "taken_title": "An assistant is connected",
+      "taken": "{name} is now connected to this Home Assistant through your LumiLang account. If you do not know it, end its access: [open LumiLang](/lumilang/ai).",
+      "taken_nameless": "An assistant that gave no name is now connected to this Home Assistant through your LumiLang account. If you do not know it, end its access: [open LumiLang](/lumilang/ai).",
       "save_asked_title": "Your assistant asks to save a screen",
       "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai).",
       "show_asked_title": "A design waits for your yes",

@@ -95,7 +95,8 @@ def written(hass, stem: str) -> tuple[dict, str]:
 async def test_the_live_pad_is_reviewed_then_claimed_as_screen_files_and_handed_over(ws, hass, cloud):
     d = await design(hass)
     link = await link_for(ws, d)
-    serve_pad(cloud, pad_files(), origin=f"{d['id']}@1")
+    main = {"main.lumi.json": json.dumps(doc("light.kitchen light.ghost", "d__0a1b2c3dr1")).encode()}
+    serve_pad(cloud, pad_files(main), origin=f"{d['id']}@1")  # its id says which design was read; no file keeps that
     review = await ok(ws, type=f"{C}/review", link_id=link)
     assert review["source"] == "link" and review["name"] == "kitchen" and not review["blocked"]
     pad = review["pads"][0]
