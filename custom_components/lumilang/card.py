@@ -683,7 +683,7 @@ class KeptSession(CardSession):  # @req HA-305
             doc = states_as_while(doc)
         actions = side.get("actions") or {}
         lines = kept_screen.gone(hass, marks, parse_bindings(hass, bindings), await async_texts(hass))
-        doc, _ = kept_screen.dimmed(hass, doc, marks, set(actions), lines)
+        doc, _ = kept_screen.dimmed(hass, doc, marks, set(actions), lines, state)
         verbs, agreed = declared_verbs(doc), marks["controls"]
         actions = {v: a for v, a in actions.items() if verbs is None or v in verbs}
         named: dict[str, tuple[str, dict[str, str], Any]] = {}

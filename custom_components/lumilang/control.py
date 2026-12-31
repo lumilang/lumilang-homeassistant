@@ -38,20 +38,20 @@ class _Reply:
 
     def __init__(self, tag: str, verb: str) -> None:
         self.tag, self.verb = tag, verb
-        self.inside = False
+        self.bracket: str | None = None  # the tag whose lines are coming, ours or another command's
         self.answer: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
     def feed(self, payload: str) -> None:
         for raw in payload.splitlines():
             line = raw.strip()
-            if line == f"@@BEGIN {self.tag}":
-                self.inside = True
-            elif line == f"@@DONE {self.tag}":
-                self.inside = False
-            elif self.answer.done():
-                continue
+            if line.startswith("@@BEGIN "):
+                self.bracket = line.removeprefix("@@BEGIN ")
+            elif line.startswith("@@DONE "):
+                self.bracket = None
+            elif self.answer.done() or self.bracket not in (None, self.tag):
+                continue  # another command's answer, which may name our verb too (a presence hold's DISPLAY)
             # Inside our bracket, or (firmware that drops the tag) a line naming our verb.
-            elif (self.inside and line.startswith(("@@OK", "@@ERR", f"@@{self.verb} "))) or line.startswith(
+            elif (self.bracket and line.startswith(("@@OK", "@@ERR", f"@@{self.verb} "))) or line.startswith(
                 (f"@@OK {self.verb}", f"@@{self.verb} ")
             ):
                 self.answer.set_result(line)

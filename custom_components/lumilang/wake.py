@@ -27,6 +27,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 
 from . import control
 from .const import CONF_WAKE_DELAY, CONF_WAKE_SENSORS
+from .transport import read_message
 
 if TYPE_CHECKING:
     from .panel import DisplayPanel
@@ -65,10 +66,22 @@ def present(panel: DisplayPanel) -> str | None:
 
 
 async def async_display(panel: DisplayPanel, args: str) -> str:
-    """One DISPLAY line; the panel's `@@DISPLAY {...}` answer. Raises as control.async_command does."""
+    """One DISPLAY line; the panel's `@@DISPLAY {...}` answer. Raises as control.async_command does. The timers in it
+    count at once (`heard`), not from its next health: a call right after this one starts from them."""
     if args == "OFF" and panel.presence:  # dark ends the off delay: a later ON owes it nothing
         panel.presence.off_until = None
     return await control.async_command(panel, VERB, args)
+
+
+@callback
+def heard(panel: DisplayPanel, payload: str) -> None:
+    """Take the timers from a DISPLAY answer as it arrives, so that the newer of it and a health counts."""
+    for line in payload.splitlines():
+        if supported(panel) and line.startswith(f"@@{VERB} "):
+            said = read_message(line.removeprefix(f"@@{VERB} ")) or {}
+            now = [said.get(k) for k in ("dim_s", "off_s", "held_s")]
+            if all(type(v) is int for v in now):
+                panel.heard_timeouts(now)
 
 
 @callback
