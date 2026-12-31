@@ -70,7 +70,7 @@ vorausgewählt.
    dort als **Online**; dort wählst du sein Design.
 
 Ein Panel, das schon geflasht ist, beginnt bei Schritt 3. Nach drei falschen Codes zeigt das Panel einen neuen. Findet es
-kein Home Assistant, tippe dort auf *Adresse eingeben* und gib die ein, die **Panel hinzufügen** nennt.
+kein Home Assistant, tippe dort auf *Type the address* und gib die ein, die **Panel hinzufügen** nennt.
 
 Ein Panel an deinem eigenen MQTT-Server: Lege dort eine Anmeldung für das Panel an, gib Server und Anmeldung am Panel ein
 und drücke auf seiner Karte in Home Assistant *Hinzufügen*. Dafür muss die MQTT-Integration von Home Assistant

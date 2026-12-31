@@ -40,7 +40,7 @@
     "time.": "A relative time, shown after a status.",
     "conflict.": "The dialog when someone else saved the design meanwhile.",
     "tone.": "A colour tone's name for a tile state. One word.",
-    "guide.": "The dialog behind Add a panel, one step at a time: is LumiLang on the panel, what to do on the panel, the address to type there, done. Few words. „Kein Home Assistant gefunden“ and „Adresse eingeben“ are what the panel itself shows; „Join a server“ is English on every panel.",
+    "guide.": "The dialog behind Add a panel, one step at a time: is LumiLang on the panel, what to do on the panel, the address to type there, done. Few words. “No Home Assistant found”, “Type the address” and “Join a server” are words on the panel, which shows English in every language: do not translate them.",
     "panels.": "The Panels section of the Displays page: panels found on the broker, adding and forgetting them, account link.",
     "account.": "The LumiLang account card at the top of the Displays page: the invitation to connect it, or who is signed in.",
     "diag.": "The Diagnostics page: one check per line, then its fix.",
