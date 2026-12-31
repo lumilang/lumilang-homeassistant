@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -605,6 +606,17 @@ def test_display_from_the_dev18_announce():
     assert displays.resolve({"model": "esp32c3", "board": "dlc35010r", "display": glass}).nodes == 200
 
 
+def test_a_larger_budget_leaves_a_page_that_fitted_as_it_was():  # @req HA-302
+    """A browser panel's new figure joins what was split; a page arranged by hand keeps its tiles, places and order."""
+    pages = [
+        {"title": "A", "tiles": [{"entity": "light.kitchen", "size": "2x1"}, {"entity": "switch.fan"}]},
+        {"title": "B", "tiles": [{"entity": "climate.living"}, {"entity": "lock.front"}, {"entity": "cover.shade"}]},
+    ]
+    glass = displays.Display(1280, 800, 96)
+    small, large = (compile_spec({"pages": pages}, replace(glass, nodes=n), CTX) for n in (100, 200))
+    assert small["placed"] == large["placed"] and len(large["placed"]) == 2
+
+
 # Each control, as the component and the verbs it answers.
 CONTROLS = {
     "light.kitchen": ("2x1", "dimmer_more", {"tap", "lvl", *(f"c{i}" for i in range(9))}),
@@ -620,7 +632,7 @@ CONTROLS = {
     "timer.laundry": (None, "timer", {"pp", "cancel"}),
     "alarm_control_panel.home": (None, "opener", {"disarm", "arm_home", "arm_away"}),
     "alarm_control_panel.shed": (None, "opener", {"disarm", "arm_away"}),
-    "lock.front": (None, "guard", {"tap", "unlock"}),
+    "lock.front": (None, "tile", {"tap"}),  # Home Assistant asks (HA-103); the sheet is a latch's choice
     "sensor.humidity": ("2x1", "trend", set()),
     "screen.clock": (None, "clock", set()),
     "screen.page": (None, "action", {"tap"}),
@@ -822,6 +834,7 @@ def test_glass_texts_come_in_the_language_given():
     assert _label_texts(compile_spec({"tiles": [], "header": "none"}, SIZES["480x320"], ctx)) == [
         "Noch nichts anzuzeigen"
     ]
+    ctx.entities = {**ENTITIES, "lock.front": replace(ENTITIES["lock.front"], attributes={"supported_features": 1})}
     lock = compile_spec({"tiles": ["lock.front"]}, SIZES["480x320"], ctx)["document"]["layers"][0]
     assert _label_texts(lock["root"])[0] == "Front door entriegeln?"
 

@@ -6,6 +6,7 @@ import text from "../../custom_components/lumilang/frontend/text.json";
 const BUNDLE = `file://${__dirname}/fake-bundle/`;
 let fitScale: (w: number, h: number, aw: number, ah: number) => number;
 let glassFor: (...a: any[]) => any;
+let relay: (...a: any[]) => any;
 let sizeOf: (w: number, h: number) => { w: number; h: number };
 
 beforeAll(async () => {
@@ -20,6 +21,7 @@ beforeAll(async () => {
   fitScale = mod.fitScale;
   glassFor = mod.glassFor;
   sizeOf = mod.sizeOf;
+  relay = mod.relay;
   await vi.waitFor(() => expect(customElements.get("lumilang-card")).toBeTruthy());
 });
 
@@ -241,6 +243,64 @@ describe("this browser as a panel", () => {
     expect(asked.map(([, body]) => body)).toEqual([
       { handler: "lumilang" }, { panel_id: "other" }, { next_step_id: "virtual" },
     ]);
+  });
+
+  it("says how much a page may hold: Home Assistant took it for the smallest board (HA-302)", () => {
+    const sent: any[] = [];
+    relay({ sendMessagePromise: async (m: any) => { sent.push(m); } }, "v12345678", "lumilang/virtual/connect", {})
+      .publish("announce", JSON.stringify({ v: 1, display: { w: 1280, h: 800 } }), { retain: true });
+    expect(JSON.parse(sent[0].payload)).toEqual({ v: 1, display: { w: 1280, h: 800, nodes: 200 } });
+  });
+
+  it("says what failed in words, and offers a user who may not add a panel no button that fails (HA-302)", async () => {
+    const m = page(null, { is_admin: true }, BUNDLE, false, async () => { throw { error: "Response error: 401", status_code: 401, body: "401: Unauthorized" }; });
+    await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));
+    ([...m.root.querySelectorAll(".intro button")].at(-1) as HTMLElement).click();
+    await vi.waitFor(() => expect(m.q(".intro .alert")).toBeTruthy());
+    expect(m.q(".intro .alert").textContent).toContain("Response error: 401");
+    expect(m.q(".intro .alert").textContent).not.toContain("[object");
+    document.body.innerHTML = "";
+    const kiosk = page(null, { is_admin: false });
+    await vi.waitFor(() => expect(kiosk.q(".intro").hidden).toBe(false));
+    expect(kiosk.q(".intro").textContent).toContain("Only an administrator");
+    expect(kiosk.root.querySelectorAll(".intro button")).toHaveLength(0);
+  });
+
+  describe("in full screen (HA-302)", () => {
+    const on = (key: string, value: unknown) => Object.defineProperty(document, key, { configurable: true, value });
+    afterEach(() => { for (const k of ["fullscreenEnabled", "fullscreenElement"]) delete (document as any)[k]; delete (navigator as any).wakeLock; });
+
+    it("goes there and back from the menu, at any time", async () => {
+      localStorage.setItem("lumilang_panel_id", "v12345678");
+      on("fullscreenEnabled", true);
+      const m = page(null, { is_admin: false });
+      await m.connected();
+      const items = () => { m.q(".kebab").click(); return [...m.root.querySelectorAll(".menu button")] as HTMLElement[]; };
+      const went = (m.el.requestFullscreen = vi.fn(async () => {}));
+      items().find((b) => b.textContent === "Full screen")!.click();
+      expect(went).toHaveBeenCalledOnce();
+      on("fullscreenElement", m.el);
+      expect(items().map((b) => b.textContent)).toContain("Leave full screen");
+    });
+
+    it("keeps the device's screen on, and lets it go when the panel leaves", async () => {
+      localStorage.setItem("lumilang_panel_id", "v12345678");
+      const release = vi.fn(async () => {}), request = vi.fn(async () => ({ release }));
+      Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+      const m = page(null);
+      await m.connected();
+      let full = false;
+      const matches = m.el.matches.bind(m.el);
+      m.el.matches = (s: string) => (s === ":fullscreen" ? full : matches(s));
+      document.dispatchEvent(new Event("fullscreenchange"));
+      expect(request).not.toHaveBeenCalled();
+      full = true;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      await vi.waitFor(() => expect(request).toHaveBeenCalledExactlyOnceWith("screen"));
+      full = false;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
+    });
   });
 
   it("gives a kiosk's user no way to Displays, only out of panel mode", async () => {

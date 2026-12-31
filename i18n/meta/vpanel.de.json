@@ -265,6 +265,16 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
+  "intro_admin": {
+    "sha": "41889392ff89",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "size_full_end": {
+    "sha": "b3b31f1888a8",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "ai_gone": {
     "by": "claude-sonnet-5-5",
     "review": "machine",

@@ -156,7 +156,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {remembered && (
         <div class="alert" style={{ marginBottom: 16, alignItems: "center" }}>
           <Icon name="tablet-dashboard" />
-          <span class="grow">{t("home.remembered", { id: remembered })}</span>
+          <span class="grow">{t("home.remembered", { name: panels.find((p) => p.panel_id === remembered)?.name ?? remembered })}</span>
           <a class="btn text" href={`?panel=${encodeURIComponent(remembered)}`}>{t("home.remembered_open")}</a>
         </div>
       )}

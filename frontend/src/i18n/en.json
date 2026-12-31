@@ -637,7 +637,7 @@
   "common.loading": "Loading…",
   "time.now": "just now",
   "common.menu": "Menu",
-  "home.remembered": "This browser is the virtual panel {id}.",
+  "home.remembered": "This browser is the panel “{name}”.",
   "home.remembered_open": "Open it",
   "home.this_browser": "Use this browser as a panel",
   "editor.glass_to_light": "Preview in light mode",

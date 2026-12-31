@@ -424,6 +424,18 @@ def test_readable_on_every_board(board):
         assert "class" not in lay["root"]  # no flash on e-paper: one refresh holds it for seconds
 
 
+@pytest.mark.parametrize(("w", "h", "dpi"), [(390, 844, 96), (480, 800, 133), (320, 480, 165), (800, 1280, 96)])
+def test_an_upright_glass_shows_the_doors_picture(w, h, dpi):  # @req HA-302
+    """16:9 across a phone held upright is less than a quarter of its height, and was left out without a word."""
+    glass = displays.Display(w, h, dpi)
+    data = {**DOOR, "buttons": [{"title": "Open", "action": "open"}], "camera": "camera.door"}
+    lay = layer(data, glass, "OK")
+    check_document({**DOC, "layers": [lay]})
+    assert {"image", "row"} <= {k["type"] for k in _sheet(lay)["children"]}
+    wide, high = alerts.picture_box(glass, data)
+    assert wide <= w and high == pytest.approx(wide * 9 / 16, abs=1)
+
+
 async def test_epaper_gets_no_flash_and_no_buttons(hass, mqtt_mock, panel):
     with patch.object(type(panel), "display", replace(displays.BOARDS["nm-epd-420"], caps=frozenset())):
         await _alert(hass, panel, title="Door", buttons=["Open"], flash=True)
