@@ -57,7 +57,7 @@ describe("the AI line", () => {
     await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
     expect(document.querySelector(".ailine.unseen")).toBeTruthy();
     expect(document.querySelector(".ailine.unseen")!.hasAttribute("inert")).toBe(true); // not reachable by keyboard, pointer or screen reader
-    expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add page" })).toBeNull();
   });
 
   it("answers as a draft in the design, not saved, to keep or to undo, and adds pages after the person's own", async () => {

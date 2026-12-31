@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState, type MutableRef } from "preact/hooks";
 import { TRY_NOTES, type Board, type Design, type LaidPage, type PreviewBundle, type Screen, type TryNote, type TrySession } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
@@ -180,6 +180,8 @@ export interface PreviewProps {
   /** Edit layout's marks (marks.ts), drawn over the screen by the renderer; `level` says how many of them it took. */
   marks?: MarkSpec | null;
   control?: (c: PreviewControl | null) => void;
+  /** Try it: turns the page as the document's own swipe does, for the keys beside the glass. */
+  turner?: MutableRef<((step: 1 | -1) => void) | null>;
   /** The glass turned a page: the document's swipe (the panel's system edge swipe, recognised here), or a page verb the
    * renderer emitted (a header step, a dot). The page shown is the panel's; the editor follows it and sends nothing back. */
   onPage?: (turn: PageTurn) => void;
@@ -649,6 +651,12 @@ export function PanelPreview(p: PreviewProps) {
     p.control?.({ show, mark, scroll });
     return () => p.control?.(null);
   }, [p.control]);
+  useEffect(() => {
+    const ref = p.turner;
+    if (!ref || !p.session) return;
+    ref.current = turnTo;
+    return () => { ref.current = null; };
+  });
   useEffect(() => { if (!p.session && p.screen && p.laid && p.screen !== shown.current?.s) show(p.screen, p.laid); }, [p.screen]);
   // The editor's marks changed: the document again, with them.
   const marksKey = JSON.stringify(p.marks ?? null);

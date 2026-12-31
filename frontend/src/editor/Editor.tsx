@@ -32,7 +32,7 @@ import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
 import { CompareSheet } from "./CompareSheet";
 import { SizeDialog } from "./SizeDialog";
 import { beginDrag } from "./drag";
-import { Inspector } from "./Inspector";
+import { Inspector, actKind } from "./Inspector";
 import { Palette } from "./Palette";
 import { usePictures } from "./usePictures";
 import { pictureGate } from "../../../custom_components/lumilang/frontend/picture_links.js";
@@ -199,6 +199,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
   // The edge of the glass a drag is held at (HA-60): after a moment there, the page turns under the tile.
   const [edgeLit, setEdgeLit] = useState<-1 | 0 | 1>(0);
+  const tryTurn = useRef<((step: 1 | -1) => void) | null>(null);
   const turnRef = useRef<(step: 1 | -1) => boolean>(() => false);
   const freeRef = useRef(false);
   const [live, setLive] = useState("");
@@ -593,6 +594,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return true;
   };
   turnRef.current = turn;
+  /** Shows design page `at` from its start: the page a selected key opens (HA-60). No edit. */
+  const goTo = (at: number) => {
+    setSel(null);
+    setPage(at);
+    setSub(0);
+    say(whereOf(at, 0));
+  };
   /** A new empty page after the last, shown at once, so a user sees where its tiles will go. */
   const addPageHere = () => {
     const at = design.pages.length;
@@ -1136,6 +1144,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A save deploys whatever its warnings (HA-13): the button counts them, and its tooltip lists them.
   const saveLabel = panelNames.length === 1 ? t("save.updates_one", { panel: panelNames[0] }) : panelNames.length > 1 ? t("save.updates_n", { n: panelNames.length }) : t("save.save");
   const selTile = sel != null ? flat[sel] : undefined;
+  // The page the selected tile opens on the panel: in Edit layout a tap on it selects it, so the editor offers the way there.
+  const opensPage = !selTile ? undefined : selTile.tile === "page" ? selTile.page ?? 1 : actKind(selTile.tap, false).page;
+  const opens = opensPage !== undefined && opensPage >= 1 && opensPage <= design.pages.length && opensPage - 1 !== page ? opensPage - 1 : null;
   const pageTitle = (i: number) => design.pages[i]?.title || t("editor.page_n", { n: i + 1 });
   const ghostTile = drag?.entity ? { name: friendlyName(hass, drag.entity), size: newTile(drag.entity, hass.states[drag.entity]).size! } : drag?.from != null ? { name: nameOf(flat[drag.from]), size: tileSize(flat[drag.from]) } : null;
   const focused = focusIdx != null && laid.tiles.some((lt) => lt.index === focusIdx) ? focusIdx : laid.tiles[0]?.index ?? null;
@@ -1261,6 +1272,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             tryDesign={skipped && skipped.removed.length ? skipped.design : undefined}
             skipped={skipped?.removed.length ?? 0}
             onPage={followGlass}
+            pager={mode === "edit"
+              ? { at: atScreen, count: screens.length - 1, label: where, why: t("editor.where.why"), onTurn: (step) => void turn(step), add: { label: t("editor.add_page"), onPress: addPageHere } }
+              : { at: Math.max(0, want), count: compiled?.pages ?? 1, label: where, onTurn: (step) => tryTurn.current?.(step) }}
+            tryTurn={tryTurn}
+            pageLabel={(n) => { const at = compiled && designPageOf(compiled, design, n); return at ? whereOf(at.page, at.sub) : t("editor.page_n", { n: n + 1 }); }}
             mode={mode}
             light={light}
             oneToOne={oneToOne}
@@ -1298,6 +1314,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             // Where the tabs are used, the key to edit the picked tile stands in the strip's place for the add keys: nothing is added to the layout when a tile is picked (HA-240).
             aside={ai.aside ?? (narrow && mode === "edit" && selTile && sel != null && laid.tiles.some((lt) => lt.index === sel) ? <span class="selkeys">
               {!nameless(selTile) && <button class="btn out editkey" aria-label={t("editor.rename_tile", { name: nameOf(selTile) })} onClick={() => setRenameNow((r) => ({ index: sel, n: (r?.n ?? 0) + 1 }))}><Icon name="pencil" /><span>{t("editor.rename_offer")}</span></button>}
+              {opens != null && <button class="btn out editkey" onClick={() => goTo(opens)}><span>{t("editor.go_page", { n: opens + 1 })}</span></button>}
               <button class="btn out editkey" aria-label={t("editor.edit_tile", { name: nameOf(selTile) })} onClick={() => setMtab("tile")}><span>{t("editor.edit_short")}</span></button>
             </span> : null)}
             onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
@@ -1314,14 +1331,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
               <button aria-pressed={mode === "try"} onClick={startTry}><Icon name="gesture-tap" />{t("editor.mode.try")}</button>
             </div>
-            {(
-              <span class={`pg-nav${mode === "edit" ? "" : " unseen"}`} aria-hidden={mode === "edit" ? undefined : true} inert={mode === "edit" ? undefined : true}>
-                <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
-                <span class="pg-at" role="status" title={t("editor.where.why")}>{where}</span>
-                <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
-                <button class="btn text" onClick={addPageHere} aria-label={t("editor.add_page")} title={t("editor.add_page")}><Icon name="plus" /><span class="lbl">{t("editor.add_page")}</span></button>
-              </span>
-            )}
+            {!narrow && mode === "edit" && opens != null && <button class="btn out" onClick={() => goTo(opens)}>{t("editor.go_page", { n: opens + 1 })}</button>}
             {onPanel.ui}
             {checks}
             <label class="chk hide-narrow" title={t("editor.one_to_one_hint")} style={{ padding: 0, alignItems: "center" }}>

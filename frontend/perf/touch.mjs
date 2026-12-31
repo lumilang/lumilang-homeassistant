@@ -116,6 +116,49 @@ try {
   });
   await strip.page.context().close();
 
+  const paged = await open("layout_pages");
+  const spot = (dx, dy) => paged.page.evaluate(([dx, dy]) => { const r = document.querySelector("lumilang-displays").shadowRoot, d = [...r.querySelectorAll(".glass .page-dots button")].map((b) => b.getBoundingClientRect()); const at = dx < 0 ? d[0] : dx > 9 ? d[d.length - 1] : d[dx]; return [at.x + at.width / 2 + (dx < 0 || dx > 9 ? dx : 0), at.y + at.height / 2 + dy]; }, [dx, dy]);
+  const screen = () => paged.page.evaluate(() => { const r = document.querySelector("lumilang-displays").shadowRoot; return [r.querySelector("[data-screen]").dataset.screen, r.querySelector('.page-dots [aria-current="page"]').getAttribute("aria-label").replace(/:.*/, ""), !!r.querySelector('button[aria-label="Undo"]:not([disabled])')].join(" | "); });
+  const press = { finger: (at) => paged.touch.tap(at), mouse: (at) => paged.page.mouse.click(...at) };
+  for (const [by, tap] of Object.entries(press)) await check(`Edit layout: the page dots turn the page by ${by}, near and beside them too, and it is no edit (HA-60)`, async () => {
+    const goes = async (at, to) => { await tap(at); await settle(paged.page, 700); assert.ok((await screen()).startsWith(`${to} | `), `${await screen()}, not screen ${to}`); assert.ok((await screen()).endsWith("false"), "nothing to undo"); };
+    await goes(await spot(2, 0), 2);
+    await goes(await spot(1, 14), 1); // below the glass's edge, still a finger's width of the dot
+    await goes(await spot(3, -8), 3); // above it
+    await goes(await spot(60, 0), 4); // right of the row: one on
+    await goes(await spot(60, 0), 4); // the last: none on
+    await goes(await spot(-60, 0), 3); // left of it: one back
+    await goes(await spot(0, 0), 0);
+  });
+  await check("Edit layout: the page dots answer the arrow keys and say which page is shown", async () => {
+    await paged.page.locator(S('.glass .page-dots [aria-current="page"]')).focus();
+    for (const [key, to] of [["ArrowRight", 1], ["ArrowRight", 2], ["ArrowLeft", 1], ["End", 4], ["Home", 0]]) {
+      await paged.page.keyboard.press(key);
+      await settle(paged.page, 500);
+      assert.ok((await screen()).startsWith(`${to} | `), `${key}: ${await screen()}`);
+    }
+    assert.match(await screen(), /Page 1 of 4/);
+  });
+  await check("the page keys stand beside the glass, a finger's size, and turn the page in Edit layout and in Try it (HA-60)", async () => {
+    const at = () => paged.page.evaluate(() => { const r = document.querySelector("lumilang-displays").shadowRoot, b = (q) => { const x = r.querySelector(q)?.getBoundingClientRect(); return x && { l: x.left, r: x.right, t: x.top, b: x.bottom }; }; return { say: r.querySelector(".pg-at").textContent, f: b(".frame"), back: b(".page-key.back"), on: b(".page-key.on"), wide: innerWidth }; });
+    const beside = (s) => { for (const k of [s.back, s.on]) if (k) { assert.ok(k.r - k.l >= 44 && k.b - k.t >= 44, "44 px"); assert.ok(k.r <= s.f.l + 0.5 || k.l >= s.f.r - 0.5, "not over the glass"); assert.ok(k.l >= 0 && k.r <= s.wide, "in the window"); assert.ok(Math.abs((k.t + k.b - s.f.t - s.f.b) / 2) < 2, "in the middle of its height"); } };
+    const tap = async (k) => { await paged.touch.tap([(k.l + k.r) / 2, (k.t + k.b) / 2]); await settle(paged.page, 900); };
+    for (const mode of ["Edit layout", "Try it"]) {
+      if (mode === "Try it") { await paged.page.locator(S('button:has-text("Try it")')).click(); await settle(paged.page, 1800); }
+      let s = await at();
+      beside(s);
+      assert.match(s.say, /Page 1 of 4/, mode);
+      assert.equal(s.back, undefined, "no way back from the first");
+      await tap(s.on);
+      s = await at();
+      beside(s);
+      assert.match(s.say, /Page 2 of 4/, mode);
+      await tap(s.back);
+      assert.match((await at()).say, /Page 1 of 4/, mode);
+    }
+  });
+  await paged.page.context().close();
+
   const big = await open("stress30");
   await check("Edit layout: a finger keeps the grip while its tile goes to another row, and the size it showed is the one made", async () => {
     const tile = big.page.locator(S('.glass .tile.hit[data-index="2"]')), y = async () => Math.round((await tile.boundingBox()).y);

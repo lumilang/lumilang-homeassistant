@@ -27,7 +27,7 @@ function props(page: number, laid: any, compiled: any = laid): any {
     design, board, laid, titled: false, pages: 2, page, firstIndex: page ? 2 : 0, mode: "edit", light: false, oneToOne: false,
     selected: null, focused: null, findings: new Map(), moved: new Set(), drop: null, slots: null, replacing: null, lifted: null,
     sizing: undefined, blank: false, drawn: { screen: {}, laid: compiled }, canvasRef() {}, onSelect() {}, onTileDown() {}, onHandleDown() {},
-    onTileKey() {}, onCell() {},
+    onTileKey() {}, onCell() {}, pager: { at: page, count: 2, onTurn() {} },
   };
 }
 
