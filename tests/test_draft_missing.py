@@ -73,6 +73,15 @@ async def test_only_what_was_asked_for_is_offered(home, printer):  # noqa: F811
     assert by_id(look(home, ["camera"], wish))["camera.printer_camera"]["tick"] is False  # its device is named
 
 
+async def test_a_person_the_wish_names_is_never_offered(home, printer):  # noqa: F811
+    """Exposing them would tell the assistant where they are."""
+    for entity, name in {"person.anna": "Anna", "device_tracker.anna_phone": "Anna Phone"}.items():
+        home.states.async_set(entity, "home", {"friendly_name": name})
+        async_expose_entity(home, "conversation", entity, False)
+    wish = "a screen for Anna and Anna Phone with the workshop printer and its camera"
+    assert set(by_id(look(home, ["camera", "device"], wish))) == {"camera.printer_camera"}
+
+
 async def test_a_word_for_a_kind_is_no_name(home, printer):  # noqa: F811
     home.states.async_set("camera.hall", "idle", {"friendly_name": "Camera"})
     async_expose_entity(home, "conversation", "camera.hall", False)

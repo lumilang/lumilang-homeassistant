@@ -1871,7 +1871,7 @@ async def async_make(
     lacks = draft_missing.find(hass, wish, kinds, _entities(answer))
     shown_as |= {
         "missing": lacks | {"kinds": kinds},
-        "unshared": sorted({*shown_as["unshared"], *(m["name"] for m in lacks["matches"])}),
+        "unshared": sorted({*shown_as["unshared"], *(m["name"] for m in lacks["matches"])})[:5],
     }
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
     # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.

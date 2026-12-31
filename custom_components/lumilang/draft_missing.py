@@ -23,6 +23,8 @@ ASSISTANT = "conversation"
 # The kinds an answer may say it lacks, as Home Assistant's domains; `device` is any other, which nothing is found for.
 KINDS = ("camera", "button", "switch", "light", "sensor", "device")
 DOMAINS = {"button": ("button", "input_button"), "sensor": ("sensor", "binary_sensor")}
+# Where somebody is: a name in the wish ("a screen for Anna") is no request to share it, so it is never offered.
+WHEREABOUTS = ("person", "device_tracker")
 GUARDS = frozenset(
     {"carbon_monoxide", "door", "garage_door", "gas", "lock", "opening", "safety", "smoke", "tamper", "window"}
 )
@@ -98,7 +100,7 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             asked.add(device_id)
     near = asked or {entry.device_id for e in used & seen if (entry := entities.async_get(e)) and entry.device_id}
     rooms = set() if asked else _rooms(hass, wish)
-    said = {s.entity_id for s in hidden_named(hass, wish)}
+    said = {s.entity_id for s in hidden_named(hass, wish) if s.domain not in WHEREABOUTS}
     found: dict[str, dict[str, Any]] = {}
 
     def add(entity_id: str) -> None:
