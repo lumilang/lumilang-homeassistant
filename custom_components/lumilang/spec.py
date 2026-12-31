@@ -773,7 +773,7 @@ def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
 
 KEYS_MOST, MOMENTS_MOST = 4, 512  # the keys a node's parts are reckoned for, and parts times values of one key
 # One plain question of a `hidden`: `page != 1`, `room == 'Hall'`, `busy`, `!busy`.
-HIDDEN_ASKS = re.compile(r"(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^']*')")
+HIDDEN_ASKS = re.compile(r"(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^'{]*')")
 # Where leaving out the brackets would change what a `hidden` says: a bracket beside anything but `||`, or a choice.
 HIDDEN_DEEP = re.compile(r"[^|(\s]\s*\(|\)\s*[^|)\s]|\?")
 

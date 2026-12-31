@@ -13,5 +13,6 @@
   {"what": "a choice", "parts": [[50, "{late ? 0 : page != 0}"], [70, "{late ? 0 : page != 1}"]], "high": 125},
   {"what": "not of a bracket", "parts": [[50, "{!(page != 0)}"], [70, "{!(page != 1)}"]], "high": 125},
   {"what": "a number and a text", "parts": [[50, "{page != 1}"], [70, "{page != '1'}"]], "high": 70},
-  {"what": "a flag that is an empty text", "parts": [[50, "{x}"], [70, "{x == 0}"]], "high": 125}
+  {"what": "a flag that is an empty text", "parts": [[50, "{x}"], [70, "{x == 0}"]], "high": 125},
+  {"what": "a text filled in from another key", "parts": [[50, "{x != '{a}'}"], [70, "{x != '{b}'}"]], "high": 125}
 ]

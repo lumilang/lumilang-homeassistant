@@ -250,7 +250,7 @@ const takingRoom = (node: Obj, deep = 0): Obj[] => {
 /** spec.py LOCK_COPY: the dimmed copy of a key that locks takes the live key's place. */
 const LOCK_COPY = /^\{(\(.*\) \|\| )?\w+_works==0\}$/;
 const KEYS_MOST = 4, MOMENTS_MOST = 512;
-const HIDDEN_ASKS = /^(?:(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^']*'))$/;
+const HIDDEN_ASKS = /^(?:(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^'{]*'))$/;
 const HIDDEN_DEEP = /[^|(\s]\s*\(|\)\s*[^|)\s]|\?/;
 type Ask = [key: string, oneOf: boolean, these: Set<string | number>];
 
