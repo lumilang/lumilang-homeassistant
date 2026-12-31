@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 import copy
+from datetime import UTC, datetime
 import hashlib
 import json
 from pathlib import Path
@@ -98,6 +99,18 @@ def keep(folder: Path, file: str) -> None:
     _put(into / f"{stamp}.json", json.dumps({"at": now.isoformat(), "document": document, "sidecar": sidecar}))
     for old in sorted(into.glob("*.json"), reverse=True)[KEPT:]:
         old.unlink()
+
+
+def keep_saved(folder: Path, file: str, at: str, document: str, sidecar: str | None) -> None:
+    """A pair replaced at `at`, among the earlier ones, once; none of those is dropped for it."""
+    into = folder / HISTORY / file
+    for old in into.glob("*.json"):
+        have = json.loads(old.read_text("utf-8"))
+        if (have["document"], have["sidecar"]) == (document, sidecar):
+            return
+    stamp = datetime.fromisoformat(at).astimezone(UTC).strftime("%Y%m%dT%H%M%S%f")
+    into.mkdir(parents=True, exist_ok=True)
+    _put(into / f"{stamp}.json", json.dumps({"at": at, "document": document, "sidecar": sidecar}))
 
 
 def _editable(hass: HomeAssistant, file: str) -> Path:

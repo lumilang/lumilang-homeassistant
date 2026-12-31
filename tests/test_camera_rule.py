@@ -23,10 +23,10 @@ from homeassistant.exceptions import HomeAssistantError
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.lumilang import camera_feed, catalog, pictures, relay_protocol as proto
+from custom_components.lumilang import camera_feed, catalog, controls, pictures, relay_protocol as proto
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
-from custom_components.lumilang.bindings import parse_bindings
+from custom_components.lumilang.bindings import named_entity, parse_bindings, short_name
 from custom_components.lumilang.camera_feed import PATH
 from custom_components.lumilang.const import CONF_LUMILANG_MCP
 from custom_components.lumilang.designs import DESIGNS
@@ -529,6 +529,79 @@ async def test_an_assistants_camera_is_live_on_the_panel(
     assert CAMERA in json.dumps(kept)
     assert_nothing_told(kept)
     assert PATH not in json.dumps(kept)
+
+
+async def test_a_camera_with_a_long_id_is_live_under_its_short_name(
+    ws, hass, cloud, panel_entry, mqtt_mock, hass_client_no_auth, clock, snapshot, hass_storage
+):  # @req HA-82
+    """Its id and `.entity_picture` are more than a key's 32 characters. What the catalogue offers instead is drawn,
+    previewed and kept like any camera's, and the kept binding aims at the real id."""
+    await urls(hass)
+    home(hass)
+    camera = "camera.k2pro_8588_chamber_camera"
+    hass.states.async_set(camera, "idle", dict(hass.states.get(CAMERA).attributes))
+    glass = SimulatedPanel(mqtt_mock, await hass_client_no_auth())
+    link = (await make(ws, consent={"domains": ["camera"]}))["link_id"]
+    listed = (await cloud.ask(proto.BINDINGS_LIST, link_id=link))["result"]["entities"]
+    key = f"{next(e for e in listed if e['entity_id'] == camera)['key']}.entity_picture"
+    assert len(f"{camera}.entity_picture") > controls.KEY_LEN >= len(key)
+    got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=page(picture(f"{{{key}}}")), renderings=SHOT)
+    assert (got["result"]["errors"], got["result"]["findings"]) == (0, [])
+    assert_nothing_told(got)
+    entry = got["result"]["entry_id"]
+    snapshot.return_value = png((255, 0, 0))
+    assert (await past_events(ws, type="lumilang/assist/preview", entry_id=entry, panel_id="disp-b2"))["success"]
+    await hass.async_block_till_done()
+    await watch(hass, glass, clock, snapshot)
+    hass.data["lumilang_previews"]["disp-b2"].async_end("closed")
+    await hass.async_block_till_done()
+
+    review = (await past_events(ws, type=f"{C}/review", entry_id=entry))["result"]
+    assert (await past_events(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="Printer"))[
+        "success"
+    ]
+    await hass.data[FILES].async_poll()
+    snapshot.return_value = png((255, 0, 0))
+    clock.now += 1
+    await panel_entry.runtime_data.async_show_file("printer.lumi.json")
+    await hass.async_block_till_done()
+    await watch(hass, glass, clock, snapshot)
+    kept = "".join(file.read_text() for file in hass.data[FILES].folder.iterdir() if file.name.startswith("printer"))
+    assert camera in kept and PATH not in kept
+
+
+async def test_a_short_name_is_no_way_round_the_picture_rule(ws, hass, cloud):  # @req HA-82
+    """Only an entity's own picture passes under it: its state is what the entity reports, sample or not."""
+    home(hass)
+    link = (await make(ws, consent={"domains": ["camera"]}))["link_id"]
+    for key in (short_name(CAMERA), f"{short_name(CAMERA)}.brand"):
+        sample = {key: "mdi:cctv"}
+        got = await cloud.ask(
+            proto.HISTORY_ADD, link_id=link, document=page(picture(f"{{{key}}}")), renderings=SHOT, state=sample
+        )
+        assert "picture" in [f["id"] for f in got["result"]["findings"]], key
+
+
+async def test_a_short_name_not_shared_answers_as_one_that_does_not_exist(ws, hass, cloud):  # @req HA-82
+    home(hass)
+    hass.states.async_set("light.hall", "on", {"brightness": 9})
+    link = (await make(ws, consent={"domains": ["sensor"]}))["link_id"]
+    unknown = "e.aaaaaa"
+    assert named_entity(hass, unknown) is None
+
+    async def answer(name: str) -> str:
+        document = page(
+            picture(f"{{{name}.entity_picture}}"),
+            {"type": "label", "text": f"{{{name}}} {{{name}.brightness}} {{{name}.brand}}"},
+            {"type": "button", "id": "b", "text": "x", "on": {"tap": f"{name}.toggle"}},
+        )
+        got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT)
+        found = {part: got["result"][part] for part in ("findings", "errors", "warnings")}
+        return json.dumps(found).replace(name, "<name>")
+
+    expected = await answer(unknown)
+    for entity_id in (CAMERA, "light.hall"):
+        assert await answer(short_name(entity_id)) == expected, entity_id
 
 
 async def test_the_own_ais_camera_is_live_on_the_panel(

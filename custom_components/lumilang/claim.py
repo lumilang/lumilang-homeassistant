@@ -411,6 +411,16 @@ class Claims:
 
     async def async_load(self) -> None:
         self._items = (await self._undo.async_load() or {}).get("items", {})
+        await self.hass.async_add_executor_job(self._show_saved, dict(self._items))
+
+    def _show_saved(self, items: dict[str, Any]) -> None:
+        """Copies a replacement saved before it kept them in the history: they are earlier versions too."""
+        for stem, item in items.items():
+            try:
+                if NAME.match(stem):
+                    screen_edit.keep_saved(self.folder, f"{stem}{_DOC}", item["at"], item["doc"], item["sidecar"])
+            except (OSError, ValueError, KeyError, TypeError) as err:
+                _LOGGER.warning("saved copy of %s: %s", stem, type(err).__name__)
 
     @property
     def folder(self) -> Path:
