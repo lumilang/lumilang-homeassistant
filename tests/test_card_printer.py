@@ -230,8 +230,8 @@ async def test_the_keys_press_the_printers_own_buttons(home: HomeAssistant, hass
         assert pressed[-1].data["entity_id"] == [made[part]]
 
 
-async def test_only_readable_printers_are_offered(
-    home: HomeAssistant, hass_ws_client: Any, hass_admin_user: Any
+async def test_the_editor_is_told_the_homes_printers(
+    home: HomeAssistant, hass_ws_client: Any, hass_read_only_access_token: str
 ) -> None:
     one, two = await add(home, "ha_creality_ws"), await add(home, "octoprint", n=2)
     client = await hass_ws_client(home)
@@ -240,10 +240,19 @@ async def test_only_readable_printers_are_offered(
         {"entity": one["state"], "name": "Werkstattdrucker 1", "camera": True},
         {"entity": two["state"], "name": "Werkstattdrucker 2", "camera": False},
     ]
-    limit(hass_admin_user, {"entities": {"entity_ids": dict.fromkeys(two.values(), True)}})
-    client = await hass_ws_client(home)
+    client = await hass_ws_client(home, hass_read_only_access_token)
     await client.send_json_auto_id({"type": "lumilang/card/printers"})
-    assert [p["entity"] for p in (await client.receive_json())["result"]["printers"]] == [two["state"]]
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_who_may_not_read_the_printer_sees_nothing_of_it(
+    home: HomeAssistant, hass_ws_client: Any, hass_admin_user: Any
+) -> None:
+    made = await add(home, "ha_creality_ws")
+    limit(hass_admin_user, {"entities": {"entity_ids": {made["state"]: True}}})
+    _, doc, state = await shown(home, hass_ws_client, made, ROOMY)
+    assert state == {} or not {"title", "camera", "nozzle"} & set(state)
+    assert "Werkstattdrucker" not in doc + json.dumps(state)
 
 
 async def test_a_printer_that_is_gone_is_said(home: HomeAssistant, hass_ws_client: Any) -> None:

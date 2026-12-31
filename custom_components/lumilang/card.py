@@ -862,11 +862,11 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/card/printers"})
+@websocket_api.require_admin
 @callback
 def ws_printers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The home's 3D printers, for the card's choice."""
-    readable = lambda e: connection.user.permissions.check_entity(e, POLICY_READ)  # noqa: E731
-    connection.send_result(msg["id"], {"printers": printer.printers(hass, readable)})
+    """The home's 3D printers, for the card's editor."""
+    connection.send_result(msg["id"], {"printers": printer.printers(hass)})
 
 
 COMMANDS = (ws_renderer, ws_open, ws_press, ws_printers)

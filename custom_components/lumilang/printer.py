@@ -137,11 +137,11 @@ def parts_of(hass: HomeAssistant, entity_id: str) -> tuple[str, dict[str, str]]:
     return device.name_by_user or device.name or "", _parts(hass, device.id)
 
 
-def printers(hass: HomeAssistant, may_read: Callable[[str], bool]) -> list[dict[str, Any]]:
-    """Every printer of the home the person may read: the entity a card names it by, and whether it has a camera."""
+def printers(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Every printer of the home: the entity a card names it by, and whether it has a camera."""
     out = []
     for device in dr.async_get(hass).devices.values():
-        if (parts := _parts(hass, device.id)) and all(may_read(e) for e in parts.values()):
+        if parts := _parts(hass, device.id):
             name = device.name_by_user or device.name or ""
             out.append({"entity": parts["state"], "name": name, "camera": "camera" in parts})
     return sorted(out, key=lambda p: (not p["camera"], p["name"]))
