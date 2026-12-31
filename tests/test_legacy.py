@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import voluptuous as vol
 
-from custom_components.lumilang import legacy
+from custom_components.lumilang import draft, legacy
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import BASE_FORMAT, FIELDS, DesignStore, pages_of
 from custom_components.lumilang.lumilang import LumiLangError
@@ -101,3 +101,9 @@ def test_the_rewrite_is_the_migrators_and_holds_once_done() -> None:
     assert out["children"][2]["binding"] == {"x": {"$": "levels"}}
     assert out["children"][3]["value"] == {"$": "sp", "min": 5, "max": 30}  # a range stays as the engine reads it
     assert legacy.old_forms(out) == [] and legacy.lower(out) == out
+
+
+def test_an_ais_rule_in_an_old_form_stays_beside_the_one_for_a_row_without_an_entry():
+    """An AI may still write an old form in an answer.  @req HA-112"""
+    assert draft._hidden_too({"expr": "l == 'Mill'"}, "i >= n_count") == "{i >= n_count || (l == 'Mill')}"
+    assert draft._hidden_too({"$": "busy"}, "i >= n_count") == "{i >= n_count || (busy)}"
