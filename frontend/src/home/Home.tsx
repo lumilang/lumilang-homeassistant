@@ -22,7 +22,7 @@ import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
 import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
-import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pending, useRemovePanel } from "./Panels";
+import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pairsAgain, pending, useRemovePanel } from "./Panels";
 import { AccountCard } from "./AccountCard";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
 import { ConnectSheet } from "./ConnectSheet";
@@ -60,7 +60,8 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const [panels, setPanels] = useState<Panel[]>([]);
   // What the broker shows that is not added: waiting ones are listed with the added ones, the rest below them.
   const [fleet, setFleet] = useState<Fleet | null>(null);
-  const waiting = pending(fleet?.found ?? []);
+  const waiting = pending(fleet?.found ?? [], panels);
+  const again = (p: Panel) => pairsAgain(fleet?.found ?? [], p.panel_id);
   const panelsHead = useRef<HTMLDivElement>(null);
   const remove = useRemovePanel();
   const [adding, setAdding] = useState<FoundPanel | null>(null);
@@ -201,7 +202,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <div class="card plist">
             {panels.length + waiting.length === 0 && <div class="empty-p">{t(fleet?.found.length ? "home.no_panels" : "panels.none")}</div>}
             {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
-            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
+            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onCode={again(p) ? () => setAdding(again(p)!) : undefined} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
           </div>
         </>
       )}

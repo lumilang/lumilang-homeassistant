@@ -70,13 +70,20 @@ describe("Keep as a design (HA-82)", () => {
   });
 
   it("replaces an earlier claim and offers undo", async () => {
-    const api = mount({ ...REVIEW, existing: ["kitchen"] }, { claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "f", undo: ["kitchen"], handed_over: false })) });
+    const api = mount({ ...REVIEW, existing: ["kitchen"], same: true }, { claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "f", undo: ["kitchen"], handed_over: false })) });
     await screen.findByText(/Replace kitchen; the old copy is kept for undo/);
     fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText(/the cloud could not be told/);
-    expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "replace" });
+    expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "replace", name: "kitchen" });
     fireEvent.click(screen.getByText("Undo: bring back the old kitchen"));
     await waitFor(() => expect(api.claimUndo).toHaveBeenCalledWith("kitchen"));
+  });
+
+  it("does not choose beforehand to replace a screen that only has the same name", async () => {
+    const api = mount({ ...REVIEW, existing: ["kitchen"], same: false });
+    await screen.findByText(/Replace kitchen/);
+    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
+    await waitFor(() => expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "kitchen" }));
   });
 
   it("cannot be kept while a file is damaged, and shows a refusal", async () => {
