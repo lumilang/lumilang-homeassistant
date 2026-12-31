@@ -163,6 +163,7 @@ export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devi
   const rooms = (d: Design) => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), d, hass, board, c.layout));
   const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, pages: devices.length || c.from ? rooms(base) : base.pages };
   if (c.from?.header) d.header = c.from.header;
+  if (c.from?.pictures) d.pictures = c.from.pictures; // none allowed ([]) goes along too (HA-287)
   // A promoted design: its pages first, each in its own layout, then the devices added on pages of their own.
   const f = ALL_FEATURED.find((x) => x.id === c.start && readyFor(x, hass));
   if (f?.pages) {

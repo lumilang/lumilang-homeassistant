@@ -7,6 +7,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import pytest
 
 from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.designs import DESIGNS
 
 
 @pytest.fixture
@@ -57,3 +58,37 @@ async def test_a_theme_of_home_assistants_own_is_followed_not_fixed(hass, kitche
     hass.bus.async_fire(EVENT_THEMES_UPDATED)
     await hass.async_block_till_done()
     assert (await shows(hass, hass_ws_client))["theme"] == "ha"
+
+
+@pytest.mark.parametrize("allowed", [[], ["https://pictures.example/a.png"]])
+async def test_the_addresses_its_pictures_may_use_go_along(hass, kitchen, hass_ws_client, allowed):
+    """None allowed is a limit too, and the design made of it holds it."""  # @req HA-299 HA-287
+    pages = [{"tiles": [{"entity": "light.ceiling"}]}]
+    await kitchen.async_show_spec({"pages": pages})
+    assert "pictures" not in await shows(hass, hass_ws_client)  # the person's own: no limit
+    await kitchen.async_show_spec({"pages": pages, "pictures": allowed})
+    got = await shows(hass, hass_ws_client)
+    assert got["pictures"] == allowed
+
+    client = await hass_ws_client(hass)
+
+    async def call(**msg):
+        await client.send_json_auto_id(msg)
+        answer = await client.receive_json()
+        assert answer["success"], answer
+        return answer["result"]
+
+    made = await call(type=f"{DOMAIN}/designs/create", name="Kitchen", board="dlc35010r")
+    edited = {"pages": got["pages"], "pictures": got["pictures"]}
+    await call(type=f"{DOMAIN}/designs/update", design_id=made["id"], base_rev=made["rev"], design=edited)
+    assert hass.data[DESIGNS].get(made["id"])["spec"]["pictures"] == allowed
+
+
+async def test_an_unconfirmed_screens_tiles_are_not_taken_over(hass, kitchen, hass_ws_client):  # @req HA-299 HA-147
+    pages = [{"title": "X", "tiles": [{"entity": "switch.coffee", "name": "Light"}]}]
+    await kitchen.async_show_spec({"theme": "ha_light", "pages": pages}, unconfirmed=True)
+    got = await shows(hass, hass_ws_client)
+    assert [t["entity"] for t in got["pages"][0]["tiles"]] == ["light.ceiling", "switch.coffee"]
+    assert got["pages"][0]["title"] == "Kitchen" and got["theme"] == "ha_light"
+    await kitchen.async_confirm(kitchen.unconfirmed)
+    assert (await shows(hass, hass_ws_client))["pages"] == pages

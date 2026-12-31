@@ -153,13 +153,19 @@ def _look(hass: HomeAssistant, entry: ConfigEntry, panel: DisplayPanel) -> dict[
 
 def _shows(hass: HomeAssistant, panel: DisplayPanel) -> dict[str, Any]:
     """The design that is on the panel, its room's devices written out as tiles, and the colours it is worn in: what a
-    new design for it starts from. A panel that shows a document shows no tiles: its room's devices then."""
-    spec = expand(hass, (panel.screen or {}).get("spec") or {"area": AREA_THIS}, panel.device_id)
+    new design for it starts from. A document has no tiles, and those of a screen nobody confirmed are not the person's
+    to build on before Keep has said what they operate (HA-147): the room's devices then, in the same colours."""
+    screen = panel.screen or {}
+    spec = screen.get("spec") or {"area": AREA_THIS}
+    if screen.get("unconfirmed"):
+        spec = {"area": AREA_THIS, **{k: spec[k] for k in ("theme", "look") if k in spec}}
+    spec = expand(hass, spec, panel.device_id)
     look, style = spec.get("theme") or panel.look, spec.get("look") or panel.style
     if look == "ha" and panel.theme_message(look) == looks.message(None, mode := panel.theme_mode(look)):
         look = f"ha_{mode}"  # Home Assistant's own colours, said as the panel wears them, not as a browser would
     pages = [{**p, "tiles": [{"entity": t} if isinstance(t, str) else t for t in p["tiles"]]} for p in pages_of(spec)]
-    return {"pages": pages, "theme": look, "look": style, **{k: spec[k] for k in ("layout", "header") if k in spec}}
+    kept = {k: spec[k] for k in ("layout", "header", "pictures") if k in spec}
+    return {"pages": pages, "theme": look, "look": style, **kept}
 
 
 PIXELS = vol.All(vol.Coerce(int), vol.Range(min=64, max=4096))

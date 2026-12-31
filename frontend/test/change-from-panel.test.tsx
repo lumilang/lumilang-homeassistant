@@ -94,6 +94,12 @@ describe("a new design for a panel starts from what is on it (HA-299)", () => {
     expect((await finish(api)).pages.map((p) => p.tiles.length)).toEqual([3, 0]);
   });
 
+  it.each([[[]], [["https://pictures.example/a.png"]]])("takes along which addresses its pictures may use: %j (HA-287)", async (pictures) => {
+    const { api } = await change({ ...ROOM, pictures });
+    await screen.findByText("Step 3 of 3: Devices");
+    expect((await finish(api)).pictures).toEqual(pictures);
+  });
+
   it("closing it leaves the panel and the list as they were", async () => {
     const { api, assign } = await change(ROOM);
     await screen.findByText("Step 3 of 3: Devices");

@@ -303,7 +303,7 @@ export interface PanelLook extends Omit<PanelLookInput, "glass"> {
   shows?: Shown;
 }
 /** A design's content, as a new one starts from it. */
-export type Shown = Pick<Design, "pages" | "theme" | "look" | "layout" | "header">;
+export type Shown = Pick<Design, "pages" | "theme" | "look" | "layout" | "header" | "pictures">;
 
 export interface PanelWake { supported: boolean; sensors: string[]; delay: number }
 
