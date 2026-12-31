@@ -1,0 +1,16 @@
+[
+  {"what": "three pages", "parts": [[100, "{page != 0}"], [300, "{page != 1}"], [200, "{page!=2}"]], "high": 300},
+  {"what": "pages under a bar that always shows", "parts": [[40, null], [100, "{page != 0}"], [300, "{page != 1}"]], "high": 345},
+  {"what": "two views of one page", "parts": [[50, "{room!='Kitchen'}"], [70, "{room!='Bath' && room!='Hall'}"]], "high": 70},
+  {"what": "a view and all others", "parts": [[50, "{room=='Kitchen' || room=='Bath'}"], [70, "{room!='Kitchen'}"]], "high": 70},
+  {"what": "a flag and its opposite", "parts": [[50, "{busy}"], [70, "{!busy}"]], "high": 70},
+  {"what": "another reason to hide beside it", "parts": [[50, "{(page != 0) || level > 5}"], [70, "{(page != 1) || busy}"]], "high": 70},
+  {"what": "the same page twice", "parts": [[50, "{page != 0}"], [70, "{page != 0}"], [90, "{page != 1}"]], "high": 125},
+  {"what": "different keys can show together", "parts": [[50, "{a != 0}"], [70, "{b != 1}"]], "high": 125},
+  {"what": "hidden for one value each", "parts": [[50, "{page == 0}"], [70, "{page == 1}"]], "high": 125},
+  {"what": "hidden only where both hold", "parts": [[50, "{page != 0 && busy}"], [70, "{page != 1 && busy}"]], "high": 125},
+  {"what": "brackets that change the sense", "parts": [[50, "{(busy || page != 0) && late}"], [70, "{(busy || page != 1) && late}"]], "high": 125},
+  {"what": "a choice", "parts": [[50, "{late ? 0 : page != 0}"], [70, "{late ? 0 : page != 1}"]], "high": 125},
+  {"what": "not of a bracket", "parts": [[50, "{!(page != 0)}"], [70, "{!(page != 1)}"]], "high": 125},
+  {"what": "a number and a text", "parts": [[50, "{page != 1}"], [70, "{page != '1'}"]], "high": 70}
+]

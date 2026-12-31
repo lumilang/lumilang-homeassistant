@@ -1,0 +1,1 @@
+- **A design with several pages is no longer called too tall.** Parts that are never on the screen together, such as the pages of a drawing or the view of one room or another, are reckoned at the height of the tallest, not of all of them stacked. Such a drawing was sent back to the AI, or made to scroll, though it fitted.

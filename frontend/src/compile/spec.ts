@@ -237,6 +237,7 @@ const takingRoom = (node: Obj, deep = 0): Obj[] => {
   for (const kid of (Array.isArray(node.children) ? node.children : []) as Json[]) {
     if (out.length >= DRAWN_MOST) break;
     if (!kid || typeof kid !== "object" || Array.isArray(kid) || kid.hidden === true) continue;
+    if (typeof kid.hidden === "string" && LOCK_COPY.test(kid.hidden)) continue;
     if (kid.type !== "repeat") { out.push(kid as Obj); continue; }
     const inner = deep < DRAWN_DEEP ? takingRoom(kid as Obj, deep + 1) : [];
     if (!inner.length) continue;
@@ -246,28 +247,70 @@ const takingRoom = (node: Obj, deep = 0): Obj[] => {
   return out.slice(0, DRAWN_MOST);
 };
 
+/** spec.py LOCK_COPY: the dimmed copy of a key that locks takes the live key's place. */
+const LOCK_COPY = /^\{(\(.*\) \|\| )?\w+_works==0\}$/;
+const MOMENTS_MOST = 32, KEYS_MOST = 4;
+const HIDDEN_ASKS = /^(?:(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^']*'))$/;
+const HIDDEN_DEEP = /[^|(\s]\s*\(|\)\s*[^|)\s]|\?/;
+type Ask = [key: string, oneOf: boolean, these: Set<string | number>];
+
+/** spec.py `_shown_for`: what must hold for a part to show; a `hidden` that is not plain says nothing. */
+function shownFor(kid: Obj): Ask[] {
+  const cond = kid.hidden;
+  if (typeof cond !== "string" || !cond.startsWith("{") || !cond.endsWith("}") || HIDDEN_DEEP.test(cond.slice(1, -1))) return [];
+  const out: Ask[] = [];
+  for (const term of cond.slice(1, -1).replace(/[()]/g, " ").split("||")) {
+    const asks = term.split("&&").map((part) => HIDDEN_ASKS.exec(part.trim())), [first] = asks;
+    if (asks.length === 1 && first?.[2]) out.push([first[2], !first[1], new Set([0])]);
+    else if (first && asks.every((a) => a?.[3] && a[3] === first[3] && (asks.length === 1 || a[4] === "!="))) {
+      out.push([first[3]!, first[4] === "!=", new Set(asks.map((a) => (a![5]!.startsWith("'") ? a![5]! : Number(a![5]))))]);
+    }
+  }
+  return out;
+}
+
+/** spec.py `_moments`: `kids` as they show together, for each key that chooses between them. */
+function moments(node: Obj, kids: Obj[]): Obj[][][] {
+  if (!kids.length) return [];
+  const asks = new Map((node.children as Json[]).map((k) => [k as Obj, k && typeof k === "object" ? shownFor(k as Obj) : []]));
+  const values = new Map<string, Set<string | number>>();
+  for (const of of asks.values()) for (const [key, oneOf, these] of of) if (oneOf) values.set(key, new Set([...(values.get(key) ?? []), ...these]));
+  return [...values.keys()].sort().slice(0, KEYS_MOST).filter((key) => values.get(key)!.size <= MOMENTS_MOST).map((key) =>
+    [...values.get(key)!, null].map((v) => kids.filter((k) => (asks.get(k) ?? []).every(([on, oneOf, these]) => on !== key || these.has(v as string) === oneOf))));
+}
+
+/** spec.py `_laid`: the size `kids` take beside each other as `node` lays them out. */
+function laid(node: Obj, kids: Obj[], of: Map<Obj, [number, number]>, dpi: number): [number, number] {
+  const sizes = kids.map((k) => of.get(k)!);
+  const gap = lengthOf(node.gap, dpi) ?? DRAWN_GAP;
+  const wide = sizes.map((s) => s[0]), high = sizes.map((s) => s[1]), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const kind = node.type, columns = node.columns;
+  if (!kids.length) {
+    const style = node.style && typeof node.style === "object" && !Array.isArray(node.style) ? node.style : {};
+    const font = String(style.font || node.font);
+    return [0, kind === "label" ? get(DRAWN_LINE, font, 20)! : get(DRAWN_HIGH, String(kind), 0)!];
+  }
+  if (kind === "row" && Number.isInteger(columns) && columns > 0) {
+    const lines = Array.from({ length: Math.ceil(sizes.length / columns) }, (_, i) => sizes.slice(i * columns, (i + 1) * columns));
+    return [Math.max(...lines.map((l) => sum(l.map((s) => s[0])) + gap * (l.length - 1))),
+      sum(lines.map((l) => Math.max(...l.map((s) => s[1])))) + gap * (lines.length - 1)];
+  }
+  if (kind === "row") return [sum(wide) + gap * (kids.length - 1), Math.max(...high)];
+  if (kind === "col") return [Math.max(...wide), sum(high) + gap * (kids.length - 1)];
+  return [Math.max(...wide), Math.max(...high)];
+}
+
 /** spec.py `drawn_size`: the width and height below which a drawn node's parts are cut, px. */
 export function drawnSize(node: Obj, dpi: number, deep = 0): [number, number] {
   if (deep > DRAWN_DEEP) return [0, 0];
   const kids = takingRoom(node, deep), of = new Map<Obj, [number, number]>();
   // Each distinct child once, however often a repeat shows it.
   for (const k of kids) if (!of.has(k)) of.set(k, drawnSize(k, dpi, deep + 1));
-  const sizes = kids.map((k) => of.get(k)!);
-  const gap = lengthOf(node.gap, dpi) ?? DRAWN_GAP;
-  const wide = sizes.map((s) => s[0]), high = sizes.map((s) => s[1]), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-  const kind = node.type, columns = node.columns;
-  let w: number, h: number;
-  if (!kids.length) {
-    const style = node.style && typeof node.style === "object" && !Array.isArray(node.style) ? node.style : {};
-    const font = String(style.font || node.font);
-    [w, h] = [0, kind === "label" ? get(DRAWN_LINE, font, 20)! : get(DRAWN_HIGH, String(kind), 0)!];
-  } else if (kind === "row" && Number.isInteger(columns) && columns > 0) {
-    const lines = Array.from({ length: Math.ceil(sizes.length / columns) }, (_, i) => sizes.slice(i * columns, (i + 1) * columns));
-    w = Math.max(...lines.map((l) => sum(l.map((s) => s[0])) + gap * (l.length - 1)));
-    h = sum(lines.map((l) => Math.max(...l.map((s) => s[1])))) + gap * (lines.length - 1);
-  } else if (kind === "row") [w, h] = [sum(wide) + gap * (kids.length - 1), Math.max(...high)];
-  else if (kind === "col") [w, h] = [Math.max(...wide), sum(high) + gap * (kids.length - 1)];
-  else [w, h] = [Math.max(...wide), Math.max(...high)];
+  let [w, h] = laid(node, kids, of, dpi);
+  for (const at of moments(node, kids)) {
+    const most = at.filter((some) => some.length).map((some) => laid(node, some, of, dpi));
+    [w, h] = [Math.min(w, Math.max(0, ...most.map((s) => s[0]))), Math.min(h, Math.max(0, ...most.map((s) => s[1])))];
+  }
   const pad = lengthOf(node.padding, dpi) || 0;
   [w, h] = [w + 2 * pad, h + 2 * pad];
   w = lengthOf(node.width, dpi) ?? w;

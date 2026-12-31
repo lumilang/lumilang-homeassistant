@@ -2,6 +2,8 @@
 never cut. @req HA-171"""
 
 import contextlib
+import json
+from pathlib import Path
 import time
 
 import pytest
@@ -149,6 +151,15 @@ def test_repeats_in_repeats_are_not_written_out(kids):
 
 def test_a_repeat_still_counts_what_it_shows():
     assert drawn_size({"type": "col", "children": [_repeats(1, 3, {"type": "label"})]}, 165) == (0, 3 * 20 + 2 * 11)
+
+
+CASES = json.loads((Path(__file__).parent / "fixtures" / "shown_together.json").read_text())
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["what"] for c in CASES])
+def test_parts_that_never_show_together_take_the_room_of_the_tallest(case):  # frontend/test/drawnsize.test.ts too
+    parts = [{"type": "box", "height": h, "width": 10} | ({"hidden": c} if c else {}) for h, c in case["parts"]]
+    assert drawn_size({"type": "col", "gap": 5, "children": parts}, 165)[1] == case["high"]
 
 
 def _bound(entity):

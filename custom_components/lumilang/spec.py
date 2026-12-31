@@ -771,6 +771,76 @@ def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
     return out[:DRAWN_MOST]
 
 
+MOMENTS_MOST, KEYS_MOST = 32, 4  # values of one key, and keys, a node's parts are reckoned for
+# One plain question of a `hidden`: `page != 1`, `room == 'Hall'`, `busy`, `!busy`.
+HIDDEN_ASKS = re.compile(r"(!?)([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s*([!=]=)\s*(-?\d+(?:\.\d+)?|'[^']*')")
+# Where leaving out the brackets would change what a `hidden` says: a bracket beside anything but `||`, or a choice.
+HIDDEN_DEEP = re.compile(r"[^|(\s]\s*\(|\)\s*[^|)\s]|\?")
+
+
+def _shown_for(kid: dict[str, Any]) -> list[tuple[str, bool, set[Any]]]:
+    """What must hold for a part to show, as (key, whether it is one of, these values). A `hidden` hides where any of
+    its `||` holds, so each one alone says when the part cannot show; one that is not plain is left out, and the part
+    then counts as it did."""
+    cond = kid.get("hidden")
+    if not isinstance(cond, str) or not (cond.startswith("{") and cond.endswith("}")) or HIDDEN_DEEP.search(cond[1:-1]):
+        return []
+    out: list[tuple[str, bool, set[Any]]] = []
+    for term in re.sub(r"[()]", " ", cond[1:-1]).split("||"):
+        asks = [HIDDEN_ASKS.fullmatch(part.strip()) for part in term.split("&&")]
+        if len(asks) == 1 and asks[0] and (key := asks[0][2]):
+            out.append((key, not asks[0][1], {0.0}))
+        elif all(a and a[3] and a[3] == asks[0][3] for a in asks):
+            values = {a[5] if a[5][0] == "'" else float(a[5]) for a in asks}
+            if len(asks) == 1 or all(a[4] == "!=" for a in asks):  # `a != 1 && a != 2` hides all but the two
+                out.append((asks[0][3], asks[0][4] == "!=", values))
+    return out
+
+
+def _moments(node: dict[str, Any], kids: list[dict[str, Any]]) -> list[list[list[dict[str, Any]]]]:
+    """`kids` as they show together, for each key that chooses between them: one list for each of its values. Pages, or
+    the views of one room or another, are never on the glass at once.  @req HA-171"""
+    asks = {id(kid): _shown_for(kid) for kid in node["children"] if isinstance(kid, dict)} if kids else {}
+    values: dict[str, set[Any]] = {}
+    for of in asks.values():
+        for key, one_of, these in of:
+            if one_of:
+                values.setdefault(key, set()).update(these)
+    return [
+        [
+            [k for k in kids if all((v in these) == one_of for on, one_of, these in asks.get(id(k), ()) if on == key)]
+            for v in [*values[key], None]
+        ]
+        for key in sorted(values)[:KEYS_MOST]
+        if len(values[key]) <= MOMENTS_MOST
+    ]
+
+
+def _laid(
+    node: dict[str, Any], kids: list[dict[str, Any]], of: dict[int, tuple[float, float]], dpi: int
+) -> tuple[float, float]:
+    """The size `kids` take beside each other as `node` lays them out, each of the size in `of`; its own without any."""
+    sizes = [of[id(kid)] for kid in kids]
+    gap = _length(node.get("gap"), dpi)
+    gap = DRAWN_GAP if gap is None else gap
+    wide = [w for w, _ in sizes]
+    high = [h for _, h in sizes]
+    kind, columns = node.get("type"), node.get("columns")
+    if not kids:
+        style = node.get("style") if isinstance(node.get("style"), dict) else {}
+        font = style.get("font") or node.get("font")
+        return 0.0, float(DRAWN_LINE.get(str(font), 20) if kind == "label" else DRAWN_HIGH.get(str(kind), 0))
+    if kind == "row" and isinstance(columns, int) and columns > 0:
+        lines = [sizes[i : i + columns] for i in range(0, len(sizes), columns)]
+        w = max(sum(x for x, _ in line) + gap * (len(line) - 1) for line in lines)
+        return w, sum(max(y for _, y in line) for line in lines) + gap * (len(lines) - 1)
+    if kind == "row":
+        return sum(wide) + gap * (len(kids) - 1), max(high)
+    if kind == "col":
+        return max(wide), sum(high) + gap * (len(kids) - 1)
+    return max(wide), max(high)
+
+
 def drawn_size(node: dict[str, Any], dpi: int, deep: int = 0) -> tuple[float, float]:
     """The width and height below which a drawn node's parts are cut, px: fixed sizes, lines of text and gaps (what
     fills or ellipsizes takes none)."""  # @req HA-171
@@ -781,27 +851,10 @@ def drawn_size(node: dict[str, Any], dpi: int, deep: int = 0) -> tuple[float, fl
     for kid in kids:
         if id(kid) not in of:
             of[id(kid)] = drawn_size(kid, dpi, deep + 1)
-    sizes = [of[id(kid)] for kid in kids]
-    gap = _length(node.get("gap"), dpi)
-    gap = DRAWN_GAP if gap is None else gap
-    wide = [w for w, _ in sizes]
-    high = [h for _, h in sizes]
-    kind, columns = node.get("type"), node.get("columns")
-    if not kids:
-        style = node.get("style") if isinstance(node.get("style"), dict) else {}
-        font = style.get("font") or node.get("font")
-        w = 0.0
-        h = float(DRAWN_LINE.get(str(font), 20) if kind == "label" else DRAWN_HIGH.get(str(kind), 0))
-    elif kind == "row" and isinstance(columns, int) and columns > 0:
-        lines = [sizes[i : i + columns] for i in range(0, len(sizes), columns)]
-        w = max(sum(x for x, _ in line) + gap * (len(line) - 1) for line in lines)
-        h = sum(max(y for _, y in line) for line in lines) + gap * (len(lines) - 1)
-    elif kind == "row":
-        w, h = sum(wide) + gap * (len(kids) - 1), max(high)
-    elif kind == "col":
-        w, h = max(wide), sum(high) + gap * (len(kids) - 1)
-    else:
-        w, h = max(wide), max(high)
+    w, h = _laid(node, kids, of, dpi)
+    for moments in _moments(node, kids):  # no more than the largest of what shows together
+        most = [_laid(node, some, of, dpi) for some in moments if some] or [(0.0, 0.0)]
+        w, h = min(w, max(x for x, _ in most)), min(h, max(y for _, y in most))
     pad = _length(node.get("padding"), dpi) or 0.0
     w, h = w + 2 * pad, h + 2 * pad
     own_w, own_h = _length(node.get("width"), dpi), _length(node.get("height"), dpi)
