@@ -36,7 +36,7 @@
     "by": "legacy"
   },
   "card_description": {
-    "sha": "9c31cc101e3b",
+    "sha": "dd8b4bd34f5d",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
@@ -339,5 +339,17 @@
     "sha": "0b974cdca3bf",
     "review": "machine",
     "by": "claude"
+  },
+  "ready_printer": {
+    "sha": "936b3b512f85",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "needs_printer": {
+    "sha": "b2225ce084f1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   }
 }

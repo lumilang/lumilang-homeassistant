@@ -25,14 +25,14 @@ from homeassistant.helpers.template import Template
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import asking, energy_day, messages, setpoints, theme as looks
+from . import asking, energy_day, messages, printer, setpoints, theme as looks
 from .bindings import parse_bindings
 from .const import DOMAIN
 from .designs import DESIGNS
 from .draft import DRAFTS, Faults
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .lumilang import LumiLangError
-from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
+from .spec import AREA_THIS, SPEC_SCHEMA, SpecError, async_texts
 from .transport import read_message
 from .websocket import TrySession, async_compile
 
@@ -54,6 +54,7 @@ READY: dict[str, tuple[str, int]] = {
     "music": ("media_player", 1),
 }
 ROOM = "room"
+PRINTER = "printer"  # its one entity names the printer: printer.py  @req HA-303
 ROOM_DOMAINS = ("light", "cover", "climate", "media_player")
 ROOM_MOST = 6
 AIMS = (
@@ -103,6 +104,10 @@ def ready_spec(ready: str, entities: list[str]) -> dict[str, Any]:
         "theme": "ha",
         "pages": [{"fill": True, "tiles": [{"entity": e, "size": size} for e in mine]}],
     }
+
+
+class Gone(HomeAssistantError):
+    """What the card was made for is no longer in Home Assistant."""
 
 
 def _named(entity_id: str) -> str:
@@ -670,7 +675,7 @@ async def ws_renderer(hass: HomeAssistant, connection: websocket_api.ActiveConne
         vol.Required("session"): SESSION,
         vol.Required("glass"): GLASS,
         vol.Exclusive("screen", "what"): vol.All(str, vol.Length(min=1, max=64)),
-        vol.Exclusive("ready", "what"): vol.In((*READY, ROOM)),
+        vol.Exclusive("ready", "what"): vol.In((*READY, ROOM, PRINTER)),
         vol.Optional("entities", default=list): vol.All([str], vol.Length(max=ROOM_MOST)),
         vol.Optional("theme"): THEME,
         vol.Optional("own_colours", default=False): bool,
@@ -688,6 +693,11 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     except vol.Invalid:
         connection.send_result(msg["id"])
         connection.send_message(websocket_api.event_message(msg["id"], {"deleted": True}))
+        return
+    except Gone as err:
+        connection.send_result(msg["id"])
+        said = {"gone": [str(err)], "all": True, "shows": []}
+        connection.send_message(websocket_api.event_message(msg["id"], said))
         return
     if gone:
         return
@@ -743,6 +753,12 @@ async def _async_spec(
                 return drafts.spec(found)
             except Faults as err:
                 raise vol.Invalid(str(err)) from err
+    if msg.get("ready") == PRINTER:
+        first = msg["entities"][0] if msg["entities"] else ""
+        found = printer.spec(hass, first, await async_texts(hass), msg["glass"])
+        if found is None:
+            raise Gone(_named(first) if first else "")
+        return SPEC_SCHEMA(found)
     return _spec(hass, msg)
 
 
@@ -789,7 +805,15 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"])
 
 
-COMMANDS = (ws_renderer, ws_open, ws_press)
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/card/printers"})
+@callback
+def ws_printers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The home's 3D printers, for the card's choice."""
+    readable = lambda e: connection.user.permissions.check_entity(e, POLICY_READ)  # noqa: E731
+    connection.send_result(msg["id"], {"printers": printer.printers(hass, readable)})
+
+
+COMMANDS = (ws_renderer, ws_open, ws_press, ws_printers)
 
 
 @callback

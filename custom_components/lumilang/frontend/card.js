@@ -582,6 +582,16 @@ export const READY = { lights: ["light", 3], blinds: ["cover", 3], heating: ["cl
 const areaOf = (hass, id) => { const e = hass.entities?.[id]; return e?.area_id || hass.devices?.[e?.device_id]?.area_id || null; };
 const shown = (hass, id) => { const e = hass.entities?.[id]; return !e?.hidden && !e?.entity_category; };
 
+// The integrations whose devices are 3D printers (printer.py's BRANDS): the server finds the printer's parts.
+const PRINTERS = ["ha_creality_ws", "creality", "bambu_lab", "moonraker", "octoprint", "prusalink"];
+
+/* The home's 3D printers as cards; one without a camera is lower (HA-303). */
+export async function printersOf(hass) {
+    if (!Object.values(hass.entities ?? {}).some((e) => PRINTERS.includes(e.platform))) return [];
+    const { printers } = await hass.callWS({ type: "lumilang/card/printers" });
+    return printers.map((p) => ({ ...p, config: { ready: "printer", entities: [p.entity], ...(p.camera ? {} : { grid_options: { columns: 12, rows: 3 } }) } }));
+}
+
 /* Whether a ready screen may offer this device by itself: never what opens the home. */
 export function suits(hass, id) {
     const s = hass.states[id];
@@ -602,6 +612,7 @@ export function bestRoom(hass) {
 
 /* The devices a ready screen starts with: `first`, then others of its kind in its room, then at home. */
 export function devicesFor(hass, ready, first = null) {
+    if (ready === "printer") return [];   // printersOf asks the server
     if (ready === "room") return (first ? roomOf(hass, areaOf(hass, first)) : bestRoom(hass)?.has) || [];
     const [domain, most] = READY[ready];
     const all = Object.keys(hass.states).filter((id) => id.startsWith(`${domain}.`) && suits(hass, id)).sort();
@@ -611,6 +622,7 @@ export function devicesFor(hass, ready, first = null) {
 }
 
 export function suggest(hass, entityId, type, say) {
+    if (PRINTERS.includes(hass.entities?.[entityId]?.platform)) return [{ label: say("ready_printer"), config: { type, ready: "printer", entities: [entityId] } }];
     if (!suits(hass, entityId)) return null;
     const ready = READY_OF[entityId.split(".")[0]], out = [{ label: say(`ready_${ready}`), config: { type, ready, entities: [entityId] } }];
     const room = roomOf(hass, areaOf(hass, entityId));
