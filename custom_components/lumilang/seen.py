@@ -239,14 +239,16 @@ class Sightings:
         }
 
     def rows(self) -> list[dict[str, Any]]:
-        """Each panel seen that is not added: waiting, connecting (announce on the way) or blocked, with why."""
+        """Each panel seen that is not added: waiting, connecting (announce on the way) or blocked, with why; and each
+        added one that lost its login and shows a code (`again`)."""
         entries = {e.unique_id: e for e in self.hass.config_entries.async_entries(DOMAIN, include_ignore=True)}
         installs = self.hass.data.get(INSTALLS_KEY)
         out = []
         coded = self._coded()
         for s in (self._seen | coded).values():
             entry = entries.get(s.panel_id)
-            if entry is not None and entry.source != SOURCE_IGNORE:
+            again = entry is not None and entry.source != SOURCE_IGNORE
+            if again and s.panel_id not in coded:
                 continue
             connecting = _connecting(s)
             free = connecting or s.panel_id in coded  # its code alone admits it, as on its card
@@ -257,14 +259,16 @@ class Sightings:
             out.append(
                 {
                     "panel_id": s.panel_id,
-                    "name": announce.get("name"),
+                    "name": entry.title if again else announce.get("name"),
                     "board": announce.get("board") or announce.get("model"),
                     "fw": announce.get("fw"),
                     "via": s.via,
                     "broker": s.broker["host"] if s.broker else None,
                     "state": "connecting" if connecting else "blocked" if reason else "waiting",
                     "reason": reason,
-                    "ignored": entry is not None,
+                    "ignored": entry is not None and not again,
+                    "again": again,
+                    "disabled": again and entry.disabled_by is not None,
                     "code": s.panel_id in coded,
                     "both": discovery_lan.reached_over_both(self.hass, s.panel_id),
                     "heard": s.live_at is not None,
@@ -283,7 +287,8 @@ class Sightings:
         connection: str | None = None,
     ) -> str:
         """Add a waiting panel as its card would: the entry id, or HomeAssistantError with the reason. One that shows
-        a code is added only by that code (SEC-36), over the connection picked where there are two (SEC-37)."""
+        a code is added only by that code (SEC-36), over the connection picked where there are two (SEC-37). One that is
+        added already gets a new login by its code; its name and room stay."""
         coded = self._coded().get(panel_id)
         s = coded or self._seen.get(panel_id)
         if code and coded is None:
@@ -298,12 +303,14 @@ class Sightings:
         entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, panel_id)
         if entry is not None and entry.source == SOURCE_IGNORE:
             await hass.config_entries.async_remove(entry.entry_id)
+            entry = None
+        step = "join" if entry is None else "join_again"
         progress = flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id})
         if coded:  # a card another broker opened for this id has no field for the code and would keep this one out
             for flow in progress:
-                if flow["step_id"] != "join":
+                if flow["step_id"] != step:
                     flows.async_abort(flow["flow_id"])
-            progress = [flow for flow in progress if flow["step_id"] == "join"]
+            progress = [flow for flow in progress if flow["step_id"] == step]
         if progress:
             flow_id = progress[0]["flow_id"]
         else:
@@ -313,7 +320,7 @@ class Sightings:
             if result["type"] is not FlowResultType.FORM:
                 raise messages.error("cannot_add", panel_id=panel_id, reason=result.get("reason"))
             flow_id = result["flow_id"]
-        answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v}
+        answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v and entry is None}
         if coded:
             answer[CONF_CODE] = code or ""
             if connection and discovery_lan.reached_over_both(hass, panel_id):
@@ -322,6 +329,8 @@ class Sightings:
         if result["type"] is FlowResultType.CREATE_ENTRY:
             return result["result"].entry_id
         reason = result.get("reason")
+        if entry is not None and reason == "join_renewed":
+            return entry.entry_id
         errors = result.get("errors") or {}
         for error in (reason, *errors.values()):
             if error in PAIRING_ERRORS:

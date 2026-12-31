@@ -1,13 +1,13 @@
 /* Editing a screen somebody imported (HA-150): its parts can be removed and renamed, a device added, and its text
  * changed as written. The file stays the screen; only the parts touched change, nothing reaches a panel before Save,
  * and the version a save replaces can be put back. Devices of what is there are changed in the Connect sheet. */
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Panel, ScreenAdded, ScreenDraft, ScreenFile, ScreenOp, ScreenPart } from "../api/types";
 import { CodeField } from "../codeeditor/CodeField";
 import { useApp } from "../context";
-import { boardById } from "../model/boards";
-import { GlassShot, useShot } from "../setup/draw";
-import { snapshotsFor } from "../setup/Snapshots";
+import { thumbScale } from "../editor/Glass";
+import { boardById, boardOfPanel, boardOfScreen } from "../model/boards";
+import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { AskAi } from "./AskAi";
@@ -25,7 +25,7 @@ type Step = { text: string; added: ScreenAdded };
  * pinned to its version and has its own sheet; a `.yaml` screen is no document.
  */
 export function useScreenEditor(panels: Panel[], onSaved?: () => void) {
-  const { api } = useApp();
+  const { api, boards } = useApp();
   const [files, setFiles] = useState<ScreenFile[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -34,20 +34,23 @@ export function useScreenEditor(panels: Panel[], onSaved?: () => void) {
   useEffect(() => { if (api.editScreen) api.listScreens?.().then(setFiles).catch(() => {}); }, [api, shown]);
   const canEdit = (file: string | null | undefined, list: ScreenFile[] = files): boolean =>
     !!api.editScreen && !!file && /\.lumi\.(json|xml)$/.test(file) && list.some((f) => f.file === file && f.origin !== "store");
+  // Only a kept screen: a new version replaces it when it is kept, which one written by hand never allows.
+  const canAsk = (file: string | null | undefined, list: ScreenFile[] = files): boolean =>
+    !!api.linkStatus && canEdit(file, list) && list.some((f) => f.file === file && f.origin === "assistant");
   const on = panels.find((p) => p.file === connecting);
   const sheet = (
     <>
-      {editing && <ScreenEdit file={editing} panels={panels} onClose={() => setEditing(null)} onSaved={onSaved} onAsk={api.linkStatus ? () => { setAsking(editing); setEditing(null); } : undefined}
+      {editing && <ScreenEdit file={editing} drawnFor={files.find((f) => f.file === editing)?.board} panels={panels} onClose={() => setEditing(null)} onSaved={onSaved} onAsk={canAsk(editing) ? () => { setAsking(editing); setEditing(null); } : undefined}
         onConnect={api.connectCheck ? () => { setConnecting(editing); setEditing(null); } : undefined} />}
       {asking && <AskAi file={asking} panels={panels} onClose={() => setAsking(null)} />}
-      {connecting && <ConnectSheet source={{ file: connecting, ...(on ? { panel_id: on.panel_id } : {}) }} panels={panels} onClose={() => setConnecting(null)} onDone={onSaved} />}
+      {connecting && <ConnectSheet board={boardOfScreen(boards, panels, files.find((f) => f.file === connecting))} source={{ file: connecting, ...(on ? { panel_id: on.panel_id } : {}) }} panels={panels} onClose={() => setConnecting(null)} onDone={onSaved} />}
     </>
   );
-  return { canEdit, edit: setEditing, ask: api.linkStatus ? setAsking : undefined, sheet };
+  return { canEdit, edit: setEditing, canAsk, ask: setAsking, sheet };
 }
 
-export function ScreenEdit({ file, panels, onClose, onSaved, onConnect, onAsk }: {
-  file: string; panels: Panel[]; onClose: () => void; onSaved?: () => void; onConnect?: () => void; onAsk?: () => void;
+export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect, onAsk }: {
+  file: string; drawnFor?: string | null; panels: Panel[]; onClose: () => void; onSaved?: () => void; onConnect?: () => void; onAsk?: () => void;
 }) {
   const { t, api, hass, boards, toast, confirm } = useApp();
   const [opened, setOpened] = useState<ScreenDraft | null>(null);
@@ -129,11 +132,15 @@ export function ScreenEdit({ file, panels, onClose, onSaved, onConnect, onAsk }:
     then();
   };
 
-  const on = panels.find((p) => p.file === file);
-  const glass = boardById(boards, on?.board ?? panels[0]?.board);
-  const snaps = useMemo(() => snapshotsFor(api, glass), [glass.id]);
+  // No panel shows it and nothing says its size: the person picks the panel it is for, and it is drawn on that one's glass.
+  const [picked, setPicked] = useState("");
+  const own = boardOfScreen(boards, panels, { file, board: drawnFor });
+  const others = panels.filter((p) => p.display?.w && p.display.h);
+  const glass = own ?? (picked ? boardById(boards, picked) : undefined);
+  useHeld(glass);
   const shown = draft?.document ? draft : null;
-  const drawn = useShot(snaps, JSON.stringify([shown?.text ?? "", shown?.state ?? {}]), async () => ({ screen: shown ? { document: shown.document as any, state: shown.state as any, page: 0 } : null, crop: "glass" }), !!shown);
+  const drawn = useShot(null, JSON.stringify([glass?.id, shown?.text ?? "", shown?.state ?? {}]), async () => ({ screen: shown ? { document: shown.document as any, state: shown.state as any, page: 0 } : null, crop: "glass" }), !!shown, glass && { api, board: glass });
+  const undrawn = !drawn.shot && (shown ? drawn.fresh : !!draft);
 
   const friendly = (id: string): string => (hass.states[id]?.attributes?.friendly_name as string | undefined) ?? id;
   const title = (p: ScreenPart): string => (p.clock ? t("screen.clock") : p.text || (p.devices.length ? p.devices.map(friendly).join(", ") : p.type));
@@ -218,7 +225,14 @@ export function ScreenEdit({ file, panels, onClose, onSaved, onConnect, onAsk }:
           </div>
           <section class="adopt-preview" aria-label={t("adopt.preview")}>
             <h3 class="sect">{t("adopt.preview")}</h3>
-            <div class="gl"><GlassShot board={glass} px={Math.min(1, 300 / glass.w)} drawn={drawn} label={t("adopt.preview")} /></div>
+            {!own && <label class="fld"><span class="lbl">{t("screen.pick_size")}</span>
+              <select class="inp" value={picked} onChange={(e) => setPicked((e.currentTarget as HTMLSelectElement).value)}>
+                <option value="" disabled>{t("screen.pick_size_none")}</option>
+                {(others.length ? others.map((p) => ({ id: boardOfPanel(p, boards), name: p.name })) : boards).map((b) => <option value={b.id}>{b.name}</option>)}
+              </select>
+            </label>}
+            {glass && <div class="gl"><GlassShot board={glass} px={thumbScale(glass, 300)} drawn={drawn} label={t("adopt.preview")} /></div>}
+            {glass && undrawn && <p class="muted" role="status">{t("screen.no_preview")}</p>}
           </section>
         </div>
       )}

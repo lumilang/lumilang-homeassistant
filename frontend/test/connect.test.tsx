@@ -19,6 +19,7 @@ const status = (over: Partial<LinkStatus> = {}): LinkStatus => ({ address: "http
 function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS, extra: Record<string, unknown> = {}) {
   let push: (e: AssistEntry[], dropped?: number) => void = () => {};
   const api: any = {
+    listPanels: vi.fn(async () => []),
     subscribeAssist: vi.fn(async (cb: (e: AssistEntry[], dropped?: number) => void) => { push = cb; cb([], 0); return () => {}; }),
     assistGet: vi.fn(async () => ({ renderings: [{ board: "480x320", png: "AAAA" }] })),
     assistDelete: vi.fn(async () => {}),

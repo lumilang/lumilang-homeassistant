@@ -25,6 +25,8 @@ interface Running {
   density: number;
   /** The renderer applies dn/lumilang/theme itself (its announce lists `theme`, UI-61); else the colours go in the document. */
   themes: boolean;
+  /** Whether it refused the document it was sent last: its glass then still holds the one before. */
+  refused(): boolean;
 }
 /** A card's wait for a drawing. */
 export interface Signal { gone: boolean; job?: Job }
@@ -68,12 +70,16 @@ function hash(s: string): string {
 type PerfHook = { drew(e: { crop: Crop; ms: number; of?: number }): void };
 const perf = () => (globalThis as { __dfSetupPerf?: PerfHook }).__dfSetupPerf;
 
+/** Settles once every renderer closed so far has stopped: the next starts after it, so two never run at once. */
+let stopped: Promise<unknown> = Promise.resolve();
+
 export class Snapshots {
   private running: Promise<Running> | null = null;
   private queue: Job[] = [];
   private jobs = new Map<string, Job>();
   private busy = false;
-  private closed = false;
+  /** Another board's renderer took its place: a drawing asked of it is null, whatever its screen. */
+  closed = false;
   /** When the page last had the main thread: a screen of tiles after another, with a compile between, is one slice. */
   private yielded = 0;
   private idle = 0;
@@ -90,15 +96,20 @@ export class Snapshots {
       const density = two ? 2 : 1;
       const display = glassOf(info, this.board);
       let deliver: Running["deliver"] = () => {};
-      let caps: string[] = [];
+      let caps: string[] = [], refused = false;
       const publish = (leaf: string, text: string) => {
         if (leaf === "announce") try { caps = JSON.parse(text).caps ?? []; } catch { /* no caps: none */ }
+        if (leaf === "lumilang/report") try { const r = JSON.parse(text); if (r.what === "doc" || r.t === "built") refused = r.t === "refused"; } catch { /* no report */ }
         return true;
       };
       const transport = { async connect({ onMessage, onConnect }: any) { deliver = onMessage; onConnect(); }, publish, close() {} };
+      const over = () => { if (this.closed) throw new Error("closed before it started"); };
+      over(); // once closed, `stopped` waits for this very start
+      await stopped;
+      over();
       const panel = await bundle.startPanel({ module: two ?? one, transport, id: "setup-previews", fw: info.fw, display, fetcher: previewFetch, ...(two ? { density } : {}) });
       const surface = typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(display.w * density, display.h * density);
-      return { panel, deliver: (l, p) => deliver(l, p), surface, ctx: surface?.getContext("2d") ?? null, fw: info.fw, display, density, themes: caps.includes("theme") };
+      return { panel, deliver: (l, p) => deliver(l, p), surface, ctx: surface?.getContext("2d") ?? null, fw: info.fw, display, density, themes: caps.includes("theme"), refused: () => refused };
     })();
     this.running.catch(() => (this.running = null));
     return this.running;
@@ -175,6 +186,7 @@ export class Snapshots {
         const t0 = performance.now();
         let shots: (Shot | null)[] = job.cuts.map(() => null);
         try { shots = await this.render(r, job.screen, job.cuts.map((c) => c.crop)); } catch { /* a screen the renderer refuses has no drawing */ }
+        if (this.closed) shots = job.cuts.map(() => null); // closed while it drew: an empty glass, not to be kept
         this.jobs.delete(job.key);
         const ms = (performance.now() - t0) / job.cuts.length;
         job.cuts.forEach((c, i) => {
@@ -201,6 +213,7 @@ export class Snapshots {
     for (let f = 0; f < 2; f++) {
       const frame = await r.panel.frame(f ? 500 : 16);
       if (frame?.image && r.ctx) r.ctx.putImageData(frame.image, 0, 0, ...frame.dirty);
+      if (r.refused()) throw new Error("refused");
     }
     // The tree is in the renderer's own pixels (2x ones from a 2x renderer), as the surface is; read once a screen.
     const whole = (c: Crop) => c === "glass" || c === "measured";
@@ -227,7 +240,7 @@ export class Snapshots {
     this.queue.forEach((j) => j.resolve(j.cuts.map(() => null)));
     this.queue = [];
     this.jobs.clear();
-    this.running?.then((r) => r.panel.close?.()).catch(() => {});
+    stopped = Promise.all([stopped, this.running?.then((r) => r.panel.close?.()).catch(() => {})]);
   }
 }
 
@@ -244,9 +257,11 @@ export function snapshotsFor(api: Api, board: Board): Snapshots {
 }
 
 /** A drawing waited for on a page that shows many boards (the Displays cards, the board picker, Compare). */
-interface Waiting { api: Api; board: Board; make: () => Promise<Screen | null>; done: (s: Shot | null) => void; signal: Signal; crop: Crop }
+interface Waiting { api: Api; board: Board; make: () => Promise<Screen | null>; done: (s: Shot | null) => void; signal: Signal; crop: Crop; lost?: number }
 const waiting: Waiting[] = [];
 let draining = false;
+/** How often a drawing lost to another board's renderer is asked again. */
+const AGAIN = 3;
 /** Boards whose renderer an open setup or store draws with: a thumbnail of another board waits until they close. */
 const held: string[] = [];
 
@@ -269,17 +284,19 @@ async function drain(): Promise<void> {
     while (waiting.length) {
       const on = held.length ? waiting.find((w) => held.includes(w.board.id)) : waiting.find((w) => w.board.id === shared?.board.id) ?? waiting[0];
       if (!on) break;
-      const batch = waiting.filter((w) => w.board.id === on.board.id);
-      waiting.splice(0, waiting.length, ...waiting.filter((w) => w.board.id !== on.board.id));
-      for (const w of batch) {
-        if (w.signal.gone) { w.done(null); continue; }
-        try {
-          const screen = await w.make();
-          // Asked each time: a setup or a preload may have started another board's renderer meanwhile.
-          w.done(screen ? await snapshotsFor(on.api, on.board).draw(screen, w.crop, w.signal) : null);
-        } catch {
-          w.done(null);
-        }
+      waiting.splice(waiting.indexOf(on), 1);
+      if (on.signal.gone) { on.done(null); continue; }
+      try {
+        const screen = await on.make();
+        // A sheet of another board opened meanwhile: its renderer stays, and this waits until the sheet closes.
+        if (held.length && !held.includes(on.board.id)) { waiting.push(on); continue; }
+        const snaps = screen && snapshotsFor(on.api, on.board);
+        const shot = snaps ? await snaps.draw(screen!, on.crop, on.signal).catch(() => null) : null;
+        // Lost, not undrawable: a setup or a preload started another board's renderer. Asked again.
+        if (!shot && snaps && snaps.closed && !on.signal.gone && (on.lost = (on.lost ?? 0) + 1) <= AGAIN) waiting.push(on);
+        else on.done(shot);
+      } catch {
+        on.done(null);
       }
     }
   } finally {

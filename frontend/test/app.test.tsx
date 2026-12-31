@@ -1500,6 +1500,23 @@ describe("the editor", () => {
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456" });
   });
 
+  it("takes the code of an added panel that lost its login on its own row, and asks for no name or room", async () => {
+    const api = mockApi({ designs: [kitchen], panels: [{ panel_id: "hall", name: "Hall", area_id: null, status: "offline", board: null }], found: [{ panel_id: "hall", name: "Hall", via: "ws", state: "waiting", ignored: false, again: true, heard: true, code: true }] });
+    const addPanel = vi.spyOn(api, "addPanel");
+    render(<Harness api={api} hass={fakeHass()} />);
+    expect(await screen.findByText(/Wants to pair again/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Hall" })).toBeNull(); // one row for one panel
+    fireEvent.click(screen.getByRole("button", { name: "Enter the code of Hall" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pair Hall again" }));
+    expect(dialog.queryByLabelText("Name")).toBeNull();
+    expect(dialog.queryByLabelText("Room")).toBeNull();
+    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Pair" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "hall", code: "123456" });
+    expect(screen.queryByText(/Wants to pair again/)).toBeNull();
+  });
+
   it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {
     const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true, both: true }] });
     const addPanel = vi.spyOn(api, "addPanel");

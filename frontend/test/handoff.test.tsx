@@ -63,6 +63,7 @@ function mount(first: LinkStatus, opts: { panels?: string[]; designs?: Partial<D
   let link: (s: LinkStatus) => void = () => {};
   let versions: (e: AssistEntry[]) => void = () => {};
   const api: any = {
+    listPanels: vi.fn(async () => []),
     subscribeLink: vi.fn(async (cb: (s: LinkStatus) => void) => { link = cb; cb(first); return () => {}; }),
     linkStatus: vi.fn(async () => first),
     subscribeAssist: vi.fn(async (cb: (e: AssistEntry[], d: number) => void) => { versions = (e) => cb(e, 0); cb(opts.entries ?? [], 0); return () => {}; }),

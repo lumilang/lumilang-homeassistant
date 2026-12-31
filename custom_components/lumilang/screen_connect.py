@@ -657,9 +657,10 @@ async def ws_connect_check(
         mapping = msg.get("mapping") or kept
         answer = check(hass, document, ports, mapping, msg.get("panel_id"), "connect" not in side, msg["propose"])
         answer["kept"] = "connect" in side
+        drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview
         connection.send_result(
             msg["id"],
-            answer | {"document": document, "source": source, "state": side.get("state") or {}, "text": text},
+            answer | {"document": drawn, "source": source, "state": side.get("state") or {}, "text": text},
         )
     except ConnectError as err:
         _send(connection, msg["id"], err)

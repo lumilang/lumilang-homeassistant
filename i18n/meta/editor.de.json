@@ -4601,22 +4601,22 @@
     "date": "2026-10-09"
   },
   "claim.replace": {
-    "sha": "c8d747f39c9c",
+    "sha": "6f8e51aa9844",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "claim.new": {
-    "sha": "147008f5c4e4",
+    "sha": "1ffd7c7136c4",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "claim.name": {
-    "sha": "52d162835482",
+    "sha": "67d103d63b4e",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "claim.keep": {
     "sha": "e257180e29e4",
@@ -5959,6 +5959,46 @@
     "review": "machine",
     "by": "claude"
   },
+  "panels.again": {
+    "sha": "b921b467e623",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_code": {
+    "sha": "ad56c87ece8f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_name": {
+    "sha": "9d22432c93cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_title": {
+    "sha": "43771f3cb224",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_pair": {
+    "sha": "989da04b0aaa",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_fine": {
+    "sha": "d2d6adf7dd03",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_disabled": {
+    "sha": "1f086e4a063a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_toast": {
+    "sha": "d4932ecb0e20",
+    "review": "machine",
+    "by": "claude"
+  },
   "panels.code": {
     "sha": "c61bceb4f305",
     "review": "machine",
@@ -7295,6 +7335,26 @@
   },
   "screen.discard": {
     "sha": "eb1a70e39274",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.no_preview": {
+    "sha": "4b8bacd8a13f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.no_size": {
+    "sha": "61d66d762a51",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.pick_size": {
+    "sha": "d030c0969366",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.pick_size_none": {
+    "sha": "7ca41615c19b",
     "review": "machine",
     "by": "claude"
   },
@@ -8811,5 +8871,89 @@
     "sha": "a463ab7e2147",
     "review": "machine",
     "by": "claude"
+  },
+  "ask_ai.open": {
+    "sha": "5e367d1120b7",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.title": {
+    "sha": "1e702c69b0d8",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.ready": {
+    "sha": "67b53156fb84",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.none": {
+    "sha": "6b5fff4cf033",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.access": {
+    "sha": "773a88f88f79",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.connect": {
+    "sha": "74547cb8459c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.allow": {
+    "sha": "ad2cee8fec89",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.lead": {
+    "sha": "6f1a8a291198",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.prompt": {
+    "sha": "d06d7c56d1e3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.design": {
+    "sha": "92b3293113ff",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.panel": {
+    "sha": "45e9f108184b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "ask_ai.after": {
+    "sha": "1669437f2f15",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "screen.by_hand": {
+    "sha": "df009f52471b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "claim.on_panels": {
+    "sha": "809c5df8f613",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   }
 }

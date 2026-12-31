@@ -109,14 +109,14 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
   useEffect(() => { api.listPanels().then(setPanels).catch(() => {}); }, []);
   const shownOn = panels.filter((p) => p.file && review?.existing.includes(screenName(p.file))).map((p) => p.name).join(", ");
   useEffect(() => {
-    api.claimReview!(source).then((r) => { setReview(r); setName(r.name); setMode(r.existing.length ? "replace" : "new"); }).catch((e) => setError(e.message));
+    api.claimReview!(source).then((r) => { setReview(r); setName(r.named === false ? "" : r.name); /* no design behind it: the person names it */ setMode(r.same ? "replace" : "new"); }).catch((e) => setError(e.message));
   }, []);
   const apply = async () => {
     if (!review) return;
     setBusy(true);
     setError(null);
     try {
-      setDone(await api.claimApply!({ claim_id: review.claim_id, mode, ...(mode === "new" ? { name } : {}) }));
+      setDone(await api.claimApply!({ claim_id: review.claim_id, mode, name: mode === "new" ? name : review.name }));
       onDone?.();
     } catch (e: any) {
       setError(e.message);
@@ -137,7 +137,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
         <>
           <div class="alert warn" role="status"><Icon name="information-outline" /><span>{t("claim.final")}</span></div>
           <div class="fld">
-            {review.existing.length > 0 && <label><input type="radio" name="df-claim-mode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace_kept", { name: review.existing.join(", ") })}
+            {review.existing.length > 0 && <label><input type="radio" name="df-claim-mode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace", { files: review.existing.join(", ") })}
               {shownOn && <small class="fine" style={{ display: "block", marginLeft: 24 }}>{t("claim.on_panels", { panels: shownOn })}</small>}</label>}
             <label><input type="radio" name="df-claim-mode" checked={mode === "new"} onChange={() => setMode("new")} /> {t("claim.new")}</label>
           </div>

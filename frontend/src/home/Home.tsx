@@ -3,9 +3,9 @@ import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
 import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, ShareSource } from "../api/types";
 import { useApp } from "../context";
-import { thumbBox, thumbScale } from "../editor/Glass";
+import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById } from "../model/boards";
+import { boardById, boardOfScreen } from "../model/boards";
 import type { CompilerInfo } from "../compile/index";
 import { localCompile } from "../model/layout";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
@@ -22,7 +22,7 @@ import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
 import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
-import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pending, useRemovePanel } from "./Panels";
+import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pairsAgain, pending, useRemovePanel } from "./Panels";
 import { AccountCard } from "./AccountCard";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
 import { ConnectSheet } from "./ConnectSheet";
@@ -39,14 +39,14 @@ function drawKey(design: Design, hass: ReturnType<typeof useApp>["hass"]): strin
 function Thumb({ design, info }: { design: Design; info: CompilerInfo | null | undefined }) {
   const { hass, api, boards } = useApp();
   const board = boardById(boards, design.board);
+  const ref = useRef<HTMLDivElement>(null);
+  const box = useCardThumb(ref);
   return (
-    <div class="dthumb">
-      <RenderedThumb api={api} board={board} design={design} hass={hass} info={info} px={thumbScale(board, cardThumb())} label={design.name} light={lightGlass(design, board)} />
+    <div class="dthumb" ref={ref}>
+      <RenderedThumb api={api} board={board} design={design} hass={hass} info={info} px={thumbScale(board, box)} label={design.name} light={lightGlass(design, board)} />
     </div>
   );
 }
-
-const cardThumb = () => ((globalThis.innerWidth || 1024) < 600 ? thumbBox() : 240);
 
 /** Whether a card's glass is light as the panel draws it, as the editor does: the Light look, or an e-paper board
  * (Home Assistant's own look is its server theme, dark by default on a panel: theme.py `frontend`). */
@@ -60,7 +60,8 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const [panels, setPanels] = useState<Panel[]>([]);
   // What the broker shows that is not added: waiting ones are listed with the added ones, the rest below them.
   const [fleet, setFleet] = useState<Fleet | null>(null);
-  const waiting = pending(fleet?.found ?? []);
+  const waiting = pending(fleet?.found ?? [], panels);
+  const again = (p: Panel) => pairsAgain(fleet?.found ?? [], p.panel_id);
   const panelsHead = useRef<HTMLDivElement>(null);
   const remove = useRemovePanel();
   const [adding, setAdding] = useState<FoundPanel | null>(null);
@@ -183,7 +184,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
             {files.map((f) => (
               <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels} info={info}
                 onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
-                onAsk={editor.ask && editor.canEdit(f.file, files) ? () => editor.ask!(f.file) : undefined}
+                onAsk={editor.canAsk(f.file, files) ? () => editor.ask(f.file) : undefined}
                 onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
                 onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
             ))}
@@ -202,7 +203,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <div class="card plist">
             {panels.length + waiting.length === 0 && <div class="empty-p">{t(fleet?.found.length ? "home.no_panels" : "panels.none")}</div>}
             {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
-            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
+            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onCode={again(p) ? () => setAdding(again(p)!) : undefined} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
           </div>
         </>
       )}
@@ -211,10 +212,10 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
-      {sharing && <ShareSheet source={sharing} onClose={() => setSharing(null)} />}
+      {sharing && <ShareSheet source={sharing} board={sharing.kind === "file" ? boardOfScreen(boards, panels, files.find((f) => f.file === sharing.id)) : undefined} onClose={() => setSharing(null)} />}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onScreen={(document) => { setImporting(false); setConnecting({ document }); }} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
-      {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
+      {connecting !== undefined && <ConnectSheet source={connecting} board={connecting?.file ? boardOfScreen(boards, panels, files.find((f) => f.file === connecting.file)) : undefined} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
       {editor.sheet}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
