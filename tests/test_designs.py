@@ -232,7 +232,7 @@ async def test_a_start_reads_no_versions(hass):
 
 async def test_the_old_store_stays_while_its_versions_cannot_be_written(hass, hass_storage):
     """@req HA-304 Planted: removed all the same. Watched: the versions gone."""
-    _stored_as_0_4_10(hass_storage, range(1, 4), 3)
+    _stored_as_0_4_10(hass_storage, range(11, 14), 13)
     with patch("custom_components.lumilang.versions.write_utf8_file", side_effect=WriteError("full")):
         store = DesignStore(hass)
         await store.async_load()
@@ -240,7 +240,18 @@ async def test_the_old_store_stays_while_its_versions_cannot_be_written(hass, ha
     assert saved["name"] == "Hall" and f"{DOMAIN}.design_history" in hass_storage
     store = DesignStore(hass)
     await store.async_load()
-    assert len((await store.async_history("d0000001"))["versions"]) == 3
+    history = await store.async_history("d0000001")
+    assert (history["kept"], history["dropped"]) == (3, 10)
+    # Saved once more before it worked: the count of the dropped ones is not lost with it.
+    _stored_as_0_4_10(hass_storage, range(11, 14), 13)
+    with patch.object(Versions, "async_take_over", return_value=False):
+        store = DesignStore(hass)
+        await store.async_load()
+        await store._versions.async_remove("d0000001")
+        await store.async_update("d0000001", {"name": "Attic"})
+    store = DesignStore(hass)
+    await store.async_load()
+    assert (await store.async_history("d0000001"))["dropped"] == 10
 
 
 async def test_a_damaged_file_is_put_aside_not_written_over(hass, caplog):
@@ -251,8 +262,40 @@ async def test_a_damaged_file_is_put_aside_not_written_over(hass, caplog):
     path = Path(hass.config.path(*FOLDER)) / f"{made['id']}.json.xz"
     path.write_bytes(b"torn")
     await store.async_update(made["id"], {"name": "Hall"})
-    assert path.with_suffix(".damaged").read_bytes() == b"torn" and "cannot be read" in caplog.text
+    assert path.with_suffix(".damaged1").read_bytes() == b"torn" and "cannot be read" in caplog.text
     assert [v["rev"] for v in (await store.async_history(made["id"]))["versions"]] == [2, 1]
+    path.write_bytes(b"torn again")
+    with pytest.raises(VersionNotFound, match=r"Hall.*damaged2"):  # the person is told, once
+        await store.async_history(made["id"])
+    assert path.with_suffix(".damaged1").read_bytes() == b"torn"
+    assert path.with_suffix(".damaged2").read_bytes() == b"torn again"
+    assert (await store.async_history(made["id"]))["versions"] == []
+
+
+async def test_a_design_that_came_back_older_keeps_its_next_saves(hass):
+    """@req HA-304 Planted: a number kept already skipped. Watched: after a power cut the saves 4 and 5 were missing."""
+
+    def version(rev, name):
+        return {"rev": rev, "saved": "", "name": name, "spec": {}}
+
+    kept = Versions(hass)
+    for n in range(1, 6):
+        await kept.async_add("d", version(n, f"before {n}"))
+    await kept.async_add("d", version(3, "before 3"), version(4, "after 4"))
+    await kept.async_add("d", version(4, "after 4"), version(5, "after 5"))
+    await kept.async_add("d", version(5, "after 5"), version(6, "after 6"))
+    entry = await kept.async_read("d")
+    names = ["before 1", "before 2", "before 3", "after 4", "after 5", "after 6"]
+    assert [(v["rev"], v["name"]) for v in entry["versions"]] == list(enumerate(names, 1)) and entry["saves"] == 8
+
+
+async def test_a_design_is_deleted_though_its_versions_stay(hass, caplog):
+    """@req HA-304"""
+    store = DesignStore(hass)
+    made = await store.async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
+    with patch.object(Path, "unlink", side_effect=PermissionError("read only")):
+        await store.async_delete(made["id"])
+    assert store.get(made["id"]) is None and "could not be removed" in caplog.text
 
 
 async def test_a_restore_is_a_new_save_and_can_itself_be_undone(hass):

@@ -29,7 +29,12 @@ HISTORY_BYTES = 32 * 1024 * 1024
 # Looks back over the version before also where one is large: with the preset's own 256 KB a design of 1 MB took 15 MB.
 PACK = [{"id": lzma.FILTER_LZMA2, "preset": 0, "dict_size": 4 * 1024 * 1024}]
 FOLDER = (".storage", f"{DOMAIN}.design_versions")
-type Kept = dict[str, Any]  # {"versions": [{rev, saved, ...}], oldest first, "saves": all there were}
+# {"versions": [{rev, saved, ...}], oldest first, "saves": all there were, "taken": those of the old store are in it}
+type Kept = dict[str, Any]
+
+
+class VersionsDamaged(Exception):
+    """The saved versions of a design cannot be read; the message is the name the file is kept under now."""
 
 
 def _empty() -> Kept:
@@ -48,55 +53,65 @@ class Versions:
         return self._folder / f"{quote(key, safe='')}.json.xz"
 
     def _read(self, key: str) -> Kept:
+        path = self._path(key)
         try:
-            packed = self._path(key).read_bytes()
+            packed = path.read_bytes()
         except FileNotFoundError:
             return _empty()
-        kept: Kept = json.loads(lzma.decompress(packed))
+        try:
+            kept: Kept = json.loads(lzma.decompress(packed))
+        except (lzma.LZMAError, ValueError) as err:
+            n = 1
+            while (aside := path.with_suffix(f".damaged{n}")).exists():
+                n += 1
+            path.replace(aside)
+            _LOGGER.error("The saved versions of design %s cannot be read, kept as %s: %s", key, aside, err)
+            raise VersionsDamaged(aside.name) from err
         return kept
 
     def _change(self, key: str, change: Callable[[Kept], None]) -> None:
-        path = self._path(key)
         try:
             kept = self._read(key)
-        except (lzma.LZMAError, ValueError) as err:
-            aside = path.with_suffix(".damaged")
-            path.replace(aside)
-            _LOGGER.error("The saved versions of design %s cannot be read, kept as %s: %s", key, aside, err)
+        except VersionsDamaged:
             kept = _empty()
         change(kept)
-        texts: list[str] = []
+        texts: list[bytes] = []
         room = HISTORY_BYTES
         for version in reversed(kept["versions"][-HISTORY_MAX:]):
-            text = json.dumps(version, ensure_ascii=False, separators=(",", ":"))
+            text = json.dumps(version, ensure_ascii=False, separators=(",", ":")).encode()
             room -= len(text)
             if room < 0 and texts:  # the newest always stays
                 break
             texts.append(text)
         self._folder.mkdir(parents=True, exist_ok=True)
-        packed = f'{{"versions":[{",".join(reversed(texts))}],"saves":{kept["saves"]}}}'.encode()
-        write_utf8_file(str(path), lzma.compress(packed, filters=PACK), private=True, mode="wb")
+        rest = json.dumps({k: v for k, v in kept.items() if k != "versions"}).encode()
+        packed = b'{"versions":[' + b",".join(reversed(texts)) + b"]," + rest[1:]
+        write_utf8_file(str(self._path(key)), lzma.compress(packed, filters=PACK), private=True, mode="wb")
 
     async def async_read(self, key: str) -> Kept:
-        """What is kept of a design; nothing of one never saved. A file that cannot be read raises."""
+        """What is kept of a design; nothing of one never saved. A file that cannot be read is put aside and raises
+        VersionsDamaged, once: after that nothing is kept yet."""
         async with self._lock:
             return await self._hass.async_add_executor_job(self._read, key)
 
     async def async_add(self, key: str, *versions: dict[str, Any]) -> None:
-        """Keep versions as the newest, but for those kept already. One that says the same as the newest is no new
-        version: that one takes its number. A disk that takes no write is logged, and the design itself is saved all
-        the same."""
+        """Keep versions, but for those kept already. One that says the same as the newest is no new version: that one
+        takes its number. A disk that takes no write is logged, and the design itself is saved all the same.
+
+        A number kept with something else in it was given twice: the design is stored after its versions, so a power cut
+        or a full disk can take it back to an older one. The later save has the number then."""
 
         def change(kept: Kept) -> None:
-            have = {v["rev"] for v in kept["versions"]}
             for version in versions:
-                if version["rev"] in have:
+                have = {v["rev"]: v for v in kept["versions"]}
+                same, last = have.get(version["rev"]), kept["versions"][-1] if kept["versions"] else None
+                if same and _content(same) == _content(version):
                     continue
-                last = kept["versions"][-1] if kept["versions"] else None
-                if last and _content(last) == _content(version):
+                if last and last["rev"] < version["rev"] and _content(last) == _content(version):
                     last["rev"] = version["rev"]
                     continue
-                kept["versions"].append(version)
+                have[version["rev"]] = version
+                kept["versions"] = [have[rev] for rev in sorted(have)]
                 kept["saves"] += 1
 
         async with self._lock:
@@ -112,7 +127,8 @@ class Versions:
         def take(kept: Kept, was: Kept) -> None:
             have = {v["rev"] for v in kept["versions"]}
             more = [v for v in was["versions"] if v["rev"] not in have]
-            before = max(0, was["saves"] - len(was["versions"])) if not have else 0
+            before = 0 if kept.get("taken") else max(0, was["saves"] - len(was["versions"]))
+            kept["taken"] = True
             kept["versions"] = sorted([*kept["versions"], *more], key=lambda v: v["rev"])
             kept["saves"] += before + len(more)
 
@@ -124,14 +140,17 @@ class Versions:
         async with self._lock:
             try:
                 await self._hass.async_add_executor_job(run)
-            except (WriteError, OSError) as err:
+            except (WriteError, OSError, VersionsDamaged) as err:
                 _LOGGER.error("The designs' saved versions could not be taken over, tried again on a restart: %s", err)
                 return False
         return True
 
     async def async_remove(self, key: str) -> None:
         async with self._lock:
-            await self._hass.async_add_executor_job(lambda: self._path(key).unlink(missing_ok=True))
+            try:
+                await self._hass.async_add_executor_job(lambda: self._path(key).unlink(missing_ok=True))
+            except OSError as err:  # the design itself is gone all the same
+                _LOGGER.error("The saved versions of the deleted design %s could not be removed: %s", key, err)
 
 
 def _content(version: dict[str, Any]) -> dict[str, Any]:

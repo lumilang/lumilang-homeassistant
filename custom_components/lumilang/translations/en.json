@@ -850,6 +850,9 @@
     "no_version": {
       "message": "“{name}” no longer keeps version {rev}: only its last 100 saves are kept."
     },
+    "versions_damaged": {
+      "message": "The earlier versions of “{name}” cannot be read. They were put aside as {file}, and new versions are kept from now on."
+    },
     "copy_layout_self": {
       "message": "A design cannot copy the layout from itself: pick another design."
     },

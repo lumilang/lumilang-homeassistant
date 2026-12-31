@@ -31,7 +31,7 @@ from .files import FILES
 from .library import LIBRARY
 from .messages import KeyedError
 from .spec import SPEC_SCHEMA
-from .versions import HISTORY_MAX, Versions
+from .versions import HISTORY_MAX, Kept, Versions, VersionsDamaged
 
 _LOGGER = logging.getLogger(__name__)
 DESIGNS: HassKey[DesignStore] = HassKey(f"{DOMAIN}_designs")
@@ -361,10 +361,16 @@ class DesignStore:
 
     # --- history (display-fleet-ha #247) ---------------------------------------------------------------------
 
+    async def _async_kept(self, design_id: str) -> Kept:
+        design = self._require(design_id)
+        try:
+            return await self._versions.async_read(design_id)
+        except VersionsDamaged as err:
+            raise VersionNotFound("versions_damaged", name=design["name"], file=str(err)) from err
+
     async def async_history(self, design_id: str) -> dict[str, Any]:
         """The design's saved versions, newest first, as the editor lists them; `dropped`: saves no longer kept."""
-        self._require(design_id)
-        entry = await self._versions.async_read(design_id)
+        entry = await self._async_kept(design_id)
         versions = [
             {
                 "rev": v["rev"],
@@ -388,7 +394,7 @@ class DesignStore:
     async def async_version(self, design_id: str, rev: int) -> dict[str, Any]:
         """One saved version's fields (name, board, area_id, spec)."""
         current = self._require(design_id)
-        for v in (await self._versions.async_read(design_id))["versions"]:
+        for v in (await self._async_kept(design_id))["versions"]:
             if v["rev"] == rev:
                 lower_raw_tiles(v["spec"])  # as current as the design is
                 return {k: v[k] for k in FIELDS}

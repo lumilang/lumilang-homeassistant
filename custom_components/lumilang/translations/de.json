@@ -847,6 +847,9 @@
     "no_version": {
       "message": "„{name}“ hat Version {rev} nicht mehr: Nur die letzten 100 Speicherungen bleiben erhalten."
     },
+    "versions_damaged": {
+      "message": "Die früheren Versionen von „{name}“ sind nicht lesbar. Sie liegen jetzt unter {file}; neue Versionen werden ab jetzt wieder gespeichert."
+    },
     "copy_layout_self": {
       "message": "Ein Design kann das Layout nicht von sich selbst übernehmen: Wähle ein anderes Design."
     },
