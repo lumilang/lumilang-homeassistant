@@ -2,6 +2,7 @@
  * sign-in on the way, the photos, what it works with, and how many presses it takes. The presses are counted here in
  * the page's own code; a real browser with the store counts them in tests/store_e2e. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/types";
 import de from "../src/i18n/de.json";
@@ -9,6 +10,7 @@ import en from "../src/i18n/en.json";
 import { Markdown } from "../src/store/Markdown";
 import { handoff, MAX_SUMMARY, ShareSheet } from "../src/store/ShareSheet";
 import { StorePage } from "../src/store/StorePage";
+import { useSharing } from "../src/store/sharing";
 import { addLink, WorksWith } from "../src/store/WorksWith";
 import { Menu } from "../src/ui/Menu";
 import { mountWith } from "./storeHelpers";
@@ -55,9 +57,25 @@ describe("the share sheet", () => {
       expect(document.querySelector(".share-go")).toBeNull();
       expect(screen.queryByLabelText("Title")).toBeNull();
       expect(asked).toHaveBeenCalledOnce();
+      expect(asked).toHaveBeenCalledWith(true);
       expect(sharePublish).not.toHaveBeenCalled();
       cleanup();
     }
+  });
+
+  it("asks as a page opens without a press, leaves Share alone when nothing was asked, and asks again on the press", async () => {
+    const sharing = vi.fn(async (pressed: boolean) => (pressed ? ("closed" as const) : null));
+    function Page() {
+      const [pressed, press] = useState(false), { known, off } = useSharing(pressed);
+      return <button aria-disabled={!!off} onClick={() => press(true)}>{known ? off : "not asked"}</button>;
+    }
+    mountWith(<Page />, { api: { sharePublish: vi.fn(), sharing } });
+    await waitFor(() => expect(sharing).toHaveBeenCalledWith(false));
+    const button = screen.getByRole("button", { name: "not asked" });
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(button);
+    expect(await screen.findByText(en["sharing.closed"])).toBeTruthy();
+    expect(sharing.mock.calls).toEqual([[false], [true]]);
   });
 
   it("greys Share in a menu with the reason, and its press still says it", async () => {

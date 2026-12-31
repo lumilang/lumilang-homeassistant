@@ -65,7 +65,7 @@ function useWords(shows: PublishPreview["shows"] | undefined): { name: string; n
 
 export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareSource; board?: Board; unsaved?: boolean; onClose: () => void }) {
   const { t, api, boards, hass, toast } = useApp();
-  const { known, off } = useSharing();
+  const { known, off } = useSharing(true);
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [preview, setPreview] = useState<PublishPreview | null>(null);
   const [ports, setPorts] = useState<PublishPort[] | null>(null);

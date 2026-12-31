@@ -862,12 +862,16 @@ async def ws_publish(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], err.code, err.code)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/store/sharing"})
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/store/sharing", vol.Optional("pressed", default=False): bool}
+)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_sharing(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Whether designs can be shared now: `open`, `closed`, or `unknown`."""
-    connection.send_result(msg["id"], {"sharing": await async_sharing(hass)})
+    """Whether designs can be shared now: `open`, `closed`, or `unknown`. With no account linked nothing leaves the home
+    until the person presses Share (`pressed`); a page that only opens gets null."""  # @req HA-163
+    ask = msg["pressed"] or linked(hass)
+    connection.send_result(msg["id"], {"sharing": await async_sharing(hass) if ask else None})
 
 
 @websocket_api.websocket_command(

@@ -103,6 +103,16 @@ async def test_nothing_is_sent_while_sharing_is_not_open(hass, store_env):
     assert (await _publish(store_env, entry))["result"]["seq"] == 1
 
 
+async def test_with_no_account_nothing_is_asked_before_the_press(store_env, monkeypatch):
+    """Opening Designs, a panel page or the editor asks this without a press."""  # @req HA-163
+    assert (await store_env.ws("store/sharing"))["result"] == {"sharing": None}
+    assert store_env.fake.requests == []
+    store_env.fake.sharing = 404
+    monkeypatch.setattr("custom_components.lumilang.store_client.DEFAULT_CLOUD_URL", store_env.base)
+    assert (await store_env.ws("store/sharing", pressed=True))["result"] == {"sharing": "closed"}
+    assert [r["path"] for r in store_env.fake.requests] == ["/store/share/wait"]
+
+
 async def test_no_answer_is_not_an_open_one(hass, store_env):
     store_env.link("http://127.0.0.1:1")
     assert (await store_env.ws("store/sharing"))["result"] == {"sharing": "unknown"}

@@ -853,8 +853,9 @@ export interface Api {
   /** Rejects `no_account`, `leak` (message: the path), `store_older`, `store-limit`; a refused link answers `gate`. */
   sharedBefore?(source: ShareSource): Promise<SharedBefore | null>;
   shareWords?(words: ShareWords): Promise<WordsLeak[]>;
-  /** Whether the service takes shared designs now; "unknown" when it did not answer. */
-  sharing?(): Promise<Sharing>;
+  /** Whether the service takes shared designs now; "unknown" when it did not answer, null when it was not asked: no
+   * account is linked and nobody `pressed` Share. */
+  sharing?(pressed: boolean): Promise<Sharing | null>;
   /** Rejects `sharing_closed` and `sharing_unknown` too: nothing is sent then. */
   sharePublish?(input: PublishInput): Promise<PublishResult>;
   /** Whether it was confirmed on the store's page: "pending", "approved" with its link, or how it ended. */
