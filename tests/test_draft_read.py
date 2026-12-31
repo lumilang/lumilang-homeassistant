@@ -539,3 +539,65 @@ def test_a_ground_of_the_drawings_own_is_the_whole_glass():
     ):
         content, ground = grounded(node, header)
         assert ground is None and content[0]["children"][0] is node
+
+
+ROW = {"type": "row", "width": "fill", "gap": 8, "children": [LABEL, {**LABEL, "text": "Bed"}]}
+NAME, VALUE = {**LABEL, "text": "Nozzle"}, {**LABEL, "text": "{level} °C"}
+PICTURE = {"type": "image", "src": "{cam}", "alt": "cam", "width": "fill", "height": "fill"}
+GAUGE = {"type": "arc", "width": 120, "height": 120, "value": {"$": "level", "min": 0, "max": 100}}
+
+
+def read(root):
+    return draft_read.put_right({"root": {"type": "col", "children": [root]}}, draft.glass_room(TAB))[0]["root"][
+        "children"
+    ][0]
+
+
+def test_texts_that_lie_on_each_other_in_a_box_stand_under_each_other():
+    # What Haiku 4.5 drew: five rows in a box, read as one unreadable line.
+    rows = [{**ROW, "align": "center", "gap": gap} for gap in (8, 9, 7)]
+    box = {"type": "box", "at": [85, 85], "width": 200, "height": 40, "gap": 6, "children": rows}
+    got = read(box)
+    assert got["type"] == "col" and len(got["children"]) == 3 and got["at"] == [85, 85]
+    assert got["height"] == "hug", "as high as all of them, not as one"
+    assert read({**box, "height": 200})["height"] == 200
+    got = read({"type": "box", "width": 120, "height": 120, "align": "center", "children": [GAUGE, NAME, VALUE]})
+    assert [k["type"] for k in got["children"]] == ["arc", "col"], "the ring stays under its texts"
+    assert got["children"][1]["align"] == "center" and got["children"][1]["children"] == [NAME, VALUE]
+
+
+@pytest.mark.parametrize(
+    "children",
+    [
+        [PICTURE, NAME],
+        [PICTURE, {**NAME, "at": [50, 90]}, {**VALUE, "at": [10, 10]}],
+        [{**ROW, "height": "fill"}, {**VALUE, "at": [95, 5]}],
+        [GAUGE, {**VALUE, "at": [50, 50]}, {**NAME, "at": [50, 70]}],
+        [GAUGE, VALUE],
+        [{"type": "col", "height": "fill", "justify": j, "children": [NAME]} for j in ("start", "end")],
+        [{**NAME, "hidden": "{level == 0}"}, {**VALUE, "hidden": "{level != 0}"}],
+        [NAME, {**NAME}],
+        [{**NAME, "align": "start"}, {**VALUE, "align": "end"}],
+        [{"type": "shapes", "width": "100%", "height": "100%", "children": [NAME, VALUE]}, VALUE],
+    ],
+    ids=["label-on-picture", "two-placed", "badge", "gauge", "ring", "top-and-end", "turns", "shadow", "ends", "drawn"],
+)
+def test_layers_that_are_meant_stay_layers(children):
+    box = {"type": "box", "width": 200, "height": 200, "gap": 4, "children": children}
+    assert read(box) == box
+
+
+def test_the_highest_picture_makes_room_and_keeps_most_of_itself():
+    high = lambda h, **more: {**PICTURE, "height": h, **more}  # noqa: E731
+    col = lambda *kids: {"type": "col", "children": list(kids)}  # noqa: E731
+    less = lambda root, over: draft_read.smaller_picture(root, over, 133)  # noqa: E731
+    assert less(col(high(240), high(120), LABEL), 69) == col(high(171), high(120), LABEL)
+    assert less(col(high(240), LABEL), 131) is None, "too little of it would stay"
+    assert less(col(high(110), LABEL), 20) is None
+    assert less(col(high(240, src="mdi:fan"), LABEL), 20) is None, "an icon is no picture"
+    frame = {"type": "box", "width": "fill", "height": 240, "children": [PICTURE, {**LABEL, "at": [50, 90]}]}
+    assert less(col(frame), 60)["children"][0]["height"] == 180
+    same = {**frame, "children": [high(240)]}
+    assert less(col(same), 60) == col({**same, "height": 180, "children": [high(180)]}), "a frame and what fills it"
+    full = {**frame, "children": [PICTURE, {"type": "box", "height": 200}]}
+    assert less(col(full), 60) is None, "a part would be cut"

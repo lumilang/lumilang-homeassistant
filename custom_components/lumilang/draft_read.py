@@ -9,7 +9,7 @@ import math
 import re
 from typing import Any
 
-from .spec import DRAWN_GAP, _length, _moments, drawn_size
+from .spec import DRAWN_GAP, _length, _moments, _shown, drawn_size
 from .values import texts_named
 
 PLACES = 3  # in an answer where closing braces too many are dropped
@@ -405,6 +405,98 @@ def _within(node: dict[str, Any], room: Room, dpi: int) -> Room:
     return one("width", room[0]), one("height", room[1])
 
 
+# A part with one of these has a place of its own in a box, or shows at its own time.
+OWN_PLACE = frozenset({"at", "anchor", "hidden", "margin", "margin-top", "margin-bottom"})
+
+
+def _reads(node: Any) -> bool:
+    """Whether a part holds text."""
+    return any(kid.get("type") in ("label", "button") and kid.get("text") for kid, _ in _dicts(node))
+
+
+def _apart(node: dict[str, Any], dpi: int) -> dict[str, Any]:
+    """A box whose texts have no place, so that they lie on each other, with them under each other. What is a layer
+    stays one: a part with a place or a time of its own, one as high as the box, a picture or a ring under a text."""
+    kids = node["children"]
+    heap = [
+        k for k in kids
+        if isinstance(k, dict)
+        and not OWN_PLACE & _given(k).keys()
+        and not (k.get("type") == "label" and "align" in k)  # in a row or a col it lines up what is inside
+        and k.get("height", "hug") not in ("fill", "100%")
+        and _reads(k)
+    ]  # fmt: skip
+    if len(heap) < 2 or any(k == heap[0] for k in heap[1:]):  # the same text twice is a shadow
+        return node
+    if len(heap) == len(kids):
+        col = {**node, "type": "col"}
+        own = _px(node.get("height"), dpi)
+        if own is not None and drawn_size({**col, "height": "hug"}, dpi)[1] > own:
+            col["height"] = "hug"  # it was as high as one of them
+        return col
+    under = {"type": "col", "width": "fill" if any(k.get("width") == "fill" for k in heap) else "hug", "height": "hug"}
+    under |= {"gap": node.get("gap", 4), "children": heap}
+    if "align" in node:
+        under["align"] = node["align"]
+    out: list[Any] = []
+    for kid in kids:
+        if not any(kid is k for k in heap):
+            out.append(kid)
+        elif kid is heap[0]:
+            out.append(under)
+    return {**node, "children": out}
+
+
+PICTURE_LEAST, PICTURE_SHARE = 100, 0.6  # px, and the share of its height a picture keeps when it makes room
+
+
+def _fills(node: Any, high: float, dpi: int) -> bool:
+    """Whether a part is a picture as high as the box it stands in."""
+    return (
+        isinstance(node, dict)
+        and node.get("type") == "image"
+        and (node.get("height") in ("fill", "100%") or _px(node.get("height"), dpi) == high)
+    )
+
+
+def smaller_picture(root: Any, over: float, dpi: int) -> Any | None:
+    """`root` with its highest picture `over` px less high, None where that would leave too little of it."""
+    best: tuple[float, dict[str, Any]] | None = None
+    for node, drawn in _dicts(root):
+        kids = node.get("children")
+        if drawn or not (high := _px(node.get("height"), dpi)):
+            continue
+        if node.get("type") == "image":
+            if str(node.get("src", "")).startswith("mdi:"):
+                continue
+        elif not (
+            node.get("type") == "box"
+            and isinstance(kids, list)
+            and any(_fills(k, high, dpi) for k in kids)
+            and all(_fills(k, high, dpi) or drawn_size(k, dpi)[1] <= high - over for k in _shown(node))
+        ):
+            continue  # neither a picture nor a box that one fills
+        if high - over >= max(PICTURE_LEAST, high * PICTURE_SHARE) and (best is None or high > best[0]):
+            best = high, node
+    if best is None:
+        return None
+    high, picture = best
+
+    def less(node: Any) -> Any:
+        if node is picture:
+            size = {"height": math.floor(high - over)}
+            kids = node.get("children")
+            if not isinstance(kids, list):
+                return {**node, **size}
+            inner = [{**k, **size} if _fills(k, high, dpi) and k["height"] not in ("fill", "100%") else k for k in kids]
+            return {**node, **size, "children": inner}
+        if isinstance(node, list):
+            return [less(v) for v in node]
+        return {k: less(v) for k, v in node.items()} if isinstance(node, dict) else node
+
+    return less(root)
+
+
 def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str], dpi: int) -> Any:
     """`room`: the px a node has, where they are certain, which is what a ring's size takes; `near`: about how many,
     without its neighbours, which is enough for the place an `anchor` means."""
@@ -425,6 +517,8 @@ def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str], d
             node = made
     if not isinstance(node.get("children"), list):
         return node
+    if node.get("type") == "box" and not drawn:
+        node = _apart(node, dpi)
     inside, about = drawn or node.get("type") == "shapes", _within(node, near, dpi)
     kids = [_placed(k, own, about, inside, faults, dpi) for k, own in _rooms(node, _within(node, room, dpi), dpi)]
     return {**node, "children": kids}
