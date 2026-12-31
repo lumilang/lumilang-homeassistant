@@ -1,5 +1,5 @@
 /* A design as a card on one of the person's dashboards (HA-300), with the commands Home Assistant's own pages use. */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Design } from "../api/types";
 import { useApp } from "../context";
 import type { Hass } from "../hass";
@@ -7,10 +7,10 @@ import { Dialog } from "../ui/Dialog";
 
 interface View { title?: string; path?: string; type?: string; strategy?: unknown; cards?: unknown[]; sections?: { type?: string; strategy?: unknown; cards?: unknown[] }[] }
 interface Config { strategy?: unknown; views?: View[] }
-interface Place { url: string; title: string; view: number; name: string }
+interface Place { /** null: Home Assistant's own Overview, edited, until a restart lists it as the others. */ url: string | null; title: string; view: number; name: string }
 
 const cardOf = (d: Design) => ({ type: "custom:lumilang-card", screen: d.id });
-const read = (hass: Hass, url: string) => hass.callWS<Config>({ type: "lovelace/config", url_path: url, force: false });
+const read = (hass: Hass, url: string | null) => hass.callWS<Config>({ type: "lovelace/config", url_path: url, force: false });
 
 /** Whether a card can be added there: not to a view Home Assistant makes itself, nor to one a single card fills. */
 const takes = (v: View) => !v.strategy && v.type !== "panel" && !(v.type === "sections" && v.sections?.length && v.sections.every((s) => s.strategy));
@@ -28,9 +28,11 @@ export function withCard(config: Config, at: number, card: unknown): Config {
 }
 
 /** The views of the person's own dashboards a card can be added to; those written in YAML can only be edited there. */
-async function places(hass: Hass): Promise<{ taken: string[]; found: Place[] }> {
+async function places(hass: Hass, overview: string): Promise<{ taken: string[]; found: Place[] }> {
   const all = await hass.callWS<{ url_path: string; title: string; mode?: string }[]>({ type: "lovelace/dashboards/list" });
-  const found = await Promise.all(all.filter((d) => d.mode !== "yaml").map(async (d) => {
+  const own: { url_path: string | null; title: string }[] = all.filter((d) => d.mode !== "yaml");
+  if (!all.some((d) => d.url_path === "lovelace")) own.unshift({ url_path: null, title: overview });
+  const found = await Promise.all(own.map(async (d) => {
     const config = await read(hass, d.url_path).catch(() => null); // one Home Assistant fills itself has none
     return config && !config.strategy ? (config.views ?? []).map((v, view) => ({ v, place: { url: d.url_path, title: d.title, view, name: v.title ?? "" } })).filter((x) => takes(x.v)).map((x) => x.place) : [];
   }));
@@ -46,7 +48,8 @@ export function AddToDashboard({ design, onClose }: { design: Design; onClose: (
   const [done, setDone] = useState<{ title: string; href: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const fail = (e: any) => setFailed(e?.message ?? String(e));
-  useEffect(() => { places(hass).then(setGot, (e) => { setGot({ taken: [], found: [] }); fail(e); }); }, []);
+  useEffect(() => { places(hass, t("dash.overview")).then(setGot, (e) => { setGot({ taken: [], found: [] }); fail(e); }); }, []);
+  const made = useRef<string | null>(null); // the dashboard made for this design: a second try saves into it
   const yaml = `type: custom:lumilang-card\nscreen: ${design.id}`;
 
   const add = async () => {
@@ -59,11 +62,14 @@ export function AddToDashboard({ design, onClose }: { design: Design; onClose: (
         const config = await read(hass, at.url), v = config.views?.[at.view];
         if (!v || !takes(v) || (v.title ?? "") !== at.name) throw new Error(t("dash.changed"));
         await hass.callWS({ type: "lovelace/config/save", url_path: at.url, config: withCard(config, at.view, cardOf(design)) });
-        setDone({ title: at.title, href: `/${at.url}/${v.path ?? at.view}` });
+        setDone({ title: at.title, href: `/${at.url ?? "lovelace"}/${v.path ?? at.view}` });
       } else {
-        let url = "dashboard-lumilang";
-        for (let n = 2; got!.taken.includes(url); n++) url = `dashboard-lumilang-${n}`;
-        await hass.callWS({ type: "lovelace/dashboards/create", url_path: url, title: design.name, icon: "mdi:view-dashboard", mode: "storage", show_in_sidebar: true, require_admin: false });
+        let url = made.current ?? "dashboard-lumilang";
+        if (!made.current) {
+          for (let n = 2; got!.taken.includes(url); n++) url = `dashboard-lumilang-${n}`;
+          await hass.callWS({ type: "lovelace/dashboards/create", url_path: url, title: design.name, icon: "mdi:view-dashboard", mode: "storage", show_in_sidebar: true, require_admin: false });
+          made.current = url;
+        }
         await hass.callWS({ type: "lovelace/config/save", url_path: url, config: { views: [{ type: "sections", title: design.name, sections: [{ type: "grid", cards: [cardOf(design)] }] }] } });
         setDone({ title: design.name, href: `/${url}/0` });
       }

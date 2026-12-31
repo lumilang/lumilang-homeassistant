@@ -23,6 +23,7 @@
   "dash.where": "Dashboard",
   "dash.view": "Ansicht {n}",
   "dash.new": "Neues Dashboard",
+  "dash.overview": "Übersicht",
   "dash.add": "Hinzufügen",
   "dash.done": "Es ist jetzt auf dem Dashboard „{dashboard}“.",
   "dash.open": "Dashboard öffnen",

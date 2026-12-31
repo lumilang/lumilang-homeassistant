@@ -14,7 +14,7 @@ A design works as a card on a Home Assistant dashboard too, with or without a pa
 
 ![The design as a card on a dashboard](images/dashboard/en-2-dashboard.png)
 
-The generated *Overview* cannot be changed, so it is not in the list. A dashboard written in YAML is not either: copy the
+The generated *Overview* cannot be changed, so it is only in the list once you edited it yourself. A dashboard written in YAML never is: copy the
 card from **Add it yourself** in the same dialog.
 
 ## From the dashboard

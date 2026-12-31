@@ -10,8 +10,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function open(configs: Record<string, any>, opts: { yaml?: string[]; refuse?: boolean } = {}) {
   const saved: any[] = [], made: any[] = [];
   const callWS = async (m: any) => {
-    if (m.type === "lovelace/dashboards/list") return Object.keys(configs).map((url_path) => ({ url_path, title: url_path.replace("my-", ""), mode: opts.yaml?.includes(url_path) ? "yaml" : "storage" }));
-    if (m.type === "lovelace/config") { if (!configs[m.url_path]) throw { code: "config_not_found", message: "No config found." }; return structuredClone(configs[m.url_path]); }
+    if (m.type === "lovelace/dashboards/list") return Object.keys(configs).filter((k) => k !== "overview").map((url_path) => ({ url_path, title: url_path.replace("my-", ""), mode: opts.yaml?.includes(url_path) ? "yaml" : "storage" }));
+    if (m.type === "lovelace/config") { if (!configs[m.url_path ?? "overview"]) throw { code: "config_not_found", message: "No config found." }; return structuredClone(configs[m.url_path ?? "overview"]); }
     if (m.type === "lovelace/config/save") { if (opts.refuse) throw { code: "error", message: "Not supported" }; saved.push(m); return null; }
     if (m.type === "lovelace/dashboards/create") { made.push(m); return m; }
     throw { code: "unknown_command", message: "Unknown command." };
@@ -44,6 +44,29 @@ describe("a design is added to a dashboard from its menu (HA-300)", () => {
     await screen.findByRole("status");
     expect(made).toMatchObject([{ url_path: "dashboard-lumilang-2", title: "Evening", require_admin: false }]);
     expect(saved[0]).toMatchObject({ url_path: "dashboard-lumilang-2", config: { views: [{ sections: [{ cards: [card] }] }] } });
+  });
+
+  it("a second try after a failed save goes on in the dashboard that was made", async () => {
+    const opts = { refuse: true };
+    const { saved, made, card, add } = await open({}, opts);
+    add();
+    await screen.findByRole("alert");
+    opts.refuse = false;
+    add();
+    await screen.findByRole("status");
+    expect(made).toHaveLength(1);
+    expect(saved).toMatchObject([{ url_path: made[0].url_path, config: { views: [{ sections: [{ cards: [card] }] }] } }]);
+  });
+
+  it("offers Home Assistant's own Overview once the person edited it, listed or not", async () => {
+    const { saved, options, add } = await open({ overview: { views: [{ title: "Home", cards: [] }] } });
+    expect(options).toEqual(["Overview – Home", "New dashboard"]);
+    add();
+    await screen.findByRole("status");
+    expect(saved[0].url_path).toBe(null);
+    expect(screen.getByRole("link", { name: "Open dashboard" }).getAttribute("href")).toBe("/lovelace/0");
+    cleanup();
+    expect((await open({ lovelace: { views: [{ title: "Home" }] } })).options).toEqual(["lovelace – Home", "New dashboard"]);
   });
 
   it("offers no view that Home Assistant fills itself, that one card fills, or that is written in YAML", async () => {

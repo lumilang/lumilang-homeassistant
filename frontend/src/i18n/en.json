@@ -23,6 +23,7 @@
   "dash.where": "Dashboard",
   "dash.view": "View {n}",
   "dash.new": "New dashboard",
+  "dash.overview": "Overview",
   "dash.add": "Add",
   "dash.done": "It is on the dashboard “{dashboard}” now.",
   "dash.open": "Open dashboard",

@@ -15,8 +15,8 @@ Administratorrechte.
 
 ![Das Design als Karte auf einem Dashboard](images/dashboard/de-2-dashboard.png)
 
-Die erzeugte *Übersicht* lässt sich nicht ändern und steht deshalb nicht in der Liste. Ein in YAML geschriebenes Dashboard
-auch nicht: Kopiere die Karte dafür im selben Dialog unter **Selbst einfügen**.
+Die erzeugte *Übersicht* lässt sich nicht ändern und steht deshalb erst in der Liste, wenn du sie selbst bearbeitet hast.
+Ein in YAML geschriebenes Dashboard steht nie darin: Kopiere die Karte dafür im selben Dialog unter **Selbst einfügen**.
 
 ## Vom Dashboard aus
 

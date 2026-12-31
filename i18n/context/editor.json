@@ -251,7 +251,8 @@
     "dash.self_1": "Step 1; use Home Assistant's own word for Edit dashboard.",
     "dash.self_2": "Step 2; use Home Assistant's own words.",
     "dash.self_3": "Step 3; the card's YAML follows.",
-    "dash.copy": "Button that copies the card's YAML."
+    "dash.copy": "Button that copies the card's YAML.",
+    "dash.overview": "Home Assistant's own name of its first dashboard, in the list of dashboards."
   },
   "placeholders": {
     "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",
