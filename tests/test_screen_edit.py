@@ -218,7 +218,15 @@ async def test_a_screen_that_lists_its_needs_can_still_be_connected_after_a_chan
     assert [p["key"] for p in kept["ports"]] == ["lamp", "lamp_2", "lamp_2_toggle"] and kept["x_mine"] == 1
     assert (await save(client, draft, opened["base"]))["success"]
     sheet = await ws(client, "connect_check", file="hall.lumi.json")
-    assert sheet["success"] and not [f for f in sheet["result"]["findings"] if f["level"] == "error"], sheet
+    errors = lambda got: [(f["code"], f["detail"]) for f in got["result"]["findings"] if f["level"] == "error"]  # noqa: E731
+    # The one lamp of this home fills the line that was added: for the other it is offered, and the person picks it.
+    assert sheet["success"] and errors(sheet) == [("missing_required", "lamp")]
+    (lamp,) = [n for n in sheet["result"]["needs"] if n["key"] == "lamp"]
+    assert [c["entity_id"] for c in lamp["candidates"]] == ["light.lamp"]
+    mapping = sheet["result"]["mapping"]
+    mapping = {**mapping, "values": {**mapping["values"], "lamp": "light.lamp"}}
+    picked = await ws(client, "connect_check", file="hall.lumi.json", mapping=mapping)
+    assert picked["success"] and not errors(picked), picked
 
 
 async def test_what_cannot_be_edited_says_so_and_changes_nothing(hass, house, client):

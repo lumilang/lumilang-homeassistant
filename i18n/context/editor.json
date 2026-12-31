@@ -3,6 +3,8 @@
     "pager.": "Under a design's picture: which of its pages is shown.",
     "editor.go_page": "The button beside a selected tile that opens another page on the panel: it shows that page in the editor.",
     "editor.dots": "The screen reader's name of the row of page dots on the panel's picture.",
+    "life.": "How long an AI may read the home: the label of the choice and its times. life.more stands beside the button Extend.",
+    "access.": "Which AI reads this home and until when, with the buttons to extend and to end it. {name} is what the AI calls itself.",
     "ask_ai.": "Going on with a kept design in the person's own AI: the prompt to paste, whether an AI is connected, and what happens to the new version.",
     "credit.": "Under a shared design: whose design it was made from, and on how many panels it shows. Short.",
     "picks.": "Headings on top of Community Designs: the design we picked and the starter designs.",
@@ -324,6 +326,8 @@
     "setup.title_panel": "Title of the dialog in which the devices on one panel are chosen. {panel} is the panel's name, e.g. \"Kitchen panel\"."
   },
   "placeholders": {
+    "lasts": "how long an AI may read the home, one of the life. texts, such as 7 days",
+    "was": "the name of the device linked before (untranslated)",
     "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",
     "names": "names of things in the home, with commas (untranslated)",
     "address": "the MCP server address, a web address (untranslated)",
@@ -455,7 +459,9 @@
     "kind": "which kind of device: picks the wording",
     "dashboard": "A Home Assistant dashboard's title",
     "clock": "a tile as JSON, for the time (untranslated)",
-    "ai.sends_which": "The key behind the sentence that names of matching devices go to the AI: it opens the exact list."
+    "change.nolook.camera": "Said after a drawing: the AI was not shown a picture of the screen because a camera is on it.",
+    "ai.sends_which": "The key behind the sentence that names of matching devices go to the AI: it opens the exact list.",
+    "key": "the name a value or a button has in the design's file, such as nozzle_set (untranslated)"
   },
   "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a button to the steps follows it.",
   "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a button to the steps follows it.",

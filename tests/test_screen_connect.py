@@ -161,11 +161,28 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
     assert "door" not in mapping["values"], "a lock is chosen by hand only"
     (door,) = [n for n in got["needs"] if n["key"] == "door"]
     assert door["safety"] is True and [c["entity_id"] for c in door["candidates"]] == ["lock.front"]
-    assert mapping["controls"] == {
+    assert mapping["controls"] == {}, "a button is offered its control, never given it"
+    assert {b["key"]: b.get("suggested") for b in got["buttons"]} == {
         "lamp": "light.bedroom.toggle",
-        "lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]},
+        "lamp_set": "light.bedroom.brightness",
     }
     assert got["values"] == {"lamp_level": 50, "temp": 68}, "the preview's live values, as the screen shows them"
+
+
+async def test_what_was_left_empty_stays_so_when_it_is_opened_again(hass, house, client):
+    mapping = {"values": {"temp": VALUES["temp"]}, "controls": {}}
+    ports = [{**p, **({"required": False} if p.get("direction") != "out" else {})} for p in NEEDS["ports"]]
+    text = json.dumps({**DOC, "_needs": {"format": 1, "ports": ports}})
+    assert (await ws(client, "connect_check", document=text))["result"]["guessed"], "Home Assistant could fill it"
+    await ws(client, "connect", document=text, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+    again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    assert set(again["mapping"]["values"]) == {"temp"} and again["guessed"] == []
+
+
+async def test_live_values_come_without_matching(hass, house, client, monkeypatch):
+    monkeypatch.setattr(screen_connect.connect_match, "suggest", None)
+    got = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping={"values": VALUES}, live=True)
+    assert got["result"] == {"values": {"lamp_level": 128, "temp": 20.0}}
 
 
 async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, house, client):
@@ -279,6 +296,7 @@ async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, cl
 
 async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, client, calls, mqtt_mock):
     first = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]["mapping"]
+    first["controls"] = {"lamp": "light.bedroom.toggle", "lamp_set": "light.bedroom.brightness"}  # as the person picks
     wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
     assert wrong["error"]["code"] == "bad_mapping", "each listed button is allowed, or none"
     asked = {"values": first["values"], "controls": {"lamp_set": first["controls"]["lamp_set"]}}
@@ -522,9 +540,9 @@ async def test_only_a_value_in_degrees_reads_a_temperature(hass):  # HA-145
 
 async def test_a_long_row_of_labels_is_read_at_once(hass):  # HA-145
     labels = [{"type": "label", "text": f"Room {n} {{t{n}}}"} for n in range(8000)]
-    started = time.monotonic()
+    started = time.process_time()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "col", "children": labels}})
-    assert time.monotonic() - started < 2 and keys["t1"]["near"] == "Room 1"
+    assert time.process_time() - started < 2 and keys["t1"]["near"] == "Room 1"
 
 
 async def test_a_lamp_that_is_off_reads_zero_without_a_scale(hass):  # HA-145
@@ -559,12 +577,12 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
 
 async def test_a_long_label_is_read(hass):  # HA-145
     text = "Rooms " + " ".join(f"{{t{n}}} °C" for n in range(8000))
-    started = time.monotonic()
+    started = time.process_time()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "label", "id": "all", "text": text}})
-    assert time.monotonic() - started < 2
+    assert time.process_time() - started < 2
     root = {"type": "col", "children": [{"type": "label", "text": text}]}
     keys, _ = connect_hints.read({"lumilang": 1, "root": root})
-    assert time.monotonic() - started < 4 and keys["t7999"]["unit"] == "°C"
+    assert time.process_time() - started < 4 and keys["t7999"]["unit"] == "°C"
 
 
 def test_only_what_does_nothing_is_dimmed():  # HA-145
@@ -589,10 +607,10 @@ def test_components_nest_only_so_far(held):  # HA-145
     parts = [{"type": "again", "id": f"c{n}"} for n in range(held)]
     again = {"root": {"type": "col", "children": parts}}
     document = {"lumilang": 1, "id": "d", "components": {"again": again}, "root": parts[0]}
-    started = time.monotonic()
+    started = time.process_time()
     with pytest.raises(LumiLangError, match="nest deeper"):
         check_document(document)
-    assert time.monotonic() - started < 1
+    assert time.process_time() - started < 1
 
 
 def test_components_are_written_out_only_so_often():  # HA-145

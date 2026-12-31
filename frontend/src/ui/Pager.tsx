@@ -29,6 +29,8 @@ export interface PagerProps {
   tall?: boolean;
   /** Small keys; left out, the room it stands in decides. */
   small?: boolean;
+  /** The keys stand in the row under the design, at its ends: in a narrow room the design then keeps the whole width. */
+  under?: boolean;
   /** The design. */
   children: ComponentChildren;
 }
@@ -48,7 +50,7 @@ export function Pager(p: PagerProps) {
   const turn = (step: -1 | 1) => { pressed.current = { step, at: performance.now() }; p.onTurn(step); };
   const name = p.names?.[p.at];
   return (
-    <div class={`pager${p.small === undefined ? " auto" : p.small ? " small" : ""}${room ? "" : " lone"}${p.add || p.tall ? " adds" : ""}`} ref={box}>
+    <div class={`pager${p.small === undefined ? " auto" : p.small ? " small" : ""}${room ? "" : " lone"}${p.add || p.tall ? " adds" : ""}${p.under ? " keys-under" : ""}`} ref={box}>
       <div class="pager-in">
         <div class="pager-of">{p.children}</div>
         {back && <button key="back" type="button" class="page-key back" data-turn="-1" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>}

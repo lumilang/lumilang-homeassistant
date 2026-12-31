@@ -52,7 +52,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     const api = mount(status(), { linkCreate: trialCreate() });
     expect(((await screen.findByLabelText("MCP server address")) as HTMLInputElement).value).toBe(ADDRESS);
     expect(screen.queryByText(/Set a cloud address/)).toBeNull();
-    expect(screen.getByText(/then press “Connect my assistant” here. From then on your assistant has 10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/then press “Connect my assistant” here. From then on your assistant can sign in too, for a day at most/)).toBeTruthy();
     expect(screen.getByText("Sign in to LumiLang").closest("button")).toBeTruthy();
     // With nothing configured and nobody signed in, a newcomer still has a way through: the trial link.
     await screen.findByText(/Light \(3\)/);
@@ -67,13 +67,13 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await screen.findByText(/You are signed in as Ada/);
     await screen.findByText(/Light \(3\)/);
     expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(false);
-    // Before it is pressed the page says what happens: ten minutes, the same account, the first one.
+    // Before it is pressed the page says what happens: the same account, the first one, the chosen time.
     expect(screen.getByText(/Your AI reads your home and your designs. It never controls anything/)).toBeTruthy();
-    expect(screen.getByText(/your assistant has 10 minutes to sign in with the same account/)).toBeTruthy();
+    expect(screen.getByText(/the first assistant that signs in with the same account is connected for the time you chose/)).toBeTruthy();
     fireEvent.click(screen.getByText("Connect my assistant"));
     // Nothing is picked for a connection through the account: it reads everything and controls nothing (HA-146).
     await waitFor(() => expect(api.linkPreview).toHaveBeenLastCalledWith(null, { all: true }));
-    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account" }));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account", lifetime_s: 604800 }));
   });
 
   it("connects as soon as the person has signed in from the one path, with nothing to pick (HA-146)", async () => {
@@ -90,7 +90,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(api.linkCreate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Sign in and connect"));
     await waitFor(() => expect(api.linkPreview).toHaveBeenCalledWith(null, { all: true }));
-    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account" }));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account", lifetime_s: 604800 }));
   });
 
   it("connects through the account with a design open, without sending the design, and says it is sent only by a trial link (HA-105, HA-176)", async () => {
@@ -120,10 +120,10 @@ describe("One MCP server address, two ways in (HA-80)", () => {
   });
 
   it("shows a waiting connection with its end, lets it be cancelled, and opens no second one", async () => {
-    const until = Date.now() / 1000 + 600, time = formatTime({ language: "en" } as never, until * 1000);
+    const until = Date.now() / 1000 + 600, time = formatTime({ language: "en" } as never, until * 1000, { date: true });
     const api = mount(status({ signed_in: SIGNED_IN, account_state: "signed_in", assistants: [assistant({ name: null, first_seen: null, expires_at: until })] }), {}, "en", true);
     await screen.findByText("This connection waits for your assistant");
-    expect(screen.getByText(`It ends at ${time} if no assistant comes.`)).toBeTruthy();
+    expect(screen.getByText(`It ends on ${time} if no assistant comes.`)).toBeTruthy();
     expect(screen.getByText(/ask your assistant for a screen, and it connects/).textContent).toContain(`until ${time}`);
     expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByText("Cancel"));
@@ -138,6 +138,33 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     fireEvent.click(screen.getByText("Move it here"));
     await waitFor(() => expect(api.linkMove).toHaveBeenCalledWith("l1"));
     await waitFor(() => expect(api.linkStatus).toHaveBeenCalledTimes(2));
+  });
+
+  it("asks before an assistant the person just ended is let in again, with the host it signed in from", async () => {
+    const waits = { name: null, first_seen: null, expires_at: Date.now() / 1000 + 600, elsewhere: { name: "Claude", host: "claude.ai", revoked: true } };
+    const api = mount(status({ signed_in: SIGNED_IN, assistants: [assistant(waits)] }), { linkMove: vi.fn(async () => {}) }, "en", true);
+    expect(await screen.findByText("Claude (claude.ai) wants access again. You ended its last access a short time ago.")).toBeTruthy();
+    fireEvent.click(screen.getByText("Allow again"));
+    await waitFor(() => expect(api.linkMove).toHaveBeenCalledWith("l1"));
+  });
+
+  it("connects for the chosen time, and takes the place of one waiting in another home only when pressed", async () => {
+    const s = status({ signed_in: SIGNED_IN, account_state: "signed_in" });
+    const refused = vi.fn(async (..._a: any[]) => { if (!_a[3].replace) { s.unknown = [{ id: "w1", kind: "account", name: null, waits: true }]; s.unknown_count = 1; throw Object.assign(new Error("one waits"), { code: "grant_waiting" }); } return { link_id: "l1", kind: "account", url: ADDRESS, expires_at: 1900000000 }; });
+    const api: any = { linkStatus: vi.fn(async () => ({ ...s })), linkPreview: vi.fn(async () => PREVIEW), linkCreate: refused, linkRevoke: vi.fn(async () => {}) };
+    render(<App.Provider value={{ api, t: translator("en"), toast: vi.fn() } as any}><LinkPanel designId={null} howTo={false} path part="now" /></App.Provider>);
+    const choice = await screen.findByLabelText("Access lasts") as HTMLSelectElement;
+    expect([...choice.options].map((o) => o.text)).toEqual(["1 hour", "1 day", "3 days", "7 days", "14 days"]);
+    expect(choice.value).toBe("604800"); // 7 days, chosen already
+    fireEvent.change(choice, { target: { value: "3600" } });
+    fireEvent.click(screen.getByText("Connect"));
+    expect(await screen.findByText(/Another Home Assistant of your account still waits/)).toBeTruthy();
+    expect(screen.queryByText("one waits")).toBeNull();
+    expect(refused).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Connect here instead"));
+    await waitFor(() => expect(refused).toHaveBeenLastCalledWith(null, PREVIEW.consent, "abc", { kind: "account", lifetime_s: 3600, replace: true }));
+    fireEvent.click(screen.getByText("Stop waiting there"));
+    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("w1"));
   });
 
   it("offers no move for a connection no other assistant wants, and says why one failed", async () => {

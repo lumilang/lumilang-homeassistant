@@ -1,0 +1,1 @@
+- The page dots stay at the bottom of a panel when a page is empty, such as right after *Add page*. They stood among the tiles.
