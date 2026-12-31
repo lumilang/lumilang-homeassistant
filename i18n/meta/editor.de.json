@@ -7438,9 +7438,9 @@
     "by": "claude-sonnet-5-6"
   },
   "connect.idle": {
-    "sha": "f7d87c66da75",
+    "sha": "ce736987ec63",
     "review": "machine",
-    "by": "claude-sonnet-5-6"
+    "by": "claude-opus-5-6"
   },
   "names.kind.lights": {
     "sha": "18786940ec53",
@@ -9435,18 +9435,13 @@
     "review": "machine",
     "by": "claude"
   },
-  "ai.limit.short": {
-    "sha": "386f4e506849",
-    "review": "machine",
-    "by": "claude"
-  },
   "ai.limit.low": {
-    "sha": "6c8c0797c56a",
+    "sha": "97d8d3b46e65",
     "review": "machine",
     "by": "claude"
   },
   "ai.limit.how": {
-    "sha": "30e12f483ac3",
+    "sha": "799cdb54f799",
     "review": "machine",
     "by": "claude"
   },
@@ -9455,13 +9450,23 @@
     "review": "machine",
     "by": "claude"
   },
+  "ai.limit.held": {
+    "sha": "7ddd174109af",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.send_now": {
+    "sha": "588032878324",
+    "review": "machine",
+    "by": "claude"
+  },
   "ai.limit.what": {
-    "sha": "5c457f3e567c",
+    "sha": "ce611c6f7588",
     "review": "machine",
     "by": "claude"
   },
   "ai.limit.what_unknown": {
-    "sha": "a5485a04f63e",
+    "sha": "9b721aa35ebd",
     "review": "machine",
     "by": "claude"
   },
@@ -9476,7 +9481,7 @@
     "by": "claude"
   },
   "ai.limit.step_set": {
-    "sha": "b734d058fc15",
+    "sha": "ed7dedab6a03",
     "review": "machine",
     "by": "claude"
   },

@@ -191,7 +191,7 @@ def test_s05_what_is_not_connected_is_dimmed_and_says_so(ha, connected):
     before = _toggle(ha, "switch.coffee")
     connected.command("tap spare")
     try:
-        wait_for(lambda: "Not connected" in json.dumps(connected.doc), "the panel saying so", 10)
+        wait_for(lambda: "Not allowed yet" in json.dumps(connected.doc), "the panel saying so", 10)
         assert _toggle(ha, "switch.coffee") == before
         connected.command("tap no")
         wait_for(lambda: connected.doc.get("id") == "lounge", "the screen back", 30)

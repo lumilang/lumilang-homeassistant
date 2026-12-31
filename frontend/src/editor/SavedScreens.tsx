@@ -68,8 +68,8 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const [step, setStep] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
-  const [steps, setSteps] = useState(false);
-  const limit = useLimit(agent, cut || steps);
+  const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
+  const limit = useLimit(agent, cut || !!steps);
   const field = useRef<HTMLTextAreaElement>(null);
   /** Whether what is told after the drawing is about the output limit, so that the note gets the agent and offers the steps. */
   const about = useRef(false);
@@ -177,6 +177,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
     } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }
   };
+  const send = () => { if (limit?.small) setSteps("held"); else void ask(); };
   const none = known !== null && known.agents.length === 0;
   const busy = step !== null;
   if (gap) return <MissingSheet found={gap.found} drawn={!!gap.page} said={said} onDone={chosen} />;
@@ -186,7 +187,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
       {step === "looking" && latest.current && <button class="btn text" onClick={() => finish(latest.current!)}>{t("change.use")}</button>}
       {gone
         ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
-        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={() => ask()}>{busy ? t("change.working") : t("change.ask")}</button>}
+        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={send}>{busy ? t("change.working") : t("change.ask")}</button>}
     </>}>
       <p class="muted" style={{ marginTop: 0 }}>{t("change.body")}</p>
       {gone ? <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("change.failed.ai_gone")}</span></div> : none ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("change.no_agent")}</span></div> : (
@@ -213,6 +214,6 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
       )}
       {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
-    {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
+    {steps && <LimitDialog limit={limit} field={() => field.current} onSend={steps === "held" ? send : undefined} onClose={() => setSteps(false)} />}
   </>;
 }

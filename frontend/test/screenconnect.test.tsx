@@ -63,6 +63,37 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(closed).toHaveBeenCalled();
   });
 
+  it("offers the action a button names in words, and allows it only once it is taken (HA-144)", async () => {
+    const api = mount();
+    const given = api.connectCheck.getMockImplementation()!;
+    api.connectCheck.mockImplementation(async (input: any) => {
+      const a: any = await given(input);
+      const controls = input.mapping?.controls ?? {};
+      return { ...a, buttons: a.buttons.map((b: any) => ({ ...b, suggested: "light.bedroom.toggle" })), mapping: { ...a.mapping, controls } };
+    });
+    cleanup();
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass: HASS, boards: [] } as any}><ConnectSheet source={{ file: "screen.lumi.json", panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    const offer = await screen.findByRole("button", { name: /^Suggestion: use Bedroom light/ });
+    expect(screen.getByRole("button", { name: "Show on Bedroom" })).toBeTruthy(); // nothing is allowed yet
+    fireEvent.click(offer);
+    fireEvent.click(await screen.findByRole("button", { name: "Allow and show" }));
+    await waitFor(() => expect(api.connectScreen).toHaveBeenCalled());
+    expect(api.connectScreen.mock.calls[0][0].allow).toEqual(["lamp"]);
+  });
+
+  it("fills in the ordinary suggestions with one press, never one that can do harm, and allows nothing by that (HA-144)", async () => {
+    const row = (key: string, careful: boolean): any => ({ key, direction: "out", domain: "*", text: key, candidates: [], suggested: `button.${key}.press`, careful });
+    const buttons = [row("pause", false), row("home", false), row("stop", true)];
+    const api: any = { connectCheck: vi.fn(async (input: any) => ({ ...answer(input.mapping ?? { values: {}, controls: {} }), buttons })), connectScreen: vi.fn(async () => ({ file: "x.lumi.json", shown: true, online: true })) };
+    render(<App.Provider value={{ api, t: translator("en"), toast, hass: HASS, boards: [] } as any}><ConnectSheet source={{ file: "screen.lumi.json", panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    expect(await screen.findByText(/1 button can stop, open or reset something/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take all suggestions (2)" }));
+    expect(api.connectScreen).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Allow and show" }));
+    await waitFor(() => expect(api.connectScreen).toHaveBeenCalled());
+    expect(api.connectScreen.mock.calls[0][0].allow.sort()).toEqual(["home", "pause"]);
+  });
+
   it("says that a design followed from the studio is followed no longer once connected (HA-100)", async () => {
     mount({ ...PANEL, connect: { waiting: 1, follows: true } });
     await screen.findByRole("button", { name: "Allow and show" });
