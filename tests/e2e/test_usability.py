@@ -290,16 +290,29 @@ def test_s08_a_device_is_added_to_a_display(stack, ha, chrome, design):  # noqa:
         page.context.close()
 
 
-def test_s13_try_it_shows_what_a_tap_would_run_and_runs_nothing(stack, ha, chrome, design):  # noqa: F811
+def test_s13_try_it_asks_once_and_then_switches_the_lamp(stack, ha, chrome, design):  # noqa: F811
     ha.call("light.turn_off", entity_id="light.kitchen")
     page = _editor(chrome, stack, design("Usability try", [{"entity": "light.kitchen"}]))
     try:
         box = _tile(page, 0).bounding_box()
         page.get_by_role("button", name="Try it").click()
         page.wait_for_timeout(1500)
-        tap(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        page.get_by_text("This tap would run").first.wait_for()
+        at = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        tap(page, *at)
+        page.get_by_role("dialog").wait_for()
+        page.wait_for_timeout(1000)  # the rest of a double tap is no answer
         assert ha.state("light.kitchen")["state"] == "off"
+        page.get_by_role("button", name="Yes, control devices").click()
+        page.get_by_role("dialog").wait_for(state="hidden")
+        page.wait_for_timeout(500)
+        assert ha.state("light.kitchen")["state"] == "off", "the tap that asked is not carried out"
+        tap(page, *at)
+        wait_for(lambda: ha.state("light.kitchen")["state"] == "on", "the lamp the second tap switches", 10)
+        page.get_by_role("button", name="Look only").click()
+        page.wait_for_timeout(300)
+        tap(page, *at)
+        page.get_by_text("This tap would run").first.wait_for()
+        assert ha.state("light.kitchen")["state"] == "on"
     finally:
         page.context.close()
 

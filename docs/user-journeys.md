@@ -153,15 +153,20 @@ design on that panel while you edit (pick another panel beside it). It is off
 when the editor opens and never turns itself on. Each edit reaches the panel
 300 ms after the last one. If someone tapped the panel in the last minute, or
 it shows an alert, the editor asks first. During the preview, taps on the
-panel work as in *Try it* and run nothing on Home Assistant. The panel gets
+panel page and scroll as usual and run nothing on Home Assistant. The panel gets
 its own screen back when you stop, leave the editor, close the browser, after
 10 minutes without an edit, when another editor previews it, when an alert
 comes, or when it reconnects; saving makes the design its real screen.
 
-*Try it* never acts on your home: what a tap would run on Home Assistant
-(a light, a script, a scene) is named for a few seconds under the glass —
-"This tap would run light.turn_on · Kitchen ceiling." — and nothing is called. Values
-on the glass stay live. A mode switch, not a gesture, tells editing from
+In *Try it* nothing reaches a device until you say so. The first tap on a
+control asks once: "Taps here will control real devices. Continue?" That tap
+itself is not carried out. After *Yes, control devices* every further tap acts
+at once, as you and with your rights in Home Assistant; locks, doors, gates,
+valves, sirens and alarms still ask every time, and a tap that fails says why
+beside your finger. After *Look only* a tap is named instead — "This tap would
+run light.turn_on · Kitchen ceiling." — with a button that turns control on.
+The two keys under the glass, *Look only* and *Control*, show the choice and
+change it; it is kept for you in this browser. Values on the glass are live in both. A mode switch, not a gesture, tells editing from
 using: a tap on a tile in *Edit layout* always selects, so selecting never
 also switches a light.
 

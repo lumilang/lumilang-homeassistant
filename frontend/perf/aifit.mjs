@@ -81,7 +81,7 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       if (state === "error" && !shown.some(([q]) => q === ".addslot .alert")) fail("the error is not shown");
       // Try it's note and the wait are read whole, in two lines at most: a finger has no tooltip.
       if (state === "working" || state === "try" || state === "tryempty") {
-        const q = state === "working" ? ".addslot .alert .grow" : ".addslot .banner", said = page.locator(q);
+        const q = state === "working" ? ".addslot .alert .grow" : ".trybar .said", said = page.locator(q);
         if (!(await said.count())) fail(`${q} is not shown`);
         else { const o = await said.first().evaluate((e) => [e.scrollHeight - e.clientHeight, e.textContent]); if (o[0] > 1) fail(`the words are cut by ${o[0]} px: ${o[1]}`); }
       }

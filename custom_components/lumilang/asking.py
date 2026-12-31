@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable
 import contextlib
+from contextvars import ContextVar
 from dataclasses import dataclass
 import json
 import logging
@@ -61,6 +62,8 @@ SETTLE = 0.3  # s after a yes in which word of a touch from afar still withdraws
 DOC_ID = "ha.ask"
 
 ALWAYS = frozenset({"alarm_control_panel", "lock", "valve"})
+# What asks beside these while one session's call is judged (trying.py: a siren, where a design is only tried).
+ALSO: ContextVar[frozenset[str]] = ContextVar("lumilang_also_asks", default=frozenset())
 # The covers that open no way in. Any other kind asks, and so does a cover that states none.
 QUIET_COVERS = frozenset({"awning", "blind", "curtain", "damper", "shade", "shutter"})
 
@@ -90,7 +93,7 @@ def marked(hass: HomeAssistant) -> list[str]:
 def asks(hass: HomeAssistant, entity_id: str) -> bool:
     """Whether using this one entity asks. A mark only adds; calling a garage door a blind takes nothing away."""
     domain = entity_id.partition(".")[0]
-    if domain in ALWAYS or entity_id in _marked(hass):
+    if domain in ALWAYS or domain in ALSO.get() or entity_id in _marked(hass):
         return True
     if domain != "cover":
         return False

@@ -1213,6 +1213,7 @@ describe("the editor", () => {
     await drawn(2);
     fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
     await waitFor(() => expect(say).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Look only" }));
     act(() => say!("would_run", JSON.stringify(["light.toggle · Ceiling"])));
     expect(await screen.findByText("This tap would run light.toggle · Ceiling.")).toBeTruthy();
     expect(callService).not.toHaveBeenCalled();

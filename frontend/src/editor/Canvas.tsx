@@ -17,6 +17,7 @@ import { cellKey, LEVELS, NO_DRAG, type MarkColours, type MarkSpec } from "./mar
 import { EdgeStroke, PagePan } from "./gesture";
 import type { PictureState } from "./pictures";
 import { asRead } from "../../../custom_components/lumilang/frontend/picture_links.js";
+import { TryBar, TrySay, useTryControl } from "./tryControl";
 import { PanelPreview, type Boxes, type PageTurn, type PreviewControl, type PreviewProps } from "./PanelPreview";
 
 /** The colours the marks take from the page (CSS on the glass, resolved to the hex a document holds). */
@@ -382,10 +383,8 @@ export function Canvas(p: CanvasProps) {
     if (step && (step > 0 ? p.pan.next : p.pan.prev)) p.pan.turn(step);
   };
 
-  // Try it acts on nothing: a tap's actions come back named, shown for a few seconds.
-  const [ran, setRan] = useState<string[] | null>(null);
-  useEffect(() => { if (!ran) return; const id = setTimeout(() => setRan(null), 4000); return () => clearTimeout(id); }, [ran]);
-  const wouldRun = (steps: string[]) => setRan(steps.length ? steps : null);
+  // Try it: a tap acts on the person's devices once they said so; until then it is named (tryControl.tsx, HA-34).
+  const tried = useTryControl(stage, p.mode === "try");
   // A picture that did not load says why on the glass, in both modes (HA-170).
 
   const total = flat.length;
@@ -431,15 +430,15 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} style={ran ? { bottom: 56 } : undefined} role="status" aria-live="polite">
+      {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} role="status" aria-live="polite">
         {p.pictureNote}
         {!!p.held?.length && <div class="held">{t("picture.held", { address: p.held.map(asRead).join(", ") })} <button type="button" class="btn text" onClick={() => p.onLoadPictures?.(p.held!)}>{t("picture.load")}</button> <button type="button" class="btn text" onClick={() => p.onLeavePictures?.(p.held!)}>{t("picture.leave")}</button></div>}
       </div>}
-      {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
+      {p.mode === "try" && <TrySay control={tried} />}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} onPictures={p.onPictures} pictures={p.pictures} />
+          ? <PanelPreview key="try" session={tried.session(p.tryDesign ?? p.design, p.board, p.tryPage ?? 0)} board={p.board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} onPage={p.onPage} onPictures={p.onPictures} pictures={p.pictures} />
           : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
@@ -571,7 +570,7 @@ export function Canvas(p: CanvasProps) {
         </div>
       )}
       {p.aside}
-      {p.mode === "try" && (() => { const said = [t("editor.try.banner"), p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""].filter(Boolean).join(" "); return <div class="banner" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></div>; })()}
+      {p.mode === "try" && <TryBar control={tried} more={p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""} />}
     </div>
     </>
   );

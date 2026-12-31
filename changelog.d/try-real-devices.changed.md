@@ -1,0 +1,1 @@
+- *Try it* in the editor can now control your real devices. The first tap asks once whether it may; after a yes, taps act at once, as you. Locks, doors, gates, valves, sirens and alarms still ask every time. *Look only* and *Control* under the design change it at any time.

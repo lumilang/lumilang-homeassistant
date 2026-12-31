@@ -53,9 +53,9 @@ stories:
 
   - id: US-08
     who: "a person editing a display"
-    goal: "try it without switching anything"
+    goal: "try it, and switch real devices only when I said so"
     why: "to check it before it is on the wall"
-    accepts: ["Nothing is switched and the page says what would have run"]
+    accepts: ["Nothing is switched before I allow it", "After that a tap switches the lamp"]
     requirements: [HA-34, HA-144]
 
   - id: US-09

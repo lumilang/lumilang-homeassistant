@@ -1,0 +1,204 @@
+"""Try it in the editor on the person's real devices (HA-34): nothing before their yes, nothing without a tap, nothing
+beyond their rights, and what guards the home asks each time."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from typing import Any
+
+from homeassistant.auth.models import User
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
+import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
+
+from custom_components.lumilang.const import DOMAIN
+
+from .test_card import home, limit  # noqa: F401
+from .test_card_press import NODE, WAYS, _ways, verbs
+
+T = f"{DOMAIN}/designs"
+SOFA = {"action": "light.turn_on", "target": {"entity_id": "light.sofa"}}
+UNLOCK = {"action": "lock.unlock", "target": {"entity_id": "lock.front"}}
+
+
+class Try:
+    """One Try it over a real WebSocket connection."""
+
+    def __init__(self, client: Any) -> None:
+        self.client = client
+        self.early: list[dict[str, Any]] = []
+        self.go = ""
+
+    async def open(self, *steps: Any, bindings: Any = None, **more: Any) -> Try:
+        tile = {"tile": "lumilang", "node": NODE, "bindings": bindings or {}, "actions": {"go": list(steps)}}
+        design = {"header": "none", "theme": "ha", "pages": [{"layout": "focus", "tiles": [tile]}]}
+        await self.client.send_json_auto_id({"type": f"{T}/try", "design": design, "session": "s", **more})
+        assert (await self.client.receive_json())["success"]
+        doc = json.loads((await self.until(lambda e: e.get("leaf") == "dn/lumilang/doc"))["payload"])
+        self.go = next(v for v in verbs(doc) if v.endswith("go"))
+        await self.until(lambda e: e.get("leaf") == "dn/lumilang/state")
+        return self
+
+    async def until(self, want: Any) -> dict[str, Any]:
+        seen = []
+        for _ in range(15):
+            event = self.early.pop(0) if self.early else (await self.client.receive_json(timeout=5))["event"]
+            seen.append(event)
+            if want(event):
+                return event
+        raise AssertionError(seen)
+
+    async def get(self, key: str) -> Any:
+        return (await self.until(lambda e: key in e))[key]
+
+    async def send(self, what: str, **msg: Any) -> Any:
+        await self.client.send_json_auto_id({"type": f"{T}/{what}", "session": "s", **msg})
+        while "event" in (got := await self.client.receive_json(timeout=5)):
+            self.early.append(got["event"])
+        return got
+
+    async def tap(self) -> None:
+        payload = json.dumps({"doc": "x", "v": self.go})
+        assert (await self.send("try_emit", leaf="up/lumilang/emit", payload=payload))["success"]
+
+    async def act(self, **what: Any) -> None:
+        assert (await self.send("try_act", **what))["success"]
+
+
+@pytest.fixture
+async def tried(home: HomeAssistant, hass_ws_client: Any) -> Try:  # noqa: F811
+    home.states.async_set("lock.front", "locked", {"friendly_name": "Front lock"})
+    home.states.async_set("siren.hall", "off", {"friendly_name": "Hall siren"})
+    return Try(await hass_ws_client(home))
+
+
+async def test_nothing_reaches_a_device_before_the_yes(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    calls = async_mock_service(home, "light", "turn_on")
+    await tried.open(SOFA)
+    await tried.tap()
+    assert await tried.get("would_run") == ["light.turn_on · Sofa"]
+    await tried.act(on=True)
+    await home.async_block_till_done()
+    assert not calls  # the tap that asked is not carried out afterwards
+    await tried.tap()
+    assert await tried.get("ran") == {"devices": ["Sofa"]}
+    assert len(calls) == 1 and calls[0].context.user_id
+
+
+async def test_looking_only_again_ends_what_waits(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    lit, unlocked = async_mock_service(home, "light", "turn_on"), async_mock_service(home, "lock", "unlock")
+    await tried.open(UNLOCK, SOFA, acts=True)
+    await tried.tap()
+    asked = await tried.get("ask")
+    await tried.act(on=False)
+    await tried.act(confirm=asked["token"])
+    assert await tried.get("say") == "too_late"
+    await tried.tap()
+    assert await tried.get("would_run")
+    await home.async_block_till_done()
+    assert not lit and not unlocked
+
+
+async def test_the_rest_of_a_press_ends_when_the_person_only_looks(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    lit = async_mock_service(home, "light", "turn_on")
+    await tried.open({"delay": {"milliseconds": 300}}, SOFA, acts=True)
+    await tried.tap()
+    await asyncio.sleep(0.05)
+    await tried.act(on=False)
+    await asyncio.sleep(0.5)
+    await home.async_block_till_done()
+    assert not lit
+
+
+async def test_opening_drawing_and_a_changed_value_run_nothing(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    ran = async_capture_events(home, "call_service")
+    for service in ("light.turn_on", "lock.unlock"):
+        async_mock_service(home, *service.split("."))
+    await tried.open(SOFA, UNLOCK, bindings={"b": {"entity_id": "light.sofa"}}, acts=True)
+    home.states.async_set("light.sofa", "off", {"friendly_name": "Sofa"})
+    await tried.until(lambda e: e.get("leaf") == "dn/lumilang/patch")
+    # What a glass says beside a tap starts nothing either.
+    for leaf in ("up/lumilang/report", "up/announce"):
+        assert (await tried.send("try_emit", leaf=leaf, payload=json.dumps({"v": tried.go})))["success"]
+    await home.async_block_till_done()
+    assert not ran
+
+
+@pytest.mark.parametrize("way", WAYS)
+async def test_the_garage_asks_each_time_however_it_is_named(home: HomeAssistant, tried: Try, way: str) -> None:  # noqa: F811
+    await _ways(home)
+    calls = [async_mock_service(home, *s.split(".")) for s in ("cover.open_cover", "cover.toggle", "scene.turn_on")]
+    await tried.open(WAYS[way], acts=True)
+    for _ in range(2):  # a no; the next press asks again
+        await tried.tap()
+        asked = await tried.get("ask")
+        assert "Garage door" in {asked["device"], *asked["also"]}
+        await tried.act(decline=asked["token"])
+        await home.async_block_till_done()
+    assert not any(calls)
+
+
+@pytest.mark.parametrize("entity", ["lock.front", "siren.hall"])
+async def test_a_yes_is_for_one_press(home: HomeAssistant, tried: Try, entity: str) -> None:  # noqa: F811
+    domain = entity.partition(".")[0]
+    service = {"lock": "unlock", "siren": "turn_on"}[domain]
+    calls = async_mock_service(home, domain, service)
+    await tried.open({"action": f"{domain}.{service}", "target": {"entity_id": entity}}, acts=True)
+    await tried.tap()
+    asked = await tried.get("ask")
+    assert not calls
+    await tried.act(confirm=asked["token"])
+    assert await tried.get("ran")
+    await tried.act(confirm=asked["token"])
+    assert await tried.get("say") == "too_late"
+    await tried.tap()
+    assert (await tried.get("ask"))["token"] != asked["token"]
+    assert len(calls) == 1
+
+
+async def test_what_the_person_may_not_do_home_assistant_refuses(
+    home: HomeAssistant,  # noqa: F811
+    tried: Try,
+    hass_admin_user: User,
+) -> None:
+    lit, unlocked = async_mock_service(home, "light", "turn_on"), async_mock_service(home, "lock", "unlock")
+    await tried.open(UNLOCK, SOFA, acts=True)
+    # Their rights are read at the tap. The command itself is an administrator's, so the session alone is asked here.
+    from custom_components.lumilang.websocket import TRIES
+
+    session = next(iter(home.data[TRIES].values()))
+    limit(hass_admin_user, {"entities": {"entity_ids": {"light.sofa": True}}})
+    await session.async_emit(json.dumps({"v": tried.go}))
+    assert await tried.until(lambda e: e.get("say") == "not_allowed")
+    await home.async_block_till_done()
+    assert not lit and not unlocked
+    refused = await tried.send("try_act", on=True)
+    assert refused["error"]["code"] == "unauthorized"
+
+
+async def test_another_connection_cannot_turn_it_on(home: HomeAssistant, tried: Try, hass_ws_client: Any) -> None:  # noqa: F811
+    await tried.open(SOFA)
+    assert (await Try(await hass_ws_client(home)).send("try_act", on=True))["error"]["code"] == "not_found"
+
+
+async def test_a_failed_tap_says_why_and_the_glass_shows_the_device_again(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    async def broken(_call: ServiceCall) -> None:
+        raise HomeAssistantError("the bridge does not answer")
+
+    home.services.async_register("light", "turn_on", broken)
+    await tried.open(SOFA, bindings={"b": {"entity_id": "light.sofa"}}, acts=True)
+    await tried.tap()
+    said = await tried.until(lambda e: "say" in e)
+    assert (said["say"], said["with"]) == ("press_failed", {"why": "the bridge does not answer"})
+    assert "on" in json.loads(await tried.get("true")).values()
+
+
+async def test_a_device_that_is_away_is_said(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    lit = async_mock_service(home, "light", "turn_on")
+    await tried.open(SOFA, acts=True)
+    home.states.async_set("light.sofa", "unavailable", {"friendly_name": "Sofa"})
+    await tried.tap()
+    said = await tried.until(lambda e: "say" in e)
+    assert (said["say"], said["with"]) == ("unavailable", {"name": "Sofa"}) and not lit

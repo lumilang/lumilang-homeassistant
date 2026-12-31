@@ -868,10 +868,118 @@
     "by": "legacy"
   },
   "editor.try.banner": {
-    "sha": "3efd5e29ecfb",
+    "sha": "d1e9e5927064",
     "review": "machine",
     "by": "claude-opus-5-6",
-    "date": "2026-12-29"
+    "date": "2026-12-31"
+  },
+  "editor.try.banner_on": {
+    "sha": "0b320a8fb776",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.choice": {
+    "sha": "d6f544aa91d3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.look": {
+    "sha": "a0e22f863375",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.control": {
+    "sha": "32d7e8208247",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_title": {
+    "sha": "f06274539b14",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_body": {
+    "sha": "c56ed4020e7b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_yes": {
+    "sha": "f9dff7119cca",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.nothing": {
+    "sha": "66c6a4ecdc5b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.turn_on": {
+    "sha": "8769c585fa0e",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.now_on": {
+    "sha": "2aff1328fcea",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ran": {
+    "sha": "a35d6bf4744f",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ran_plain": {
+    "sha": "ed251864987c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.not_allowed": {
+    "sha": "d1e7ec79549b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.not_allowed_here": {
+    "sha": "9290e87a11d3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.press_failed": {
+    "sha": "0200dada214c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.too_late": {
+    "sha": "d306f0576ef8",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.changed_meanwhile": {
+    "sha": "2cff8105b63c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.unavailable": {
+    "sha": "8b8e193322f3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "editor.try.would_run": {
     "sha": "61032f90c13e",
