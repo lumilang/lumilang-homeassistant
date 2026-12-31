@@ -808,6 +808,9 @@
     "claim_taken": {
       "message": "Eine Bildschirmdatei mit diesem Namen existiert und stammt nicht von einer Übernahme. Wähle einen anderen Namen."
     },
+    "claim_changed": {
+      "message": "Dieser Bildschirm wurde geändert oder entfernt, nachdem du dieses Fenster geöffnet hast. Nichts wurde ersetzt. Schließe das Fenster und behalte die Version noch einmal."
+    },
     "claim_name": {
       "message": "Dieser Name kann für Bildschirmdateien nicht verwendet werden."
     },
