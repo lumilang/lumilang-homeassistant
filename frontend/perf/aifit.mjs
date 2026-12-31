@@ -23,7 +23,7 @@ const server = createServer((req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
-const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [360, 640]];
+const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [360, 640], [320, 640]];
 // The least glass width (px, at rest) each screen may give: main's own width less what the AI strip may cost, so that the glass cannot shrink unnoticed again.
 // Measured 2026-12-29 on this harness (the kitchen design, 480x320): 577.1 at 1280x860 and 1280x720, 478.4 at 1280x640, 331.1 at 390x844 and 390x640, 303.4 at 360x640.
 // Since 2026-12-31 the page keys stand beside the glass of a design with more than one screen, which this one has (HA-60): 506.8 at 1280x860 and 1280x720, 435.6 at 1280x640.
@@ -31,6 +31,7 @@ const MIN_GLASS = { "1280x860": 500, "1280x720": 500, "1280x640": 430, "390x844"
 const STATES = ["line", "typed", "draft", "working", "error", "none", "try", "tryempty", "page", "tile"];
 const SAY = { en: { send: "Send", try: "Try it", page: "Add page", wish: "the coffee machine" }, de: { send: "Senden", try: "Ausprobieren", page: "Seite hinzufügen", wish: "die Kaffeemaschine" } };
 const fails = [];
+let measured = 0;
 const rect = async (loc) => (await loc.count()) ? loc.first().boundingBox() : null;
 const hit = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 const inside = (a, o, e = 0.5) => a.x >= o.x - e && a.y >= o.y - e && a.x + a.width <= o.x + o.width + e && a.y + a.height <= o.y + o.height + e;
@@ -39,7 +40,7 @@ const LANGS = ["en", "de"].filter((l) => !arg("lang") || l === arg("lang"));
 if (!LANGS.length) { console.error(`aifit: --lang is en or de, not ${arg("lang")}`); process.exit(2); }
 for (const lang of LANGS) for (const [w, h] of SIZES) {
   const glasses = new Map();
-  for (const state of STATES) {
+  for (const state of w === 320 ? ["line", "typed", "error"] : STATES) { // the least width: only what goes to the AI is measured there (HA-294)
     const tag = `${lang} ${w}x${h} ${state}`;
     const fail = (m) => fails.push(`${tag}: ${m}`);
     const page = await browser.newPage({ viewport: { width: w, height: h }, colorScheme: "dark" });
@@ -98,12 +99,15 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
           if (b.x < -0.5 || b.x + b.width > w + 0.5) fail("what goes to the AI is past the page's width");
           if (await says.locator("span").evaluate((e) => e.scrollHeight - e.clientHeight) > 1) fail("what goes to the AI is cut");
           for (const [q, o] of shown) if (hit(b, o) && await page.locator(q).first().isVisible()) fail(`what goes to the AI overlaps ${q}`);
+          if (hit(b, R.glass)) fail("what goes to the AI covers the glass");
           if (hit(b, await rect(line.getByRole("textbox")))) fail("what goes to the AI covers the field");
         }
       }
+      // After an error the wish can be sent again as it is: what goes along stands with the error.
+      if (state === "error" && !(await page.locator(".addslot .alert .own-ai.named").isVisible())) fail("what goes to the AI is not said beside the error");
       // the controls of the line itself
       for (const el of await page.locator(".ailine input, .ailine button:not(.named button), .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
-      glasses.set(state, R.glass);
+      glasses.set(state, R.glass); measured++;
     }
     await page.close();
   }
@@ -114,4 +118,4 @@ for (const [state, g] of glasses) if (ref && state !== "none" && (Math.abs(g.x -
 }
 await browser.close(); server.close();
 if (fails.length) { console.error(`aifit: ${fails.length} problems\n${fails.join("\n")}`); process.exit(1); }
-console.log(`aifit: ${SIZES.length * STATES.length * LANGS.length} screens (${LANGS.join(", ")}), no overlap, nothing cut, the glass still`);
+console.log(`aifit: ${measured} screens (${LANGS.join(", ")}), no overlap, nothing cut, the glass still`);

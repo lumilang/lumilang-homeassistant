@@ -583,11 +583,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
   .ailine .own-ai:not(.named) { display: none !important; }
-  /* What goes to the AI stands in the add keys' place while a wish is typed, so that the glass stays; after an answer that brought nothing it is back with the next letter. */
-  .ailine:not(.waits) { position: relative; }
-  .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; min-height: 40px; }
-  .ailine.said .own-ai.named { display: none; }
-  section.center:has(.ailine:not(.waits):not(.said) .own-ai.named) :is(.addrow, .selkeys) { visibility: hidden; }
+  /* What goes to the AI stands in the add keys' place while a wish is typed, so that the glass stays. The keys of a picked tile are not given up for it. */
+  .ailine { position: relative; }
+  section.center:not(:has(.selkeys)) .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; z-index: 2; min-height: 40px; background: var(--df-canvas); }
+  section.center:has(.ailine:not(.waits) .own-ai.named) .addrow { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
@@ -624,6 +623,9 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
 .addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+.addslot .alert.warn:has(.own-ai) { flex-wrap: wrap; }
+.addslot .alert .own-ai { flex: 1 1 100%; margin: 0; display: flex; align-items: center; gap: 0 6px; }
+.addslot .alert .own-ai > span { flex: 1; min-width: 0; }
 .addslot .alert.draft { background: var(--df-sel); }
 .addslot .alert.draft.opens { align-self: end; height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; padding: 8px; background: color-mix(in srgb, var(--warning-color) 16%, var(--card-background-color)); color: var(--primary-text-color); z-index: 1; overflow: visible; }
 .addslot .alert.draft.opens .grow { flex: 1 1 260px; max-height: none; overflow: visible; }
