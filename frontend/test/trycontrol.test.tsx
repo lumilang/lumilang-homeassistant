@@ -134,6 +134,25 @@ describe("Try it on real devices", () => {
     expect(m.c.session(design, board, 0).name).not.toBe(name);
   });
 
+  it("the tap before a session opened is not a tap on it", async () => {
+    yes();
+    const m = await mount();
+    fireEvent.pointerDown(m.glass); fireEvent.pointerUp(m.glass);
+    const next = await m.c.session(design, board, 0).start(() => {});
+    await next.emit("up/lumilang/emit", '{"v":"t0.tap"}');
+    expect(m.remote.emit).not.toHaveBeenCalled();
+  });
+
+  it("look only chosen while no session was there is told to the next one", async () => {
+    yes();
+    const m = await mount();
+    m.session.stop();
+    m.c.choose("look");
+    expect(m.remote.act).not.toHaveBeenCalled();
+    await m.c.session(design, board, 0).start(() => {});
+    expect(m.remote.act).toHaveBeenCalledWith(false);
+  });
+
   it("does not claim control that Home Assistant did not take", async () => {
     await mount({ act: vi.fn(async () => { throw new Error("gone"); }) });
     fireEvent.click(screen.getByRole("button", { name: "Control" }));

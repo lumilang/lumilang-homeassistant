@@ -10,11 +10,12 @@ never does.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.components.script import entities_in_script
+from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
@@ -45,6 +46,20 @@ WINDS_DOWN = {
 SHUTS = {"siren.turn_off", "valve.close_valve", "lock.lock"}  # the same for a device that asks and got its yes
 SKIPS_MOST = 100  # calls an ended press may still try: one that repeats until a device answers would never end
 TRYING: HassKey[set[EditorTry]] = HassKey(f"{DOMAIN}_trying")  # with a press not over yet, closed ones too
+
+
+def _reached(hass: HomeAssistant, ids: Iterable[str]) -> set[str]:
+    """These entities and what they stand for: a group's and a scene's members, what a script names."""
+    found, todo = set(), list(ids)
+    while todo:
+        if (one := todo.pop()) in found:
+            continue
+        found.add(one)
+        members = state.attributes.get(ATTR_ENTITY_ID) if (state := hass.states.get(one)) else None
+        todo += [members] if isinstance(members, str) else members or []
+        if one.startswith("script."):
+            todo += entities_in_script(hass, one)
+    return found
 
 
 class _Skipped(Exception):
@@ -91,19 +106,22 @@ class TryAsks(CardAsks):
         return tap in self._ended or not self._session.acts or super()._over(tap)
 
     def _may_fire(self, what: str, context: Context | None) -> bool:
-        if self._over(context.id if context else ""):
+        tap = context.id if context else ""
+        if tap in self._refused or tap in self._ended or not self._session.acts:
             return False
         return super()._may_fire(what, context)
 
     def _winds_down(self, tap: str, service: str, ids: list[str], data: dict[str, Any], target: dict[str, Any]) -> bool:
-        """Whether this call only ends what the same press began, on devices the person may control."""
-        if not ids or not set(ids) <= self._moved.get(tap, set()) or not all(map(self._session.may_control, ids)):
+        """Whether this call only ends what the same press began, on devices the person may control. One that asks needs
+        this very press's yes. A stop of any other cover moves nothing, so it always goes."""
+        if not ids or not all(map(self._session.may_control, ids)):
             return False
-        asked = set().union(*asking.reach(self._real, service, target, data)[0].values())
         halts = service.partition(".")[2] in HALTS
-        if asked:
-            return (halts or service in SHUTS) and asked <= self._said_yes.get(tap, set())
-        return halts or service in WINDS_DOWN
+        if not halts and service not in WINDS_DOWN | SHUTS:
+            return False
+        if asked := set().union(*asking.reach(self._real, service, target, data)[0].values()):
+            return asked <= self._said_yes.get(tap, set())
+        return halts or bool(_reached(self._real, ids) & _reached(self._real, self._moved.get(tap, set())))
 
     async def async_check(
         self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None
@@ -180,8 +198,6 @@ class EditorTry(ActingSession):
         self.connection, self.msg_id = connection, msg["id"]
         self._acts_for(connection.user)
         self.acts: bool = msg["acts"]
-        if not self.acts:
-            self._end_presses()
 
     @callback
     def _end_presses(self) -> None:
@@ -246,8 +262,9 @@ class EditorTry(ActingSession):
             self._event({"ran": {"devices": list(dict.fromkeys(names)), "away": list(dict.fromkeys(away))}})
 
     @callback
-    def failed(self, err: Exception) -> None:
-        self.say("press_failed", why=str(err)[:WHY_MAX] or type(err).__name__)
+    def failed(self, err: Exception, context: Context) -> None:
+        if not self.asks.silent(context):
+            self.say("press_failed", why=str(err)[:WHY_MAX] or type(err).__name__)
 
 
 @websocket_api.websocket_command(

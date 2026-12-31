@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.auth.models import User
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
 
@@ -220,6 +221,43 @@ async def test_a_tap_that_calls_nothing_is_neither_named_nor_asked(home: HomeAss
     assert await tried.get("would_run") == ["lock.lock · Front lock"]
 
 
+PUMP = {"target": {"entity_id": "switch.pump"}}
+
+
+@pytest.mark.parametrize("way", ["marked", "group", "script", "not_begun"])
+async def test_looking_only_still_switches_off_what_the_press_switched_on(
+    home: HomeAssistant,  # noqa: F811
+    tried: Try,
+    way: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    home.states.async_set("switch.pump", "off", {"friendly_name": "Pump"})
+    home.states.async_set("group.water", "off", {"entity_id": ["switch.pump"]})
+    if way == "marked":
+        monkeypatch.setattr("custom_components.lumilang.asking._marked", lambda _hass: {"switch.pump"})
+    sequence = [{"action": "switch.turn_on", **PUMP}]
+    assert await async_setup_component(home, "script", {"script": {"water": {"sequence": sequence}}})
+    async_mock_service(home, "homeassistant", "turn_on")
+    async_mock_service(home, "switch", "turn_on")
+    off = async_mock_service(home, "switch", "turn_off")
+    first = {
+        "marked": {"action": "switch.turn_on", **PUMP},
+        "group": {"action": "homeassistant.turn_on", "target": {"entity_id": "group.water"}},
+        "script": {"action": "script.turn_on", "target": {"entity_id": "script.water"}},
+        "not_begun": SOFA,
+    }[way]
+    async_mock_service(home, "light", "turn_on")
+    await tried.open(first, {"delay": {"milliseconds": 300}}, {"action": "switch.turn_off", **PUMP}, acts=True)
+    await tried.tap()
+    if way == "marked":
+        await tried.act(confirm=(await tried.get("ask"))["token"])
+    await asyncio.sleep(0.1)
+    await tried.act(on=False)
+    await asyncio.sleep(0.5)
+    await home.async_block_till_done()
+    assert len(off) == (way != "not_begun")
+
+
 BLIND = {"target": {"entity_id": "cover.blind"}}
 
 
@@ -274,7 +312,7 @@ async def test_looking_only_ends_a_press_of_a_page_that_was_left(home: HomeAssis
         await tried.act(on=False)
     await asyncio.sleep(0.8)
     await home.async_block_till_done()
-    assert not lit
+    assert len(lit) == (how == "opened")  # a design that is only opened, perhaps on another device, ends nothing
 
 
 async def test_looking_only_while_the_question_is_put_together_asks_nothing(

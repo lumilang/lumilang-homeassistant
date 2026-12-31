@@ -73,6 +73,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   const [asking, setAsking] = useState<Design | null>(null); // the design whose tap asks
   const [said, setSaid] = useState<Said | null>(null);
   const [again, setAgain] = useState(0); // a session that is gone is opened anew
+  const owed = useRef(false); // "look only" that no session was told yet: it also ends what still runs
   const live = useRef<{ s: TrySession; design: Design } | null>(null);
   const finger = useRef({ down: false, at: -Infinity, x: 0, y: 0, n: 0 });
 
@@ -112,10 +113,11 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
     setAsking(null);
     setSaid(null);
     const l = live.current;
+    owed.current = next === "look" && !l;
     l?.s.act?.(forDesign(l.design) === "on").catch((e) => {
       // Not told: what the page says must stay true, so it goes back to looking only.
       if (next === "on") { now.current = "look"; setChoiceState("look"); keepChoice(hass, "look"); }
-      else setAgain((n) => n + 1); // opened anew it looks only, which ends what still runs
+      else { owed.current = true; setAgain((n) => n + 1); }
       failed(e);
     });
   };
@@ -124,6 +126,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   const session = (design: Design, board: Board, page: number): LocalSession => ({
     name: JSON.stringify([again, (design as { area?: unknown }).area ?? null, design.pages, design.theme, design.look, page]),
     start: async (onMessage) => {
+      finger.current.at = -Infinity; // the tap before was meant for the session before
       const acts = forDesign(design) === "on";
       let later = 0, stopped = false;
       const truth = (payload: string) => {
@@ -149,7 +152,9 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
         stop: () => { stopped = true; clearTimeout(later); if (live.current?.s === own) live.current = null; s.stop(); },
       };
       live.current = { s: own, design };
-      if ((forDesign(design) === "on") !== acts) await s.act?.(!acts).catch((e) => { own.stop(); throw e; }); // chosen while it opened
+      const want = forDesign(design) === "on"; // chosen while it opened
+      if (want !== acts || owed.current) await s.act?.(want).catch((e) => { own.stop(); throw e; });
+      owed.current = false;
       return own;
     },
   });

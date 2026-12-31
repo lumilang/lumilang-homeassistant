@@ -363,7 +363,7 @@ class ActingSession(TrySession):
             self.say("not_allowed_here")
         except Exception as err:  # a script's own failure, whatever it is, is the press's
             _LOGGER.debug("card: a press failed: %s", err)
-            self.failed(err)
+            self.failed(err, context)
         finally:
             self.asks.forget(context)
             self._runs[script] -= 1
@@ -379,7 +379,7 @@ class ActingSession(TrySession):
         """A press ran to its end; what it moved shows by itself."""
 
     @callback
-    def failed(self, err: Exception) -> None:
+    def failed(self, err: Exception, context: Context) -> None:
         self.say("press_failed")
 
     @callback

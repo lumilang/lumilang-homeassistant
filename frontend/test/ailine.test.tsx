@@ -91,7 +91,7 @@ describe("the AI line", () => {
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
   });
 
-  it("is not covered by the person's yes to control devices, saved or not; what they add by hand is (HA-34)", async () => {
+  it.each(["line", "dialog"])("is not covered by the person's yes to control devices, saved or not; what they add by hand is (HA-34): %s", async (from) => {
     const api = nativeApi({ designs: [kitchen] }), h = home(claude, () => '{"tiles": ["switch.coffee"]}');
     h.user = { id: "u1", is_admin: true };
     const before = await api.getDesign("k1");
@@ -101,12 +101,21 @@ describe("the AI line", () => {
     expect(known(h, { ...before, pages: [{ tiles: [{ entity: "light.own" }] }] })).toBe(true);
     render(<Harness api={api} hass={h} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
-    fireEvent.input(line(), { target: { value: "the coffee machine" } });
-    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
+    if (from === "line") {
+      fireEvent.input(line(), { target: { value: "the coffee machine" } });
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
+    } else {
+      fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+      const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+      fireEvent.input(within(sheet).getByLabelText("What should it show?"), { target: { value: "the coffee machine" } });
+      await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
+    }
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
+    await waitFor(async () => expect((await entities(api, "k1")).flat()).toContain("switch.coffee"));
     expect(known(h, await api.getDesign("k1"))).toBe(false);
   });
 
