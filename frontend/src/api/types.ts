@@ -701,7 +701,7 @@ export interface StoreItemDetail {
   account: boolean;
 }
 export type WhyMatch = "domain" | "device_class" | "unit" | "area" | "name";
-export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[] }
+export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[]; /** Another kind of thing than the value (a measured one for a target): never offered. */ unlike?: boolean }
 export interface StorePort {
   key: string;
   direction: "in" | "out";

@@ -8,7 +8,7 @@ import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.lumilang import connect_hints, connect_match
+from custom_components.lumilang import connect_hints, connect_match, connect_notes
 from custom_components.lumilang.screen_connect import check, proposed, read
 
 PRINTER = (Path(__file__).parent / "fixtures" / "printer_screen.lumi.json").read_text()
@@ -150,3 +150,117 @@ async def test_a_unit_is_converted_and_a_share_shown_as_the_amount(hass):
     hass.states.async_set("sensor.a", "50", {"unit_of_measurement": "%"})
     port = {"key": "f", "domain": "*", "unit": "g", "range": [0.0, 1000.0]}
     assert proposed(hass, port, "sensor.a") == {"entity_id": "sensor.a", "scale": [0.0, 100.0, 0.0, 1000.0], "step": 1}
+
+
+PRINTS = (
+    ("Nozzle Temperature", "219.4", "°C"),
+    ("Nozzle Target", "220", "°C"),
+    ("Print Progress", "62", "%"),
+    ("Print Time Left", "90", "min"),
+    ("Working Layer", "118", None),
+)
+
+
+@pytest.mark.parametrize(("name", "readings"), [("K2", PRINTS), ("K2", [r for r in PRINTS if r[0] != "Nozzle Target"])])
+async def test_a_target_is_never_filled_with_what_is_measured(hass, name, readings):
+    _, ids = device(hass, name, readings)
+    text = screen(label("Düse {nozzle}°C"), label("Soll {nozzle_set}°C"), label("{p}%", id="p"), label("Fortschritt"))
+    values = sheet(hass, text)["mapping"]["values"]
+    assert ids["Nozzle Temperature"] in str(values["nozzle"])
+    if "Nozzle Target" in ids:
+        assert ids["Nozzle Target"] in str(values["nozzle_set"])
+    else:
+        assert "nozzle_set" not in values, "an empty line, never the measured one"
+
+
+@pytest.mark.parametrize("words", ["Fertig um {eta}", "Done at {eta}", "Endet um {x}", "Restzeit {rest}", "Uhrzeit {when}"])
+async def test_a_time_is_never_filled_with_a_percentage_or_a_bare_number(hass, words):
+    _, ids = device(hass, "K2", PRINTS)
+    values = sheet(hass, screen(label(words), label("Düse {nozzle}°C"), label("{p}%"), label("Schicht {layer}")))["mapping"]["values"]
+    got = " ".join(str(v) for k, v in values.items() if k in ("eta", "x", "rest", "when"))
+    assert ids["Print Progress"] not in got and ids["Working Layer"] not in got and ids["Nozzle Temperature"] not in got
+
+
+async def test_the_only_sensor_of_the_home_is_not_guessed_into_a_target(hass):
+    device(hass, "Room", [("Temperature", "21", "°C")])
+    assert sheet(hass, screen(label("Soll {t_set}°C")))["mapping"]["values"] == {}
+
+
+NOTED = {
+    "_start": {"cam": "", "cam_since": "", "page": 2, "noz": 214, "job": "Case", "bad": [1], "long": "x" * 300, "nan": None},
+    "_parts": [
+        {"key": "noz", "name": "Nozzle", "description": "How hot\n it is", "group": "Heat"},
+        {"key": "print.stop", "name": "Stop"},
+        {"key": "job", "name": 7},
+        "x",
+        {"name": "nobody"},
+        {"key": "cam", "name": "N" * 500},
+    ],
+}
+
+
+def noted_screen(**more):
+    tap = {"type": "button", "id": "files", "text": "Files", "on": {"tap": {"set": {"page": 1}}}, "hidden": "{page == 1}"}
+    stop = {"type": "button", "id": "x", "text": "X", "on": {"tap": "print.stop"}}
+    picture = {"type": "image", "id": "c", "src": "{cam}", "hidden": "{cam == ''}"}
+    since = label("{cam_since == '' ? 'Connect a camera' : cam_since}")
+    return screen(picture, since, label("{noz}°C"), label("{job}"), tap, stop, **{**NOTED, **more})
+
+
+async def test_a_files_own_values_and_names_are_used_and_a_wrong_entry_is_skipped(hass):
+    text = noted_screen()
+    document, ports, source = read(text)
+    assert source == "document" and not any(k.startswith("_") for k in document)
+    by = {p["key"]: p for p in ports}
+    assert (by["noz"]["name_hint"], by["noz"]["description"], by["noz"]["group"]) == ("Nozzle", "How hot it is", "Heat")
+    assert by["print.stop"]["name_hint"] == "Stop" and "name_hint" not in by["job"] and len(by["cam"]["name_hint"]) == 80
+    start = connect_notes.start(text)
+    assert start == {"cam": "", "cam_since": "", "page": 2, "noz": 214, "job": "Case"}
+    got = check(hass, document, ports, {}, None, start=start)
+    assert got["samples"]["noz"] == 214 and got["samples"]["job"] == "Case"
+    assert check(hass, document, ports, {}, None)["samples"]["job"] == "–", "a dash, not a word made of the key"
+
+
+async def test_a_camera_is_a_line_with_cameras_and_its_reason_is_none(hass):
+    _, ports, _ = read(noted_screen())
+    by = {p["key"]: p for p in ports}
+    assert (by["cam"]["domain"], by["cam"]["attribute"], by["cam"]["required"]) == ("camera", "entity_picture", False)
+    assert "cam_since" not in by
+    hass.states.async_set("camera.printer", "idle", {"friendly_name": "Printer camera", "entity_picture": "/api/camera_proxy/camera.printer"})
+    device(hass, "K2", PRINTS)
+    row = next(n for n in sheet(hass, noted_screen())["needs"] if n["key"] == "cam")
+    assert [c["entity_id"] for c in row["candidates"]] == ["camera.printer"]
+
+
+@pytest.mark.parametrize("notes", [{"_start": 3, "_parts": {}}, {"_start": [], "_parts": [[]]}, {"_start": {}, "_parts": None}])
+def test_notes_of_the_wrong_shape_never_refuse_the_design(notes):
+    text = noted_screen(**notes)
+    assert connect_notes.start(text) == {} and connect_notes.parts(text) == {}
+    assert read(text)[2] == "document"
+
+
+def test_a_caption_is_the_nearest_fixed_text_before_a_part_going_outward():
+    def box(kind, *children):
+        return {"type": kind, "children": list(children)}
+
+    rest = box("row", label("{rest}"), label("Std."))
+    text = screen(
+        box(
+            "row",
+            box("col", label("{file}"), label("Schicht {layer} von {layers}")),
+            box("col", label("{pct}"), label("Restzeit"), rest, label("Düse {noz} / {noz_set} °C")),
+        ),
+        box(
+            "row",
+            box("col", label("Bett"), label("Temperatur")),
+            box("row", label("{bed}"), label("°C Ist")),
+            box("col", label("Soll"), label("{bed_set} °C")),
+        ),
+    )
+    keys, _ = connect_hints.read(read(text)[0])
+    near = {k: v.get("near") for k, v in keys.items()}
+    assert (near["rest"], near["noz"], near["noz_set"]) == ("Restzeit", "Düse", "Düse")
+    assert (near["bed"], near["bed_set"], near["layer"], near["layers"]) == ("Bett", "Soll", "Schicht", "Schicht")
+    assert near.get("file") != "Restzeit"
+    units = {k: v["unit"] for k, v in keys.items() if v.get("unit")}
+    assert units == {"rest": "h", "noz": "°C", "noz_set": "°C", "bed": "°C", "bed_set": "°C"}

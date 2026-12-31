@@ -14,7 +14,7 @@ import { boardById, onGlass } from "../model/boards";
 import { reachable } from "../model/panels";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
-import { inOrder, pageShown, pagesOf, placesOf, stateShowing, tagged, wayTo, type Off } from "./connectPlaces";
+import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo, type Off } from "./connectPlaces";
 import { OffArrow, PartsOverlay } from "./ConnectParts";
 import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
@@ -126,6 +126,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const pages = useMemo(() => pagesOf(parts.uses), [parts]);
   /** Where the preview stands: the page turned to, and the state that shows a hidden part, said to be an example. */
   const [page, setPage] = useState<number | null>(null);
+  /** The groups the person opened or closed; the page turned to opens by itself. */
+  const [folded, setFolded] = useState<Map<number | "all" | "popup" | "none", boolean>>(new Map());
   const [example, setExample] = useState<{ key: string; state: Record<string, unknown> } | null>(null);
   const [tree, setTree] = useState<any[] | null>(null);
   const control = useRef<PreviewControl | null>(null);
@@ -161,6 +163,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const W = glass?.w ?? 1, H = glass?.h ?? 1;
   const places = useMemo(() => placesOf(parts.uses, tree ?? [], [...needs, ...buttons].map((n) => n.key), W, H, 1, pages), [parts, tree, needs, buttons]);
   const shownPage = tree ? pageShown(parts.uses, tree, pages) : undefined;
+  useEffect(() => { setFolded(new Map()); }, [shownPage]);
   // The page the design's own tabs turned to is kept, or the next value would turn it back.
   useEffect(() => { if (shownPage !== undefined && page !== null && shownPage !== page) setPage(shownPage); }, [shownPage]);
   // Names and order are kept from when a part was first seen: neither changes while the preview turns or scrolls.
@@ -205,14 +208,21 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   };
 
   /** A value by what a person sees on the screen: the words beside or inside it, never its bare key ("t"). */
-  /** Two parts with the same words ("Print" on each of five files) are told apart by the design's own name for them. */
-  const apart = (title: string, key: string, plain: (x: any) => string, all: { key: string }[]) => (all.some((o) => o.key !== key && plain(o) === title) ? `${title} · ${words(key)}` : title);
-  const needTitle = (n: ConnectCheck["needs"][number]): string => apart(needPlain(n), n.key, needPlain, needs);
+  /** What stands beside a part, as the design is written; the drawn picture says it where the design does not. */
+  const beside = (key: string, near?: string): string | undefined => {
+    const said = parts.uses.said.get(key), drawnIn = parts.uses.shown.get(key)?.some((id) => parts.uses.drawn.has(id));
+    if (said) return said.nth > 1 ? t("connect.nth_value", { name: said.word, n: said.nth }) : said.word;
+    const heading = parts.uses.heads.get(namedBy(parts.uses, key))?.[0];
+    return drawnIn ? names.current.at.get(key) || near : heading || near || names.current.at.get(key);
+  };
+  const needTitle = (n: ConnectCheck["needs"][number]): string => titles.get(n.key) ?? needPlain(n);
   const needPlain = (n: ConnectCheck["needs"][number]): string => {
     if (n.name_hint) return n.name_hint;
     if (n.degrees && /^t$|temp|target|setpoint/i.test(n.key)) return n.near ? t("connect.temperature_of", { name: n.near }) : t("connect.temperature");
-    const near = names.current.at.get(n.key) ?? n.near;
+    if (n.domain === "camera") return t("connect.camera");
+    const near = beside(n.key, n.near);
     if (near) return near;
+    if (n.unit && n.key.length < 5) return t("connect.value_unit", { unit: n.unit }); // "pct" is no name
     if (n.key.length > 2) return words(n.key);
     return t(n.control === "arc" ? "connect.value_dial" : n.control === "slider" ? "connect.value_slider" : "connect.value_screen");
   };
@@ -243,6 +253,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const p = tree && places.get(key);
     if (!p) return null;
     if (!p.boxes.length && !p.off.length) return <span class="where"><Icon name="information-outline" />{t("connect.not_drawn")}</span>;
+    if (!p.boxes.length && p.off[0].why === "page" && pages) return null; // the group says it
     if (!p.boxes.length) return <span class="where" data-off={p.off[0].why}><Icon name={OFF_ICON[p.off[0].why]} />{offWords(p.off[0])}</span>;
     if (!p.off.length) return null;
     const more = new Map<string, number>();
@@ -271,7 +282,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     ));
   };
   /** A button by what a person sees on the screen: its own words, else what stands beside it, else its name. */
-  const buttonTitle = (b: ConnectButton): string => apart(buttonPlain(b), b.key, buttonPlain, buttons);
+  const buttonTitle = (b: ConnectButton): string => titles.get(b.key) ?? buttonPlain(b);
   const buttonPlain = (b: ConnectButton): string => {
     if (b.name_hint) return b.name_hint;
     const on = names.current.at.get(b.key);
@@ -282,6 +293,12 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const named = t(kind, { name: own });
     return b.near && b.near !== own ? `${named} · ${b.near}` : named;
   };
+  const outward = new Set(buttons.map((b) => b.key));
+  const titles = toldApart(parts.uses, new Map([...needs.map((n) => [n.key, needPlain(n)] as const), ...buttons.map((b) => [b.key, buttonPlain(b)] as const)]), {
+    head: (title, head, key) => (outward.has(key) ? `${title} · ${head}` : `${head} · ${title}`),
+    row: (title, n) => t("connect.row_n", { name: title, n }),
+    nth: (title, n, of) => t("connect.nth_of", { name: title, n, of }),
+  });
   const buttonRow = (b: ConnectButton) => {
     const now = controlOf(mapping?.controls[b.key]);
     const pick = b.candidates.find((c) => now.startsWith(`${c.entity_id}.`));
@@ -332,9 +349,19 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   // The best suggestion of the same unit or class for each open value: a name alone is no ground, safety ones are the
   // person's, and where two devices fit alike the person says which first.
   const offer = check?.ask_device && !chosen ? [] : needs.filter((n) => !filled(n) && !n.safety).flatMap((n) => {
-    const c = n.candidates.find((c) => c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
+    const c = n.candidates.find((c) => !c.unlike && c.state !== "unavailable" && c.state !== "unknown" && c.why.some((w) => w === "unit" || w === "device_class"));
     return c ? [[n.key, c.entity_id] as const] : [];
   });
+  const useOffer = !!offer.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } }))}>{t("connect.use_suggested", { n: offer.length })}</button>;
+  // A design of several pages: a group a page, the page the preview shows open, the others folded with their count.
+  const written = (n: Line) => parts.uses.seq.get(parts.uses.shown.get(n.key)?.[0] ?? parts.uses.used.get(n.key)?.[0] ?? "") ?? 1e6;
+  const byWritten = [...todo, ...done].sort((a, b) => written(a) - written(b)), called = pages ? pageNames(parts.uses, check?.document as any, pages) : new Map<number, string>();
+  const folds = !pages ? [] : [...pages.at, "all", "popup", "none"].map((id) => ({
+    id: id as number | "all" | "popup" | "none",
+    name: typeof id === "number" ? [t("connect.page_n", { n: pages.at.indexOf(id) + 1 }), called.get(id)].filter(Boolean).join(": ") : t(`connect.group_${id as "all" | "popup" | "none"}`),
+    lines: [...byWritten.filter(was), ...byWritten.filter((n) => !was(n))].filter((n) => pageGroup(parts.uses, n.key, pages) === id),
+  })).filter((f) => f.lines.length);
+  const shownIn = (id: number | "all" | "popup" | "none"): boolean => folded.get(id) ?? (id === pages?.at[pageAt] || folds.find((f) => f.id === id)!.lines.some((n) => n.key === open));
   const pasteBox = (
     <>
       <label class="fld"><span class="lbl">{t("connect.paste")}</span>
@@ -382,14 +409,30 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
               {check.devices!.map((d) => <button type="button" class={`chip chipbtn${chosen === d.id ? " info" : ""}`} aria-pressed={chosen === d.id} onClick={() => pickDevice(d.id)}>{t("connect.which_fits", { name: d.name, n: d.n })}</button>)}
             </div>}
             {!needs.length && !buttons.length && <p class="muted">{t("adopt.no_ports")}</p>}
+            {!!lines.length && pages && <>
+              <h3 class="sect" role="status">{openCount()}</h3>
+              {!!done.length && <p class="muted">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n: done.length, total: lines.length })}</p>}
+              {useOffer}
+              {folds.map((f) => {
+                const open = shownIn(f.id), left = f.lines.filter((n) => !filled(n)).length;
+                return <section class="fold" key={String(f.id)} data-group={String(f.id)}>
+                  <button type="button" class="fold-head" aria-expanded={open} onClick={() => setFolded(new Map(folded).set(f.id, !open))}>
+                    <b>{f.name}</b><span class="muted">{left ? t("connect.fold_open", { n: left }) : t("connect.fold_done", { n: f.lines.length })}</span><Icon name={open ? "chevron-up" : "chevron-down"} />
+                  </button>
+                  {open && f.lines.map(anyRow)}
+                </section>;
+              })}
+            </>}
+            {!pages && <>
             {!!todo.length && <>
               <h3 class="sect" role="status">{openCount()}</h3>
-              {!!offer.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } }))}>{t("connect.use_suggested", { n: offer.length })}</button>}
+              {useOffer}
               {todo.map(anyRow)}
             </>}
             {!!done.length && <>
               <h3 class="sect">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n: done.length, total: needs.length + buttons.length })}</h3>
               {groups.length < 2 ? done.map(anyRow) : groups.map((g) => <section key={g}><h4 class="muted">{g || t("connect.group_rest")}</h4>{done.filter((n) => groupOf(n) === g).map(anyRow)}</section>)}
+            </>}
             </>}
             {!!buttons.length && <p class="muted" role="note">{t("connect.only_these")}</p>}
             {!!check.findings.length && (

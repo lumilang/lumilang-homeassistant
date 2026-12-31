@@ -19,6 +19,10 @@ _FIXED_UNIT = re.compile(r"(?<!\w)" + _UNIT.pattern.removeprefix(r"\s*"))
 # A placeholder that shows the value itself, at most rounded: only its unit is the value's own.
 _ITSELF = re.compile(r"^\{\s*(?:(?:round|fixed|floor|ceil|int)\(\s*)?[A-Za-z_][\w.]*\s*(?:,\s*\d+\s*)?\)?\s*\}$")
 _CHOICE = re.compile(r"'([^'{}]{0,12})'")
+_ALSO = {"std": "h", "std.": "h", "min.": "min", "sek": "s", "sek.": "s", "hrs": "h", "hours": "h"}  # as people write them
+_IS = re.compile(r"\s+(?:ist|soll|actual|target|now|set)$", re.IGNORECASE)
+_JOIN = re.compile(r"^[\s/|–-]*$")  # "{a} / {b} °C": both are °C
+OUTWARD = 3  # containers a caption is looked for in, from the part outward
 PLACED = 200  # labels of one drawing that are looked at for the words nearest to a value
 TEMPERATURE = ("°C", "°F")
 # A slider over one of these is a share of the device's whole range; any other is only the slider's own window.
@@ -50,8 +54,8 @@ def _unit_word(text: Any) -> str | None:
     """The unit a label of its own shows: `h`, or `{a ? '' : 'h'}`."""
     if not isinstance(text, str):
         return None
-    said = {c.strip() for c in _CHOICE.findall(text)} if _HOLDER.fullmatch(text.strip()) else {text.strip()}
-    said.discard("")
+    said = {c.strip() for c in _CHOICE.findall(text)} if _HOLDER.fullmatch(text.strip()) else {_IS.sub("", text.strip())}
+    said = {_ALSO.get(c.lower(), c) for c in said if c}
     return said.pop() if len(said) == 1 and said <= set(UNITS) else None
 
 
@@ -118,6 +122,23 @@ def own_state(document: dict[str, Any]) -> dict[str, str | None]:
     return {key: by for key, by in out.items() if key not in shown}
 
 
+def pictures(document: dict[str, Any]) -> set[str]:
+    """The keys that are an `image`'s whole address: a camera's picture, given by Home Assistant (camera_feed.py)."""
+    found: set[str] = set()
+    for prefix, tree, _ in _instances(document):
+
+        def visit(node: dict[str, Any], prefix: str = prefix) -> None:
+            src = node.get("src")
+            name = src.get("$") if isinstance(src, dict) else None
+            if isinstance(src, str) and (m := re.fullmatch(r"\{\s*([A-Za-z_][\w.]*)\s*\}", src)):
+                name = m[1]
+            if node.get("type") == "image" and isinstance(name, str):
+                found.add(_scoped(prefix, name))
+
+        _walk(tree, visit)
+    return found
+
+
 def own_start(document: dict[str, Any]) -> dict[str, int]:
     """0 for each number the design keeps itself and starts nowhere: one that is missing is neither 0 nor 1, so what
     hides at 0 and what hides at 1 would both show at once."""
@@ -140,6 +161,48 @@ def own_start(document: dict[str, Any]) -> dict[str, int]:
 def _sign(text: Any) -> str:
     """A button that shows a sign only (`+`, `-`)."""
     return text.strip()[:8] if isinstance(text, str) and "{" not in text else ""
+
+
+def _before(text: str) -> dict[int, str]:
+    """{where a placeholder starts: the fixed words before it in its own text}; a second value after "/" shares them."""
+    out, word, last = {}, "", 0
+    for m in _HOLDER.finditer(text):
+        said = _words(text[last : m.start()])
+        word = said if sum(map(str.isalpha, said)) > 1 and said.lower() not in ("von", "of", "aus") else word
+        out[m.start()], last = word, m.end()
+    return out
+
+
+def _title(node: Any) -> str:
+    """What a part says as a caption: a fixed label's words, or the first of a container that holds only such labels."""
+    if not isinstance(node, dict) or node.get("on"):
+        return ""
+    if node.get("type") == "label":
+        text = node.get("text")
+        return "" if not isinstance(text, str) or keys_in(text) or _unit_word(text) else _words(text)
+    children = node.get("children")
+    if not isinstance(children, list) or not 0 < len(children) <= 4:
+        return ""
+    said = [_title(c) if isinstance(c, dict) and c.get("type") == "label" else "" for c in children]
+    return said[0] if all(said) else ""
+
+
+def _captions(tree: Any) -> dict[int, str]:
+    """{id of a node: the caption nearest before it, in its own container or outward}: how a person reads a card."""
+    out: dict[int, str] = {}
+    todo: list[tuple[Any, tuple[str, ...]]] = [(tree, ())]
+    while todo:
+        node, outer = todo.pop()
+        children = node.get("children") if isinstance(node, dict) else None
+        last = ""
+        for child in children if isinstance(children, list) else []:
+            if not isinstance(child, dict):
+                continue
+            trail = (last, *outer)[:OUTWARD]
+            out[id(child)] = next((t for t in trail if t), "")
+            todo.append((child, trail))
+            last = _title(child) or last
+    return out
 
 
 def _beside(siblings: list[Any]) -> list[str]:
@@ -204,8 +267,11 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                 kept[field] = value
 
     for prefix, tree, _ in _instances(document):
+        parts = [tree, *(tree.get("layers") or [])] if isinstance(tree, dict) else []
+        tops = [tree, *(p.get("root") for p in parts if isinstance(p, dict))]
+        captions = {k: v for top in tops for k, v in _captions(top).items()}
 
-        def visit(parent: dict[str, Any], prefix: str = prefix) -> None:
+        def visit(parent: dict[str, Any], prefix: str = prefix, captions: dict[int, str] = captions) -> None:
             if isinstance(top := parent.get("root"), dict):  # the screen's or a layer's own node: in no row
                 one(top, "", prefix)
             children = parent.get("children")
@@ -214,7 +280,10 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
             for i, (node, near) in enumerate(zip(row, _beside(row), strict=True)):
                 if isinstance(node, dict):
                     words, unit = placed.get(i, ("", None))
-                    one(node, words or near, prefix, 1 if words else 3, unit)
+                    after = row[i + 1] if i + 1 < len(row) and not placed else None
+                    if unit is None and isinstance(after, dict) and after.get("type") == "label":
+                        unit = _unit_word(after.get("text"))
+                    one(node, words or captions.get(id(node)) or near, prefix, 1 if words else 3, unit)
 
         def one(node: dict[str, Any], near: str, prefix: str, rank: int = 3, beside: str | None = None) -> None:
             text = node.get("text")
@@ -222,9 +291,13 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
             if len(keys_in(text) if isinstance(text, str) else []) > 1:  # words around several values name none
                 own = ""
             if isinstance(text, str):
+                before = _before(text)
                 for holder in _HOLDER.finditer(text):
                     for name in _shown(holder[0]):
                         key, after = _scoped(prefix, name), text[holder.end() :]
+                        rest = _HOLDER.split(after, maxsplit=2)
+                        if len(rest) > 1 and _JOIN.match(rest[0]):
+                            after = rest[1]
                         found = _UNIT.match(after)
                         # A calculated number's unit is not the value's: `{round(fil/10)}%` leaves fil in grams.
                         itself = bool(_ITSELF.match(holder[0]))
@@ -234,7 +307,8 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                             degrees=itself and after.lstrip().startswith("°"),
                         )
                         if name not in OWN_NAME:
-                            called(key, own or near, 0 if own else rank)
+                            said = own or before.get(holder.start(), "")
+                            called(key, said or near, 0 if said else rank)
             value = node.get("value")
             bound = value if isinstance(value, dict) else node.get("bind")
             bound = bound if isinstance(bound, dict) else {}

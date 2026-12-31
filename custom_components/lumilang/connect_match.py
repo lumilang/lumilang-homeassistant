@@ -41,13 +41,20 @@ _ALIKE = (
     ("power", "leistung"),
     ("energy", "energie", "verbrauch"),
     ("volume", "lautstarke"),
+    ("target", "soll", "sollwert", "setpoint", "set", "ziel", "zielwert", "eingestellt", "eingestellte"),
+    ("eta", "finish", "finishes", "endzeit", "endet"),
 )
 _CANON = {word: group[0] for group in _ALIKE for word in group}
 _STEMS = sorted((w for w in _CANON if len(w) >= 5), key=len, reverse=True)  # inside a German compound
-_ENDS = frozenset({"duse", "bett", "zeit", "rest", "akku"})  # the short ones only at its start or end
+_ENDS = frozenset({"duse", "bett", "zeit", "rest", "akku", "soll", "ziel"})  # the short ones only at its start or end
 # Too common to say which entity is meant when nothing else does.
 _COMMON = frozenset({"temperature", "time", "status", "value", "sensor", "light", "the", "and", "von", "der", "die"})
 _TELLS = frozenset({"total", "left"})  # in one name only, they mean another thing: "Total layers" is not the layer
+# "Fertig um", "Done at": a time of day, though the word alone means the progress.
+_CLOCK = re.compile(r"\b(?:fertig|done|ready|finished|finishes|complete|ends?|endet)\s+(?:um|gegen|at|by)\b")
+_BOTH = {"restzeit": {"left", "time"}}
+_TIMES = frozenset({"ms", "s", "min", "h", "d"})
+_WHEN = frozenset({"timestamp", "date", "duration"})
 STRONG = 3
 MARGIN = 2
 
@@ -59,9 +66,11 @@ def _at_an_end(stem: str, word: str) -> bool:
 def tokens(text: str | None) -> set[str]:
     """The words of a name, each as the one that stands for its like."""
     plain = unicodedata.normalize("NFKD", (text or "").lower()).encode("ascii", "ignore").decode()
-    out: set[str] = set()
-    for word in re.findall(r"[a-z]+", plain):
-        if word in _CANON:
+    out: set[str] = {"eta"} if _CLOCK.search(plain) else set()
+    for word in re.findall(r"[a-z]+", _CLOCK.sub(" ", plain)):
+        if word in _BOTH:
+            out |= _BOTH[word]
+        elif word in _CANON:
             out.add(_CANON[word])
         elif stems := {_CANON[s] for s in (*_STEMS, *_ENDS) if s in word and (len(s) > 4 or _at_an_end(s, word))}:
             out |= stems
@@ -89,6 +98,7 @@ class Suggestion:
     rated: dict[str, list[str]] = field(default_factory=dict)  # what fits each value, the best first
     devices: list[dict[str, Any]] = field(default_factory=list)
     ask: bool = False
+    unlike: dict[str, set[str]] = field(default_factory=dict)  # what is another kind of thing than the value: never proposed
 
     def counts(self) -> dict[str, Any]:
         """How many are filled and why the others are open, for a place that may not learn the home's devices."""
@@ -130,6 +140,20 @@ def _unit_fits(port: dict[str, Any], st: State) -> int | None:
     return None if want else 0  # a thermostat's or a cover's number is an attribute: the person picks it
 
 
+def wrong_kind(port: dict[str, Any], words: set[str], entity: Entity) -> bool:
+    """Whether an entity is another kind of thing than the value, however alike the names: a wrong value on a screen
+    looks right, so an empty line is better. A target is never filled with what is measured, nor the other way round;
+    a time never with a percentage or a bare number."""
+    if ("target" in words) != ("target" in entity.words):
+        return True
+    unit = entity.state.attributes.get("unit_of_measurement")
+    if port.get("unit") in _TIMES or words & {"time", "eta"}:
+        if unit in _TIMES or entity.state.attributes.get("device_class") in _WHEN:
+            return False
+        return bool(unit) or _is_number(entity.state.state)
+    return False
+
+
 def score(port: dict[str, Any], words: set[str], entity: Entity) -> int:
     """How well an entity fits a value: 0 for not at all, STRONG and more for one that its words name."""
     st = entity.state
@@ -137,7 +161,7 @@ def score(port: dict[str, Any], words: set[str], entity: Entity) -> int:
         return 0
     if port.get("device_class") and st.attributes.get("device_class") != port["device_class"]:
         return 0
-    if (unit := _unit_fits(port, st)) is None:
+    if wrong_kind(port, words, entity) or (unit := _unit_fits(port, st)) is None:
         return 0
     if port.get("numeric") and st.state not in AWAY and not _is_number(st.state):
         return 0
@@ -180,6 +204,7 @@ def suggest(hass: HomeAssistant, ports: list[dict[str, Any]], device: str | None
             out.open[port["key"]] = "your_choice"
             continue
         words = need_words(port)
+        out.unlike[port["key"]] = {e.state.entity_id for e in live if wrong_kind(port, words, e)}
         rated[port["key"]] = [(s, e) for e in live if (s := score(port, words, e)) >= STRONG]
         order = sorted(rated[port["key"]], key=lambda f: (-f[0], f[1].device != device, f[1].state.entity_id))
         out.rated[port["key"]] = [e.state.entity_id for _, e in order]

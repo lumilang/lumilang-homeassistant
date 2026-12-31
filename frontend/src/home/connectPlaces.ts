@@ -5,7 +5,7 @@ import { keysIn } from "../compile/value";
 import type { Box } from "../model/layout";
 
 /** Which nodes show a key: `shown` as content, `used` only by what it changes (hidden, a colour, a place). */
-interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; /** The same as written, for what would show it. */ veils: Map<string, string[]>; sets: Map<string, string[]>; /** Nodes a press acts on, and all within: their words name the button, never a value beside it. */ taps: Set<string>; /** The popup (layer) a node is in, by its number from 1; none on the screen itself. */ layer: Map<string, number> }
+interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; /** The same as written, for what would show it. */ veils: Map<string, string[]>; sets: Map<string, string[]>; /** Nodes a press acts on, and all within: their words name the button, never a value beside it. */ taps: Set<string>; /** The popup (layer) a node is in, by its number from 1; none on the screen itself. */ layer: Map<string, number>; /** The containers around a node, the inner first, and the first words each holds. */ kin: Map<string, string[]>; heads: Map<string, string[]>; /** Which of several rows alike it stands in, from 1. */ rows: Map<string, number>; /** Nodes in the order they are written. */ seq: Map<string, number>; /** The words written right before a value in its own text, and which value of that text it is. */ said: Map<string, { word: string; nth: number }> }
 /** A part of a `shapes` drawing, which the engine draws on the drawing's own node: where in it, in the design's own numbers. */
 interface InShapes { on: string; at: [number, number]; anchor: [number, number]; w: Json; h: Json; chars: number }
 export interface Tagged { document: Json; uses: Uses }
@@ -22,9 +22,12 @@ const isObj = (v: Json | undefined): v is Obj => !!v && typeof v === "object" &&
 /** Read as words: letters, no number and no bare unit ("of 190", "h" name nothing). */
 const wordy = (s: string) => s.length <= 40 && !/\d/.test(s) && (s.match(/\p{L}/gu)?.length ?? 0) > 2;
 
+/** A unit as people write it, alone or with "Ist": no caption. */
+const unitish = (s: string) => /^\s*(°\s?[CF]|%|Std\.?|Min\.?|Sek\.?|hrs|hours|min|k?Wh?|kg)(\s+(ist|soll|actual|target|now|set))?\s*$/i.test(s);
+
 /** The document with an id on every node, and which of them show or send what. */
 export function tagged(document: Json): Tagged {
-  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), veils: new Map(), sets: new Map(), taps: new Set(), layer: new Map() };
+  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), veils: new Map(), sets: new Map(), taps: new Set(), layer: new Map(), kin: new Map(), heads: new Map(), rows: new Map(), seq: new Map(), said: new Map() };
   let n = 0;
   const add = (to: Map<string, string[]>, key: string, id: string) => { const l = to.get(key) ?? []; if (!l.includes(id)) l.push(id); to.set(key, l); };
   const read = (v: Json, id: string, aside: boolean): Json => {
@@ -39,6 +42,30 @@ export function tagged(document: Json): Tagged {
   };
   const veils: string[] = [], written: string[] = [];
   let pressed = 0, popup = 0;
+  /** What a part says as a caption: a fixed label's words, or the first of a container that holds only such labels. */
+  const titleOf = (c: Json): string => {
+    if (!isObj(c) || c.on) return "";
+    if (c.type === "label") return typeof c.text === "string" && !c.text.includes("{") && wordy(c.text) && !unitish(c.text) ? c.text.trim() : "";
+    const all = Array.isArray(c.children) && c.children.length <= 4 ? c.children.map((x) => (isObj(x) && x.type === "label" ? titleOf(x) : "")) : [];
+    return all.length && all.every(Boolean) ? all[0] : "";
+  };
+  /** The nearest caption before `child` among a container's parts: how a person reads a card. */
+  const before = (v: Obj, child: Obj): string => {
+    let last = "";
+    for (const c of Array.isArray(v.children) ? v.children : []) { if (c === child) return last; last = titleOf(c) || last; }
+    return "";
+  };
+  const around: { id: string; v: Obj; row?: number }[] = [];
+  const say = (text: string) => {
+    let word = "", nth = 0, last = 0;
+    for (const m of text.matchAll(/\{[^{}]*\}/g)) {
+      const lead = text.slice(last, m.index).replace(/[^\p{L}\p{N} ]/gu, " ").trim();
+      last = m.index! + m[0].length;
+      if (wordy(lead) && !/^(von|of|aus)$/i.test(lead)) { word = lead; nth = 1; } else nth++;
+      const names = keysIn(m[0]);
+      if (word && names.length === 1 && !uses.said.has(names[0])) uses.said.set(names[0], { word, nth });
+    }
+  };
   const walk = (v: Json, above: string, aside: boolean): Json => {
     if (!isObj(v) || typeof v.type !== "string" || aside) return read(v, above, aside);
     const id = typeof v.id === "string" ? v.id : `w${n++}_`;
@@ -47,6 +74,14 @@ export function tagged(document: Json): Tagged {
     pressed += taps;
     if (pressed) uses.taps.add(id);
     if (popup) uses.layer.set(id, popup);
+    uses.seq.set(id, uses.seq.size);
+    uses.kin.set(id, around.map((a) => a.id));
+    uses.heads.set(id, [...new Set(around.slice(0, 5).map((a, i) => before(a.v, i ? around[i - 1].v : (v as Obj))).filter(Boolean))]);
+    const row = around.find((a) => a.row)?.row;
+    if (row) uses.rows.set(id, row);
+    if (typeof v.text === "string" && v.text.includes("{")) say(v.text);
+    const up = around[0]?.v.children, like = Array.isArray(up) ? up.filter((c) => isObj(c) && c.type === v.type && Array.isArray(c.children) && c.children.length === (Array.isArray(v.children) ? v.children.length : -1)) : [];
+    around.unshift({ id, v, row: like.length > 2 ? like.indexOf(v) + 1 || undefined : undefined });
     veils.push(...by);
     if (by.length) written.push(v.hidden as string);
     if (veils.length) { uses.hides.set(id, [...new Set(veils)]); uses.veils.set(id, [...written]); }
@@ -69,6 +104,7 @@ export function tagged(document: Json): Tagged {
     }
     const out = { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "type" || k === "id" ? x : walk(x, id, ASIDE.has(k))])), id };
     pressed -= taps;
+    around.shift();
     veils.length -= by.length;
     if (by.length) written.pop();
     return out;
@@ -170,9 +206,12 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
   // An open popup covers the screen: what is under it carries no frame while it is there.
   const over = Math.max(0, ...[...whole.keys()].map((id) => uses.layer.get(id) ?? 0));
   if (over) for (const id of [...byId.keys()]) if ((uses.layer.get(id) ?? 0) < over) { byId.delete(id); under.add(id); }
-  const captions = [...uses.words].filter(([id]) => !uses.taps.has(id)).flatMap(([id, text]) => (byId.get(id) ?? []).map((box) => ({ text, box })));
-  const near = (box: Box) => {
-    const best = captions.map((c) => ({ ...c, d: gap(c.box, box) })).sort((a, b) => a.d - b.d)[0];
+  const captions = [...uses.words].filter(([id]) => !uses.taps.has(id)).flatMap(([id, text]) => (byId.get(id) ?? []).map((box) => ({ id, text, box })));
+  /** The caption nearest to a part, of those in its own container or the one around that: not another part's. */
+  const near = (box: Box, id: string) => {
+    if (box.w * box.h > (w * h) / 7) return; // a picture is no part with a caption beside it
+    const mine = uses.drawn.get(id)?.on ?? "", kin = uses.kin.get(id)?.slice(0, 1) ?? [];
+    const best = captions.filter((c) => (mine ? uses.drawn.get(c.id)?.on === mine : uses.kin.get(c.id)?.slice(0, 1).some((k) => kin.includes(k)))).map((c) => ({ ...c, d: gap(c.box, box) })).sort((a, b) => a.d - b.d)[0];
     return best && best.d <= Math.min(w, h) * 0.12 ? best : undefined;
   };
   /** Boxes that touch or nearly do, as one: a ring, its number and its caption are one part of the screen. */
@@ -214,9 +253,59 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
     const off = ids.filter((id) => !byId.has(id)).map((id) => (under.has(id) ? { why: "under" as const, id } : offOf(id))).filter((o): o is Off => !!o);
     if (!boxes.length) return [key, { boxes, off, name: ids.map((id) => uses.inner.get(id)).find(Boolean) }];
     const small = [...boxes].sort((a, b) => a.w * a.h - b.w * b.h)[0]; // the number itself, not the ring around it
-    const within = small.w > small.h * 1.5 ? inside(small) : undefined, by = !within ? near(small) : undefined;
+    const within = small.w > small.h * 1.5 ? inside(small) : undefined, by = !within ? near(small, ids.find((id) => byId.get(id)?.includes(small)) ?? "") : undefined;
     return [key, { boxes: joined(by ? [...boxes, by.box] : boxes), off, name: within ?? by?.text }];
   }));
+}
+/** Where a key belongs in the list: its page, a popup, everywhere, or nowhere on the screen. */
+export function groupOf(uses: Uses, key: string, pages: Pages): number | "popup" | "all" | "none" {
+  const ids = uses.shown.get(key) ?? uses.used.get(key)?.filter((id) => !ASIDE_ONLY.has(id)) ?? (key.includes(".") ? [key.split(".")[0]] : []);
+  const known = ids.filter((id) => uses.seq.has(id) || uses.drawn.has(id));
+  if (!known.length) return "none";
+  const at = known.map((id) => pageOf(uses, id, pages) ?? (uses.drawn.has(id) ? pageOf(uses, uses.drawn.get(id)!.on, pages) : undefined));
+  const first = at.find((p) => p !== undefined);
+  return first ?? (known.every((id) => uses.layer.has(id)) ? "popup" : "all");
+}
+/** What a page is called: the words of the button that turns to it. */
+export function pageNames(uses: Uses, document: Json, pages: Pages): Map<number, string> {
+  const out = new Map<number, string>();
+  const look = (v: Json): void => {
+    if (Array.isArray(v)) return v.forEach(look);
+    if (!isObj(v)) return;
+    const taps = isObj(v.on) ? Object.values(v.on) : [];
+    for (const a of taps) if (isObj(a) && isObj(a.set) && typeof a.set[pages.key] === "number" && !out.has(a.set[pages.key] as number)) {
+      const said = typeof v.text === "string" && wordy(v.text) && !v.text.includes("{") ? v.text.trim() : uses.inner.get(String(v.id ?? "")) ?? "";
+      if (said && Object.keys(a.set).length === 1) out.set(a.set[pages.key] as number, said);
+    }
+    Object.values(v).forEach(look);
+  };
+  look(document);
+  return out;
+}
+/** The part a key is named by: the first that has a caption, else the first. */
+export function namedBy(uses: Uses, key: string): string {
+  const ids = uses.shown.get(key) ?? uses.used.get(key) ?? [];
+  return ids.find((id) => uses.heads.get(id)?.length) ?? ids[0] ?? "";
+}
+/** Titles that are alike told apart by what stands around each part, then by its row, then by its number among them. */
+export function toldApart(uses: Uses, plain: Map<string, string>, words: { head: (title: string, head: string, key: string) => string; row: (title: string, n: number) => string; nth: (title: string, n: number, of: number) => string }): Map<string, string> {
+  const out = new Map(plain);
+  const idOf = (key: string) => namedBy(uses, key);
+  const twins = () => {
+    const by = new Map<string, string[]>();
+    for (const [k, title] of out) by.set(title, [...(by.get(title) ?? []), k]);
+    return [...by.values()].filter((l) => l.length > 1);
+  };
+  for (let level = 0; level < 3; level++) for (const keys of twins()) {
+    const heads = keys.map((k) => uses.heads.get(idOf(k))?.filter((h) => !out.get(k)!.includes(h))[0] ?? "");
+    if (new Set(heads).size > 1) keys.forEach((k, i) => heads[i] && out.set(k, words.head(out.get(k)!, heads[i], k)));
+  }
+  for (const keys of twins()) {
+    const rows = keys.map((k) => uses.rows.get(idOf(k)));
+    if (new Set(rows).size > 1) keys.forEach((k, i) => rows[i] && out.set(k, words.row(out.get(k)!, rows[i]!)));
+  }
+  for (const keys of twins()) [...keys].sort((a, b) => (uses.seq.get(idOf(a)) ?? 0) - (uses.seq.get(idOf(b)) ?? 0)).forEach((k, i) => out.set(k, words.nth(out.get(k)!, i + 1, keys.length)));
+  return out;
 }
 /** The root carries no part of its own. */
 const ASIDE_ONLY = new Set(["w0_"]);

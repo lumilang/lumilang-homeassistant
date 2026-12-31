@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, connect_match, controls, messages, picture_sources, screen_edit, screen_samples
+from . import connect_hints, connect_match, connect_notes, controls, messages, picture_sources, screen_edit, screen_samples
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -94,12 +94,17 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
         raise ConnectError("bad_document", str(err)) from err
     if isinstance(raw, dict) and NEEDS in raw:
         try:
-            return document, parse_bindings_file(raw[NEEDS]), "needs"
+            return document, _told(parse_bindings_file(raw[NEEDS]), text), "needs"
         except PortsError as err:
             raise ConnectError("bad_needs", f"/{NEEDS}{err.path}" if err.path else err.code) from err
     ports = legacy_ports(document, state or {})
     keys, verb_hints = connect_hints.read(document)
+    cameras = connect_hints.pictures(document)
+    # Why there is no picture is written by the feed itself (camera_feed.py): nothing to connect.
+    ports = [p for p in ports if p["key"].removesuffix("_since") not in cameras or p["key"] in cameras]
     for port in ports:
+        if port["key"] in cameras:
+            port |= {"domain": "camera", "attribute": "entity_picture"}
         hint = keys.get(port["key"], {})
         port |= {k: hint[k] for k in ("unit", "range") if k in hint}
     taken = {p["key"] for p in ports}
@@ -109,7 +114,13 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
         ports.append(
             {"key": v, "direction": "out", "domain": "*", "required": False, **({"range": span} if span else {})}
         )
-    return document, ports, "document"
+    return document, _told(ports, text), "document"
+
+
+def _told(ports: list[dict[str, Any]], text: str) -> list[dict[str, Any]]:
+    """The ports with the names, descriptions and groups the design's file gives them."""
+    said = connect_notes.parts(text)
+    return [{**said.get(p["key"], {}), **p} for p in ports]
 
 
 def _button_candidates(
@@ -303,13 +314,14 @@ def check(
     propose: bool = True,
     device: str | None = None,
     asked: bool = False,
+    start: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The sheet: each need with what could fill it and what is filled now, each button with its controls, what the
     screen shows with the mapping as it is (live values, shaped), and what is wrong. A screen connected before gets no
     button proposed that the person left out then (`propose_buttons`); nothing is proposed once the person has
     changed the sheet (`propose` false), so a need or button they left out stays out. A device the person picked gets
     the unit or scale the screen asks for. `device`: the one the person says most values come from;
-    `asked`: the needs are the author's own list."""
+    `asked`: the needs are the author's own list; `start`: what the design itself starts with, shown before anything made up."""
     area, places = panel_area(hass, panel_id), Places(hass)
     key_hints, verb_hints = connect_hints.read(document)
     numeric = numeric_keys(document)
@@ -331,7 +343,11 @@ def check(
             found = _temperatures(hass, port, found, area, places)
         key = port["key"]
         found = _first(hass, fit.rated.get(key, []), found, places)
-        auto = fit.values.get(key) or auto
+        unlike = fit.unlike.get(key, set())
+        auto = fit.values.get(key) or (auto if auto not in unlike else None)
+        for c in found:
+            if c["entity_id"] in unlike:
+                c["unlike"] = True  # to be picked by hand, never offered
         if key not in values and auto and (propose or device):
             values[key] = _fitted(hass, port, auto, key in numeric)
         hint = key_hints.get(key, {})
@@ -377,7 +393,7 @@ def check(
         shown = async_values(hass, bindings)
     except (vol.Invalid, ConnectError):
         shown = {}
-    made_up = screen_samples.samples(document)
+    made_up = screen_samples.samples(document, "–") | (start or {})
     wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)  # its own state too
     return {
         "needs": needs,
@@ -620,7 +636,7 @@ async def async_connect(
     if missing:
         raise ConnectError("bad_mapping", f"{', '.join(missing)}: needed")
     sidecar = {k: v for k, v in side.items() if k not in ("bindings", "connect", "store")}
-    sidecar["state"] = connect_hints.own_start(document) | (state if state is not None else side.get("state") or {})
+    sidecar["state"] = _own_start(document, connect_notes.start(text)) | (state if state is not None else side.get("state") or {})
     ported = {p["key"] for p in ports}  # a binding the sheet does not show (a template, a forecast) stays
     bindings = {**{k: b for k, b in (side.get("bindings") or {}).items() if k not in ported}, **bindings}
     if bindings:
@@ -682,6 +698,13 @@ def _send(connection: websocket_api.ActiveConnection, msg_id: int, err: ConnectE
     messages.send_error(connection, msg_id, err.code, err.key, **err.numbers)
 
 
+def _own_start(document: dict[str, Any], noted: dict[str, Any]) -> dict[str, Any]:
+    """What the design keeps itself (its page, an open question) as its file starts it, else at 0; never a value of the
+    home, which a panel gets only from the person's devices."""
+    own = connect_hints.own_state(document)
+    return connect_hints.own_start(document) | {k: v for k, v in noted.items() if k in own}
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/screens/connect_check",
@@ -702,12 +725,13 @@ async def ws_connect_check(
         document, ports, source = read(text, msg.get("state", side.get("state")))
         mapping = msg.get("mapping") or kept
         fresh, device = "connect" not in side, msg.get("device")
+        noted = connect_notes.start(text)
         answer = check(
-            hass, document, ports, mapping, msg.get("panel_id"), fresh, msg["propose"], device, source == "needs"
+            hass, document, ports, mapping, msg.get("panel_id"), fresh, msg["propose"], device, source == "needs", noted
         )
         answer["kept"] = "connect" in side
         drawn = await async_readable(hass, document)  # as a panel is sent it, for the preview
-        start = connect_hints.own_start(document)
+        start = _own_start(document, noted)
         connection.send_result(
             msg["id"],
             answer | {"document": drawn, "source": source, "state": start | (side.get("state") or {}), "text": text},

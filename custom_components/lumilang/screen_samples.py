@@ -56,9 +56,10 @@ def _fields(node: Any) -> dict[str, bool]:
 
 
 # @req HA-166
-def samples(document: dict[str, Any]) -> dict[str, Any]:
+def samples(document: dict[str, Any], unknown: str | None = None) -> dict[str, Any]:
     """{state key: a sample} for the keys a text, a control or a list shows. A key read only elsewhere (a class, a
-    picture, `hidden`) gets none: a made-up one could take parts off the screen."""
+    picture, `hidden`) gets none: a made-up one could take parts off the screen. `unknown`:
+    what stands for a text of which nothing is known; else a word made of its key."""
     numeric = numeric_keys(document)
     ranged: dict[str, Any] = {}
     listed: dict[str, Any] = {}
@@ -143,5 +144,5 @@ def samples(document: dict[str, Any]) -> dict[str, Any]:
         elif key in digits:
             out[key] = 20
         else:
-            out[key] = 20 if key in numeric else _words(key)
+            out[key] = 20 if key in numeric else (_words(key) if unknown is None else unknown)
     return out
