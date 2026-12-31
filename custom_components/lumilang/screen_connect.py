@@ -151,8 +151,8 @@ def _named_control(hass: HomeAssistant, verb: str) -> str | None:
 
 
 def _careful(hass: HomeAssistant, control: str, *said: str) -> bool:
-    """Whether a suggestion is taken only one by one: anything but a device used every day, what reaches a lock, an alarm
-    or an opener, and a button whose words say that it ends or resets something."""  # @req HA-144
+    """Whether a suggestion is taken only one by one: anything but a device used every day, what reaches a lock, an
+    alarm or an opener, and a button whose words say that it ends or resets something."""  # @req HA-144
     entity_id = _entity_of(control) or ""
     state = hass.states.get(entity_id)
     words = " ".join((control, state.name if state else "", *said)).replace("_", " ").replace(".", " ")
