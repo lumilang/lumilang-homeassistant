@@ -20,6 +20,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.lumilang import asking, catalog, controls, relay_protocol as proto, store_publish
+from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.bindings import async_values, implied, named_entity, parse_bindings, short_name
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.controls import NoControl
@@ -339,10 +340,12 @@ async def test_only_a_screen_kept_with_its_controls_runs_them(ws, hass, cloud, p
     assert not ran(calls)
 
 
-async def keep_again(ws, entry: dict, file: str) -> None:
+async def keep_again(ws, hass, entry: dict, file: str) -> None:
+    name = file.removesuffix(".lumi.json")
+    # A version of the kept screen, as one the assistant drew after reading it.
+    hass.data[HISTORY].get(entry["entry_id"])["screen"] = {"kind": "file", "id": file, "name": name}
     review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
     assert not review["pads"][0]["not_allowed"]
-    name = file.removesuffix(".lumi.json")
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", name=name)
 
 
@@ -369,7 +372,7 @@ async def test_a_device_that_appears_later_is_refused_until_the_screen_is_kept_a
     await tap(hass, "light.sofa.on")
     assert ran(calls) == [("light.turn_on", {"entity_id": "light.sofa"})]
     calls.clear()
-    await keep_again(ws, entry, file)
+    await keep_again(ws, hass, entry, file)
     await panel.async_show_file(file)
     await tap(hass, "switch.heater.on")
     assert ran(calls) == [("switch.turn_on", {"entity_id": "switch.heater"})]
@@ -395,7 +398,7 @@ async def test_what_a_device_offers_only_later_is_refused(ws, hass, cloud, panel
     await panel_entry.runtime_data.async_show_file(file)
     await tap(hass, name)
     assert not ran(calls)
-    await keep_again(ws, entry, file)
+    await keep_again(ws, hass, entry, file)
     await panel_entry.runtime_data.async_show_file(file)
     await tap(hass, name)
     assert len(ran(calls)) == 1

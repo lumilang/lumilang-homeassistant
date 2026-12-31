@@ -34,7 +34,16 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, messages, pictures, relay_protocol as proto, screen_read
+from . import (
+    assistant_document,
+    catalog,
+    controls,
+    messages,
+    pictures,
+    relay_protocol as proto,
+    screen_edit,
+    screen_read,
+)
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
@@ -72,6 +81,7 @@ TIMEOUT = aiohttp.ClientTimeout(total=30)
 TOKEN = re.compile(r"[A-Za-z0-9_-]{16,200}")
 SLUG = re.compile(r"[a-z0-9-]{1,40}")
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
+UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 MAIN, DOC, SIDE = "main.lumi.json", re.compile(r"state/doc-([a-z0-9-]{1,40})\.json"), "state/sidecar.json"
 _DOC = ".lumi.json"
 UNDO_KEEP = 20
@@ -298,8 +308,8 @@ async def fetch(hub: Hub) -> list[Pad]:
     return pads
 
 
-def _stem(text: str) -> str:
-    stem = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:30].strip("-")
+def _stem(text: str, letters: dict[int, str] = UMLAUTS) -> str:
+    stem = re.sub(r"[^a-z0-9]+", "-", text.lower().translate(letters)).strip("-")[:30].strip("-")
     return stem if NAME.match(stem) else "assistant"
 
 
@@ -331,6 +341,12 @@ def _state(folder: Path, stem: str) -> str:
     if not any(p.exists() for p in _paths(folder, stem)):
         return "free"
     return "claimed" if (folder / f"{stem}{_DOC}").exists() and _written_by_claim(folder, stem) else "taken"
+
+
+def _written(folder: Path, stem: str) -> str | None:
+    """What is there under a name, None for nothing: a replace is of the screen the person was shown, or refused."""
+    found = [[p.name, hashlib.sha256(p.read_bytes()).hexdigest()] for p in _paths(folder, stem) if p.exists()]
+    return json.dumps(found) if found else None
 
 
 def _ids(hass: Any, *parts: Any) -> set[str]:
@@ -377,6 +393,8 @@ class Pending:
     hub: Hub | None
     link_id: str | None
     entry_id: str | None = None
+    name: str = ""  # what the review called the screen, and what stood under each of its files' names then
+    shown: dict[str, str | None] = field(default_factory=dict)
     made: float = field(default_factory=time.monotonic)
 
 
@@ -521,6 +539,10 @@ class Claims:
         if was is not None and was.document is not None:  # a file is compared with itself as it is now
             current = {"documents": [{"document": was.document}], "sidecar": was.sidecar}
         name = _stem(design["name"]) if design else _stem(edits["name"]) if edits else "assistant"
+        if was is not None and NAME.match(edits["name"]):  # type: ignore[index]
+            name = edits["name"]  # type: ignore[index]  # the file itself, however long its name
+        elif design and self._began(old := _stem(design["name"], {})) == design["id"]:
+            name = old  # kept from this design when an umlaut still became a dash: that file is its screen
         out = []
         for pad in pads:
             found: list[dict[str, str]] = []
@@ -580,24 +602,42 @@ class Claims:
                     "problems": pad.problems,
                 }
             )
-        existing = sorted(s for group in stems(name, pads) for s in group if _state(self.folder, s) == "claimed")
+        names = [s for group in stems(name, pads) for s in group]
+        existing = sorted(s for s in names if _state(self.folder, s) == "claimed")
+        pending = self.pending[claim_id]
+        pending.name = name
+        pending.shown = await self.hass.async_add_executor_job(
+            lambda: {s: _written(self.folder, s) for s in names} if existing else {}
+        )
+        # Whether the screen of that name is the one this began from, or only has the same name.
+        same = edits["id"] == f"{name}{_DOC}" if edits and was else bool(design) and self._began(name) == design["id"]
         return {
             "claim_id": claim_id,
             "source": kind,
             "name": name,
             "pads": out,
             "existing": existing,
+            "same": bool(existing) and same,
             "blocked": any(p.problems for p in pads),
             "keep_seconds": KEEP_S,
         }
 
-    def _plan(self, pending: Pending, mode: str, name: str | None, base: str) -> list[list[str]]:
-        want = _stem(name) if name else base
-        if mode == "replace":
-            plan = stems(want, pending.pads)
+    def _began(self, stem: str) -> str | None:
+        """The id of the design a kept screen came from."""
+        screen = self.hass.data[FILES].screens.get(f"{stem}{_DOC}")
+        claim = ((screen.sidecar if screen else None) or {}).get("claim")
+        ref = proto.origin_ref(claim.get("origin")) if isinstance(claim, dict) else None
+        return ref["id"] if ref else None
+
+    def _plan(self, pending: Pending, mode: str, name: str | None) -> list[list[str]]:
+        if mode == "replace":  # the screen the review named, never another
+            plan = stems(pending.name, pending.pads)
             if any(_state(self.folder, s) == "taken" for g in plan for s in g):
                 raise ClaimError("taken")
+            if not pending.shown or (name and name != pending.name and _stem(name) != pending.name):
+                raise ClaimError("changed")
             return plan
+        want = _stem(name) if name else "assistant"
         n, chosen = 1, want
         while True:
             plan = stems(chosen, pending.pads)
@@ -624,7 +664,7 @@ class Claims:
             raise ClaimError("expired")
         if any(p.problems for p in pending.pads):
             raise ClaimError("bad_pad")
-        plan = self._plan(pending, mode, name, "assistant")
+        plan = self._plan(pending, mode, name)
         at = datetime.now(UTC).isoformat(timespec="seconds")
         writes = []
         for pad, group in zip(pending.pads, plan, strict=True):
@@ -644,7 +684,9 @@ class Claims:
                 }
                 SIDECAR_SCHEMA(side)
                 writes.append((stem, json.dumps(doc, indent=2, ensure_ascii=False).encode(), dump(side)))
-        kept = await self.hass.async_add_executor_job(self._write, writes, mode == "replace")
+        async with screen_edit._writing(self.hass):
+            shown = pending.shown if mode == "replace" else None
+            kept = await self.hass.async_add_executor_job(self._write, writes, shown)
         # A kept screen that started from somebody's shared design still credits them when it is shared (HA-284).
         await (await async_shares(self.hass)).async_kept(
             [f"file:{s}{_DOC}" for s, _, _ in writes], self._source(pending)
@@ -679,16 +721,20 @@ class Claims:
             "handed_over": handed,
         }
 
-    def _write(self, writes: list[tuple[str, bytes, str]], replace: bool) -> dict[str, Any]:
-        """Each pair beside its final names, then renamed over them; the pairs replaced, for undo."""
+    def _write(self, writes: list[tuple[str, bytes, str]], shown: dict[str, str | None] | None) -> dict[str, Any]:
+        """Each pair beside its final names, then renamed over them; the pairs replaced, for undo. A replace (`shown`)
+        keeps each pair among the screen's earlier versions, and writes nothing where one is not as it was shown."""
         folder = self.folder
         folder.mkdir(parents=True, exist_ok=True)
         kept: dict[str, Any] = {}
         for stem, _, _ in writes:
-            if _state(folder, stem) == "taken" or (_state(folder, stem) == "claimed" and not replace):
+            if _state(folder, stem) == "taken" or (_state(folder, stem) == "claimed" and shown is None):
                 raise ClaimError("taken")
+            if shown is not None and _written(folder, stem) != shown[stem]:
+                raise ClaimError("changed")
         for stem, _, _ in writes:
-            if replace and _state(folder, stem) == "claimed":
+            if shown is not None and _state(folder, stem) == "claimed":
+                screen_edit.keep(folder, f"{stem}{_DOC}")
                 side = folder / f"{stem}{SIDECAR}"
                 kept[stem] = {"doc": (folder / f"{stem}{_DOC}").read_text("utf-8"), "sidecar": side.read_text("utf-8")}
         done: list[Path] = []
@@ -710,13 +756,15 @@ class Claims:
         item = self._items.get(stem)
         if item is None or not NAME.match(stem):
             raise ClaimError("no_undo")
-        await self.hass.async_add_executor_job(self._restore, stem, item)
+        async with screen_edit._writing(self.hass):
+            await self.hass.async_add_executor_job(self._restore, stem, item)
         del self._items[stem]
         await self._undo.async_save({"items": self._items})
         await self.hass.data[FILES].async_poll()
         self.hass.data[HEALTH].async_schedule()
 
     def _restore(self, stem: str, item: dict[str, Any]) -> None:
+        screen_edit.keep(self.folder, f"{stem}{_DOC}")
         for final, data in ((f"{stem}{SIDECAR}", item["sidecar"]), (f"{stem}{_DOC}", item["doc"])):
             (self.folder / f".{final}.tmp").write_text(data, "utf-8")
             os.replace(self.folder / f".{final}.tmp", self.folder / final)
@@ -739,6 +787,7 @@ _FAIL = {
     "bad_pad": "claim_bad_pad",
     "too_big": "claim_too_big",
     "taken": "claim_taken",
+    "changed": "claim_changed",
     "name": "claim_name",
     "expired": "claim_expired",
     "no_undo": "claim_no_undo",

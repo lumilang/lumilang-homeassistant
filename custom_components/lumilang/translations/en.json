@@ -811,6 +811,9 @@
     "claim_taken": {
       "message": "A screen file with this name exists that no claim wrote. Choose another name."
     },
+    "claim_changed": {
+      "message": "This screen was changed or removed after you opened this window. Nothing was replaced. Close the window and keep the version again."
+    },
     "claim_name": {
       "message": "This name cannot be used for screen files."
     },
