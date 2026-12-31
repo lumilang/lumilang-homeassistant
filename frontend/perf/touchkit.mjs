@@ -22,15 +22,18 @@ export async function touchkit(page) {
     drag: (from, to, { hold = 500, steps = 12 } = {}) => path(from, to, steps, hold),
     swipe: (from, to) => path(from, to, 10, 0),
     /** A finger held `hold` ms, moved to `via`, kept there `pause` ms, then moved to `to` and lifted: a drag that waits
-     * at the glass's edge for the page to turn (HA-60). */
-    dragVia: async (from, via, to, { hold = 500, pause = 700, steps = 10 } = {}) => {
+     * at the glass's edge for the page to turn (HA-60). `started` and `turned` say when the page did its part: a busy
+     * machine does it later, and a person waits until they see it. Each is waited for 5 s at most. */
+    dragVia: async (from, via, to, { hold = 500, pause = 700, steps = 10, started, turned } = {}) => {
+      const until = async (seen) => { for (let k = 0; seen && k < 100 && !(await seen()); k++) await wait(50); };
       await send("touchStart", [from]);
       await wait(hold);
+      await until(started);
       let at = from;
       for (const [goal, n] of [[via, steps], [to, steps]]) {
         const start = at;
         for (let k = 1; k <= n; k++) { at = [start[0] + ((goal[0] - start[0]) * k) / n, start[1] + ((goal[1] - start[1]) * k) / n]; await send("touchMove", [at]); await wait(30); }
-        if (goal === via) await wait(pause);
+        if (goal === via) { await wait(pause); await until(turned); }
       }
       await send("touchEnd", []);
     },
