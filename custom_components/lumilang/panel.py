@@ -17,7 +17,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_THEMES_UPDATED, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import Context, CoreState, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -42,12 +42,11 @@ import voluptuous as vol
 from . import (
     asking,
     assistant_document,
-    connect_hints,
     control,
     controls,
     display as displays,
-    drawn_for,
     firmware,
+    kept_screen,
     legacy,
     lumilangopt,
     messages,
@@ -63,7 +62,7 @@ from . import (
     wake as screen_wake,
     weather_screen,
 )
-from .bindings import Binding, BindingSet, parse_bindings, shape_of
+from .bindings import Binding, BindingSet, parse_bindings
 from .calls import as_sequences
 from .const import (
     ALERT_LAYER,
@@ -145,7 +144,7 @@ from .spec import (
     expand,
     pushed,
 )
-from .store_ports import missing_inputs, unmapped_state
+from .store_ports import missing_inputs
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
 from .transport import LEVEL, Transport, read_announce, read_message
@@ -1775,24 +1774,14 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen.spec, wait=wait, previous=previous, file=name, automatic=automatic, refresh=refresh
             )
         side = screen.sidecar or {}
-        inputs = (side.get("connect") or {}).get("inputs") or []
         return await self.async_show(
             screen.document,
             side.get("bindings"),
-            {**(side.get("state") or {}), **unmapped_state(side, screen.document)},
+            kept_screen.state_of(screen),
             side.get("actions"),
             wait=wait,
             previous=previous,
-            extra={
-                "assistant": "claim" in side,
-                **({"pictures": side.get("pictures", [])} if "store" in side or "connect" in side else {}),
-                "store": "store" in side,
-                "controls": (side.get("claim") or {}).get("controls"),
-                "runs": (side.get("claim") or {}).get("runs"),
-                "connect": (side.get("connect") or {}).get("controls"),
-                "unbound": sorted(set(inputs) - set(side.get("bindings") or {})),
-                **({"colours": worn} if (worn := drawn_for.colours(self.hass, screen)) else {}),
-            },
+            extra=kept_screen.marks(self.hass, screen),
             file=name,
             automatic=automatic,
             refresh=refresh,
@@ -1841,64 +1830,20 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         drawn = declared_verbs(screen["document"]) if verb in layered else None
         return drawn is None or verb in drawn
 
-    @staticmethod
-    def _connected(screen: dict[str, Any]) -> bool:
-        """A screen connected to this home's devices, or a studio's whose buttons still wait."""
-        return isinstance(screen.get("connect"), dict) or "studio_mapping" in screen
-
     def _starting(self) -> bool:
-        return self.hass.state in (CoreState.not_running, CoreState.starting)
+        return kept_screen.starting(self.hass)
 
     def _gone(self, extra: dict[str, Any], bindings: list[Binding], texts: dict[str, str]) -> dict[str, str]:
-        """For each key of a connected screen whose device has nothing to show: the line that names it (HA-11)."""
-        if not self._connected(extra) or self._starting():
-            return {}  # while HA starts, other integrations have not brought their entities yet
-        out = {}
-        for b in bindings:
-            if not b.entity_id or b.as_type == "state":
-                continue
-            st = self.hass.states.get(b.entity_id)
-            if st is None:
-                out[b.key] = texts["not_found"]
-                continue
-            gone = (STATE_UNAVAILABLE,) if b.attribute else (STATE_UNAVAILABLE, STATE_UNKNOWN)
-            if st.state in gone and st.state not in (b.mapping or {}):
-                name = st.name.replace("{", "").replace("}", "")  # braces would read as a value of the screen
-                out[b.key] = f"{name}: {texts[st.state]}"
-        return out
-
-    def _marked(
-        self, doc: dict[str, Any], extra: dict[str, Any], acting: set[str], gone: dict[str, str]
-    ) -> tuple[dict[str, Any], set[str]]:
-        """A connected screen, or a studio's whose buttons still wait, with what does nothing dimmed, so that it shows
-        (HA-144, HA-145); and the verbs of those controls. Any other screen as it is."""
-        allowed = extra.get("connect")
-        if not self._connected(extra):
-            return doc, set()
-        live = {*PAGE_VERBS, *acting}
-        for verb, it in (allowed or {}).items():
-            entity = ".".join(it["control"].split(".", 2)[:2])
-            if self.hass.states.get(entity) is not None and controls.identity(self.hass, entity) == it["device"]:
-                live.add(verb)
-        return connect_hints.mark(doc, live, set(extra.get("unbound") or ()), gone)
+        return kept_screen.gone(self.hass, extra, bindings, texts)
 
     def _connect(self, allowed: Any, file: str | None) -> dict[str, Any]:
-        """A connected screen's buttons the person allowed (R77): each verb runs its control, on the device it was
-        allowed with; one whose device changed or went away runs nothing and is raised as a repair. Their shapes."""
-        if not isinstance(allowed, dict):  # a screen never connected: an earlier one's stopped buttons are gone
-            repairs.async_buttons_stopped(self.hass, self.config_entry.entry_id, self.config_entry.title, file, [])
-            return {}
-        shapes, stopped = {}, []
-        for verb, it in allowed.items():
-            name, device = it["control"], it["device"]
-            entity = ".".join(name.split(".", 2)[:2])
-            if self.hass.states.get(entity) is None or controls.identity(self.hass, entity) != device:
-                stopped.append(verb)
-                continue
+        """A connected screen's allowed buttons, each with the control it runs; one that stopped is raised as a repair,
+        and a screen never connected leaves none of an earlier one's. Their shapes."""
+        runs, stopped = kept_screen.buttons(self.hass, allowed)
+        for verb, (name, device, _) in runs.items():
             self._controls[verb], self._agreed = name, {**self._agreed, name: device}
-            shapes[verb] = shape_of(it)
         repairs.async_buttons_stopped(self.hass, self.config_entry.entry_id, self.config_entry.title, file, stopped)
-        return shapes
+        return {verb: shape for verb, (_, _, shape) in runs.items()}
 
     async def async_show_weather(self, entity_id: str) -> None:
         """Show the e-paper weather screen (HA-67) bound to a weather entity."""
@@ -2003,7 +1948,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # A connected screen names a device that is gone in its document: sent again when that changes.
         elif (
             self.screen
-            and self._connected(self.screen)
+            and kept_screen.connected(self.screen)
             and self._bindings
             and self._gone(self.screen, self._bindings.bindings, await async_texts(self.hass)) != self._gone_drawn
         ):
@@ -2158,12 +2103,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         source = parse_document(document)
         if source["id"] == asking.DOC_ID:
             raise LumiLangError(f"the id {asking.DOC_ID} is the one of Home Assistant's own question: use another")
-        if not (extra or {}).get("spec") and (left := legacy.old_forms(source)):  # drawn as text: said, not shown
-            more = f" and {len(left) - 1} more" if len(left) > 1 else ""
-            raise LumiLangError(
-                f"the document holds old value forms at {left[0]}{more}: "
-                "write them as value strings (LumiLang's valuemigrate tool does)"
-            )
+        if not (extra or {}).get("spec"):
+            legacy.refuse(source)
         if not (refresh or automatic):
             self.asks.end_notice()
         shown, stands = self.screen, self._order.start(refresh or automatic)
@@ -2191,7 +2132,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         gone = self._gone(extra or {}, parsed, texts)
         if not stands():
             return None
-        doc, idle = self._marked(doc, extra or {}, set(actions or {}), gone)
+        doc, idle = kept_screen.dimmed(self.hass, doc, extra or {}, set(actions or {}), gone)
         republish = republish and (previous != doc or self.screen is not shown)
         # Its colours go with it, once it is known to go: never those of the screen before it.  @req HA-298
         await self._async_send_theme(extra or {})
@@ -2247,7 +2188,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._check_missing()
         if gone != self._gone(self.screen, parsed, texts):  # changed before the devices were listened to
             self.hass.async_create_task(self._recompiler.async_call(), eager_start=True)
-        if self._starting() and self._connected(self.screen):  # what is gone is told once HA has started
+        if self._starting() and kept_screen.connected(self.screen):  # what is gone is told once HA has started
             async_at_started(self.hass, self._async_after_start)
         fut: asyncio.Future[dict[str, Any]] | None = None
         if wait and not self.sleeping:  # a sleeper answers when it wakes, not now
@@ -2297,7 +2238,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._check_missing()
         away = (None, STATE_UNAVAILABLE, STATE_UNKNOWN)
         was, now = old and old.state, new and new.state
-        if self.screen and self._connected(self.screen) and was != now and (was in away or now in away):
+        if self.screen and kept_screen.connected(self.screen) and was != now and (was in away or now in away):
             self.hass.async_create_task(self._recompiler.async_call(), eager_start=True)
 
     def _stop_screen(self) -> None:

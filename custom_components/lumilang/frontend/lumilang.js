@@ -1123,7 +1123,7 @@ class LumiLangCard extends Screen {
     set layout(v) { this._layout = v; this._view?.least(); }
 
     setConfig(config) {
-        const shows = Boolean(config?.screen || config?.ready);
+        const shows = Boolean(config?.screen || config?.file || config?.ready);
         if (this._config && shows !== this._shows) {   // a panel and a screen are two elements: Home Assistant makes this one anew
             queueMicrotask(() => this.dispatchEvent(new CustomEvent("ll-rebuild", { bubbles: true, composed: true })));
             return;
@@ -1135,7 +1135,7 @@ class LumiLangCard extends Screen {
     }
 
     /* Whether this card shows a screen of its own, rather than being or mirroring a panel. */
-    get _shows() { return Boolean(this._config?.screen || this._config?.ready); }
+    get _shows() { return Boolean(this._config?.screen || this._config?.file || this._config?.ready); }
 
     async _mount() {
         if (this._mounting) return;
