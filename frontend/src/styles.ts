@@ -582,14 +582,18 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   :host { --savebar: 48px; }
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
-  .ailine .own-ai { display: none !important; }
+  .ailine .own-ai:not(.named) { display: none !important; }
+  /* What goes to the AI stands in the add keys' place while a wish is typed, so that the glass stays. The keys of a picked tile are not given up for it. */
+  .ailine { position: relative; }
+  section.center:not(:has(.selkeys)) .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; z-index: 2; min-height: 40px; background: var(--df-canvas); }
+  section.center:has(.ailine:not(.waits) .own-ai.named) .addrow { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
   .checks .lbl, .under .chk .lbl { display: none; }
 }
 @media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
-.addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
+.addslot { display: grid; grid-template-rows: 100%; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
 .addrow .cell.more { min-width: 0; padding: 0 12px 0 10px; white-space: nowrap; }
@@ -610,6 +614,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .own-ai, .ailine .alert { margin: 0; min-height: 36px; height: 36px; box-sizing: border-box; padding: 0 4px 0 0; font-size: 13px; line-height: 1.25; display: flex; align-items: center; gap: 0 6px; overflow: hidden; }
 .ailine .alert { padding: 4px 4px 4px 8px; height: auto; overflow: visible; } /* the notice that no AI is set up: its words are never cut; it stands for the whole visit, so nothing moves under it */
 .ailine .own-ai > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ailine .own-ai.named { height: auto; } /* what goes to an AI is never cut */
+.ailine .own-ai.named > span { -webkit-line-clamp: none; }
 .ailine .alert { flex-wrap: wrap; }
 .ailine .alert > .grow { flex: 1 1 100%; min-width: 0; }
 .ailine .alert > a.btn { display: inline-flex; align-items: center; text-decoration: none; }
@@ -617,7 +623,13 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
 .addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+.addslot .alert.warn:has(.own-ai) { flex-wrap: wrap; }
+.addslot .alert.warn:has(.own-ai) .grow { max-height: 110px; } /* a long error scrolls by itself: what goes to the AI stays in sight */
+.addslot .alert .own-ai { flex: 1 1 100%; margin: 0; display: flex; align-items: center; gap: 0 6px; }
+.addslot .alert .own-ai > span { flex: 1; min-width: 0; }
 .addslot .alert.draft { background: var(--df-sel); }
+.addslot .alert.draft.opens { align-self: end; height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; padding: 8px; background: color-mix(in srgb, var(--warning-color) 16%, var(--card-background-color)); color: var(--primary-text-color); z-index: 1; overflow: visible; }
+.addslot .alert.draft.opens .grow { flex: 1 1 260px; max-height: none; overflow: visible; }
 .cell.more:hover { border-color: var(--primary-color); }
 .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--df-shadow); font-weight: 500; opacity: .96; transform: translate(-50%, -120%); white-space: nowrap; }
 .ghost .gsz { font-size: 12px; color: var(--secondary-text-color); font-weight: 400; }
