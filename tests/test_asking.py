@@ -899,3 +899,132 @@ async def test_nothing_of_a_question_is_kept(hass, hass_storage, mqtt_mock, pane
     retained = [c.args[1] for c in mqtt_mock.async_publish.call_args_list if c.args[3]]
     assert not any(token in str(payload) for payload in retained)
     assert not panel.asks._refused and panel.asks._open is None
+
+
+# --- a helper is judged by what it sets off --------------------------------------------------------------------------
+
+async def helpers(hass, automations: list[dict], scripts: dict | None = None) -> None:
+    for entity_id in ("input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene"):
+        hass.states.async_set(entity_id, "off", {"friendly_name": "OK"})
+    if scripts:
+        assert await async_setup_component(hass, "script", {"script": scripts})
+    made = [{"id": f"a{n}", "alias": f"A{n}", **one} for n, one in enumerate(automations)]
+    assert await async_setup_component(hass, "automation", {"automation": made})
+    await hass.async_block_till_done()
+
+
+def on_state(entity_id: str = "input_button.ok") -> list[dict]:
+    return [{"trigger": "state", "entity_id": entity_id}]
+
+
+@pytest.mark.parametrize("helper", ["input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene"])
+async def test_a_helper_reaches_what_the_automation_it_sets_off_moves(hass, helper):
+    """@accept 4"""
+    await helpers(hass, [{"triggers": on_state(helper), "actions": UNLOCK}])
+    assert asking.touched(hass, helper) == {"lock.front"}
+    others = {"input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene"} - {helper}
+    assert not any(asking.touched(hass, other) for other in others)
+
+
+async def test_a_helper_that_moves_a_lock_asks_on_the_panel(hass, mqtt_mock, panel_entry):
+    """@accept 4: the question names what the helper sets off; one that switches a lamp acts at once."""
+    lamp = [{"action": "light.turn_on", "target": {"entity_id": "light.lamp"}}]
+    await helpers(
+        hass, [{"triggers": on_state(), "actions": UNLOCK}, {"triggers": on_state("input_boolean.mode"), "actions": lamp}]
+    )
+    presses, turns = async_mock_service(hass, "input_button", "press"), async_mock_service(hass, "input_boolean", "toggle")
+    steps = {
+        "ok": [{"action": "input_button.press", "target": {"entity_id": "input_button.ok"}}],
+        "mode": [{"action": "input_boolean.toggle", "target": {"entity_id": "input_boolean.mode"}}],
+    }
+    panel = await show(panel_entry, steps)
+    shown = await asks_then_runs(hass, mqtt_mock, panel, presses, "ok")
+    assert "Includes: Front door" in texts(shown["root"])
+    tap(hass, "mode")
+    await hass.async_block_till_done()
+    assert len(turns) == 1 and not panel.asks.up
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        {"trigger": "template", "value_template": "{{ is_state('input_boolean.mode', 'on') }}"},
+        {"trigger": "template", "value_template": "{{ states.input_boolean.mode.state == 'on' }}"},
+        {"trigger": "template", "value_template": "{{ states.input_boolean | selectattr('state', 'eq', 'on') | list }}"},
+        {"trigger": "template", "value_template": "{{ states('input_boolean.' ~ 'mode') == 'on' }}"},
+        {"trigger": "template", "value_template": "{% set x = 'a' %}{{ is_state(x, 'on') }}"},
+        {"trigger": "template", "value_template": "{{ label_entities('night') | list }}"},
+        {"trigger": "event", "event_type": "state_changed"},
+        {"trigger": "event", "event_type": "state_changed", "event_data": {"entity_id": "input_boolean.mode"}},
+        {"trigger": "event", "event_type": "call_service", "event_data": {"domain": "input_boolean"}},
+        {"trigger": "state", "entity_id": "group.helpers"},
+    ],
+)
+async def test_a_helper_asks_where_a_trigger_may_be_about_it(hass, trigger):
+    """@accept 4"""
+    hass.states.async_set("group.helpers", "off", {"entity_id": ["input_boolean.mode"]})
+    await helpers(hass, [{"triggers": [trigger], "actions": UNLOCK}])
+    assert "lock.front" in asking.touched(hass, "input_boolean.mode")
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        {"trigger": "template", "value_template": "{{ is_state('light.lamp', 'on') }}"},
+        {"trigger": "template", "value_template": "{{ states.binary_sensor | list }}"},
+        {"trigger": "event", "event_type": "state_changed", "event_data": {"entity_id": "light.lamp"}},
+        {"trigger": "event", "event_type": "doorbell"},
+        {"trigger": "time", "at": "22:00:00"},
+        {"trigger": "state", "entity_id": "input_boolean.mode", "enabled": False},
+    ],
+)
+async def test_a_helper_is_not_asked_about_for_a_trigger_about_something_else(hass, trigger):
+    await helpers(hass, [{"triggers": [trigger], "actions": UNLOCK}])
+    assert not asking.touched(hass, "input_boolean.mode")
+
+
+async def test_a_helper_is_followed_through_scripts_and_other_helpers(hass):
+    """@accept 4: a script in between, a second helper, a script that waits for it, and rings of helpers end."""
+    scripts = {
+        "leave": {"sequence": UNLOCK},
+        "wait": {"sequence": [{"wait_for_trigger": on_state("input_select.scene")}, *UNLOCK]},
+    }
+    turn = {"action": "input_boolean.toggle", "target": {"entity_id": "input_boolean.mode"}}
+    press = {"action": "input_button.press", "target": {"entity_id": "input_button.ok"}}
+    await helpers(
+        hass,
+        [
+            {"triggers": on_state(), "actions": [turn]},
+            {"triggers": on_state("input_boolean.mode"), "actions": [press, {"action": "script.leave"}]},
+        ],
+        scripts,
+    )
+    assert asking.touched(hass, "input_button.ok") == asking.touched(hass, "input_boolean.mode") == {"lock.front"}
+    assert asking.touched(hass, "input_select.scene") == {"lock.front"}
+    assert not asking.touched(hass, "input_number.level")
+
+
+@pytest.mark.parametrize(
+    ("step", "held"),
+    [
+        ({"action": "lock.unlock", "target": {"entity_id": "{{ trigger.to_state.state }}"}}, True),
+        ({"action": "script.{{ trigger.to_state.state }}"}, True),
+        ({"action": "{{ trigger.to_state.state }}", "data": {}}, True),
+        ({"action": "script.gone"}, True),
+        ({"action": "light.turn_on", "target": {"entity_id": "{{ trigger.to_state.state }}"}}, False),
+        ({"action": "notify.notify", "data": {"message": "{{ trigger.to_state.state }}"}}, False),
+        ({"action": "lock.unlock", "data": "{{ {'entity_id': trigger.to_state.state} }}"}, True),
+    ],
+)
+async def test_a_helper_asks_itself_where_what_it_sets_off_cannot_be_read(hass, step, held):
+    """@accept 4"""
+    await helpers(hass, [{"triggers": on_state(), "actions": [step]}])
+    assert asking.touched(hass, "input_button.ok") == ({"input_button.ok"} if held else set())
+
+
+async def test_a_helper_asks_where_its_automation_could_not_be_loaded(hass):
+    """@accept 4: a blueprint that is not there names the helper among its inputs."""
+    use = {"path": "x/none.yaml", "input": {"helper": "input_button.ok"}}
+    await helpers(hass, [{"use_blueprint": use}])
+    assert asking.touched(hass, "input_button.ok") == {"input_button.ok"}
+    assert not asking.touched(hass, "input_boolean.mode")

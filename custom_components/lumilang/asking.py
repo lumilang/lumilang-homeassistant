@@ -20,12 +20,13 @@ import asyncio
 from collections.abc import Iterable, Iterator
 import contextlib
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import logging
 import re
 import secrets
 from typing import TYPE_CHECKING, Any
+from weakref import WeakKeyDictionary
 
 from homeassistant.const import (
     ATTR_AREA_ID,
@@ -156,7 +157,8 @@ def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
         clean = {k: v for k, v in value.items() if k not in (*NESTED, "data", "data_template")} | {"data": data}
         if isinstance(call, str):
             clean["action"] = call
-        found.update(_reached(hass, clean, frozenset()))
+        seen: set[str] = set()
+        found.update(_settled(_reached(hass, clean, seen), seen))
         if not isinstance(call, str):
             return
         parts = [p for p in (value, target, data) if isinstance(p, dict)]
@@ -195,19 +197,42 @@ def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
     return sorted(found)
 
 
-def touched(hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozenset()) -> set[str]:
+def touched(hass: HomeAssistant, entity_id: str) -> set[str]:
     """The entities that ask which using `entity_id` reaches, as far as Home Assistant can see: itself, a group's or a
-    scene's members, what a script's or an automation's actions name, and for a button its own device's."""
+    scene's members, what a script's or an automation's actions name, for a button its own device's, and for a helper
+    what the automations that listen to it reach; itself where that cannot be read."""
+    seen: set[str] = set()
+    return _settled(_touched(hass, entity_id, seen), seen)
+
+
+# A helper: it does nothing itself, and is there to be listened to.
+HELPERS = frozenset({"input_boolean", "input_button", "input_number", "input_select"})
+UNREAD = "?"  # among what is reached: a step whose device is known only once it runs
+
+
+def _settled(found: set[str], seen: set[str]) -> set[str]:
+    """`found`, with the helpers on the way in place of what could not be read: those ask themselves."""
+    if UNREAD not in found:
+        return found
+    return found - {UNREAD} | {e for e in seen if e.partition(".")[0] in HELPERS}
+
+
+def _touched(hass: HomeAssistant, entity_id: str, seen: set[str]) -> set[str]:
+    """`seen` is one for the whole question: each entity is followed once, whatever ring they stand in."""
     if entity_id in seen:
         return set()
-    seen |= {entity_id}
+    seen.add(entity_id)
     domain, state = entity_id.partition(".")[0], hass.states.get(entity_id)
     found = {entity_id} if asks(hass, entity_id) else set()  # and what it reaches: a question names all of it
     members = state.attributes.get(ATTR_ENTITY_ID) if state else None
     for member in members if isinstance(members, (list, tuple, set)) else ():
-        found |= touched(hass, str(member), seen)
+        found |= _touched(hass, str(member), seen)
     if domain in ("automation", "script"):
-        found |= _reached(hass, _sequence(hass, domain, entity_id), seen)
+        steps = _sequence(hass, domain, entity_id)
+        found |= _reached(hass, steps, seen) if steps else {UNREAD}
+    elif domain in HELPERS:
+        for listener in _listeners(hass, entity_id):
+            found |= _touched(hass, listener, seen)
     elif domain == "button":
         registry = er.async_get(hass)
         if (entry := registry.async_get(entity_id)) and entry.device_id:
@@ -227,7 +252,11 @@ def _sequence(hass: HomeAssistant, domain: str, entity_id: str) -> Any:
 NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")
 
 
-def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
+# The actions that may reach a device that asks when their target is a template.
+FAR = frozenset({"", "automation", "button", "cover", "homeassistant", "scene", "script", *ALWAYS, *HELPERS})
+
+
+def _reached(hass: HomeAssistant, step: Any, seen: set[str]) -> set[str]:
     """What the steps of a stored sequence touch, whichever branch runs; what they only read (a condition) is none."""
     if isinstance(step, (list, tuple)):
         return set().union(*(_reached(hass, one, seen) for one in step))
@@ -235,24 +264,147 @@ def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
         return set()
     found: set[str] = set()
     if action := step.get("action") or step.get("service") or step.get("service_template"):
-        data = {**(step.get("data") or {}), **(step.get("data_template") or {})}
+        given = [step.get("data"), step.get("data_template")]
+        data = {k: v for one in given if isinstance(one, dict) for k, v in one.items()}
         if ATTR_ENTITY_ID in step:
             data = {**data, ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]}
-        name = "" if isinstance(action, Template) else str(action)
-        for reached in called(hass, name, step.get("target") or {}, data, seen).values():
+        name, target = "" if isinstance(action, Template) else str(action), step.get("target") or {}
+        for reached in called(hass, name, target, data, seen).values():
             found |= reached
+        # A templated name is known up to its first brace, as in `_wide_steps`.
+        kind = (action.template.partition("{")[0].strip() if isinstance(action, Template) else name).partition(".")[0]
+        aims = [part.get(k) for part in (target, data) if isinstance(part, dict) for k in (ATTR_ENTITY_ID, *_PLACES)]
+        written = isinstance(action, Template) or any(map(_written, (target, *given, *aims)))
+        if written and kind.lower() in FAR and not aimed(hass, name, target, data):
+            found.add(UNREAD)
     elif "scene" in step:
-        found |= touched(hass, str(step["scene"]), seen)
+        found |= _touched(hass, str(step["scene"]), seen)
     elif ATTR_DEVICE_ID in step and "condition" not in step and "trigger" not in step:  # a device action
         registry = er.async_get(hass)
         if entity_id := er.async_resolve_entity_id(registry, str(step.get(ATTR_ENTITY_ID) or "")):
-            found |= touched(hass, entity_id, seen)
+            found |= _touched(hass, entity_id, seen)
         else:
             on_device = er.async_entries_for_device(registry, str(step[ATTR_DEVICE_ID]))
             found |= {e.entity_id for e in on_device if asks(hass, e.entity_id)}
     for key in NESTED:
         found |= _reached(hass, step.get(key), seen)
     return found
+
+
+# --- what a helper sets off ------------------------------------------------------------------------------------------
+
+# In a trigger's template: the entities of one kind, one entity, and a name that is put together only when it is read.
+_STATES = re.compile(r"\bstates\.([a-z_]+)(?:\.([a-z0-9_]+))?")
+_COMPOSED = re.compile(
+    r"\b(?:states|is_state|state_attr|is_state_attr|has_value)\s*\((?!\s*(['\"])[\w.]+\1\s*[,)])|\{%-?\s*(?:from|import)\b"
+)
+_EVERY = re.compile(
+    r"\b(?:area|floor|label|device|integration)_(?:entities|devices|areas)\b|\bexpand\s*\("
+    r"|\bstates\s*(?:\||\[(?!\s*['\"])|(?=[,)]))",
+    re.I,
+)
+_ANY_STATE = frozenset({"state_changed", "state_reported", "call_service"})  # the events that any entity's use fires
+
+
+@dataclass
+class _Ears:
+    """What an automation or a waiting script listens to: entities (and registry ids), kinds, places, or anything."""
+
+    names: set[str] = field(default_factory=set)
+    kinds: set[str] = field(default_factory=set)
+    places: list[dict[str, Any]] = field(default_factory=list)
+    any: bool = False
+
+
+_EARS: WeakKeyDictionary[Any, _Ears] = WeakKeyDictionary()  # a changed automation is a new object
+
+
+def _listeners(hass: HomeAssistant, helper: str) -> list[str]:
+    """The automations a change of `helper` may start, and the scripts and automations that may wait for it."""
+    domain, entry = helper.partition(".")[0], er.async_get(hass).async_get(helper)
+    names = {helper, entry.id} if entry else {helper}
+    for group in hass.states.async_all(("binary_sensor", "group", "sensor")):
+        members = group.attributes.get(ATTR_ENTITY_ID)
+        if isinstance(members, (list, tuple, set)) and helper in members:
+            names.add(group.entity_id)
+    found = []
+    for kind in ("automation", "script"):
+        for entity in list(getattr(hass.data.get(kind), "entities", ())):
+            if (ears := _EARS.get(entity)) is None:
+                ears = _EARS[entity] = _heard(entity, kind)
+            if ears.any or domain in ears.kinds or names & ears.names or _placed(hass, ears.places, helper):
+                found.append(entity.entity_id)
+    return found
+
+
+def _placed(hass: HomeAssistant, places: list[dict[str, Any]], helper: str) -> bool:
+    """Whether a trigger's room, floor, label or device holds the helper."""
+    for place in places:
+        inside = targets.async_extract_referenced_entity_ids(hass, targets.TargetSelection(place))
+        if helper in inside.referenced | inside.indirectly_referenced:
+            return True
+    return False
+
+
+def _heard(entity: Any, kind: str) -> _Ears:
+    ears = _Ears()
+    script = getattr(entity, "action_script", None) or getattr(entity, "script", None)
+    if script is None:  # it could not be loaded: whatever its file names
+        _listen(ears, getattr(entity, "raw_config", None))
+        return ears
+    if kind == "automation":
+        triggers = getattr(entity, "_trigger_config", None)  # as Home Assistant runs them, a blueprint's filled in
+        _listen(ears, triggers if triggers is not None else getattr(entity, "raw_config", None))
+    _waits(ears, getattr(script, "sequence", None))
+    return ears
+
+
+def _waits(ears: _Ears, step: Any) -> None:
+    """What a sequence stops for and goes on with."""
+    if isinstance(step, (list, tuple)):
+        for one in step:
+            _waits(ears, one)
+    elif isinstance(step, dict) and step.get("enabled") is not False:
+        _listen(ears, step.get("wait_for_trigger"))
+        if wait := step.get("wait_template"):
+            _listen(ears, {"trigger": "template", "value_template": wait})
+        for key in NESTED:
+            _waits(ears, step.get(key))
+
+
+def _listen(ears: _Ears, value: Any, template: bool = False) -> None:
+    """Add what one trigger, or a part of it, is about. More than it says is no harm; less is."""
+    if isinstance(value, (list, tuple, set)):
+        for one in value:
+            _listen(ears, one, template)
+    elif isinstance(value, dict):
+        if value.get("enabled") is False:
+            return
+        kind = value.get("platform") or value.get("trigger")
+        if kind == "event":
+            events = value.get("event_type")
+            events = events if isinstance(events, (list, tuple, set)) else [events]
+            if any(isinstance(one, Template) or one in _ANY_STATE for one in events):
+                about = _Ears()
+                _listen(about, value.get("event_data"))
+                ears.any |= not about.names
+        place = {k: _texts(value[k]) for k in _PLACES if value.get(k)}
+        if place and kind != "device":
+            ears.places.append(place)
+        for inner in value.values():
+            _listen(ears, inner, template or kind == "template")
+    elif isinstance(value, (str, Template)):
+        text = value.template if isinstance(value, Template) else value
+        ears.names.update(_ENTITY.findall(text.lower()))
+        if re.fullmatch(r"[0-9a-f]{32}", text):  # an entity by its registry id
+            ears.names.add(text)
+        if template:
+            for domain, name in _STATES.findall(text):
+                if name:
+                    ears.names.add(f"{domain}.{name}")
+                else:
+                    ears.kinds.add(domain)
+            ears.any |= bool(_COMPOSED.search(text) or _EVERY.search(text))
 
 
 _ENTITY = re.compile(r"(?<![\w.])[a-z_][a-z0-9_]*\.[a-z0-9_]+(?![\w.(])")
@@ -308,12 +460,14 @@ def aimed(hass: HomeAssistant, service: str, target: Any, data: Any) -> list[str
 
 
 def called(
-    hass: HomeAssistant, service: str, target: Any, data: Any, seen: frozenset[str] = frozenset()
+    hass: HomeAssistant, service: str, target: Any, data: Any, seen: set[str] | None = None
 ) -> dict[str, set[str]]:
-    """What calling `service` touches: each entity it names or aims at, with the ones that ask it reaches ({}: none)."""
+    """What calling `service` touches: each entity it names or aims at, with the ones that ask it reaches ({}: none).
+    `seen`: it is a step of something that is followed (`_touched`)."""
     if service.lower().partition(".")[0] == DOMAIN:
         return {}  # its own services act on panels; the entities in one are what a screen shows
-    return {e: reached for e in aimed(hass, service, target, data) if (reached := touched(hass, e, seen))}
+    ids = aimed(hass, service, target, data)
+    return {e: got for e in ids if (got := touched(hass, e) if seen is None else _touched(hass, e, seen))}
 
 
 def wide(
