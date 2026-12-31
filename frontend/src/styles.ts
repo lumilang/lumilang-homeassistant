@@ -881,10 +881,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .top .btn.tb { width: 40px; padding: 0; flex: none; }
   .top .btn.tb svg { width: 24px; height: 24px; }
   .top .btn.tb span { display: none; }
-  /* The note sits under the editor's bar, over the glass's upper edge: at the bottom it lay over Save, Discard and the tabs. The
-     other tabs start lower while it is there, so it covers nothing to press. */
+  /* The note sits under the editor's bar, over the upper edge of what is there: at the bottom it lay over Save, Discard and the
+     tabs. Nothing moves for it, or a press at that moment would hit another row. */
   .app:has(.ed) ~ .toast { top: 64px; bottom: auto; left: 8px; right: 8px; transform: none; justify-content: space-between; max-width: none; box-sizing: border-box; min-height: 48px; animation: none; }
-  .app:has(~ .toast) .ed:not([data-m="screen"]) { margin-top: 76px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .row.wrap { flex-wrap: wrap; }
