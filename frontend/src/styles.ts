@@ -633,12 +633,9 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert.ai-limit { margin: 0; padding: 8px 10px; gap: 6px 10px; }
 .ailine .alert.ai-limit > span { flex: 1 1 calc(100% - 40px); }
 @media (min-width: 701px) { .ailine .alert.ai-limit > span { flex-basis: 0; } }
-.alert.ai-limit > .low { display: none; }
-@media (max-height: 780px) { /* a low window: a shorter sentence, with the key beside it, so that the design stays large */
+@media (max-height: 780px) { /* a low window: the key beside the sentence, so that the design stays large */
   .ailine .alert.ai-limit { flex-wrap: nowrap; padding: 3px 8px; font-size: 13px; line-height: 1.25; }
   .ailine .alert.ai-limit > span { flex: 1 1 0; }
-  .ailine .alert.ai-limit > .whole { display: none; }
-  .ailine .alert.ai-limit > .low { display: inline; }
 }
 ol.steps { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }

@@ -466,10 +466,11 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const [replace, setReplace] = useState(false);
   const placed = placedOn(present ?? []);
   const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent, placed);
-  const [steps, setSteps] = useState(false);
-  const limit = useLimit(agent, cut || steps);
+  const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
+  const limit = useLimit(agent, cut || !!steps);
   const field = useRef<HTMLTextAreaElement>(null);
   const ask = async () => {
+    if (limit?.small) return setSteps("held");
     const pages = await wish(text, replace ? present : undefined);
     if (pages) { onDraft(pages, replace); onClose(); }
   };
@@ -528,6 +529,6 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
       {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
       {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
-    {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
+    {steps && <LimitDialog limit={limit} field={() => field.current} onSend={steps === "held" ? () => void ask() : undefined} onClose={() => setSteps(false)} />}
   </>;
 }

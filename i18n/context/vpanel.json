@@ -47,7 +47,7 @@
     "ai_none": "A failure.",
     "ai_slow": "A failure.",
     "ai_failed": "A failure of the AI's provider (a refusal, a limit, no answer); no technical text is shown, it is in the log. Say the next step.",
-    "ai_cut_off": "The AI's answer hit its token limit and was cut off; say so, name the setting “Maximum tokens to return in response” (Home Assistant's own label) and 30,000 as a good value.",
+    "ai_cut_off": "The AI's answer hit its token limit and was cut off; say so, name the setting “Maximum tokens to return in response” (Home Assistant's own label) and 15,000 to 30,000 as the range to set.",
     "ai_cannot": "A failure: the AI gave no screen; its own words are not shown.",
     "ai_poor": "A failure after one correction.",
     "ai_gone": "A failure: the screen the card was made from is gone.",
