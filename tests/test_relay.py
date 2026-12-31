@@ -874,7 +874,8 @@ async def test_a_return_to_an_earlier_state_is_a_version_of_its_own(ws, hass, cl
     for _ in range(2):
         await pushed("four")
         await history.async_delete(history.entries[-1]["id"])
-    saved(*"one two one two one two one two one two one three one four five four".split())
+    order = ["one", "two"] * 5 + ["one", "three", "one", "four", "five", "four"]
+    saved(*order)
     await back(12)
     assert shown()[8:] == ["two", "three", "one", "five"]
 
