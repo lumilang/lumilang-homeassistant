@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
-import { inOrder, placesOf, tagged } from "../src/home/connectPlaces";
+import { inOrder, pageShown, pagesOf, placesOf, stateShowing, tagged, wayTo } from "../src/home/connectPlaces";
 import { controlLabel } from "../src/home/ConnectPickers";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
 import { ChangeDesign } from "../src/home/PanelRow";
@@ -225,11 +225,13 @@ describe("Where a value stands on the screen (HA-145)", () => {
   const keys = ["layer", "print.stop", "noz"], places = placesOf(uses, tree, keys, 480, 320);
 
   it("names a value by the words drawn nearest and lights both", () => {
-    expect(places.get("noz")).toMatchObject({ name: "Nozzle", hidden: false, boxes: [{ x: 10, y: 10, w: 60, h: 40 }] });
+    expect(places.get("noz")).toMatchObject({ name: "Nozzle", off: [], boxes: [{ x: 10, y: 10, w: 60, h: 40 }] });
   });
-  it("gives every part a frame, a hidden one that of the button leading to it", () => {
-    for (const key of keys) expect(places.get(key)!.boxes.length, key).toBeGreaterThan(0);
-    expect(places.get("print.stop")).toMatchObject({ hidden: true, name: "Yes, stop", after: "Stop", boxes: [{ x: 10, y: 200 }] });
+  it("says a hidden part is hidden, what shows it, and frames the button leading there", () => {
+    const off = places.get("print.stop")!.off[0];
+    expect(places.get("print.stop")).toMatchObject({ boxes: [], name: "Yes, stop", off: [{ why: "cond", after: "Stop" }] });
+    expect(wayTo(uses, tree, off)).toMatchObject({ x: 10, y: 200, w: 100, h: 40 });
+    expect(stateShowing(uses, off.id, { ask: 0 }, null)).toEqual({ ask: 1 });
   });
   it("finds what is drawn inside a drawing, by the engine's box of the drawing", () => {
     const at = places.get("layer")!;
@@ -237,4 +239,43 @@ describe("Where a value stands on the screen (HA-145)", () => {
     expect(at.boxes[0].x).toBeGreaterThan(200);
   });
   it("reads the lines from the top", () => expect(inOrder(keys, places, 320)).toEqual(["noz", "layer", "print.stop"]));
+});
+
+describe("What the preview does not show now (HA-145)", () => {
+  const label = (text: string, more: object = {}) => ({ type: "label", text, ...more });
+  const doc: any = { lumilang: 1, root: { type: "box", children: [
+    { type: "button", id: "tab2", text: "Files", on: { tap: { set: { page: 1 } } } },
+    { type: "column", id: "p0", hidden: "{page != 0}", scroll: "y", children: [label("{a}", { id: "a1" }), label("{b}", { id: "b1" }), label("{c}", { id: "c1", hidden: "{a > 5 || !on}" })] },
+    { type: "column", id: "p1", hidden: "{page != 1}", children: [label("{a}", { id: "a2" }), { type: "button", id: "go", text: "Print", on: { tap: "file.print" } }] },
+    { type: "box", id: "bar", width: "{calc}%" },
+  ] }, layers: [{ id: "ask", hidden: "{sure == 0}", root: { type: "button", id: "yes", text: "Yes", on: { tap: { emit: "print.stop" } } } }] };
+  const { uses } = tagged(doc), pages = pagesOf(uses);
+  const at = (name: string, y: number, depth: number, more: object = {}) => ({ name, x: 0, y, w: 100, h: 40, depth, ...more });
+  const first = [at("tab2", 0, 1), at("p0", 40, 1, { h: 200, scroll: "y" }), at("a1", 40, 2), at("b1", 400, 2)];
+  const keys = ["a", "b", "c", "file.print", "print.stop", "nowhere"];
+  const places = placesOf(uses, first, keys, 100, 240);
+
+  it("tells further down, another page, hidden by a condition and not drawn apart", () => {
+    expect(pages).toEqual({ key: "page", at: [0, 1] });
+    expect(places.get("b")!.off).toMatchObject([{ why: "scroll", dir: "down" }]);
+    expect(places.get("file.print")!.off).toMatchObject([{ why: "page", page: 1 }]);
+    expect(places.get("c")!.off).toMatchObject([{ why: "cond" }]);
+    expect(places.get("print.stop")!.off).toMatchObject([{ why: "cond" }]);
+    expect(places.get("nowhere")).toMatchObject({ boxes: [], off: [] });
+  });
+  it("frames a value used twice where it shows and counts the other place", () =>
+    expect(places.get("a")).toMatchObject({ boxes: [{ y: 40 }], off: [{ why: "page", page: 1 }] }));
+  it("follows a scroll and a turned page", () => {
+    const down = [first[0], first[1], { ...first[2], y: -300 }, { ...first[3], y: 60 }];
+    expect(placesOf(uses, down, keys, 100, 240).get("b")).toMatchObject({ boxes: [{ y: 60 }], off: [] });
+    expect(placesOf(uses, down, keys, 100, 240).get("a")!.off[0]).toMatchObject({ why: "scroll", dir: "up" });
+    const second = [first[0], at("p1", 40, 1), at("a2", 40, 2), at("go", 90, 2)];
+    expect(pageShown(uses, second, pages)).toBe(1);
+    expect(placesOf(uses, second, keys, 100, 240).get("file.print")!.boxes).toHaveLength(1);
+  });
+  it("derives the state that shows a hidden part, or none where it cannot", () => {
+    expect(stateShowing(uses, "c1", { a: 9 }, pages)).toEqual({ a: 5, on: 1 });
+    const odd = tagged({ root: { type: "label", id: "x", text: "{v}", hidden: "{a > 1 && b < 2}" } } as any);
+    expect(stateShowing(odd.uses, "x", {}, null)).toBeNull();
+  });
 });

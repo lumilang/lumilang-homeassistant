@@ -5,12 +5,17 @@ import { keysIn } from "../compile/value";
 import type { Box } from "../model/layout";
 
 /** Which nodes show a key: `shown` as content, `used` only by what it changes (hidden, a colour, a place). */
-interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; sets: Map<string, string[]> }
+interface Uses { shown: Map<string, string[]>; used: Map<string, string[]>; words: Map<string, string>; /** "Pause / Resume": what a text shows in turn. */ turns: Map<string, string>; drawn: Map<string, InShapes>; /** The first words within a node: what a button says while it is hidden. */ inner: Map<string, string>; /** The keys a node or one around it hides by, and the nodes whose tap sets a key: the way to a part not shown yet. */ hides: Map<string, string[]>; /** The same as written, for what would show it. */ veils: Map<string, string[]>; sets: Map<string, string[]>; /** Nodes a press acts on, and all within: their words name the button, never a value beside it. */ taps: Set<string> }
 /** A part of a `shapes` drawing, which the engine draws on the drawing's own node: where in it, in the design's own numbers. */
 interface InShapes { on: string; at: [number, number]; anchor: [number, number]; w: Json; h: Json; chars: number }
 export interface Tagged { document: Json; uses: Uses }
-/** One key's place: its boxes in the renderer's px (none: `hidden`, or read by nothing drawn) and the words nearest to it. */
-export interface Place { boxes: Box[]; hidden: boolean; name?: string; /** A part shown only after a tap: what is tapped, whose box stands for it. */ after?: string }
+/** Why a part is not on the glass now: `scroll` (further on, `dir`), `page` (another page, `page` counted from 0), `cond`
+ * (its `hidden` says so; `after`: the words of the button whose tap shows it). */
+export interface Off { why: "scroll" | "page" | "cond"; dir?: "up" | "down" | "left" | "right"; page?: number; after?: string; id: string }
+/** One key's place: its boxes on the glass now, in the tree's px, and where else it is. Neither: nothing drawn shows it. */
+export interface Place { boxes: Box[]; off: Off[]; name?: string }
+/** The pages of a design: siblings hidden by one key's number. */
+export interface Pages { key: string; at: number[] }
 
 const ASIDE = new Set(["hidden", "class", "classes", "at", "opacity", "color", "disabled", "checked", "transform", "rotate"]);
 const isObj = (v: Json | undefined): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -19,7 +24,7 @@ const wordy = (s: string) => s.length <= 40 && !/\d/.test(s) && (s.match(/\p{L}/
 
 /** The document with an id on every node, and which of them show or send what. */
 export function tagged(document: Json): Tagged {
-  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), sets: new Map() };
+  const uses: Uses = { shown: new Map(), used: new Map(), words: new Map(), turns: new Map(), drawn: new Map(), inner: new Map(), hides: new Map(), veils: new Map(), sets: new Map(), taps: new Set() };
   let n = 0;
   const add = (to: Map<string, string[]>, key: string, id: string) => { const l = to.get(key) ?? []; if (!l.includes(id)) l.push(id); to.set(key, l); };
   const read = (v: Json, id: string, aside: boolean): Json => {
@@ -32,13 +37,20 @@ export function tagged(document: Json): Tagged {
     }
     return v;
   };
-  const veils: string[] = [];
+  const veils: string[] = [], written: string[] = [];
+  let pressed = 0;
   const walk = (v: Json, above: string, aside: boolean): Json => {
     if (!isObj(v) || typeof v.type !== "string" || aside) return read(v, above, aside);
     const id = typeof v.id === "string" ? v.id : `w${n++}_`;
     const by = typeof v.hidden === "string" ? keysIn(v.hidden) : [];
+    const taps = isObj(v.on) ? 1 : 0;
+    pressed += taps;
+    if (pressed) uses.taps.add(id);
     veils.push(...by);
-    if (veils.length) uses.hides.set(id, [...new Set(veils)]);
+    if (by.length) written.push(v.hidden as string);
+    if (veils.length) { uses.hides.set(id, [...new Set(veils)]); uses.veils.set(id, [...written]); }
+    // A tap may name what it sends in short: "tap": "axis.home".
+    if (isObj(v.on)) Object.values(v.on).forEach((a) => typeof a === "string" && !a.includes("{") && add(uses.shown, a, id));
     if (isObj(v.on)) Object.values(v.on).forEach((a) => isObj(a) && isObj(a.set) && Object.keys(a.set).forEach((k) => add(uses.sets, k, id)));
     if (typeof v.text === "string" && !v.text.includes("{") && wordy(v.text)) uses.words.set(id, v.text.trim());
     const turns = typeof v.text === "string" && v.text.includes("{") ? [...v.text.matchAll(/'([^'{}]+)'/g)].map((m) => m[1].trim()).filter(wordy) : [];
@@ -55,14 +67,65 @@ export function tagged(document: Json): Tagged {
       if (said) uses.inner.set(id, said);
     }
     const out = { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "type" || k === "id" ? x : walk(x, id, ASIDE.has(k))])), id };
+    pressed -= taps;
     veils.length -= by.length;
+    if (by.length) written.pop();
     return out;
   };
   if (!isObj(document)) return { document, uses };
-  return { document: { ...document, root: walk(document.root ?? null, "", false) }, uses };
+  const root = walk(document.root ?? null, "", false);
+  // A popup is a layer beside the root, hidden by its own condition.
+  const layers = Array.isArray(document.layers) ? document.layers.map((l) => {
+    if (!isObj(l) || !isObj(l.root)) return l;
+    const by = typeof l.hidden === "string" ? keysIn(l.hidden) : [];
+    veils.push(...by);
+    if (by.length) written.push(l.hidden as string);
+    const out = { ...l, root: walk(l.root, "", false) };
+    veils.length -= by.length;
+    if (by.length) written.pop();
+    return out;
+  }) : null;
+  return { document: { ...document, root, ...(layers ? { layers } : {}) }, uses };
 }
 
-type Drawn = { name?: string; x: number; y: number; w: number; h: number; hidden?: boolean };
+type Drawn = { name?: string; x: number; y: number; w: number; h: number; hidden?: boolean; depth?: number; scroll?: string; scroll_x_max?: number; scroll_y_max?: number };
+
+const PAGE = /^\{\s*([\w./]+)\s*!=\s*(\d+)\s*\}$/;
+/** The key that turns this design's pages, and their numbers; null for a design of one page. */
+export function pagesOf(uses: Uses): Pages | null {
+  const found = new Map<string, Set<number>>();
+  for (const chain of uses.veils.values()) {
+    const m = PAGE.exec(chain[0]); // the outermost: a page holds the rest
+    if (m) found.set(m[1], (found.get(m[1]) ?? new Set()).add(Number(m[2])));
+  }
+  const [key, at] = [...found].filter(([k]) => uses.sets.has(k)).sort((a, b) => b[1].size - a[1].size)[0] ?? [];
+  return key && at!.size > 1 ? { key, at: [...at!].sort((a, b) => a - b) } : null;
+}
+const pageOf = (uses: Uses, id: string, pages: Pages | null): number | undefined => {
+  for (const v of uses.veils.get(id) ?? []) { const m = PAGE.exec(v); if (m && m[1] === pages?.key) return Number(m[2]); }
+};
+
+/** A state in which node `id` would show, over `state`: its conditions, each made false one comparison at a time. null
+ * where one is more than plain comparisons: then only words say it is hidden. The page is left to the pager. */
+export function stateShowing(uses: Uses, id: string, state: Record<string, unknown>, pages: Pages | null): Record<string, unknown> | null {
+  const want: Record<string, unknown> = {};
+  for (const v of uses.veils.get(id) ?? []) {
+    if (PAGE.exec(v)?.[1] === pages?.key && pages) continue;
+    if (/&&|\?/.test(v)) return null;
+    for (const part of v.replace(/^\{|\}$/g, "").split("||")) {
+      const m = /^\s*(!?)\s*([A-Za-z_][\w./]*)\s*(?:(==|!=|<=|>=|<|>)\s*(-?[\d.]+|'[^']*'))?\s*$/.exec(part);
+      if (!m) return null;
+      const [, not, key, op, raw] = m;
+      const at = raw?.startsWith("'") ? raw.slice(1, -1) : Number(raw), now = want[key] ?? state[key];
+      if (!op) { want[key] = not ? 1 : 0; continue; }
+      if (op === "!=") want[key] = at;
+      else if (op === "==") { if (now === at || now === undefined) want[key] = typeof at === "number" ? (at === 0 ? 1 : 0) : ""; }
+      else if (typeof at === "number") want[key] = op === "<" ? at : op === ">" ? at : op === "<=" ? at + 1 : at - 1;
+      else return null;
+    }
+  }
+  return Object.keys(want).length ? want : null;
+}
 
 /** How far a word stands from a value; one right of or below it counts double: a caption mostly stands above or before. */
 function gap(word: Box, of: Box): number {
@@ -71,12 +134,26 @@ function gap(word: Box, of: Box): number {
 }
 
 /** Each key's place among a frame's laid-out nodes. `w` × `h`: the glass in the same px. */
-export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h: number, density = 1): Map<string, Place> {
-  const byId = new Map<string, Box[]>();
+export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h: number, density = 1, pages: Pages | null = pagesOf(uses)): Map<string, Place> {
+  const byId = new Map<string, Box[]>(), clips = new Map<string, Box>();
+  // Unclipped boxes in tree order: each scroller above a node cuts what of it is on the glass.
+  const above: { depth: number; clip: Box }[] = [];
+  const cut = (a: Box, b: Box): Box => { const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y); return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y }; };
+  const glass = { x: 0, y: 0, w, h }, away = new Map<string, { box: Box; clip: Box }>();
+  const see = (id: string, box: Box, clip: Box) => {
+    const on = cut(box, clip);
+    // Half of it seen is seen; less stands further on.
+    if (on.w >= Math.min(box.w, clip.w) / 2 && on.h >= Math.min(box.h, clip.h) / 2) byId.set(id, [...(byId.get(id) ?? []), on]);
+    else if (!away.has(id)) away.set(id, { box, clip });
+  };
   for (const n of tree) {
+    const depth = n.depth ?? 0;
+    while (above.length && above[above.length - 1].depth >= depth) above.pop();
+    const clip = above.length ? above[above.length - 1].clip : glass;
+    if (n.scroll) above.push({ depth, clip: cut(n, clip) });
     if (!n.name || n.hidden || n.w < 1 || n.h < 1) continue;
-    const x = Math.max(0, n.x), y = Math.max(0, n.y), box = { x, y, w: Math.min(w, n.x + n.w) - x, h: Math.min(h, n.y + n.h) - y };
-    if (box.w >= 1 && box.h >= 1) byId.set(n.name, [...(byId.get(n.name) ?? []), box]);
+    clips.set(n.name, n.scroll ? cut(n, clip) : clip);
+    see(n.name, { x: n.x, y: n.y, w: n.w, h: n.h }, clip);
   }
   // A drawing's parts stand where the design says in percent of the box the engine gave the drawing.
   const px = (v: Json, of: number) => (typeof v === "number" ? v * density : typeof v === "string" && /^[\d.]+%$/.test(v) ? (parseFloat(v) / 100) * of : 0);
@@ -85,9 +162,9 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
     const on = whole.get(d.on);
     if (!on || whole.has(id)) continue;
     const line = 20 * density, W = d.chars ? d.chars * (uses.words.has(id) ? 0.4 : 0.55) * line : px(d.w, on.w), H = d.chars ? line : px(d.h, on.h);
-    if (W && H) byId.set(id, [{ x: on.x + (d.at[0] / 100) * on.w - (d.anchor[0] / 100) * W, y: on.y + (d.at[1] / 100) * on.h - (d.anchor[1] / 100) * H, w: W, h: H }]);
+    if (W && H) see(id, { x: on.x + (d.at[0] / 100) * on.w - (d.anchor[0] / 100) * W, y: on.y + (d.at[1] / 100) * on.h - (d.anchor[1] / 100) * H, w: W, h: H }, clips.get(d.on) ?? glass);
   }
-  const captions = [...uses.words].flatMap(([id, text]) => (byId.get(id) ?? []).map((box) => ({ text, box })));
+  const captions = [...uses.words].filter(([id]) => !uses.taps.has(id)).flatMap(([id, text]) => (byId.get(id) ?? []).map((box) => ({ text, box })));
   const near = (box: Box) => {
     const best = captions.map((c) => ({ ...c, d: gap(c.box, box) })).sort((a, b) => a.d - b.d)[0];
     return best && best.d <= Math.min(w, h) * 0.12 ? best : undefined;
@@ -108,28 +185,55 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
     return out;
   };
   const inside = (box: Box) => [...uses.words, ...uses.turns].find(([id]) => (byId.get(id) ?? []).some((b) => b.x >= box.x && b.y >= box.y && b.x + b.w <= box.x + box.w && b.y + b.h <= box.y + box.h))?.[1];
+  const offOf = (id: string): Off | null => {
+    const a = away.get(id);
+    if (a) {
+      const dy = a.box.y + a.box.h / 2 - (a.clip.y + a.clip.h / 2), dx = a.box.x + a.box.w / 2 - (a.clip.x + a.clip.w / 2);
+      const across = Math.abs(dx) / Math.max(1, a.clip.w) > Math.abs(dy) / Math.max(1, a.clip.h);
+      return { why: "scroll", id, dir: across ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up" };
+    }
+    const veil = uses.hides.get(id);
+    if (!veil?.length) return null;
+    const page = pageOf(uses, id, pages);
+    // On another page: that is where it is, whatever else hides it there. The page shown is the one whose nodes are drawn.
+    if (page !== undefined && ![...uses.veils.keys()].some((other) => whole.has(other) && pageOf(uses, other, pages) === page)) return { why: "page", id, page };
+    const way = veil.filter((k) => k !== pages?.key).flatMap((k) => uses.sets.get(k) ?? []).find((x) => x !== id && byId.has(x));
+    const box = way ? byId.get(way)![0] : undefined;
+    return { why: "cond", id, after: way && box && (uses.inner.get(way) ?? inside(box)) };
+  };
   return new Map(keys.map((key) => {
     // A key inside a component is `<instance>.<name>`: the instance's node stands for it.
-    const ids = uses.shown.get(key) ?? uses.used.get(key) ?? (key.includes(".") ? [key.split(".")[0]] : []);
+    const ids = uses.shown.get(key) ?? uses.used.get(key)?.filter((id) => !ASIDE_ONLY.has(id)) ?? (key.includes(".") ? [key.split(".")[0]] : []);
     const boxes = ids.flatMap((id) => byId.get(id) ?? []);
-    if (ids.length && !boxes.length) {
-      // Not shown now: the button whose tap shows it stands for it ("Stop" for "Yes, stop").
-      const veil = new Set(ids.flatMap((id) => uses.hides.get(id) ?? []));
-      const way = [...veil].flatMap((k) => uses.sets.get(k) ?? []).find((id) => !ids.includes(id) && byId.has(id));
-      const box = way ? byId.get(way)![0] : undefined;
-      return [key, { boxes: box ? [box] : [], hidden: true, name: ids.map((id) => uses.inner.get(id)).find(Boolean), after: way && box && (uses.inner.get(way) ?? inside(box)) }];
-    }
+    const off = ids.filter((id) => !byId.has(id)).map(offOf).filter((o): o is Off => !!o);
+    if (!boxes.length) return [key, { boxes, off, name: ids.map((id) => uses.inner.get(id)).find(Boolean) }];
     const small = [...boxes].sort((a, b) => a.w * a.h - b.w * b.h)[0]; // the number itself, not the ring around it
-    const within = small && small.w > small.h * 1.5 ? inside(small) : undefined, by = small && !within ? near(small) : undefined;
-    return [key, { boxes: joined(by ? [...boxes, by.box] : boxes), hidden: !!ids.length && !boxes.length, name: within ?? by?.text }];
+    const within = small.w > small.h * 1.5 ? inside(small) : undefined, by = !within ? near(small) : undefined;
+    return [key, { boxes: joined(by ? [...boxes, by.box] : boxes), off, name: within ?? by?.text }];
   }));
 }
+/** The root carries no part of its own. */
+const ASIDE_ONLY = new Set(["w0_"]);
 
-/** The keys as a person reads the screen: from the top, left to right within a line; what is not drawn comes last. */
+/** The box of the button leading to a part that a tap shows ("Stop" for "Yes, stop"), so that every open part has a frame. */
+export function wayTo(uses: Uses, tree: Drawn[], off: Off | undefined): Box | undefined {
+  if (off?.why !== "cond") return;
+  for (const k of uses.hides.get(off.id) ?? []) for (const id of uses.sets.get(k) ?? []) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
+}
+
+/** The page the glass shows now, by which page's nodes are drawn: its own tabs turn it too. */
+export function pageShown(uses: Uses, tree: Drawn[], pages: Pages | null): number | undefined {
+  if (!pages) return;
+  for (const n of tree) if (n.name && !n.hidden) { const p = pageOf(uses, n.name, pages); if (p !== undefined) return p; }
+}
+
+/** The keys as a person reads the design: page by page, from the top, left to right within a line; what no part shows last. */
 export function inOrder(keys: string[], places: Map<string, Place>, h: number): string[] {
   const at = (key: string) => {
-    const b = places.get(key)?.boxes[0];
-    return b ? Math.round((b.y + b.h / 2) / (h * 0.08)) * 1e5 + b.x : Infinity;
+    const p = places.get(key), b = p?.boxes[0], o = p?.off[0];
+    if (b) return Math.round((b.y + b.h / 2) / (h * 0.08)) * 1e4 + b.x;
+    if (!o) return Infinity;
+    return o.why === "page" ? 1e9 * (1 + (o.page ?? 0)) : o.why === "scroll" ? 1e8 : 2e8;
   };
   return keys.map((k, i) => [k, at(k), i] as const).sort((a, b) => (a[1] === b[1] ? a[2] - b[2] : a[1] - b[1])).map(([k]) => k);
 }

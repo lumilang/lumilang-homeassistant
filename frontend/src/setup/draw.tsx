@@ -1,6 +1,6 @@
 /* How the setup compiles and draws a card: the browser's compiler where the integration offers it (no round trip per
  * card), else designs/compile; the drawing is the hidden renderer's (Snapshots), asked once the card is in view. */
-import type { ComponentChildren, RefObject } from "preact";
+import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Api, Board, Compiled, CustomTheme, Design, Screen, Tile } from "../api/types";
 import { compileDesign, type CompilerInfo } from "../compile/index";
@@ -106,7 +106,7 @@ export function useShot(snaps: Snapshots | null, key: string, make: () => Promis
     // `queue`: a whole glass on a board of the card's own, one renderer after another (drawOnBoard); what it shows is
     // still asked for at once.
     make()
-      .then(({ screen, crop }) => (!screen ? null : snaps ? snaps.draw(screen, crop, signal) : drawOnBoard(queue!.api, queue!.board, async () => screen, signal, crop)))
+      .then(({ screen, crop }) => (!screen ? null : snaps ? snaps.draw(screen, crop, signal) : drawOnBoard(queue!.api, queue!.board, async () => screen, signal)))
       .then((s) => { if (!signal.gone) setShot({ key, s }); })
       .catch((error) => { if (!signal.gone) setShot({ key, s: null, error }); });
     return () => { if (snaps) snaps.forget(signal); else signal.gone = true; };
@@ -157,13 +157,12 @@ export function ShotCanvas({ shot, scale, label, fill }: { shot: Shot; scale: nu
 
 /** A whole glass's drawing in its bezel at `px` CSS px per panel pixel; an empty glass until it is first drawn, light
  * where the design wears a light look (so an empty page is the colour it will be, not black). */
-export function GlassShot({ board, px, drawn, label, light, children }: { board: Board; px: number; drawn: Drawn; label?: string; light?: boolean; children?: ComponentChildren }) {
+export function GlassShot({ board, px, drawn, label, light }: { board: Board; px: number; drawn: Drawn; label?: string; light?: boolean }) {
   const { shot, fresh } = drawn;
   return (
     <Glass board={board} s={mmScale(board, px)} px={px} mode="thumb" light={light}>
       <div class="shotwrap" data-drawn={!fresh ? "false" : shot ? "true" : "none"}>
         {shot && <ShotCanvas shot={shot} scale={px} label={label} />}
-        {children}
       </div>
     </Glass>
   );

@@ -900,7 +900,7 @@ textarea.inp.code { font-size: 12.5px; }
 .adopt.places .adopt-preview { position: sticky; top: 0; align-self: start; z-index: 2; background: var(--card-background-color); }
 .adopt.places { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
 .connect-paste > summary { cursor: pointer; color: var(--primary-color); padding: 10px 0; }
-.shotwrap .parts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glass > .parts { z-index: 3; position: absolute; inset: 0; width: 100%; height: 100%; }
 .parts .dim { fill: #000; opacity: .42; pointer-events: none; }
 .parts .part { fill: transparent; stroke: transparent; stroke-width: 2px; vector-effect: non-scaling-stroke; cursor: pointer; }
 .parts .part.open { stroke: var(--warning-color); stroke-dasharray: 5 4; }
@@ -913,8 +913,19 @@ textarea.inp.code { font-size: 12.5px; }
 .crow-head b, .crow-head .from { overflow: hidden; text-overflow: ellipsis; }
 .crow-head .from { grid-column: 1; font-size: 13px; color: var(--secondary-text-color); }
 .crow-head .from.none { color: var(--warning-color); }
-.crow-head .val { grid-column: 2; grid-row: 1 / span 2; font-weight: 500; white-space: nowrap; }
-.crow-head > :last-child { grid-column: 3; grid-row: 1 / span 2; }
+.crow-head .val { grid-column: 2; grid-row: 1 / span 3; font-weight: 500; white-space: nowrap; }
+.crow-head > :last-child { grid-column: 3; grid-row: 1 / span 3; }
+.crow-head .where { grid-column: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--secondary-text-color); --mdc-icon-size: 16px; }
+.crow-head .where > * { flex: none; }
+.offarrow { position: absolute; z-index: 5; max-width: 60%; padding: 5px 10px; border-radius: 14px; background: var(--primary-color); color: var(--text-primary-color, #fff); font-size: 13px; pointer-events: none; }
+.offarrow.up { top: 6%; left: 50%; transform: translateX(-50%); }
+.offarrow.down { bottom: 6%; left: 50%; transform: translateX(-50%); }
+.offarrow.left { left: 4%; top: 50%; transform: translateY(-50%); }
+.offarrow.right { right: 4%; top: 50%; transform: translateY(-50%); }
+.offarrow.none { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.connect-glass.scrolls .glass { touch-action: none; }
+.connect-glass.turns .glass { touch-action: pan-y; }
+.connect-pager { justify-content: center; margin-top: 8px; }
 .crow-body { display: grid; gap: 8px; padding: 0 10px 14px; }
 .crow-body p { margin: 0; }
 .cpick { display: grid; gap: 6px; }

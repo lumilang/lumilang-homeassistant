@@ -90,12 +90,20 @@ def _placed(row: list[Any]) -> dict[int, tuple[str, str | None]]:
 
 def own_state(document: dict[str, Any]) -> dict[str, str | None]:
     """{key: the button that changes it, or None} for what the design keeps itself: a key its own taps write. Nothing
-    in the home fills it; one a single button flips (a lamp's switch) can follow that button's device."""
+    in the home fills it; one a single button flips (a lamp's switch) can follow that button's device. A number it also
+    shows (a target its - and + change) is the device's all the same."""
     out: dict[str, str | None] = {}
+    shown: set[str] = set()
 
     for prefix, tree, _ in _instances(document):
 
         def visit(node: dict[str, Any], prefix: str = prefix) -> None:
+            for text in (node.get(f) for f in ("text", "value")):
+                if isinstance(text, dict) and isinstance(text.get("$"), str):
+                    shown.add(_scoped(prefix, text["$"]))
+                for holder in _HOLDER.findall(text) if isinstance(text, str) else []:
+                    if _ITSELF.match(holder):
+                        shown.update(_scoped(prefix, k) for k in keys_in(holder))
             on = node.get("on")
             for act in on.values() if isinstance(on, dict) else []:
                 sets = act.get("set") if isinstance(act, dict) else None
@@ -107,7 +115,7 @@ def own_state(document: dict[str, Any]) -> dict[str, str | None]:
                     out[key] = by if key not in out or out[key] == by else None
 
         _walk(tree, visit)
-    return out
+    return {key: by for key, by in out.items() if key not in shown}
 
 
 def own_start(document: dict[str, Any]) -> dict[str, int]:

@@ -7,14 +7,15 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Board, ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel } from "../api/types";
 import { useApp } from "../context";
-import { thumbScale } from "../editor/Glass";
+import { Glass, thumbScale } from "../editor/Glass";
+import { mmScale } from "../editor/paper";
+import { PanelPreview, type PreviewControl } from "../editor/PanelPreview";
 import { boardById, onGlass } from "../model/boards";
 import { reachable } from "../model/panels";
-import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
-import { inOrder, placesOf, tagged } from "./connectPlaces";
-import { PartsOverlay } from "./ConnectParts";
+import { inOrder, pageShown, pagesOf, placesOf, stateShowing, tagged, wayTo, type Off } from "./connectPlaces";
+import { OffArrow, PartsOverlay } from "./ConnectParts";
 import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { useAskPictures } from "../ui/AskPictures";
@@ -117,13 +118,25 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   // The chosen panel's own glass, as it announced it: a panel whose board the catalogue lacks is never drawn as another.
   const known = target || !source?.file ? boardById(boards, target?.board) : board;
   const glass = known && target?.display?.w ? onGlass(known, target.display) : known;
-  useHeld(glass);
   // What nothing fills shows a made-up value here, said as one; a panel is never sent it (HA-166).
   const samples = Object.fromEntries(Object.entries(check?.samples ?? {}).filter(([k]) => !(k in (check?.state ?? {})) && !(k in (check?.values ?? {}))));
   const sampled = check?.needs.filter((n) => n.key in samples) ?? [];
   const state = { ...samples, ...(check?.state ?? {}), ...(check?.values ?? {}) };
   const parts = useMemo(() => tagged((check?.document ?? null) as any), [check?.text]);
-  const drawn = useShot(null, JSON.stringify([glass?.id, check?.text ?? "", state]), async () => ({ screen: check ? { document: parts.document as any, state, page: 0 } : null, crop: "measured" }), !!check, glass && { api, board: glass });
+  const pages = useMemo(() => pagesOf(parts.uses), [parts]);
+  /** Where the preview stands: the page turned to, and the state that shows a hidden part, said to be an example. */
+  const [page, setPage] = useState<number | null>(null);
+  const [example, setExample] = useState<{ key: string; state: Record<string, unknown> } | null>(null);
+  const [tree, setTree] = useState<any[] | null>(null);
+  const control = useRef<PreviewControl | null>(null);
+  const seen = useRef("");
+  const laid = useRef({ page: 0, tiles: [] });
+  /** The line being brought into view, and how often it was tried. */
+  const goal = useRef<{ key: string; tries: number } | null>(null);
+  useEffect(() => { setPage(null); setExample(null); setTree(null); goal.current = null; seen.current = ""; }, [check?.text, glass?.id]);
+  const view = { ...state, ...(pages && page !== null ? { [pages.key]: page } : {}), ...example?.state };
+  const viewKey = JSON.stringify(view);
+  const drawn = useMemo(() => (check ? { document: parts.document as any, state: view, page: 0 } : null), [parts, viewKey]);
   const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
 
   const { ask, question } = useAskPictures();
@@ -144,12 +157,48 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     } finally { setBusy(false); }
   };
 
-  const shot = drawn.shot, needs = check?.needs ?? [], buttons = check?.buttons ?? [];
-  const places = useMemo(() => placesOf(parts.uses, shot?.tree ?? [], [...needs, ...buttons].map((n) => n.key), shot?.w ?? 0, shot?.h ?? 0, shot?.density), [parts, shot, needs, buttons]);
-  const sorted = <N extends { key: string }>(list: N[]): N[] => (shot?.tree ? inOrder(list.map((n) => n.key), places, shot.h).map((k) => list.find((n) => n.key === k)!) : list);
+  const needs = check?.needs ?? [], buttons = check?.buttons ?? [];
+  const W = glass?.w ?? 1, H = glass?.h ?? 1;
+  const places = useMemo(() => placesOf(parts.uses, tree ?? [], [...needs, ...buttons].map((n) => n.key), W, H, 1, pages), [parts, tree, needs, buttons]);
+  const shownPage = tree ? pageShown(parts.uses, tree, pages) : undefined;
+  // The page the design's own tabs turned to is kept, or the next value would turn it back.
+  useEffect(() => { if (shownPage !== undefined && page !== null && shownPage !== page) setPage(shownPage); }, [shownPage]);
+  // Names and order are kept from when a part was first seen: neither changes while the preview turns or scrolls.
+  const names = useRef<{ of: string; at: Map<string, string>; order: string[] }>({ of: "", at: new Map(), order: [] });
+  if (names.current.of !== (check?.text ?? "")) names.current = { of: check?.text ?? "", at: new Map(), order: [] };
+  if (tree?.length) {
+    for (const [k, p] of places) if (p.name && !names.current.at.has(k)) names.current.at.set(k, p.name);
+    if (!names.current.order.length) names.current.order = inOrder([...needs, ...buttons].map((n) => n.key), places, H);
+  }
+  const rank = (key: string) => { const i = names.current.order.indexOf(key); return i < 0 ? 1e6 : i; };
+  const sorted = <N extends { key: string }>(list: N[]): N[] => [...list].sort((a, b) => rank(a.key) - rank(b.key));
+  /** A part that is not on the glass is brought there: its page, its state, then its scroller, a stroke at a time. */
+  const bring = () => {
+    const g = goal.current, p = g && places.get(g.key);
+    if (!g || !p || !tree) return;
+    const off = p.off[0];
+    if (p.boxes.length || !off || g.tries++ > 14) { goal.current = null; return; }
+    if (off.why === "page") return void setPage(off.page!);
+    if (off.why === "cond") {
+      const show = example?.key === g.key ? null : stateShowing(parts.uses, off.id, view, pages);
+      if (show) setExample({ key: g.key, state: show }); else goal.current = null;
+      return;
+    }
+    const n = tree.find((x) => x.name === off.id), i = tree.indexOf(n), side = off.dir === "left" || off.dir === "right" ? "x" : "y";
+    let roof: any = null;
+    for (let k = i - 1, d = n?.depth ?? 0; k >= 0 && !roof; k--) if ((tree[k].depth ?? 0) < d) { d = tree[k].depth ?? 0; if (String(tree[k].scroll ?? "").includes(side)) roof = tree[k]; }
+    if (!roof) { goal.current = null; return; }
+    const c = { x: roof.x + roof.w / 2, y: roof.y + roof.h / 2 }, far = side === "y" ? n.y + n.h / 2 - c.y : n.x + n.w / 2 - c.x;
+    const step = Math.sign(far) * Math.min(Math.abs(far), (side === "y" ? roof.h : roof.w) * 0.4);
+    void control.current?.scroll(c.x - (side === "x" ? -step / 2 : 0), c.y - (side === "y" ? -step / 2 : 0), side === "x" ? step : 0, side === "y" ? step : 0);
+  };
+  useEffect(() => { const id = setTimeout(bring, 160); return () => clearTimeout(id); }, [tree]);
   /** Opens a row and brings it into view; from the preview the row is what a press meets. */
   const openRow = (key: string | null) => {
     setOpen(key);
+    if (example && example.key !== key) setExample(null);
+    goal.current = key ? { key, tries: 0 } : null;
+    if (key) setTimeout(bring, 0);
     if (key) requestAnimationFrame(() => form.current?.querySelector(`[data-row="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" }));
   };
 
@@ -157,7 +206,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const needTitle = (n: ConnectCheck["needs"][number]): string => {
     if (n.name_hint) return n.name_hint;
     if (n.degrees && /^t$|temp|target|setpoint/i.test(n.key)) return n.near ? t("connect.temperature_of", { name: n.near }) : t("connect.temperature");
-    const near = places.get(n.key)?.name ?? n.near;
+    const near = names.current.at.get(n.key) ?? n.near;
     if (near) return near;
     if (n.key.length > 2) return words(n.key);
     return t(n.control === "arc" ? "connect.value_dial" : n.control === "slider" ? "connect.value_slider" : "connect.value_screen");
@@ -171,16 +220,29 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       <button type="button" class="crow-head" aria-expanded={open === key} onClick={() => openRow(open === key ? null : key)} onFocus={() => setHover(key)} onBlur={() => setHover(null)}>
         <b>{title}</b>
         <span class={`from${from ? "" : " none"}`}>{from || t("connect.not_yet")}</span>
+        {whereLine(key)}
         <span class="val">{value}</span>
         <Icon name={open === key ? "chevron-up" : "chevron-down"} />
       </button>
       {open === key && body()}
     </div>
   );
-  /** Why a part is not on the preview now, and what shows it. */
-  const hiddenNote = (key: string) => {
-    const p = places.get(key);
-    return p?.hidden && <p class="muted">{p.after ? t("connect.shown_after", { name: p.after }) : t("connect.hidden_now")}</p>;
+  /** Where a part is that is not on the glass, in words. */
+  const offWords = (o: Off): string =>
+    o.why === "page" ? t("connect.on_page", { n: pages!.at.indexOf(o.page!) + 1 })
+      : o.why === "scroll" ? t(`connect.off_${o.dir!}`)
+        : o.after ? t("connect.shown_after", { name: o.after }) : t("connect.hidden_now");
+  const OFF_ICON = { page: "file-document-outline", scroll: "swap-vertical", cond: "eye-off-outline" } as const;
+  /** Under a line's name, with an icon: where its part is while the glass does not show it, and how many more there are. */
+  const whereLine = (key: string) => {
+    const p = tree && places.get(key);
+    if (!p) return null;
+    if (!p.boxes.length && !p.off.length) return <span class="where"><Icon name="information-outline" />{t("connect.not_drawn")}</span>;
+    if (!p.boxes.length) return <span class="where" data-off={p.off[0].why}><Icon name={OFF_ICON[p.off[0].why]} />{offWords(p.off[0])}</span>;
+    if (!p.off.length) return null;
+    const more = new Map<string, number>();
+    for (const o of p.off) more.set(offWords(o), (more.get(offWords(o)) ?? 0) + 1);
+    return <span class="where" data-more={p.off.length}><Icon name={OFF_ICON[p.off[0].why]} />{[...more].map(([what, n]) => t("connect.more_places", { n, what })).join(", ")}</span>;
   };
   const nameOf = (entity: string) => hass?.states[entity]?.attributes?.friendly_name ?? entity;
   const needRow = (n: ConnectCheck["needs"][number]) => {
@@ -193,7 +255,6 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     return row(n.key, title, entity && nameOf(entity), value, () => (
       <div class="crow-body" data-port={n.key}>
         {n.description && <p class="muted">{n.description}</p>}
-        {hiddenNote(n.key)}
         {n.safety && <p class="muted" role="note">{t("adopt.safety_manual")}</p>}
         {share ? <ShareOf now={`${hass?.states[entity]?.state} %`} unit={n.unit!} spec={spec} shows={shows} onChange={(v) => pickValue(n.key, v)} />
           : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
@@ -207,7 +268,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   /** A button by what a person sees on the screen: its own words, else what stands beside it, else its name. */
   const buttonTitle = (b: ConnectButton): string => {
     if (b.name_hint) return b.name_hint;
-    const on = places.get(b.key)?.name;
+    const on = names.current.at.get(b.key);
     if (on) return t(b.type === "slider" || b.type === "arc" ? "connect.slider_named" : "connect.button_named", { name: on });
     const kind = b.type === "slider" || b.type === "arc" ? "connect.slider_named" : "connect.button_named";
     const own = b.text || (kind === "connect.slider_named" ? b.near : "");
@@ -222,7 +283,6 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const entity = entityOf(mapping?.controls[b.key]);
     return row(b.key, title, now && `${nameOf(entity)} · ${controlLabel(t, now.slice(entity.length + 1))}`, "", () => (
       <div class="crow-body" data-button={b.key}>
-        {hiddenNote(b.key)}
         {pick?.safety && <div class="row wrap"><span class="chip warn">{t("connect.asks")}</span></div>}
         <Pick choices={buttonChoices(t, hass, b)} value={now} label={title} onChange={(c) => pickButton(b.key, c)} />
         {fitText(mapping?.controls[b.key]) && <p class="muted">{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
@@ -230,10 +290,23 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       </div>
     ));
   };
-  const overlay = shot?.tree && (
-    <PartsOverlay w={shot.w} h={shot.h} lit={hover ?? open} onLit={setHover} onPick={openRow}
-      parts={[...needs.map((n) => ({ key: n.key, title: needTitle(n), open: !mapping?.values[n.key], place: places.get(n.key)! })), ...buttons.map((b) => ({ key: b.key, title: buttonTitle(b), open: !mapping?.controls[b.key], place: places.get(b.key)! }))].filter((p) => p.place)} />
-  );
+  const lit = hover ?? open, litOff = lit && !places.get(lit)?.boxes.length ? places.get(lit)?.off[0] : undefined;
+  const partOf = (key: string, title: string, isOpen: boolean) => { const place = places.get(key)!; return { key, title, open: isOpen, place, way: place && !place.boxes.length ? wayTo(parts.uses, tree ?? [], place.off[0]) : undefined }; };
+  const overlay = tree && <>
+    <PartsOverlay w={W} h={H} lit={lit} onLit={setHover} onPick={openRow}
+      parts={[...needs.map((n) => partOf(n.key, needTitle(n), !mapping?.values[n.key])), ...buttons.map((b) => partOf(b.key, buttonTitle(b), !mapping?.controls[b.key]))].filter((p) => p.place)} />
+    {litOff && <OffArrow off={litOff} now={shownPage} words={offWords(litOff)} />}
+  </>;
+  const pageAt = pages ? Math.max(0, pages.at.indexOf(shownPage ?? page ?? pages.at[0])) : 0;
+  const turn = (step: number) => { const to = pages?.at[pageAt + step]; if (to !== undefined) { goal.current = null; setPage(to); } };
+  const px = glass ? thumbScale(glass, Math.min(420, (globalThis.innerWidth || 1024) - 64)) : 1;
+  const scrolls = !!tree?.some((n) => n.scroll && n.type !== "label" && ((n.scroll_y_max ?? 0) > 0 || (n.scroll_x_max ?? 0) > 0));
+  const wheel = (e: WheelEvent) => {
+    if (!scrolls || !glass) return;
+    e.preventDefault();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), k = glass.w / r.width;
+    void control.current?.scroll((e.clientX - r.left) * k, (e.clientY - r.top) * k, 0, Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)));
+  };
 
   type Line = ConnectCheck["needs"][number] | ConnectButton;
   const filled = (n: Line) => !!(n.direction === "in" ? mapping?.values[n.key] : mapping?.controls[n.key]);
@@ -325,8 +398,23 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           <h3 class="sect">{previewName}</h3>
           {!!sampled.length && <p class="connect-samples" role="note">
             <span class="chip warn">{t("connect.sample_chip")}</span> {t("connect.sample_note", { what: sampleNames.slice(0, 4).join(", ") + (sampleNames.length > 4 ? ", …" : "") })}</p>}
-          {/* the whole glass in the column, a tall or a round one too */}
-          {check && glass && <div class="gl"><GlassShot board={glass} px={thumbScale(glass, Math.min(420, (globalThis.innerWidth || 1024) - 64))} drawn={drawn} label={previewName}>{overlay}</GlassShot></div>}
+          {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
+          {check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
+            <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>
+              <div class="slide"><PanelPreview board={glass} screen={drawn} laid={laid.current} scrolls control={(c) => { control.current = c; }} onTree={(nodes) => {
+                const now = JSON.stringify(nodes.map((n) => [n.name, n.x, n.y, n.w, n.h, n.hidden]));
+                if (now !== seen.current) { seen.current = now; setTree(nodes); }
+              }} pan={pages ? { prev: pageAt > 0, next: pageAt < pages.at.length - 1, turn } : null} /></div>
+              {overlay}
+            </Glass>
+          </div>}
+          {pages && <div class="row connect-pager" role="group" aria-label={t("connect.pages")}>
+            <button type="button" class="icb" aria-label={t("connect.page_back")} disabled={pageAt === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
+            <span role="status">{t("connect.page_of", { n: pageAt + 1, total: pages.at.length })}</span>
+            <button type="button" class="icb" aria-label={t("connect.page_on")} disabled={pageAt === pages.at.length - 1} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
+          </div>}
+          {example && <p class="connect-samples" role="note"><span class="chip warn">{t("connect.example")}</span> {t("connect.example_note")}{" "}
+            <button type="button" class="btn text" onClick={() => { goal.current = null; setExample(null); }}>{t("connect.example_off")}</button></p>}
           <p class="muted">{t(sampled.length && !Object.keys(check?.values ?? {}).length ? "connect.preview_taps" : "connect.preview_note")}</p>
         </section>
       </div>
