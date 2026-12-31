@@ -239,6 +239,20 @@ describe("Connect your own AI", () => {
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "c" }), expect.any(Function)));
   });
 
+  it("leaves the panel as it is when a newer version arrives; only a press sends it (HA-81)", async () => {
+    // Planted: the panel following to the newest version. Watched: assistPreview called for "b" with nobody pressing.
+    const assistPreview = vi.fn(async (_: { entry_id: string }) => ({ stop: () => {} }));
+    const { api, push } = mount(status(), FALLBACK_BOARDS, { assistPreview, subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb([{ panel_id: "p1", name: "Tab5", status: "online" }]); return () => {}; }) });
+    push([entry({ id: "a" })]);
+    fireEvent.click(await screen.findByText("Show on a panel"));
+    await waitFor(() => expect(assistPreview).toHaveBeenCalledTimes(1));
+    push([entry({ id: "b" }), entry({ id: "a" })]);
+    await waitFor(() => expect(api.tryEntry).toHaveBeenCalledWith(expect.objectContaining({ entry_id: "b" }), expect.any(Function)));
+    expect(assistPreview).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByText("Show on a panel"));
+    await waitFor(() => expect(assistPreview.mock.calls.at(-1)![0].entry_id).toBe("b"));
+  });
+
   it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {
     const { push } = mount();
     await screen.findByText("Sign in and connect");

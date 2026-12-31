@@ -214,6 +214,10 @@ export function wasWords(answer: string): boolean {
   return !!a && !a.includes("{") && !/```|^\s*[[-]|"?(pages|tiles|entity|root)"?\s*:/m.test(a);
 }
 
+const CLOCK = '{"clock": true}';
+/** The time is no device and never missing: the panel has it. Some say so with a placeholder all the same. */
+const isClock = (x: any): boolean => x?.clock === true || (typeof x?.missing === "string" && /^(the )?(current )?(clock|time|uhr|uhrzeit|zeit)$/i.test(String(x.name ?? "").trim()));
+
 export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[], t?: T): { pages: Page[] | null; faults: string[]; empty?: boolean } {
   const faults: string[] = [];
   let empty = false;  // a spec that holds no tile at all: the assistant drew nothing
@@ -225,6 +229,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
       const made: Page[] = pages.map((p) => ({
         ...(typeof p?.title === "string" ? { title: p.title } : {}),
         tiles: (Array.isArray(p?.tiles) ? p.tiles : []).flatMap((x: any): Tile[] => {
+          if (isClock(x)) return [{ tile: "clock", ...(["1x1", "2x1", "2x2"].includes(x.size) ? { size: x.size } : {}) }];
           if (t && typeof x?.missing === "string") return [placeholder(kindOf(x.missing), typeof x.name === "string" ? x.name.trim().slice(0, 40) : "", t)];
           const { id, fault } = resolve(x, states, devices);
           if (fault && faults.length < 8 && !faults.includes(fault)) faults.push(fault);
@@ -309,7 +314,7 @@ export function useAsk(name: string, board: Board, agent: string) {
     setBusy(true);
     // "Replace": the design's own pages go along, so "make the thermostat bigger" changes what is there instead of drawing anew.
     const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(asSaid(present!)) })}` : "";
-    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING })}`;
+    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING, clock: CLOCK })}`;
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
       const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
