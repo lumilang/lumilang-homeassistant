@@ -91,9 +91,14 @@ panels only show. Automations can change what a panel shows or bring the doorbel
 ([steps, and what does not work yet](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md#doorbell)). Dashboard cards need no
 panel.
 
-**This is an early preview.** Installing it and adding a panel is tested on every change with a simulated panel; it has
-hardly been tried on real boards yet. The photo shows one of them, a 7.5 inch e-paper panel with a weather screen. The
-store of ready-made designs is not open yet. If you want something finished, wait for a later release.
+**LumiLang is growing fast, and your feedback makes it better for everyone.** Please report bugs on
+[GitHub](https://github.com/lumilang/lumilang-homeassistant/issues) or in the
+[Home Assistant forum](https://community.home-assistant.io/c/third-party/15). Trouble with a board? The
+[setup page](https://lumilang.ai/install/) has its own support: *Ask for support* sends us your words with what the setup
+recorded, and you can add pictures.
+
+Installing LumiLang and adding a panel is tested on every change with a simulated panel. The photo shows a real one, a
+7.5 inch e-paper panel with a weather screen. The store of ready-made designs is not open yet.
 
 ## What you need
 
