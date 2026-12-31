@@ -93,4 +93,23 @@ describe("a design is added to a dashboard from its menu (HA-300)", () => {
     await waitFor(() => expect(document.querySelector("details")!.open).toBe(true));
     expect(document.querySelector("pre")!.textContent).toBe(`type: custom:lumilang-card\nscreen: ${card.screen}`);
   });
+
+  it("a screen kept from an AI goes there too, in its own colours and its own shape", async () => {
+    const saved: any[] = [];
+    const callWS = async (m: any) => {
+      if (m.type === "lovelace/dashboards/list") return [{ url_path: "my-home", title: "home" }];
+      if (m.type === "lovelace/config") return { views: [{ title: "Down", cards: [] }] };
+      if (m.type === "lovelace/config/save") { saved.push(m); return null; }
+      throw { code: "unknown_command", message: "Unknown command." };
+    };
+    const api = Object.assign(nativeApi({}), { listScreens: async () => [{ file: "wall.lumi.json", origin: "assistant", board: "dlc35010r", glass: { w: 480, h: 320 } }] });
+    render(<DisplaysApp hass={fakeHass({ callWS } as any)} api={api as any} narrow={false} path="" navigate={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for wall" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add to a dashboard…" }));
+    expect((await screen.findByText(/^type: custom:lumilang-card/)).textContent).toBe("type: custom:lumilang-card\nfile: wall.lumi.json\ncolours: own\ngrid_options:\n  columns: 12\n  rows: 5");
+    await screen.findByLabelText("Dashboard");
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await screen.findByRole("status");
+    expect(saved[0].config.views[0].cards).toEqual([{ type: "custom:lumilang-card", file: "wall.lumi.json", colours: "own", grid_options: { columns: 12, rows: 5 } }]);
+  });
 });

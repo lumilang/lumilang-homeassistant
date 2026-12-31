@@ -635,6 +635,8 @@
   "common.cancel": "Cancel",
   "common.ok": "OK",
   "common.retry": "Try again",
+  "common.updated": "LumiLang was updated. Reload the page to use the new version.",
+  "common.reload": "Reload",
   "common.error": "Something went wrong: {reason}",
   "common.connection_lost": "the connection to Home Assistant was lost; check that Home Assistant is running, then reload this page",
   "common.sign_in_lost": "Home Assistant no longer accepts this sign-in; reload this page and sign in again",
