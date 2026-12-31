@@ -1489,6 +1489,7 @@
   "connect.preview_samples": "Preview with sample values",
   "connect.sample_chip": "Sample values",
   "connect.sample_note": "Made up until you connect them: {what}. The panel does not get them.",
+  "connect.sample_many": "{n} values are made up until you connect them. The panel does not get them.",
   "connect.sample_here": "The preview shows a made-up {what}.",
   "connect.preview_taps": "A tap opens the line; it switches nothing.",
   "connect.button_named": "“{name}” button",

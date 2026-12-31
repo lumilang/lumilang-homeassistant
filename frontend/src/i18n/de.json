@@ -1489,6 +1489,7 @@
   "connect.preview_samples": "Vorschau mit Beispielwerten",
   "connect.sample_chip": "Beispielwerte",
   "connect.sample_note": "Ausgedacht, solange nichts verbunden ist: {what}. Das Panel bekommt sie nicht.",
+  "connect.sample_many": "{n} Werte sind ausgedacht, bis du sie verbindest. Das Panel bekommt sie nicht.",
   "connect.sample_here": "Die Vorschau zeigt ausgedacht {what}.",
   "connect.preview_taps": "Tippen öffnet die Zeile und schaltet nichts.",
   "connect.button_named": "Knopf „{name}“",

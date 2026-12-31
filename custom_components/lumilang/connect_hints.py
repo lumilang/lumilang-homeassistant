@@ -22,6 +22,7 @@ _CHOICE = re.compile(r"'([^'{}]{0,12})'")
 _ALSO = {"std": "h", "std.": "h", "min.": "min", "sek": "s", "sek.": "s", "hrs": "h", "hours": "h"}  # as people write them
 _IS = re.compile(r"\s+(?:ist|soll|actual|target|now|set)$", re.IGNORECASE)
 _JOIN = re.compile(r"^[\s/|–-]*$")  # "{a} / {b} °C": both are °C
+_WHOLE = {"of": "total", "von": "gesamt", "aus": "gesamt"}
 OUTWARD = 3  # containers a caption is looked for in, from the part outward
 PLACED = 200  # labels of one drawing that are looked at for the words nearest to a value
 TEMPERATURE = ("°C", "°F")
@@ -168,8 +169,9 @@ def _before(text: str) -> dict[int, str]:
     out, word, last = {}, "", 0
     for m in _HOLDER.finditer(text):
         said = _words(text[last : m.start()])
-        word = said if sum(map(str.isalpha, said)) > 1 and said.lower() not in ("von", "of", "aus") else word
-        out[m.start()], last = word, m.end()
+        whole = _WHOLE.get(said.lower()) if word else None  # "Layer {a} of {b}": the second is how many there are
+        word = word if whole else said if sum(map(str.isalpha, said)) > 1 else word
+        out[m.start()], last = f"{word} {whole}" if whole else word, m.end()
     return out
 
 

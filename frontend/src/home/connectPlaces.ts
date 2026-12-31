@@ -61,7 +61,8 @@ export function tagged(document: Json): Tagged {
     for (const m of text.matchAll(/\{[^{}]*\}/g)) {
       const lead = text.slice(last, m.index).replace(/[^\p{L}\p{N} ]/gu, " ").trim();
       last = m.index! + m[0].length;
-      if (wordy(lead) && !/^(von|of|aus)$/i.test(lead)) { word = lead; nth = 1; } else nth++;
+      const whole = word ? { of: "total", von: "gesamt", aus: "gesamt" }[lead.toLowerCase()] : undefined;
+      if (whole) { word = `${word} ${whole}`; nth = 1; } else if (wordy(lead)) { word = lead; nth = 1; } else nth++;
       const names = keysIn(m[0]);
       if (word && names.length === 1 && !uses.said.has(names[0])) uses.said.set(names[0], { word, nth });
     }
@@ -311,10 +312,10 @@ export function toldApart(uses: Uses, plain: Map<string, string>, words: { head:
 const ASIDE_ONLY = new Set(["w0_"]);
 
 /** The box of the button leading to a part that a tap shows ("Stop" for "Yes, stop"), so that every open part has a frame. */
-export function wayTo(uses: Uses, tree: Drawn[], off: Off | undefined): Box | undefined {
+export function wayTo(uses: Uses, tree: Drawn[], off: Off | undefined, pages: Pages | null = pagesOf(uses)): Box | undefined {
   if (off?.why !== "cond") return;
   const over = Math.max(0, ...tree.map((n) => (n.name && !n.hidden ? uses.layer.get(n.name) ?? 0 : 0))); // under an open popup nothing leads on
-  for (const k of uses.hides.get(off.id) ?? []) for (const id of uses.sets.get(k) ?? []) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id && (uses.layer.get(id) ?? 0) >= over); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
+  for (const k of uses.hides.get(off.id) ?? []) if (k !== pages?.key) for (const id of uses.sets.get(k) ?? []) { const n = tree.find((x) => x.name === id && !x.hidden && id !== off.id && (uses.layer.get(id) ?? 0) >= over); if (n) return { x: n.x, y: n.y, w: n.w, h: n.h }; }
 }
 
 /** The page the glass shows now, by which page's nodes are drawn: its own tabs turn it too. */

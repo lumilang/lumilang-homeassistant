@@ -211,7 +211,12 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   /** What stands beside a part, as the design is written; the drawn picture says it where the design does not. */
   const beside = (key: string, near?: string): string | undefined => {
     const said = parts.uses.said.get(key), drawnIn = parts.uses.shown.get(key)?.some((id) => parts.uses.drawn.has(id));
-    if (said) return said.nth > 1 ? t("connect.nth_value", { name: said.word, n: said.nth }) : said.word;
+    if (said && said.nth > 1) {
+      // The second of "219 / 220 °C": what another page calls it ("Soll") says more than its number.
+      const else_ = (parts.uses.shown.get(key) ?? []).map((id) => parts.uses.heads.get(id)?.[0]).find((h) => h && h !== said.word && (parts.uses.heads.get(parts.uses.shown.get(key)![0]) ?? []).indexOf(h) < 0);
+      return else_ ? `${said.word} · ${else_}` : t("connect.nth_value", { name: said.word, n: said.nth });
+    }
+    if (said) return said.word;
     const heading = parts.uses.heads.get(namedBy(parts.uses, key))?.[0];
     return drawnIn ? names.current.at.get(key) || near : heading || near || names.current.at.get(key);
   };
@@ -291,7 +296,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const own = b.text || (kind === "connect.slider_named" ? b.near : "");
     if (!own) return b.near ? `${b.near}: ${words(b.key)}` : words(b.key);
     const named = t(kind, { name: own });
-    return b.near && b.near !== own ? `${named} · ${b.near}` : named;
+    return b.near && b.near !== own && (b.text ?? "").replace(/[^\p{L}]/gu, "").length < 3 ? `${named} · ${b.near}` : named; // "+" says too little alone
   };
   const outward = new Set(buttons.map((b) => b.key));
   const titles = toldApart(parts.uses, new Map([...needs.map((n) => [n.key, needPlain(n)] as const), ...buttons.map((b) => [b.key, buttonPlain(b)] as const)]), {
@@ -446,7 +451,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         <section class="adopt-preview" aria-label={previewName}>
           <h3 class="sect">{previewName}</h3>
           {!!sampled.length && <p class="connect-samples" role="note">
-            <span class="chip warn">{t("connect.sample_chip")}</span> {t("connect.sample_note", { what: sampleNames.slice(0, 4).join(", ") + (sampleNames.length > 4 ? ", …" : "") })}</p>}
+            <span class="chip warn">{t("connect.sample_chip")}</span> {sampleNames.length > 4 ? t("connect.sample_many", { n: sampleNames.length }) : t("connect.sample_note", { what: sampleNames.join(", ") })}</p>}
           {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
           {check && glass && drawn && <div class={`gl connect-glass${scrolls ? " scrolls" : pages ? " turns" : ""}`} role="img" aria-label={previewName}>
             <Glass board={glass} s={mmScale(glass, px)} px={px} mode="edit" onWheel={wheel}>

@@ -260,7 +260,7 @@ def test_a_caption_is_the_nearest_fixed_text_before_a_part_going_outward():
     keys, _ = connect_hints.read(read(text)[0])
     near = {k: v.get("near") for k, v in keys.items()}
     assert (near["rest"], near["noz"], near["noz_set"]) == ("Restzeit", "Düse", "Düse")
-    assert (near["bed"], near["bed_set"], near["layer"], near["layers"]) == ("Bett", "Soll", "Schicht", "Schicht")
+    assert (near["bed"], near["bed_set"], near["layer"], near["layers"]) == ("Bett", "Soll", "Schicht", "Schicht gesamt")
     assert near.get("file") != "Restzeit"
     units = {k: v["unit"] for k, v in keys.items() if v.get("unit")}
     assert units == {"rest": "h", "noz": "°C", "noz_set": "°C", "bed": "°C", "bed_set": "°C"}
