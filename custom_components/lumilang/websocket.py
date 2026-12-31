@@ -1399,7 +1399,12 @@ def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     """The screen files a panel can show: kept from an assistant, installed from the store or written by hand."""
     found = hass.data[FILES].screens
     rows = [
-        {"file": name, "origin": _origin(found[name].sidecar or {}), "board": drawn_for.of_screen(hass, found[name])}
+        {
+            "file": name,
+            "origin": _origin(found[name].sidecar or {}),
+            "board": drawn_for.of_screen(hass, found[name]),
+            "code": bool((found[name].document or {}).get("script")),  # on a node the panel ignores it
+        }
         for name in sorted(found)
     ]
     connection.send_result(msg["id"], {"screens": rows})
