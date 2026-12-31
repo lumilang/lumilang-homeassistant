@@ -3,6 +3,7 @@ drawing's own ground is the whole glass's.  @req HA-270"""
 
 import contextlib
 import json
+import time
 
 from homeassistant.setup import async_setup_component
 import pytest
@@ -111,6 +112,17 @@ def ring_in(root):
     made, _ = draft_read.put_right({"root": root}, {"w": 800, "h": 480, "dpi": 133})
     found = [n for n, _ in draft_read._dicts(made["root"]) if n.get("type") == "arc"]
     return found[0]["width"], found[0].get("height")
+
+
+def test_a_deep_drawing_of_many_views_is_read_in_bounded_time():
+    asks = " && ".join(f"page!={n}" for n in range(250))
+    node = {"type": "col", "children": [{"type": "label", "text": "x"}] * 400}
+    for _ in range(10):
+        views = [{**node, "hidden": f"{{{asks}}}"}, {"type": "label", "text": "y", "hidden": "{page!=300}"}]
+        node = {"type": "col", "width": "fill", "height": "fill", "children": views}
+    began = time.monotonic()
+    draft_read.put_right({"root": node}, {"w": 800, "h": 480, "dpi": 133})
+    assert time.monotonic() - began < 2
 
 
 def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
