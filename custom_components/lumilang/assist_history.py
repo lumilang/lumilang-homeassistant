@@ -56,6 +56,8 @@ class AssistHistory:
         self.entries: list[dict[str, Any]] = []
         self.dropped = 0  # entries the caps pushed out, since the history began
         self._gone: list[str] = []  # their hashes and those of deleted entries, newest last
+        # [entry id, link, pad version, time] in the entries' order; those of dropped and deleted entries stay
+        self._trail: list[list[Any]] = []
         self._listeners: list[Callable[[], None]] = []
 
     @callback
@@ -71,9 +73,12 @@ class AssistHistory:
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.entries, self.dropped, self._gone = data.get("entries", []), data.get("dropped", 0), data.get("gone", [])
+        self._trail = data.get("trail") or [[e["id"], e["link"], e.get("pad_version"), e["time"]] for e in self.entries]
 
     async def _save(self) -> None:
-        await self._store.async_save({"entries": self.entries, "dropped": self.dropped, "gone": self._gone})
+        await self._store.async_save(
+            {"entries": self.entries, "dropped": self.dropped, "gone": self._gone, "trail": self._trail}
+        )
 
     def _forget(self, entry: dict[str, Any]) -> None:
         self._gone += [h for h in (entry["version"], entry.get("pad_version")) if h]
@@ -112,6 +117,9 @@ class AssistHistory:
             if renderings and not same["renderings"]:
                 same.update(renderings=renderings, board=board, state=state, touch_errors=touch_errors, theme=theme)
                 same["pad_version"] = same.get("pad_version") or pad_version
+                for mark in self._trail:
+                    if mark[0] == same["id"]:
+                        mark[2] = same["pad_version"]
                 await self._save()
                 self._changed()
             return same
@@ -152,6 +160,11 @@ class AssistHistory:
         while made and at and self.entries[at - 1]["time"] > entry["time"]:
             at -= 1  # a caught-up version goes where it was made, not after what came later
         self.entries.insert(at, entry)
+        at = len(self._trail)
+        while made and at and self._trail[at - 1][3] > entry["time"]:
+            at -= 1
+        self._trail.insert(at, [entry["id"], entry["link"], pad_version, entry["time"]])
+        del self._trail[:-MAX_GONE]
         while len(self.entries) > MAX_ENTRIES or (len(self.entries) > 1 and self._bytes() > MAX_BYTES):
             self._forget(self.entries.pop(0))
             self.dropped += 1
@@ -160,9 +173,11 @@ class AssistHistory:
         return entry
 
     def _newest(self, link: str, version: str) -> dict[str, Any] | None:
-        """The link's newest entry when it holds this document, else None."""
+        """The link's newest entry when it holds this document and no other version came after it (a deleted one did
+        come), else None."""
         mine = next((e for e in reversed(self.entries) if e["link"] == link[:8]), None)
-        return mine if mine is not None and mine["version"] == version else None
+        last = next((sha for _, of, sha, _ in reversed(self._trail) if of == link[:8]), None)
+        return mine if mine and mine["version"] == version and mine.get("pad_version") == last else None
 
     def _pad(self, link: str, pad_version: str | None, when: str | None) -> dict[str, Any] | None:
         """The link's entry from this pad version when that is the pad's newest here (a catch-up pulled it before its
@@ -176,18 +191,20 @@ class AssistHistory:
                 found = (found or e) if same else found if when else None
         return found
 
-    def lacks(self, link: str, versions: list[tuple[int, str]], seen: int) -> dict[int, bool]:
+    def lacks(self, link: str, versions: list[tuple[int, str]], seen: int, owed: list[int]) -> dict[int, bool]:
         """Which of a pad's versions (number, hash; oldest first) the history lacks: {number: whether an earlier
-        version held the same files}. Such a return is matched by its place among the link's entries, and only when
-        its number is above `seen`: one dropped or deleted later is not pulled back."""
-        mine = [e.get("pad_version") for e in self.entries if e["link"] == link[:8]]
+        version held the same files}. Such a return is matched by its place among the entries the link had, dropped and
+        deleted ones too, and only when its number is above `seen`; one in `owed` could not be pulled before."""
+        mine = [sha for _, of, sha, _ in self._trail if of == link[:8]]
         out: dict[int, bool] = {}
         before: set[str] = set()
         at = 0  # the entries before this one are matched
         for seq, sha in versions:
             again = sha in before
             before.add(sha)
-            if sha in mine[at:]:
+            if again and seq in owed:
+                out[seq] = True
+            elif sha in mine[at:]:
                 at = mine.index(sha, at)
                 while at < len(mine) and mine[at] == sha:  # one version drawn on several boards
                     at += 1
