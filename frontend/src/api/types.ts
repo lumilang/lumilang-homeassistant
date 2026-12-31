@@ -299,7 +299,11 @@ export interface PanelLook extends Omit<PanelLookInput, "glass"> {
   /** `label` null: a built-in look, named by the integration's translations. */
   themes: { value: string; label: string | null }[];
   glass: PanelGlass;
+  /** What is on the panel, its room written out as tiles, and the colours it wears; absent from an earlier release. */
+  shows?: Shown;
 }
+/** A design's content, as a new one starts from it. */
+export type Shown = Pick<Design, "pages" | "theme" | "look" | "layout" | "header">;
 
 export interface PanelWake { supported: boolean; sensors: string[]; delay: number }
 

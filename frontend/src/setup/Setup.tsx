@@ -48,9 +48,9 @@ export function Setup(p: SetupProps) {
   // The style starts on HA's mode, and follows it until one is picked.
   const mode = styleFor(hass);
   const [choice, setChoice] = useState<Choice>(() => initialChoice(p.start, board, mode));
-  const [stylePicked, setStylePicked] = useState(false);
+  const [stylePicked, setStylePicked] = useState(!!p.start.from);
   useEffect(() => { if (!stylePicked) setChoice((c) => (c.theme === mode ? c : { ...c, theme: mode })); }, [mode, stylePicked]);
-  const [step, setStep] = useState<Step>("look");
+  const [step, setStep] = useState<Step>(p.start.from ? "devices" : "look");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [themes, setThemes] = useState<CustomTheme[]>([]);
@@ -99,7 +99,7 @@ export function Setup(p: SetupProps) {
   // The AI start makes the display at once: the editor's AI sheet chooses its widgets (HA-58).
   const next = (c: Choice) => (at < STEPS.length - 1 && c.start !== AI ? (setChoice(c), setStep(STEPS[at + 1])) : finish(c));
   // Skip goes on with what the layout and style step would have chosen by itself: the usual look.
-  const skip = () => next({ ...choice, layout: naturalLayout(board), theme: mode, start: null });
+  const skip = () => next({ ...initialChoice(p.start, board, mode), picked: choice.picked, start: null });
   return (
     <Dialog title={t("setup.title")} onClose={p.onClose} wide footer={<>
       <button class="btn text" onClick={back}>{t("setup.back")}</button>

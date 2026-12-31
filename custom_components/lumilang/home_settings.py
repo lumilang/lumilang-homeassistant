@@ -31,8 +31,10 @@ from .const import (
     CONF_WAKE_SENSORS,
     DOMAIN,
 )
+from .designs import pages_of
 from .link import ASSISTANTS
 from .panel import DisplayPanel
+from .spec import AREA_THIS, expand
 from .studio import STUDIO
 from .themes import THEMES
 
@@ -145,7 +147,19 @@ def _look(hass: HomeAssistant, entry: ConfigEntry, panel: DisplayPanel) -> dict[
         "looks": list(styles.STYLES),
         "seed": opts.get(CONF_SEED),
         "optimise": opts.get(CONF_OPTIMISE, True),
+        "shows": _shows(hass, panel),
     }
+
+
+def _shows(hass: HomeAssistant, panel: DisplayPanel) -> dict[str, Any]:
+    """The design that is on the panel, its room's devices written out as tiles, and the colours it is worn in: what a
+    new design for it starts from. A panel that shows a document shows no tiles: its room's devices then."""
+    spec = expand(hass, (panel.screen or {}).get("spec") or {"area": AREA_THIS}, panel.device_id)
+    look, style = spec.get("theme") or panel.look, spec.get("look") or panel.style
+    if look == "ha" and panel.theme_message(look) == looks.message(None, mode := panel.theme_mode(look)):
+        look = f"ha_{mode}"  # Home Assistant's own colours, said as the panel wears them, not as a browser would
+    pages = [{**p, "tiles": [{"entity": t} if isinstance(t, str) else t for t in p["tiles"]]} for p in pages_of(spec)]
+    return {"pages": pages, "theme": look, "look": style, **{k: spec[k] for k in ("layout", "header") if k in spec}}
 
 
 PIXELS = vol.All(vol.Coerce(int), vol.Range(min=64, max=4096))

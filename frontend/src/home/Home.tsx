@@ -5,7 +5,7 @@ import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, Share
 import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById, boardOfScreen } from "../model/boards";
+import { boardById, boardOfPanel, boardOfScreen } from "../model/boards";
 import type { CompilerInfo } from "../compile/index";
 import { localCompile } from "../model/layout";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
@@ -102,6 +102,17 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const fail = (e: any) => toast(t("common.error", { reason: e?.message ?? String(e) }));
   let remembered: string | null = null;
   try { remembered = localStorage.getItem(REMEMBERED); } catch { /* storage blocked */ }
+
+  /** A new design for `p`, from what it shows now: its devices step at once, in the panel's colours. The board step first
+   * where its glass is not known, or an earlier release does not say what it shows. */
+  const startFrom = async (p: Panel) => {
+    setChange(null);
+    const from = (await api.panelLook?.(p.panel_id).catch(() => null))?.shows;
+    const start = { panel_id: p.panel_id, area_id: p.area_id ?? null };
+    if (!from || !p.display?.w || !p.display.h) return setPicker(start);
+    const name = freeName((p.area_id && hass.areas?.[p.area_id]?.name) || p.name, designs!.map((d) => d.name));
+    setSetup({ ...start, name, board: boardOfPanel(p, boards), from });
+  };
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */
   const finish = async (c: Choice) => {
@@ -224,7 +235,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
       {showFile && <ShowFileOnPanels file={showFile} panels={panels} onPanels={setPanels} onClose={() => setShowFile(null)} />}
       {change && <ChangeDesign panel={panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)}
-        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
+        onPick={() => void startFrom(change)}
         onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
       {del && (
         <Dialog title={t("design.delete_title", { name: del.name })} onClose={() => setDel(null)} footer={<>
