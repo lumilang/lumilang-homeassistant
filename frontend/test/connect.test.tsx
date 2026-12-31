@@ -240,6 +240,19 @@ describe("Connect your own AI", () => {
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "c" }), expect.any(Function)));
   });
 
+  it("asks which design a version belongs to that does not say so, the ones its assistant had opened first (HA-148)", async () => {
+    // Planted: the version put with the design that was read last. Watched: a new screen stood as a version of it.
+    const assistAssign = vi.fn(async () => {});
+    const { push } = mount(status(), FALLBACK_BOARDS, { assistAssign, listDesigns: vi.fn(async () => [{ id: "d1", name: "Attic" }, { id: "d2", name: "Hall" }]), listScreens: vi.fn(async () => []) });
+    await push([entry({ id: "a", read: [{ name: "Hall", kind: "design", id: "d2" }] })]);
+    const pick = (await screen.findByLabelText("This version belongs to")) as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(["A new design", "Hall", "Attic"]);
+    fireEvent.change(pick, { target: { value: "design:d2" } });
+    await waitFor(() => expect(assistAssign).toHaveBeenCalledWith("a", "design", "d2"));
+    await push([entry({ id: "a", screen: { name: "Hall", kind: "design", id: "d2" } })]);
+    await waitFor(() => expect(screen.queryByLabelText("This version belongs to")).toBeNull());
+  });
+
   it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {
     const { push } = mount();
     await screen.findByText("Sign in and connect");

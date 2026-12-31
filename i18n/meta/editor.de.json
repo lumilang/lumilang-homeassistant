@@ -4693,6 +4693,21 @@
     "by": "claude-opus-5-5",
     "date": "2026-10-10"
   },
+  "cai.belongs": {
+    "sha": "8c9cd4f03075",
+    "review": "machine",
+    "by": "claude"
+  },
+  "cai.belongs_new": {
+    "sha": "9dcdfb8d7564",
+    "review": "machine",
+    "by": "claude"
+  },
+  "cai.belongs_done": {
+    "sha": "e2c8b805c3f0",
+    "review": "machine",
+    "by": "claude"
+  },
   "cai.arrived": {
     "sha": "18d5590f2595",
     "review": "machine",
