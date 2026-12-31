@@ -2,6 +2,7 @@
  * sign-in on the way, the photos, what it works with, and how many presses it takes. The presses are counted here in
  * the page's own code; a real browser with the store counts them in tests/store_e2e. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/types";
 import de from "../src/i18n/de.json";
@@ -9,7 +10,9 @@ import en from "../src/i18n/en.json";
 import { Markdown } from "../src/store/Markdown";
 import { handoff, MAX_SUMMARY, ShareSheet } from "../src/store/ShareSheet";
 import { StorePage } from "../src/store/StorePage";
+import { useSharing } from "../src/store/sharing";
 import { addLink, WorksWith } from "../src/store/WorksWith";
+import { Menu } from "../src/ui/Menu";
 import { mountWith } from "./storeHelpers";
 
 const entry = { id: "e1", link: "l1", time: "2026-10-13T08:00:00Z", document: { lumilang: 1, id: "x", root: { type: "label", text: "{sensor.outdoor_temperature}" } }, state: {} };
@@ -44,6 +47,58 @@ describe("the share sheet", () => {
     expect(sent.title).toBe("X");
     expect([presses, typed]).toEqual([1, 0]);
     expect(await screen.findByText(/Confirm on the page that opened/)).toBeTruthy();
+  });
+
+  it("says in one sentence why not, and offers nothing to send, while sharing is closed or does not answer", async () => {
+    for (const [sharing, said] of [["closed", en["sharing.closed"]], ["unknown", en["sharing.unknown"]]] as const) {
+      const sharePublish = vi.fn(), asked = vi.fn(async () => sharing);
+      sheet({ api: { sharePublish, sharing: asked } });
+      expect((await screen.findByText(said)).getAttribute("role")).toBe("status");
+      expect(document.querySelector(".share-go")).toBeNull();
+      expect(screen.queryByLabelText("Title")).toBeNull();
+      expect(asked).toHaveBeenCalledOnce();
+      expect(asked).toHaveBeenCalledWith(true);
+      expect(sharePublish).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("asks as a page opens without a press, leaves Share alone when nothing was asked, and asks again on the press", async () => {
+    const sharing = vi.fn(async (pressed: boolean) => (pressed ? ("closed" as const) : null));
+    function Page() {
+      const [pressed, press] = useState(false), { known, off } = useSharing(pressed);
+      return <button aria-disabled={!!off} onClick={() => press(true)}>{known ? off : "not asked"}</button>;
+    }
+    mountWith(<Page />, { api: { sharePublish: vi.fn(), sharing } });
+    await waitFor(() => expect(sharing).toHaveBeenCalledWith(false));
+    const button = screen.getByRole("button", { name: "not asked" });
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(button);
+    expect(await screen.findByText(en["sharing.closed"])).toBeTruthy();
+    expect(sharing.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("asks once for all the cards of a page, and once more for a press that met no answer", async () => {
+    const Card = ({ pressed }: { pressed?: boolean }) => <p>{useSharing(pressed).off ?? "-"}</p>;
+    const linked = vi.fn(async () => "closed" as const);
+    mountWith(<>{Array.from({ length: 20 }, (_, i) => <Card key={i} />)}</>, { api: { sharePublish: vi.fn(), sharing: linked } });
+    expect(await screen.findAllByText(en["sharing.closed"])).toHaveLength(20);
+    expect(linked).toHaveBeenCalledOnce();
+    cleanup();
+    const unlinked = vi.fn(async (pressed: boolean) => (pressed ? ("closed" as const) : null));
+    mountWith(<><Card /><Card /><Card pressed /></>, { api: { sharePublish: vi.fn(), sharing: unlinked } });
+    await screen.findByText(en["sharing.closed"]);
+    expect(unlinked.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("greys Share in a menu with the reason, and its press still says it", async () => {
+    const run = vi.fn();
+    render(<Menu label="More" items={[{ label: "Share", off: en["sharing.closed"], run }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const item = screen.getByRole("menuitem", { name: "Share" });
+    expect([item.getAttribute("aria-disabled"), item.title]).toEqual(["true", en["sharing.closed"]]);
+    fireEvent.click(item);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it("shows the link here once it was confirmed there", async () => {

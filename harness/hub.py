@@ -178,6 +178,7 @@ class Hub:
             "DATABASE_URL": self.database_url,
             "MCP_SERVICE_TOKEN": self.service_token,  # the fixture author's writes (store/DESIGN.md 3.4) and the relay
             "STORE_CHANNEL": "dev",
+            "STORE_COMMUNITY": "on",  # shared designs have their pages; the server's default is off
             "STORE_OPEN_ACCOUNTS": ",".join(ids),  # the personas may release beyond private (CLD-66, dev store only)
             "DEV_OFFICIAL_OWNER": PERSONAS["olive"].id,  # her unlisted items are the listed collection
             "OBJECT_STORE": "fs",  # photos of shared designs (HA-281)
