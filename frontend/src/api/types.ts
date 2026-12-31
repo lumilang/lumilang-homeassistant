@@ -463,6 +463,8 @@ export interface AssistEntry {
   save_request?: { name: string | null; at: string };
   /** The screen of this home it is an edit of; `id` and `rev` (a design's) tell which design and from which revision. */
   screen?: { name: string; kind?: "design" | "file"; id?: string; rev?: number };
+  /** Where `screen` is not known: the screens its assistant had read by then, the last one last. */
+  read?: { name: string; kind: "design" | "file"; id: string }[];
   id: string;
   time: string;
   link: string;
@@ -1009,6 +1011,8 @@ export interface Api {
   studioAnswer?(entryId: string, show: boolean): Promise<{ t: string; why?: string } | null>;
   /** An entry with its picture(s), document and state. */
   assistGet?(entryId: string): Promise<{ renderings: { board: string; png: string }[] }>;
+  /** The person says which screen of this home a version is of that did not say so itself. */
+  assistAssign?(entryId: string, kind: "design" | "file", screenId: string): Promise<void>;
   assistDelete?(entryId: string): Promise<void>;
   /** Preview on a panel, not retained; an entry with errors needs `confirm_errors`. Refused `in_use` unless `force`. */
   assistPreview?(input: { entry_id: string; panel_id: string; force?: boolean; mine?: boolean; confirm_errors?: boolean }, onEvent: (e: PreviewEvent) => void): Promise<{ stop: () => void }>;

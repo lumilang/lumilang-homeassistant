@@ -100,7 +100,7 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     prompt = page.locator("#df-handoff-prompt").inner_text()
     lines = prompt.split("\n")
     assert lines[0] == "Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first."
-    assert re.fullmatch(r"Design: Abcd \(id [^ ()]+\)", lines[1])
+    assert lines[1] == f"Design: Abcd (id {design_id})"
     assert lines[2:] == [f"Panel: {panel_name}", "If I haven't said what to change, ask me once you have shown it."]
     assert "Your AI is connected. Send it this prompt:" in card.inner_text()
     card.get_by_role("button", name="Copy prompt").first.click()  # the second copies the example
@@ -174,6 +174,23 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
     shot(page, "10-page-design-with-ai", card_only=False)
     page.set_viewport_size(PHONE)
     shot(page, "11-page-phone", card_only=False)
+
+    # a version that does not say which design it is of is not guessed: the person chooses (HA-148)
+    grant = next(i for i, g in hub.grants.items() if g["claimed"])
+    document = hub.ask(grant, "screens.read", name="Zebra")["result"]["documents"][0]
+    shots = [{"board": "480x320", "png": PNG}]
+    made = hub.ask(grant, "history.add", document={**document, "id": "scene"}, renderings=shots)
+    assert made["ok"], made
+    choice = page.get_by_label("This version belongs to")
+    choice.wait_for(timeout=20_000)
+    choice.scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+    shot(page, "11a-belongs-phone", card_only=False)
+    page.set_viewport_size(DESK)
+    page.wait_for_timeout(500)
+    shot(page, "11b-belongs", card_only=False)
+    choice.select_option(label="Zebra")
+    choice.wait_for(state="detached", timeout=10_000)
     page.context.close()
 
 
@@ -190,7 +207,7 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     prompt = page.locator("#df-handoff-prompt").inner_text()
     lines = prompt.split("\n")
     assert lines[0].startswith("Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design")
-    assert re.fullmatch(r"Design: Abcd de \(Kennung [^ ()]+\)", lines[1])
+    assert lines[1] == f"Design: Abcd de (Kennung {design_id})"
     assert lines[2] == f"Panel: {panel_name}"
     assert lines[3].startswith("Wenn ich nicht geschrieben habe, was sich ändern soll")
     text = page.locator(".handoff").first.inner_text()

@@ -58,6 +58,7 @@ _PAD_CAPS = frozenset({WHILE_CAP})
 MAX_PAD = proto.MAX_FRAME - 64 * 1024  # leaves the frame its envelope
 MODES = ("light", "dark")
 MAX_NAME = 80  # characters of what an assistant calls itself
+MAX_READ = 20  # screens a connection has read that are remembered
 MAX_UNKNOWN = 20  # rows of the hub's list Home Assistant did not make that are shown; the count says how many there are
 GRACE = 5.0  # seconds past the end of a wait before the hub is asked whether an assistant came
 END_RETRY = 60.0  # seconds until the hub is asked again to end what it has not confirmed
@@ -82,6 +83,7 @@ KEPT = (
     "name",
     "host",
     "owner",
+    "read",
     "told",
     "lifetime",
 )  # what storage keeps of a grant
@@ -146,7 +148,8 @@ class Grant:
         None  # HA's light or dark as the person who made the link sees it: the look an assistant draws in
     )
     timers: list[CALLBACK_TYPE] = field(default_factory=list, repr=False)
-    editing: tuple[dict[str, Any], set[str]] | None = field(default=None, repr=False)  # the screen read, its doc ids
+    editing: dict[str, Any] | None = field(default=None, repr=False)  # the screen its last `screens.read` named
+    read: list[dict[str, Any]] = field(default_factory=list, repr=False)  # the screens it has read, the last one last
     editing_op: int | None = field(default=None, repr=False)  # `ops` when it was read: that call named it
 
     def chosen_end(self, start: float) -> float | None:
@@ -184,7 +187,7 @@ class Grant:
             "pad_gone": self.pad_gone,
             "origin": self.origin,
             # the screen its last `screens.read` named: the one it is editing. Never what is in the document.
-            "editing": self.editing[0] if self.editing else None,
+            "editing": self.editing,
             "editing_op": self.editing_op if self.editing else None,
             "all": bool(self.consent.get("all")),  # False: a picked list, which `screens.read` refuses (HA-176)
         }
@@ -592,11 +595,18 @@ class Assistants:
                 if v["again"]:
                     owed.setdefault(v["pad_id"], []).append(v["seq"])
                 continue
+            document, ref = self._edited(link, document, None)  # as a push of it would have been
             if not v["again"] and history.has(digest(document)):
                 await history.async_known(v["sha"])  # held already: not pulled again on the next reconnect
                 continue
-            own = (await self.own_sidecar(link.origin))["actions"]
-            found = await catalog.findings(self.hass, link.consent, document, handled=own)
+            source = await screen_read.source(self.hass, ref)
+            found = await catalog.findings(
+                self.hass,
+                link.consent,
+                document,
+                handled={**(await self.own_sidecar(link.origin))["actions"], **source["actions"]},
+                bound={*source["bindings"], *source["state"]},
+            )
             await history.async_add(
                 link_id,
                 document,
@@ -608,6 +618,8 @@ class Assistants:
                 again=v["again"],
                 theme=self.look(link),
                 when=v["at"] if isinstance(v.get("at"), str) else None,
+                screen=ref,
+                read=None if ref else link.read,
             )
             added += 1
         self._caught_up(link, owed)
@@ -1054,19 +1066,47 @@ class Assistants:
             raise RelayError("bad_args")
         answer, ref = await screen_read.read(self.hass, name)
         if ref is not None:
-            link.editing = (ref, {d["id"] for d in answer["documents"] if isinstance(d.get("id"), str)})
-            link.editing_op = link.ops
-            self.notify()  # `_touch` told the pages of the call; which screen it named is news too
+            before = next((r for r in link.read if (r["kind"], r["id"]) == (ref["kind"], ref["id"])), None)
+            # Read again after a change: a version that does not say which one it is of could be of either.
+            kept = ref if before in (None, ref) else {k: v for k, v in ref.items() if k != "rev"}
+            link.read = [*(r for r in link.read if r is not before), kept][-MAX_READ:]
+            link.editing, link.editing_op = ref, link.ops
+            self._save()  # `_touch` told the pages of the call; which screen it named is news too
         return answer
 
-    def _edited(self, link: Grant, document: Any, named: Any) -> dict[str, Any] | None:
-        """The screen of this home a version is an edit of: the one the connection read, where the document still has
-        its id or the assistant names it."""
-        if link.editing is None:
-            return None
-        ref, ids = link.editing
-        kept_id = isinstance(document, dict) and document.get("id") in ids
-        return ref if kept_id or (isinstance(named, str) and named == ref["name"]) else None
+    def _edited(self, link: Grant, document: Any, named: Any) -> tuple[Any, dict[str, Any] | None]:
+        """(the document with its own id, the screen of this home it is an edit of): the one its id says, else the one
+        screen of the name the assistant gives that this connection has read. None where neither says: never the screen
+        read last, which is another one as soon as the assistant has two open."""
+        document, ref = screen_read.unmarked(self.hass, document)
+        if ref is None and isinstance(named, str):
+            called = [r for r in link.read if r["name"] == named]
+            ref = called[0] if len(called) == 1 else None
+        return document, ref
+
+    async def assign(self, entry_id: str, kind: str, screen_id: str) -> dict[str, Any]:
+        """The person says which screen a version is of that did not say so itself; it is judged again as that one's."""
+        history = self.hass.data[HISTORY]
+        entry = history.get(entry_id)
+        ref = screen_read.named(self.hass, kind, screen_id)
+        if entry is None or ref is None or entry.get("screen"):
+            raise RelayError("bad_args")
+        read = next((r for r in entry.get("read") or [] if (r["kind"], r["id"]) == (kind, screen_id)), None)
+        if read and "rev" in read:
+            ref["rev"] = read["rev"]
+        source = await screen_read.source(self.hass, ref)
+        domains, safety = catalog.counts(self.hass)
+        seen = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
+        found = await catalog.findings(
+            self.hass,
+            seen,
+            entry["document"],
+            state=entry.get("state"),
+            handled=source["actions"],
+            bound={*source["bindings"], *source["state"]},
+        )
+        await history.async_assign(entry, ref, found)
+        return ref
 
     async def _ask_to_save(self, entry: dict[str, Any], wanted: dict[str, Any]) -> str:
         """Put the person's question up: the version waits, and Home Assistant says so. Nothing is saved (HA-149)."""
@@ -1092,7 +1132,7 @@ class Assistants:
         if not isinstance(shots, list) or not all(isinstance(x, dict) for x in shots) or len(shots) > MAX_RENDERINGS:
             raise RelayError("bad_args")
         actions = args.get("actions")
-        ref = self._edited(link, document, args.get("screen"))
+        document, ref = self._edited(link, document, args.get("screen"))
         source = await screen_read.source(self.hass, ref)
         found = await catalog.findings(
             self.hass,
@@ -1120,6 +1160,7 @@ class Assistants:
             if isinstance(args.get("made_at"), str)
             else None,  # a push sent late, once HA was back
             screen=ref,
+            read=None if ref else link.read,
         )
         answer = {"entry_id": entry["id"], "findings": found, "errors": entry["errors"], "warnings": entry["warnings"]}
         if isinstance(wanted := args.get("save"), dict):
@@ -1363,6 +1404,26 @@ async def ws_move(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/assist/assign",
+        vol.Required("entry_id"): str,
+        vol.Required("kind"): vol.In([screen_read.FILE, screen_read.DESIGN]),
+        vol.Required("screen_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The person says which screen of this home a version is of: {screen}.  @req HA-148"""
+    try:
+        screen = await hass.data[ASSISTANTS].assign(msg["entry_id"], msg["kind"], msg["screen_id"])
+    except RelayError:
+        messages.send_error(connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_entry", entry_id=msg["entry_id"])
+        return
+    connection.send_result(msg["id"], {"screen": screen})
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/link/extend",
         vol.Required("link_id"): str,
         vol.Required("lifetime_s"): _LIFETIME,
@@ -1398,6 +1459,7 @@ async def async_setup(hass: HomeAssistant) -> None:
         ws_widen,
         ws_extend,
         ws_move,
+        ws_assign,
         ws_reset_identity,
     ):
         websocket_api.async_register_command(hass, command)

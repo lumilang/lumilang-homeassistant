@@ -187,6 +187,7 @@ export function wsApi(hass: () => Hass): Api {
     subscribeWaiting: (cb) => subscribe<{ waiting?: WaitingDesign[] }>("assist/subscribe", (e) => cb(e.waiting ?? [])),
     studioAnswer: async (entry_id, show) => (await call<{ report: { t: string; why?: string } | null }>("studio/answer", { entry_id, show })).report,
     assistGet: (entry_id) => call("assist/get", { entry_id }),
+    assistAssign: async (entry_id, kind, screen_id) => void (await call("assist/assign", { entry_id, kind, screen_id })),
     assistDelete: async (entry_id) => void (await call("assist/delete", { entry_id })),
     assistPreview: async (input, onEvent) => {
       const unsub = await listen<PreviewEvent>(onEvent, { type: T + "assist/preview", ...input }, { resubscribe: false });
