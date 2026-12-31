@@ -903,6 +903,7 @@ async def test_nothing_of_a_question_is_kept(hass, hass_storage, mqtt_mock, pane
 
 # --- a helper is judged by what it sets off --------------------------------------------------------------------------
 
+
 async def helpers(hass, automations: list[dict], scripts: dict | None = None) -> None:
     for entity_id in HELPERS:
         hass.states.async_set(entity_id, "off", {"friendly_name": "OK"})
@@ -918,7 +919,16 @@ def on_state(entity_id: str = "input_button.ok") -> list[dict]:
     return [{"trigger": "state", "entity_id": entity_id}]
 
 
-HELPERS = ("input_button.ok", "input_boolean.mode", "input_number.level", "input_select.scene")
+HELPERS = (
+    "input_button.ok",
+    "input_boolean.mode",
+    "input_number.level",
+    "input_select.scene",
+    "input_text.note",
+    "input_datetime.wake",
+    "counter.guests",
+    "timer.egg",
+)
 
 
 @pytest.mark.parametrize("helper", HELPERS)
@@ -1031,3 +1041,18 @@ async def test_a_helper_asks_where_its_automation_could_not_be_loaded(hass):
     await helpers(hass, [{"use_blueprint": use}])
     assert asking.touched(hass, "input_button.ok") == {"input_button.ok"}
     assert not asking.touched(hass, "input_boolean.mode")
+
+
+@pytest.mark.parametrize(
+    ("trigger", "reached"),
+    [
+        ({"trigger": "event", "event_type": "timer.finished", "event_data": {"entity_id": "timer.egg"}}, "timer.egg"),
+        ({"trigger": "event", "event_type": "timer.finished"}, "timer.egg"),
+        ({"trigger": "event", "event_type": "timer.finished", "event_data": {"entity_id": "timer.tea"}}, None),
+        ({"trigger": "time", "at": "input_datetime.wake"}, "input_datetime.wake"),
+    ],
+)
+async def test_a_timer_and_a_time_ask_like_what_they_start_when_they_are_due(hass, trigger, reached):
+    """@accept 4"""
+    await helpers(hass, [{"triggers": [trigger], "actions": UNLOCK}])
+    assert {e for e in HELPERS if asking.touched(hass, e)} == ({reached} if reached else set())

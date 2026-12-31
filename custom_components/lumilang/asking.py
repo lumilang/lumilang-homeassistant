@@ -206,7 +206,18 @@ def touched(hass: HomeAssistant, entity_id: str) -> set[str]:
 
 
 # A helper: it does nothing itself, and is there to be listened to.
-HELPERS = frozenset({"input_boolean", "input_button", "input_number", "input_select"})
+HELPERS = frozenset(
+    {
+        "counter",
+        "input_boolean",
+        "input_button",
+        "input_datetime",
+        "input_number",
+        "input_select",
+        "input_text",
+        "timer",
+    }
+)
 UNREAD = "?"  # among what is reached: a step whose device is known only once it runs
 
 
@@ -385,10 +396,11 @@ def _listen(ears: _Ears, value: Any, template: bool = False) -> None:
             events = value.get("event_type")
             events = events if isinstance(events, (list, tuple, set)) else [events]
             kinds = [one.template if isinstance(one, Template) else str(one) for one in events]  # a plain name too
-            if any("{" in one or one in _ANY_STATE for one in kinds):
-                about = _Ears()
-                _listen(about, value.get("event_data"))
-                ears.any |= not about.names
+            about = _Ears()
+            _listen(about, value.get("event_data"))
+            if not about.names:  # of no one entity: of any whose use or state fires it
+                ears.any |= any("{" in one or one in _ANY_STATE for one in kinds)
+                ears.kinds |= {"timer"} if any(one.startswith("timer.") for one in kinds) else set()
         place = {k: _texts(value[k]) for k in _PLACES if value.get(k)}
         if place and kind != "device":
             ears.places.append(place)
