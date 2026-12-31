@@ -91,6 +91,24 @@ function actionsOf(v: unknown, states: States): ActionSeq | undefined {
   return ok ? (v as ActionSeq) : undefined;
 }
 
+/** What a device's buttons are called, in English and German, and the icon that says it. The first that fits counts. */
+const KEY_ICONS: [RegExp, string][] = [
+  [/\b(stop|stopp|stoppen|cancel|abort|abbrechen|abbruch)\b/, "stop"],
+  [/\b(pause|pausieren|anhalten)\b/, "pause"],
+  [/\b(resume|play|start|starten|continue|weiter|fortsetzen)\b/, "play"],
+  [/\b(up|hoch|rauf)$/, "arrow-up"], [/\b(down|runter)$/, "arrow-down"], [/\b(left|links)$/, "arrow-left"], [/\b(right|rechts)$/, "arrow-right"],
+  [/\bhome( (x|y|z|xy|xyz|all|axes|alle|achsen))?$/, "home"],  // at the end only: a device may be called Home
+];
+/** The icon of a button that has none in Home Assistant, by what its tile or the button itself is called: every button had the same tick.  @req HA-308 */
+export function keyIcon(id: string, state: unknown, name?: string): { icon?: string } {
+  if (!/^(input_)?button\./.test(id) || (state as { attributes?: { icon?: string } })?.attributes?.icon) return {};
+  for (const text of [name ?? "", id.slice(id.indexOf(".") + 1)]) {
+    const said = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), found = KEY_ICONS.find(([word]) => word.test(said));
+    if (found) return { icon: `mdi:${found[1]}` };
+  }
+  return {};
+}
+
 /** The name, icon, tap and hold of an answer's tile, each only where the design can keep it. */
 function ownOf(x: any, states: States): Partial<Tile> {
   const out: Partial<Tile> = {};
@@ -277,7 +295,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
           if (fault && faults.length < 8 && !faults.includes(fault)) faults.push(fault);
           if (!id) return [];
           const size = typeof x === "object" && ["1x1", "2x1", "2x2"].includes(x.size) ? { size: x.size } : {};
-          return [{ ...newTile(id, states[id] as any), ...size, ...ownOf(x, states) }];
+          return [{ ...newTile(id, states[id] as any), ...size, ...keyIcon(id, states[id], typeof x?.name === "string" ? x.name : undefined), ...ownOf(x, states) }];
         }),
       }));
       // A page without a known device is left out; a hold's page follows the pages that are left.

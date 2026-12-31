@@ -1442,7 +1442,7 @@ requirements:
     text: requirements/HA-307.md
 
   - id: HA-308
-    title: "A wish to add something to a page means the devices on it, fills its free places first, and says what came of it"
+    title: "A request to add something to a page means the devices on it, fills its free places first, and says what came of it"
     status: next
     kind: capability
     projects: [ha]

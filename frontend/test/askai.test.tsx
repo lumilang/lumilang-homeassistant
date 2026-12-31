@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { openIds, cutOff, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, happenedOf, leftOut, noFacts, ontoOf, partsFirst, roomOn, type Device } from "../src/editor/AiSheet";
+import { openIds, cutOff, keyIcon, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, happenedOf, leftOut, noFacts, ontoOf, partsFirst, roomOn, type Device } from "../src/editor/AiSheet";
 import { translator } from "../src/i18n";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
@@ -500,5 +500,24 @@ describe("what an answer brought, by page and code (HA-308)", () => {
     const got = readDraft('{"tiles": ["camera.k2", "fan.none", {"missing": "sensor", "name": "Chamber"}]}', states, devices, translator("en"));
     expect(leftOut(got.faults, got.pages, ["camera.k2"])).toEqual([
       { asked: "fan.none", reason: "not_offered" }, { asked: "Chamber", reason: "no_such_device" }, { asked: "camera.k2", entity_id: "camera.k2", reason: "already_there" }]);
+  });
+});
+
+describe("the icon of a button the AI put on a page", () => {  // @verifies HA-308
+  const plain = { attributes: { friendly_name: "K2" } };
+  it.each([
+    ["button.k2_pause_resume_print", undefined, "mdi:pause"], ["button.k2_x", "Druck stoppen", "mdi:stop"], ["button.k2_x", "Druck abbrechen", "mdi:stop"],
+    ["button.k2_resume", undefined, "mdi:play"], ["button.k2_home_xy", undefined, "mdi:home"], ["button.k2_move_left", undefined, "mdi:arrow-left"],
+  ])("%s, called %s: %s", (id, name, icon) => expect(keyIcon(id, plain, name)).toEqual({ icon }));
+  it("leaves the device's own icon, a word it does not know, a device called Home, and anything that is no button", () => {
+    expect(keyIcon("button.k2_pause", { attributes: { icon: "mdi:cog" } })).toEqual({});
+    expect(keyIcon("button.k2_identify", plain)).toEqual({});
+    expect(keyIcon("button.home_printer_identify", plain)).toEqual({});
+    expect(keyIcon("light.k2_pause", plain)).toEqual({});
+  });
+  it("is on the tile of a draft, and the answer's own icon wins", () => {
+    const states = Object.fromEntries(["button.k2_pause", "button.k2_stop"].map((id) => [id, { entity_id: id, state: "unknown", ...plain }]));
+    const tiles = readDraft(JSON.stringify({ tiles: [{ entity: "button.k2_pause" }, { entity: "button.k2_stop", icon: "mdi:close" }] }), states).pages![0].tiles;
+    expect(tiles.map((x) => x.icon)).toEqual(["mdi:pause", "mdi:close"]);
   });
 });
