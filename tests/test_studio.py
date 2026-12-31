@@ -7,7 +7,7 @@ from datetime import timedelta
 import json
 
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.lumilang import relay_protocol as proto
 from custom_components.lumilang.account import ACCOUNT
@@ -293,6 +293,15 @@ async def test_its_picture_has_the_shared_values_and_no_linked_picture(
     drawn = json.loads(got["dn/lumilang/doc"])["root"]["children"][-1]
     assert drawn == press  # drawn as it looks once it is allowed, not dimmed: the person is to judge it
     assert len(docs(mqtt_mock)) == before  # looking at it shows nothing on the panel
+    toggled = async_mock_service(hass, "light", "toggle")
+    tap = json.dumps({"v": "lamp", "doc": "hall"})
+    await looking.send_json(
+        {"id": 2, "type": "lumilang/designs/try_emit", "subscription": 1, "leaf": "up/lumilang/emit", "payload": tap}
+    )
+    while (reply := await looking.receive_json())["type"] != "result":
+        pass
+    await hass.async_block_till_done()
+    assert reply["success"] and not toggled  # a tap in the picture runs nothing
 
 
 async def test_what_waits_outlasts_a_restart_and_runs_out(ws, hass, cloud, mqtt_mock, studio_on, freezer):  # noqa: F811
