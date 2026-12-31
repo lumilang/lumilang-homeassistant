@@ -409,6 +409,7 @@ WIDE = {
     "a target a script writes": {"action": "script.target_off", "data": {"to": {"area_id": "kitchen"}}},
     "everything handed to a script": {"action": "script.one_off", "data": {"which": "all"}},
     "a room's devices in a script": {"action": "script.every_off"},
+    "devices in a group a script opens": {"action": "script.group_off"},
     "a restart key": {"action": "button.press", "target": {"entity_id": "button.router"}},
     "a factory reset key": {"action": "button.press", "target": {"entity_id": "button.plug_factory_reset"}},
 }
@@ -419,6 +420,7 @@ SCRIPTS = {
     "room_off": [{"action": OFF, "target": {"area_id": "{{ room }}"}}],
     "target_off": [{"action": OFF, "target": "{{ to }}"}],
     "every_off": [{"action": OFF, "target": {"entity_id": "{{ area_entities('kitchen') }}"}}],
+    "group_off": [{"action": OFF, "target": {"entity_id": "{{ expand('group.x') | list }}"}}],
     "one_off": [{"action": OFF, "target": {"entity_id": "{{ which }}"}}],
 }
 
