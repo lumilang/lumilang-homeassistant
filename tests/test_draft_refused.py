@@ -1,4 +1,4 @@
-"""What of a provider's refusal leaves Home Assistant: its kind, or a plain phrase of ours, and never a word of
+"""What of a provider's refusal leaves Home Assistant: its kind, and never a word of
 the provider's, in the editor's field, Ask AI (`draft/ask`) and the drawn screens (`draft/make`).  @req HA-185"""
 
 import sys
@@ -48,7 +48,8 @@ KINDS = {  # a refusal of each kind, and one whose kind is not known
     "busy": "Rate limit reached on requests per min.",
     "limited": "Rate limited or insufficient funds.",
     "away": "Cannot connect to host.",
-    None: "The message was blocked by a safety rule.",
+    "rules": "The message was blocked by a safety rule.",
+    None: "The message was turned down.",
 }
 SHAPES = [
     "{said} See {it} for more.",
@@ -62,7 +63,7 @@ SHAPES = [
 def ours(told: dict) -> bool:
     """Only what is written in the integration itself: nothing of the provider's text can be in it."""
     kinds = [{"why": kind} for kind in (*refused.KINDS, "limited")]
-    return told in [{}, *kinds, *({"reason": phrase} for phrase in refused.SAYS)]
+    return told in [{}, *kinds]
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=str)
@@ -71,7 +72,7 @@ def test_no_refusal_tells_a_word_of_the_providers(kind):
         for shape in SHAPES:
             told = refused.refusal(shape.format(said=KINDS[kind], it=it))
             assert ours(told), (name, shape, told)
-            assert told == ({"why": kind} if kind else {"reason": "blocked by its safety rules"}), (name, shape, told)
+            assert told == ({"why": kind} if kind else {}), (name, shape, told)
 
 
 def test_an_unknown_refusal_tells_nothing():
@@ -90,11 +91,12 @@ def test_an_unknown_refusal_tells_nothing():
         ("Error code: 400 - {'type': 'error'}", {}),
         ("", {}),
         ("word " * 100, {}),
-        ("The model `my-own-model` does not exist", {"reason": "model not found"}),
-        ("Error code: 403 - permission_error", {"reason": "this account may not do that"}),
-        ("prompt is too long: 210000 tokens > 200000 maximum", {"reason": "the request is too long"}),
-        ("llava does not support image input", {"reason": "it cannot read pictures"}),
-        ("{'type': 'api_error', 'message': 'Internal server error'}", {"reason": "a fault at the provider"}),
+        ("The model `my-own-model` does not exist", {"why": "model"}),
+        ("Error code: 500 - {}", {"why": "fault"}),
+        ("Error code: 403 - permission_error", {"why": "right"}),
+        ("prompt is too long: 210000 tokens > 200000 maximum", {"why": "long"}),
+        ("llava does not support image input", {"why": "pictures"}),
+        ("{'type': 'api_error', 'message': 'Internal server error'}", {"why": "fault"}),
     ],
 )  # fmt: skip
 def test_the_kind_is_told_where_the_words_say_it(text, told):

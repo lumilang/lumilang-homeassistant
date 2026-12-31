@@ -333,13 +333,11 @@ export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Pa
   return "camera" in fits && !seen && last ? [...out.slice(0, -1), { ...last, tiles: [...last.tiles, tileOf("camera")] }] : out;
 }
 
-/** Why a provider gave no answer, as the integration tells it: a kind it knows, or else the provider's own words, cleaned. */
-export interface Refusal { why?: string; reason?: string }
-const WHY = { credit: "ai.why.credit", key: "ai.why.key", busy: "ai.why.busy", limited: "ai.why.limited", away: "ai.why.away" } as const;
-export const refusalSaid = ({ why, reason }: Refusal, t: T): string => {
-  const known = WHY[why as keyof typeof WHY];
-  return known ? t(known) : reason ? t("ai.refused", { reason }) : t("ai.failed");
-};
+/** Why a provider gave no answer, as the integration tells it: a kind it knows, never the provider's own words. */
+export interface Refusal { why?: string }
+const WHY = { credit: "ai.why.credit", key: "ai.why.key", busy: "ai.why.busy", limited: "ai.why.limited", away: "ai.why.away", model: "ai.why.model", long: "ai.why.long", pictures: "ai.why.pictures",
+  form: "ai.why.form", right: "ai.why.right", rules: "ai.why.rules", fault: "ai.why.fault" } as const;
+export const refusalSaid = ({ why }: Refusal, t: T): string => t(WHY[why as keyof typeof WHY] ?? "ai.failed");
 
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
 export function useAsk(name: string, board: Board, agent: string, placed: string[] = [], filled = false) {

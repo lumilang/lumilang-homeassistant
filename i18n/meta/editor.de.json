@@ -9650,11 +9650,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "ai.refused": {
-    "sha": "78d64707c85e",
-    "review": "machine",
-    "by": "claude"
-  },
   "ai.why.credit": {
     "sha": "95770cae5b61",
     "review": "machine",
@@ -9677,6 +9672,41 @@
   },
   "ai.why.away": {
     "sha": "bb7dde9f13ec",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.model": {
+    "sha": "5ea9f40b4ebf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.long": {
+    "sha": "f3909c10c31c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.pictures": {
+    "sha": "3e881caa525d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.form": {
+    "sha": "6cda701e885d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.right": {
+    "sha": "be8189dc3d44",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.rules": {
+    "sha": "df3e928a85e4",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.why.fault": {
+    "sha": "2b08a34d4781",
     "review": "machine",
     "by": "claude"
   },

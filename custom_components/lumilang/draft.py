@@ -2041,7 +2041,7 @@ def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
 @websocket_api.async_response
 async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Home Assistant's `conversation/process` for the editor's request. There a provider's error text goes to the
-    browser as it is; here only its kind is told, or a phrase of ours."""
+    browser as it is; here only its kind is told."""
     from homeassistant.components.conversation import async_converse
 
     try:
