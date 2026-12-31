@@ -514,8 +514,9 @@ async def test_names_areas_and_safety_are_opt_in(ws):
 
 
 async def test_a_cloud_address_that_is_no_address_no_account_and_non_admins(
-    hass, ws, hass_ws_client, hass_read_only_access_token
+    hass, ws, hass_ws_client, hass_read_only_access_token, monkeypatch
 ):
+    monkeypatch.setattr(relay, "CONNECT_WAIT", 0.3)  # nobody answers there: the whole wait is spent
     shown = await ok(ws, type=f"{T}/preview")
     await hass.data[SETTINGS].async_set(**{CONF_CLOUD: "not a url"})
     reply = await call(ws, type=f"{T}/create", accepted=shown["sha"])
