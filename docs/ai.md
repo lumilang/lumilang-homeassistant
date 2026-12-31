@@ -63,7 +63,7 @@ living room panel".
 
 For a drawn card you need a dashboard of your own (the generated *Overview* cannot be edited): *Settings → Dashboards
 → Add dashboard → New dashboard from scratch*, open it, **Edit dashboard**, **Add card**, the tab **By card**, search
-`LumiLang` and choose the LumiLang card. Type into **Describe your card in a sentence**, choose `LumiLang cards` in the
+`LumiLang` and choose the card **LumiLang**. Type into **Describe your card in a sentence**, choose `LumiLang cards` in the
 list beside **Make it** (it shows when you have two AI tasks or more) and press **Make it**.
 
 ![The card editor](images/ai-opus/en-7-card.png)
