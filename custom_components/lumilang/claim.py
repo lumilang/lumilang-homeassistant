@@ -506,7 +506,7 @@ class Claims:
                 pad.sidecar = {**pad.sidecar, "bindings": {**found, **own}}
             for slug, doc in pad.docs:
                 if why := await assistant_document.async_refusal(self.hass, doc, pad.sidecar):
-                    pad.problems.append(f"{slug}: {why}")
+                    pad.problems.append(f"{slug}: {await messages.async_reason(self.hass, why)}")
         claim_id = uuid.uuid4().hex
         self.pending[claim_id] = Pending(kind, pads, hub, link_id, entry_id)
         ref = self.hass.data[HISTORY].get(entry_id).get("screen") if entry_id else None

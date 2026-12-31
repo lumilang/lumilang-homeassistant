@@ -127,7 +127,7 @@ def test_step4_a_device_trigger_fires_on_a_tap(ha, panel):
 
 def test_step4_page_patch_and_select(ha, panel):
     toggles = [f"input_boolean.{n}" for n in ("hall", "coffee", "heater", "evening", "blind_open", "speaker_playing")]
-    assert panel.show("pages", *toggles * 4)["t"] == "built"  # 24 tiles: more widgets than one page takes
+    assert panel.show("pages", *toggles * 8)["t"] == "built"  # 48 tiles: more than one page takes, a browser's too
     assert _screen(ha, panel)["pages"] >= 2
     ha.call("lumilang.page", device_id=panel.device_id, page="next")
     wait_for(lambda: _screen(ha, panel)["page"] == 1, "page 2")
