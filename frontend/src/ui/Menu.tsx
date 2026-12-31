@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
 
 export interface MenuItem {
@@ -23,6 +23,16 @@ export function Menu({ label, items, icon = "dots-vertical", class: cls }: { lab
     };
     window.addEventListener("pointerdown", away, true);
     return () => window.removeEventListener("pointerdown", away, true);
+  }, [at]);
+  // Wider than the room to its right: further left. No room below the button: above it; no room there either: as far
+  // down as it still shows whole.
+  useLayoutEffect(() => {
+    if (!at) return;
+    const { height, width } = pop.current!.getBoundingClientRect(), r = btn.current!.getBoundingClientRect();
+    pop.current!.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - 8 - width))}px`;
+    if (r.bottom + 4 + height <= window.innerHeight - 8) return;
+    const y = r.top - 4 - height;
+    pop.current!.style.top = `${Math.max(8, y >= 8 ? y : window.innerHeight - 8 - height)}px`;
   }, [at]);
   const open = () => {
     const r = btn.current!.getBoundingClientRect();
