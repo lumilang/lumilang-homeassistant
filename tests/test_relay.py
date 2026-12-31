@@ -806,10 +806,12 @@ async def test_a_return_to_an_earlier_state_is_a_version_of_its_own(ws, hass, cl
         await cloud.ask(proto.HISTORY_ADD, link_id=link, **args)
 
     async def back(count: int) -> None:
+        asked = lambda: sum(f["op"] == proto.PAD_VERSIONS for f in cloud.seen)  # noqa: E731
+        before = asked()
         cloud.connected.clear()
         await cloud.ws.close()
         await asyncio.wait_for(cloud.connected.wait(), 5)
-        await until(lambda: len(history.entries) >= count)
+        await until(lambda: asked() > before and len(history.entries) >= count)
         await until(lambda: not hass.data[links.ASSISTANTS]._syncing.locked())
 
     await pushed("one")
@@ -830,6 +832,43 @@ async def test_a_return_to_an_earlier_state_is_a_version_of_its_own(ws, hass, cl
     await history.async_delete(history.entries[-1]["id"])
     await back(7)
     assert len(shown()) == 7, "a deleted return stays deleted"
+
+    # deleted before the next reconnect: it stays deleted too
+    await pushed("two")
+    await pushed("one")
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one")
+    await history.async_delete(history.entries[-1]["id"])
+    await back(8)
+    assert shown()[7:] == ["two"]
+
+    # a return whose files could not be fetched is asked for again, and what came after it is not filed twice
+    pull = links.Assistants._pull_document
+
+    async def torn(self, link_id, pad_id, seq):
+        return None if seq == 10 else await pull(self, link_id, pad_id, seq)
+
+    monkeypatch.setattr(links.Assistants, "_pull_document", torn)
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one", "two", "one", "three")
+    await back(10)
+    assert shown()[8:] == ["one", "three"]
+    monkeypatch.setattr(links.Assistants, "_pull_document", pull)
+    await back(11)
+    assert shown()[8:] == ["two", "one", "three"]
+    await back(11)
+    assert len(shown()) == 11
+
+    # kept by a release that did not count returns: the old ones are not listed, a new one is
+    for grant in hass.data[links.ASSISTANTS].grants.values():
+        grant.seen = None
+    history._trail = [m for m in history._trail if m[0] in {e["id"] for e in history.entries}]
+    gone = history.entries[-2]["id"]
+    history._trail = [m for m in history._trail if m[0] != gone]
+    await history.async_delete(gone)
+    await back(10)
+    assert shown()[8:] == ["two", "three"]
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one", "two", "one", "three", "one")
+    await back(11)
+    assert shown()[8:] == ["two", "three", "one"]
 
 
 async def test_a_link_outlives_a_restart_and_what_came_while_it_was_down_is_caught_up(
