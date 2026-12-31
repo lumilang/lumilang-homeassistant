@@ -2,7 +2,7 @@
 
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity, async_should_expose
 from homeassistant.const import EntityCategory
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -58,6 +58,40 @@ async def test_the_wish_names_a_device_or_an_entity(home, printer):  # noqa: F81
     assert "camera.printer_camera" in by_id(look(home, ["camera"], "show the workshop printer", used=()))
     assert not look(home, ["camera"], "a screen", used=())["matches"]
     assert by_id(look(home, [], "open the Garage door", used=()))["cover.garage"]["tick"] is False
+
+
+async def test_only_what_was_asked_for_is_offered(home, printer):  # noqa: F811
+    """A lock has nothing to do with a printer: neither a lock elsewhere, nor one that shares the used device."""
+    home.states.async_set("lock.workshop", "locked", {"friendly_name": "Workshop door lock"})
+    async_expose_entity(home, "conversation", "lock.workshop", False)
+    wish = "the workshop printer with its camera"
+    assert set(by_id(look(home, ["camera"], wish))) == {"camera.printer_camera"}
+    assert look(home, ["light"], wish)["matches"] == []
+    assert set(by_id(look(home, [], "the Workshop door lock"))) == {"lock.workshop"}  # it is named
+    printer("lock", "door", "Printer door")
+    assert look(home, ["camera"], "a printer screen") == {"matches": [], "absent": []}
+    assert by_id(look(home, ["camera"], wish))["camera.printer_camera"]["tick"] is False  # its device is named
+
+
+async def test_a_word_for_a_kind_is_no_name(home, printer):  # noqa: F811
+    home.states.async_set("camera.hall", "idle", {"friendly_name": "Camera"})
+    async_expose_entity(home, "conversation", "camera.hall", False)
+    assert "camera.hall" not in by_id(look(home, ["camera"], "the workshop printer with Camera"))
+    assert draft_missing.named("3D-Drucker", "Ein Bildschirm für den 3D-Drucker")
+    assert not draft_missing.named("Garage", "ein Garagenlicht")
+
+
+async def test_the_missing_kind_in_the_room_the_wish_names(home, printer):  # noqa: F811
+    room = ar.async_get(home).async_create("Garage")
+    for entity in (
+        printer("camera", "corner", "Corner view", device_id=None),
+        printer("light", "bench", "Bench lamp", device_id=None),
+        printer("lock", "gate", "Gate", device_id=None),
+    ):
+        er.async_get(home).async_update_entity(entity, area_id=room.id)
+    # Not the light, which was not missing, nor the opener that is called like the room.
+    assert set(by_id(look(home, ["camera"], "a camera in the Garage", used=()))) == {"camera.printer_corner"}
+    assert look(home, ["button"], "keys in the Garage", used=())["absent"][0]["device"] is None
 
 
 async def test_what_is_not_shared_is_no_way_to_its_device(home, printer):  # noqa: F811

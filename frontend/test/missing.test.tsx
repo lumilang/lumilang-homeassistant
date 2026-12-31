@@ -75,6 +75,17 @@ describe("a device the assistant may not see", () => {
     expect(drafts[0][0].tiles).toHaveLength(1);
   });
 
+  it("only says what is missing where nothing fits: no list and no button to expose", async () => {
+    const { drafts, wish } = open([DRAWN], { matches: [], absent: FOUND.absent });
+    await wish();
+    const box = await screen.findByRole("dialog", { name: "Something is missing" });
+    expect(box.textContent).toContain("Printer has no buttons to expose in Home Assistant.");
+    expect(within(box).queryAllByRole("checkbox")).toEqual([]);
+    expect(within(box).queryByRole("button", { name: "Expose and draw" })).toBeNull();
+    fireEvent.click(within(box).getByRole("button", { name: "Use it as it is" }));
+    await waitFor(() => expect(drafts).toHaveLength(1));
+  });
+
   it("leaves the design with its placeholders when the person goes on without", async () => {
     const { of, drafts, wish } = open([DRAWN]);
     await wish();
