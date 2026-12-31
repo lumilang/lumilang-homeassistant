@@ -4,7 +4,7 @@ import { useRef } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/context";
 import { ARMED_MS, forgetChoices, readChoice, TAP_MS, TryBar, TrySay, useTryControl, vouchEdit, wouldSay, type TryControl } from "../src/editor/tryControl";
-import { askBody } from "../src/editor/AssistHistory";
+import { askBody } from "../src/editor/tryAsk";
 import { known, vouch } from "../src/editor/tryKnown";
 import { translator } from "../src/i18n";
 

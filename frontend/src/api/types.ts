@@ -966,7 +966,7 @@ export interface Api {
   /** Preview on a panel, not retained; an entry with errors needs `confirm_errors`. Refused `in_use` unless `force`. */
   assistPreview?(input: { entry_id: string; panel_id: string; force?: boolean; mine?: boolean; confirm_errors?: boolean }, onEvent: (e: PreviewEvent) => void): Promise<{ stop: () => void }>;
   /** Try it on an entry: the same messages as `tryIt`. */
-  tryEntry?(input: { entry_id: string; board: string }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+  tryEntry?(input: { entry_id: string; board: string; acts?: boolean }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
   diagnostics(): Promise<Diagnostics>;
   /** "Delete what this Home Assistant sent": every setup record, at once. Absent: the integration predates it. */
   deleteSetupData?(): Promise<SetupData>;

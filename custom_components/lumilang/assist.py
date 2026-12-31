@@ -98,7 +98,8 @@ def _emits_of(document: dict[str, Any]) -> list[controls.Emit]:
 
 
 class DocumentTry(_Document, TrySession):
-    """Try it on an entry: live values; a control that names a device acts as the person.  @req HA-81 HA-144"""
+    """Try it on an entry: live values; a control that names a device acts as the person, once they said that taps may
+    (`acts`, as in the editor's Try it, trying.py); until then it only names what it would run.  @req HA-34 HA-81 HA-144"""
 
     def __init__(
         self,
@@ -107,13 +108,22 @@ class DocumentTry(_Document, TrySession):
         ref: Any,
         send: Callable[[str, str], None],
         tell: Callable[[dict[str, Any]], None] = lambda _event: None,
+        acts: bool = False,
         **kw: Any,
     ) -> None:
         super().__init__(hass, {}, ref, None, send, **kw)
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
         self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
+        self.acts = acts
         self._tell = tell  # an event for the page: `status`, `ran`, `dead`, `ask`
         self._asked: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}  # token -> the call and what was asked
+
+    @callback
+    def allow(self, acts: bool) -> None:
+        """The person's choice; back to looking only, a question that stands ends with it."""
+        self.acts = acts
+        if not acts:
+            self._asked = {}
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         await super().async_show(page, design_page)
@@ -149,7 +159,7 @@ class DocumentTry(_Document, TrySession):
                 row["device"] = st.name if st else entity_id
                 if why := await self._may_not(entity_id):
                     row["why"] = why
-                elif asking.touched(self.hass, entity_id):
+                elif asking.touched(self.hass, entity_id) or self._wide(call):
                     row["asks"] = True
             out.append(row)
         return {
@@ -191,7 +201,10 @@ class DocumentTry(_Document, TrySession):
         if why := await self._may_not(entity_id):
             self._dead(verb, why)
             return
-        if question := self._question(call):
+        if not self.acts:
+            self._later({"would_run": [f"{call['action']} · {self._name(entity_id)}"]})
+            return
+        if question := await self._question(call):
             token = secrets.token_hex(8)
             self._asked = {token: (call, question)}  # only the newest question stands
             self._later({"ask": {"token": token, "verb": verb, **question}})
@@ -199,27 +212,42 @@ class DocumentTry(_Document, TrySession):
         # After try_emit's answer, as a panel's tap does not wait for its action.
         self.hass.loop.call_soon(lambda: self.hass.async_create_task(self._run(verb, call)))
 
-    def _question(self, call: dict[str, Any]) -> dict[str, Any] | None:
+    def _name(self, entity_id: str) -> str:
+        return st.name if (st := self.hass.states.get(entity_id)) else entity_id
+
+    def _wide(self, call: dict[str, Any]) -> dict[str, Any]:
+        """What of it reaches the whole home or Home Assistant itself, as in the editor's Try it."""
+        return asking.wide(self.hass, call["action"], call["target"], call.get("data") or {})
+
+    async def _question(self, call: dict[str, Any]) -> dict[str, Any] | None:
         """What to ask before `call` runs on the real home; None where it touches nothing that asks."""
         service, entity_id, data = call["action"], call["target"]["entity_id"], call.get("data") or {}
-        reached = asking.called(self.hass, service, call["target"], data).get(entity_id)
+        reached = asking.called(self.hass, service, call["target"], data).get(entity_id) or set()
+        if found := self._wide(call):
+            more = await asking.async_wide_words(self.hass, found)
+            return {
+                "device": "",
+                "action": more["what"],
+                "also": sorted(map(self._name, reached)),
+                "opens": None,
+                "wide": more["wide"],
+            }
         if not reached:
             return None
-        name = lambda e: st.name if (st := self.hass.states.get(e)) else e  # noqa: E731
         return {
-            "device": name(entity_id),
+            "device": self._name(entity_id),
             "action": service,
-            "also": sorted(name(e) for e in reached - {entity_id}),
+            "also": sorted(map(self._name, reached - {entity_id})),
             "opens": asking.opening(self.hass, entity_id, service, data),
         }
 
     async def async_confirm(self, token: str) -> bool:
         """The person said yes to the question `token`: its call runs, once."""
         call, question = self._asked.pop(token, (None, None))
-        if call is None or self.closed:
+        if call is None or self.closed or not self.acts:
             return False
-        if self._question(call) != question:  # the door moved meanwhile: the yes was to something else
-            self._dead(call["target"]["entity_id"], f"{question['device']} changed meanwhile: tap again")
+        if await self._question(call) != question:  # the door moved meanwhile: the yes was to something else
+            self._dead(call["target"]["entity_id"], f"{question['device'] or question['action']} changed meanwhile: tap again")
             return True
         await self._run(None, call)
         return True
@@ -227,7 +255,8 @@ class DocumentTry(_Document, TrySession):
     async def _run(self, verb: str | None, call: dict[str, Any]) -> None:
         domain, service = call["action"].split(".", 1)
         entity_id = call["target"]["entity_id"]
-        st = self.hass.states.get(entity_id)
+        if not self.acts or self.closed:  # the person went back to looking meanwhile
+            return
         try:
             await self.hass.services.async_call(
                 domain, service, {**call["target"], **call.get("data", {})}, blocking=True, context=self.context
@@ -235,7 +264,7 @@ class DocumentTry(_Document, TrySession):
         except (HomeAssistantError, vol.Invalid) as err:
             self._dead(verb or entity_id, f"{entity_id}: {err}")
             return
-        self._tell({"ran": {"device": st.name if st else entity_id, "action": call["action"]}})
+        self._tell({"ran": {"device": self._name(entity_id), "action": call["action"]}})
 
     def _dead(self, verb: str, why: str) -> None:
         self._later({"dead": {"verb": verb, "why": why}})
@@ -357,6 +386,7 @@ async def ws_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         vol.Required("entry_id"): str,
         vol.Optional("board"): BOARD,
         vol.Optional("session"): SESSION,
+        vol.Optional("acts", default=False): bool,  # the person said that taps may control their devices (HA-34)
     }
 )
 @websocket_api.require_admin
@@ -375,6 +405,7 @@ async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         send_error=callback(lambda text: send_event({"error": text})),
         send_note=callback(lambda lines: send_event({"would_run": lines})),
         tell=callback(send_event),
+        acts=msg["acts"],
     )
     key = (id(connection), msg.get("session") or msg["id"])
     if key in hass.data[TRIES]:
@@ -395,6 +426,23 @@ async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         await session.async_show()
     except LumiLangError as err:
         send_event({"error": str(err)})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{T}/try_act", vol.Required("session"): SESSION, vol.Required("on"): bool}
+)
+@websocket_api.require_admin
+@callback
+def ws_try_act(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Whether taps on this connection's Try it of an entry act on the person's devices."""
+    session = hass.data[TRIES].get((id(connection), msg["session"]))
+    if not isinstance(session, DocumentTry):
+        messages.send_error(
+            connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_try_session", session=msg["session"]
+        )
+        return
+    session.allow(msg["on"])
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
@@ -553,6 +601,6 @@ async def ws_save_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveC
 
 @callback
 def async_setup(hass: HomeAssistant) -> None:
-    commands = (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_try_confirm, ws_preview, ws_check, ws_save)
+    commands = (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_try_act, ws_try_confirm, ws_preview, ws_check, ws_save)
     for command in (*commands, ws_save_dismiss):
         websocket_api.async_register_command(hass, command)

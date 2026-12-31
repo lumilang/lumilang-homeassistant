@@ -202,6 +202,7 @@ export function wsApi(hass: () => Hass): Api {
       );
       return {
         emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        act: (on) => call<void>("assist/try_act", { session, on }),
         confirm: (token: string) => call<void>("assist/try_confirm", { session, token }),
         stop: () => void unsub().catch(() => {}),
       };
