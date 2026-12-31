@@ -1960,9 +1960,9 @@
     "by": "legacy"
   },
   "layout.page": {
-    "sha": "ebf2023c7ca0",
+    "sha": "babeba4c698b",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude"
   },
   "inspector.room": {
     "sha": "86eab4ec50d7",
@@ -6157,6 +6157,11 @@
     "sha": "4ab5cc21cad6",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "editor.page_settings": {
+    "sha": "09fb4fa8f019",
+    "review": "machine",
+    "by": "claude"
   },
   "editor.add_page": {
     "sha": "ae764a4a4d8b",
