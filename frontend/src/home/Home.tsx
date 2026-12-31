@@ -20,6 +20,7 @@ import { BoardPicker } from "./BoardPicker";
 import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
+import { AddToDashboard } from "./AddToDashboard";
 import { AddPanel } from "./AddPanel";
 import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
@@ -76,6 +77,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const [sharing, setSharing] = useState<ShareSource | null>(null);
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
+  const [onDash, setOnDash] = useState<Design | null>(null);
   const [importing, setImporting] = useState(false);
   const [connecting, setConnecting] = useState<ConnectSource | null | undefined>(undefined);
   const [copyInto, setCopyInto] = useState<Design | null>(null);
@@ -178,6 +180,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <div class="grid-d">
             {designs.map((d) => (
               <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
+                onDashboard={api.kind === "mock" ? undefined : () => setOnDash(d)}
                 onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
                 onShare={api.sharePublish ? () => setSharing({ kind: "design", id: d.id }) : undefined}
                 onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
@@ -226,6 +229,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {change && <ChangeDesign panel={panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)}
         onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
         onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
+      {onDash && <AddToDashboard design={onDash} onClose={() => setOnDash(null)} />}
       {del && (
         <Dialog title={t("design.delete_title", { name: del.name })} onClose={() => setDel(null)} footer={<>
           <button class="btn text" onClick={() => setDel(null)}>{t("common.cancel")}</button>
@@ -238,8 +242,8 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   );
 }
 
-function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
-  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
+function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
+  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
@@ -269,6 +273,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, on
       <Menu class="more" label={t("design.menu", { name: d.name })} items={[
         { label: t("design.open"), icon: "pencil", run: () => navigate(`/design/${d.id}`) },
         ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
+        ...(onDashboard ? [{ label: t("dash.menu"), icon: "view-dashboard", run: onDashboard }] : []),
         ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", run: onShare }] : []),
         { label: t("home.install"), icon: "usb", run: onInstall },
         { label: t("design.duplicate"), icon: "content-copy", run: onDuplicate },

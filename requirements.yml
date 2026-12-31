@@ -1377,6 +1377,14 @@ requirements:
     depends_on: [HA-82, HA-164]
     text: requirements/HA-298.md
 
+  - id: HA-300
+    title: "A person who made a design finds the way to put it on a Home Assistant dashboard"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-300.md
+
   - id: HA-301
     title: "A repair for too little memory names what could not open and ends when it opens or the panel restarts"
     status: done
