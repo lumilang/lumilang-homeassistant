@@ -205,6 +205,12 @@ export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; ge
 /** Longer than the renderer's pointer read period (LVGL's 33 ms). */
 const READ_MS = 40;
 
+/** The page of a document that holds one page of several (spec.py: `<design>_<page + 1>`), or null: `state` names its own. */
+export function pageOfDoc(id: unknown, state: string): number | null {
+  const m = typeof id === "string" ? /_(\d+)$/.exec(id) : null;
+  try { return m && +m[1] > 0 && JSON.parse(state)?.page === undefined ? +m[1] - 1 : null; } catch { return null; }
+}
+
 /** A press in Try it, until it is known whether a control of the document's took it. */
 export interface Press { control?: boolean; read: number; then?: () => void }
 
@@ -361,12 +367,15 @@ export function PanelPreview(p: PreviewProps) {
       try {
         // Try it: the session starts while the renderer downloads; what it sends first is kept for the renderer.
         const onTry = (leaf: string, payload: string) => {
+          if (!on) return; // a session replaced while it still started
           if (leaf === "error") return fail("session", payload);
           if (leaf === "would_run") return latest.current.onWouldRun?.(JSON.parse(payload));
           if ((TRY_NOTES as readonly string[]).includes(leaf)) return latest.current.onNote?.(leaf as TryNote, JSON.parse(payload), sessionRef.current);
           if (leaf === "dn/lumilang/doc") try { onGlass.current = payload ? JSON.parse(payload) : null; } catch { /* the renderer reports it */ }
           const was = pageNow.current;
           inbox(leaf.startsWith("dn/") ? leaf.slice(3) : leaf, payload);
+          // A design too large for one document comes a page a document: its state names no page, the document's id does.
+          if (leaf === "dn/lumilang/state") pageNow.current = pageOfDoc(onGlass.current?.id, payload) ?? pageNow.current;
           if (pageNow.current !== was) latest.current.onPage?.({ verb: "page.show", value: pageNow.current }); // a tile that opens a page: the session turned it
         };
         const sess = latest.current.session;

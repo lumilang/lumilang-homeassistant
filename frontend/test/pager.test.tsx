@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App as Ctx, type AppCtx } from "../src/context";
 import { translator } from "../src/i18n";
 import { Pager, type PagerProps } from "../src/ui/Pager";
+import { pageOfDoc } from "../src/editor/PanelPreview";
 import { fakeHass } from "./fixtures";
 
 afterEach(cleanup);
@@ -51,5 +52,13 @@ describe("the page keys", () => {
     view.rerender(pager({ at: 2 }));
     expect(turns).toEqual([1]);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Previous screen" }));
+  });
+});
+
+describe("the page a Try it session shows", () => {
+  it("is in its state, or in the document's id where a document holds one page", () => {
+    expect(pageOfDoc("k1_3", '{"mk": 1}')).toBe(2);
+    expect(pageOfDoc("kitchen_2", '{"page": 0}')).toBeNull(); // every page in one document: the id is the design's own
+    expect(pageOfDoc("k1", "{}")).toBeNull();
   });
 });

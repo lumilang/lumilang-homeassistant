@@ -178,11 +178,20 @@ try {
       await tap(s.back);
       assert.match((await at()).say, /Page 1 of 4/, mode);
     }
+    await paged.page.evaluate(() => { window.__old = window.__trySend; });
     await paged.page.evaluate(() => window.__trySend("dn/lumilang/patch", JSON.stringify({ page: 2 }))); // a page tile was tapped: the session turns
     await settle(paged.page, 700);
     assert.match((await at()).say, /Page 3 of 4/, "the row follows the session");
     await tap((await at()).on);
     assert.match((await at()).say, /Page 4 of 4/, "and the key goes on from there");
+    await paged.page.locator(S('button:has-text("Edit layout")')).click();
+    await settle(paged.page, 700);
+    await paged.page.locator(S('button:has-text("Try it")')).click();
+    await settle(paged.page, 1500);
+    const say = (await at()).say;
+    await paged.page.evaluate(() => window.__old("dn/lumilang/patch", JSON.stringify({ page: 1 })));
+    await settle(paged.page, 500);
+    assert.equal((await at()).say, say, "a session that is gone turns no page");
   });
   await paged.page.context().close();
 

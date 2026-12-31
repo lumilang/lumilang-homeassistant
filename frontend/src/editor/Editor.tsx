@@ -455,7 +455,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const tried = design && compiled ? triedPages(compiled, design) : [];
   const [tryPage, setTryPage] = useState(0);
   const followed = useRef<number | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const glass = followed.current === want;
     followed.current = null;
     if (!glass) setTryPage(Math.max(0, tried.indexOf(want)));
