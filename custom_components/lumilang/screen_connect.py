@@ -761,9 +761,13 @@ async def async_connect(
     _shape_picks(hass, document, ports, values, controls_asked)
     held = side.get("bindings") or {}
     own = _own_sources(side, values)
-    # A value left as it was keeps all of its binding: the sheet knows only a part of what one can hold.
-    same = {k: b for k, b in held.items() if k in values and _value_of(b) == values[k]}
-    bindings = own | _bindings(hass, document, ports, values) | same
+    # A value left as it was keeps what the sheet does not know of its binding (a default, a map).
+    more = {
+        k: {f: v for f, v in b.items() if f not in VALUE_FIELDS}
+        for k, b in held.items()
+        if k in values and isinstance(b, dict) and _value_of(b) == values[k]
+    }
+    bindings = own | {k: b | more.get(k, {}) for k, b in _bindings(hass, document, ports, values).items()}
     allowed = {verb: _control(hass, document, verb, spec) for verb, spec in controls_asked.items()}
     missing = [p["key"] for p in ports if p["direction"] == "in" and p["required"] and p["key"] not in bindings]
     if missing:

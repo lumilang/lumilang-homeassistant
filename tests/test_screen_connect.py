@@ -782,15 +782,15 @@ OWN = {
 }
 
 
-async def _keep_own(hass, client) -> None:
-    """The screen connected once, then two of its values given a source of their own, as a kept design has them."""
-    mapping = {"values": VALUES, "controls": {}}
-    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+async def _keep(hass, client, bindings: dict, text: str = TEXT, values: dict = VALUES) -> None:
+    """The screen connected once, then these of its bindings written as an earlier version or a kept design has them."""
+    mapping = {"values": values, "controls": {}}
+    await ws(client, "connect", document=text, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
     path = Path(hass.config.path(*SCREENS_DIR, "night.lumi.yaml"))
 
     def write() -> None:
         side = parse_yaml(path.read_text("utf-8"))
-        side["bindings"] |= OWN
+        side["bindings"] |= bindings
         path.write_text(dump(side), "utf-8")
 
     await hass.async_add_executor_job(write)
@@ -802,7 +802,7 @@ def _bound(hass) -> dict:
 
 
 async def test_a_value_with_a_source_of_its_own_keeps_it_when_connected_again(hass, house, client):  # @req HA-145
-    await _keep_own(hass, client)
+    await _keep(hass, client, OWN)
     sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
     needs = {n["key"]: n for n in sheet["needs"]}
     assert needs["door"].get("own_source") and "door" not in sheet["mapping"]["values"]
@@ -816,7 +816,7 @@ async def test_a_value_with_a_source_of_its_own_keeps_it_when_connected_again(ha
 
 
 async def test_a_device_picked_for_a_value_takes_the_place_of_its_own_source(hass, house, client):
-    await _keep_own(hass, client)
+    await _keep(hass, client, OWN)
     hass.states.async_set("sensor.word", "Hello")
     mapping = {"values": {**VALUES, "door": "sensor.word"}, "controls": {}}
     sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2", mapping=mapping))["result"]
@@ -830,3 +830,19 @@ async def test_a_link_to_an_unavailable_device_stays(hass, house, client):
     hass.states.async_set("climate.bedroom", "unavailable", {})
     sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
     assert screen_connect._entity_of(sheet["mapping"]["values"]["temp"]) == "climate.bedroom"
+
+
+async def test_connecting_again_puts_an_old_binding_right_and_keeps_its_default(hass, house, client):
+    parts = [
+        {"type": "label", "id": "b", "text": "{on > 0 ? 'Moving' : 'Still'}"},
+        {"type": "image", "id": "i", "src": "{cam}", "width": "20mm", "height": "20mm"},
+    ]
+    text = json.dumps({"lumilang": 1, "id": "n", "root": {"type": "col", "children": parts}})
+    hass.states.async_set("binary_sensor.move", "on", {"device_class": "motion"})
+    hass.states.async_set("camera.door", "idle", {"entity_picture": "/api/camera_proxy/camera.door?token=x"})
+    old = {"on": {"entity_id": "binary_sensor.move", "default": 0}, "cam": {"entity_id": "camera.door"}}
+    await _keep(hass, client, old, text, {"on": "binary_sensor.move", "cam": "camera.door"})
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=sheet["mapping"], allow=[])
+    assert _bound(hass)["cam"]["attribute"] == "entity_picture", "a camera is shown as its picture"
+    assert _bound(hass)["on"]["map"] and _bound(hass)["on"]["default"] == 0
