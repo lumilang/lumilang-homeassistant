@@ -4,7 +4,7 @@ import { useRef, useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/context";
 import { ARMED_MS, forgetChoices, readChoice, TAP_MS, TryBar, TrySay, useTryControl, vouchEdit, wouldSay, type TryControl } from "../src/editor/tryControl";
-import { askBody } from "../src/editor/AssistHistory";
+import { askBody } from "../src/editor/tryAsk";
 import { known, vouch } from "../src/editor/tryKnown";
 import { translator } from "../src/i18n";
 
@@ -100,6 +100,33 @@ describe("Try it on real devices", () => {
     expect(known(hass, design)).toBe(true);
     expect(known(hass, other)).toBe(false);
     expect(pressed()).toBe("false");
+  });
+
+  it("another glass on the page follows the choice at once", async () => {
+    yes();
+    const stage = { current: null }, api = { tryIt: vi.fn() };
+    const One = ({ name }: { name: string }) => { const c = useTryControl(stage, false, design); return <div aria-label={name} role="region"><TryBar control={c} more="" /></div>; };
+    render(<App.Provider value={{ api, t, hass, confirm: vi.fn(), toast: vi.fn() } as any}><One name="editor" /><One name="version" /></App.Provider>);
+    expect(screen.getAllByText("Taps control your real devices.")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Look only" })[1]!);
+    await waitFor(() => expect(screen.getAllByText("Look only: taps switch nothing.")).toHaveLength(2));
+  });
+
+  it("on a phone the note stands under the glass and leaves the two keys free", async () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const [top, bottom] = this.matches(".glass") ? [0, 200] : this.matches(".trybar") ? [210, 250] : [0, 600];
+      return { top, bottom, left: 0, right: 330, width: 330, height: bottom - top, x: 0, y: top } as DOMRect;
+    });
+    let c!: TryControl;
+    const Page = () => {
+      const stage = useRef<HTMLDivElement>(null);
+      c = useTryControl(stage, true, { entry: "a" });
+      return <div ref={stage}><div class="glass" /><TrySay control={c} /><TryBar control={c} more="" /></div>;
+    };
+    render(<App.Provider value={{ api: {}, t, hass, confirm: vi.fn(), toast: vi.fn() } as any}><Page /></App.Provider>);
+    fireEvent.click(screen.getByRole("button", { name: "Look only" }));
+    act(() => c.onWouldRun(["light.toggle · Lamp"]));
+    expect((document.querySelector(".try-say") as HTMLElement).style.top).toBe("260px");
   });
 
   it("sends only what a finger did: not on load, not by a timer", async () => {

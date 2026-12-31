@@ -990,6 +990,18 @@
     },
     "timers_overlap": {
       "message": "Dimmen nach ({dim} Min.) muss kürzer sein als Ausschalten nach ({off} Min.): Das Panel schaltet den Bildschirm sonst zuerst aus und verwirft das Dimmen. Stelle Ausschalten nach auf 0 (nie) oder auf eine spätere Zeit."
+    },
+    "studio_not_waiting": {
+      "message": "Dieses Design wartet nicht mehr: Eine neuere Version ist an seiner Stelle, oder es wurde beantwortet oder ist abgelaufen."
+    },
+    "studio_value_not_shared": {
+      "message": "Das Design liest ein Gerät, das du nicht mehr mit dem Studio teilst. Kreuze seinen Typ unter Einstellungen, LumiLang Studio an, oder schicke es neu."
+    },
+    "studio_panel_gone": {
+      "message": "Dieses Panel ist hier nicht mehr eingerichtet."
+    },
+    "studio_design_refused": {
+      "message": "Dieses Home Assistant kann das Design nicht zeigen. Öffne es im Studio, speichere es neu und schicke es."
     }
   },
   "issues": {
@@ -1303,7 +1315,9 @@
       "ask_remote": "Gerade aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
       "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist.",
       "save_asked_title": "Dein Assistent möchte einen Bildschirm speichern",
-      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai)."
+      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai).",
+      "show_asked_title": "Ein Design wartet auf dein Ja",
+      "show_asked": "Das LumiLang Studio hat ein Design für {panel} geschickt. Das Panel behält, was es zeigt, bis du Ja sagst: [ansehen](/lumilang)."
     }
   }
 }

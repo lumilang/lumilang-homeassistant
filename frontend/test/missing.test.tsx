@@ -48,6 +48,14 @@ describe("a device the assistant may not see", () => {
     for (const x of [camera, up]) { expect(x.entity ?? x.bindings ?? x.actions).toBeUndefined(); expect(JSON.stringify(x.node)).not.toMatch(/"on"|\{[a-z]+\}/); }
   });
 
+  it("is never the time: that is the panel's own clock", () => {
+    const { pages, faults } = readDraft(JSON.stringify({ tiles: [{ clock: true, size: "2x1" }, { missing: "device", name: "Clock" }, { missing: "sensor", name: "Uhrzeit" }, { missing: "sensor", name: "Remaining time" }] }), states, undefined, t);
+    expect(faults).toEqual([]);
+    expect(pages![0].tiles.map((x) => x.tile === "clock")).toEqual([true, true, true, false]);
+    expect(pages![0].tiles[0].size).toBe("2x1");
+    expect(waitsFor(pages![0].tiles[3])).toBe("sensor");
+  });
+
   it("is filled by the device the person chooses, in the same cell", () => {
     const up = { ...readDraft(DRAWN, states, undefined, t).pages![0].tiles[2], at: [1, 1] as [number, number] };
     expect(mayReplace(null, up, "button.up")).toBe(true);

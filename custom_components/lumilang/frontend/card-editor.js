@@ -343,7 +343,7 @@ export function defineEditor(fit, Card) {
                 card.layout = "grid";
                 card.setConfig(config);
                 card.hass = this.h;
-                const high = 64 * (config.grid_options?.rows ?? card.getGridOptions().rows) - 8, k = Math.min(0.6, 132 / high), whole = el("div", {}, card);   // all of it, however tall
+                const high = 64 * (Number(config.grid_options?.rows) || card.getGridOptions().rows) - 8, k = Math.min(0.6, 132 / high), whole = el("div", {}, card);   // all of it, however tall
                 Object.assign(whole.style, { height: `${high}px`, width: `${100 / k}%`, transform: `scale(${k})` });
                 shot.append(whole);
             }
@@ -375,7 +375,7 @@ export function defineEditor(fit, Card) {
             card.layout = "grid";
             card.setConfig(c);
             card.hass = this.h;
-            const rows = c.grid_options?.rows ?? card.getGridOptions().rows, box = el("div", { className: "now" }, card);
+            const rows = Number(c.grid_options?.rows) || card.getGridOptions().rows, box = el("div", { className: "now" }, card);
             box.style.height = `${64 * rows - 8}px`;
             body.append(box);
         }

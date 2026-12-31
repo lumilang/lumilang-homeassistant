@@ -891,8 +891,28 @@ async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any], allowed: s
     DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, names)))
 
 
-def _rows_there_are(node: Any, lists: set[str]) -> None:
-    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it."""
+def _hidden_too(rule: Any, when: str) -> Any:
+    """What hides a part, and `when` beside it: the answer's own rule stays, alone where both are more than a value of
+    the panel holds. The same again for a rule that has `when` already."""
+    kept = rule
+    if isinstance(rule, dict):
+        rule = rule.get("expr", rule.get("$"))
+    if rule is True or rule == "true":
+        return True
+    if not isinstance(rule, str) or rule in ("", "false"):
+        return f"{{{when}}}"
+    inner = rule.strip()
+    inner = inner[1:-1] if inner.startswith("{") and inner.endswith("}") else inner
+    if inner == when or inner.startswith(f"{when} || "):
+        return kept
+    both = f"{{{when} || ({inner})}}"
+    return kept if re.search(r"[{}]", re.sub(r"'[^']*'", "", inner)) or draft_read.too_long({"hidden": both}) else both
+
+
+def _rows_there_are(node: Any, lists: dict[str, tuple[str, Any]]) -> None:
+    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it; of several lists, where
+    none has one. A rule of the answer cannot do it: such an element is no text, not even UNKNOWN, so no comparison with
+    one is true. `lists`: how long each is, as the panel reads it, and what it is read from.  @req HA-112"""
     if isinstance(node, list):
         for v in node:
             _rows_there_are(v, lists)
@@ -908,9 +928,14 @@ def _rows_there_are(node: Any, lists: set[str]) -> None:
         )
         if node.get("type") == "repeat" and (mine := [n for n in read if n in lists]):
             index = node["as"] if isinstance(node.get("as"), str) else "i"
+            long = {}  # two fields of one list are as long as each other
+            for name in mine:
+                long.setdefault(lists[name][1], lists[name][0])
             for kid in node.get("children") or []:
                 if isinstance(kid, dict):
-                    kid.setdefault("hidden", f"{{{index} >= {mine[0]}_count}}")
+                    kid["hidden"] = _hidden_too(
+                        kid.get("hidden"), " && ".join(f"{index} >= {n}" for n in long.values())
+                    )
         _rows_there_are(node.get("children"), lists)
 
 
@@ -1310,10 +1335,12 @@ def build(
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
         raise Faults([*faults, *err.faults]) from err
-    lists = {
-        n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
-    }
-    _rows_there_are(root, lists)
+    given = answer.get("inputs") or {}
+    lists = {n for n, b in bindings.items() if n in given and "| list }}" in b.get("template", "")}
+    drawn = answer.get("state") if isinstance(answer.get("state"), dict) else {}
+    long = {n: (f"{n}_count", (given[n]["entity"], given[n].get("attribute"), given[n].get("count", 8))) for n in lists}
+    long |= {n: (str(len(v)), n) for n, v in drawn.items() if isinstance(v, list) and n not in given}
+    _rows_there_are(root, long)
     for name in lists:
         bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}
     document = {"lumilang": 1, "id": "card", "root": root}
