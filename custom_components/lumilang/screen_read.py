@@ -10,6 +10,7 @@ before, with a picked list, is not widened by this.
 from __future__ import annotations
 
 from collections.abc import Iterator
+import hashlib
 import json
 import re
 from typing import Any
@@ -34,6 +35,46 @@ def stem(file: str) -> str:
 def _key(name: str) -> str:
     """A name as a person says it: case, spaces, `-` and `_` make no difference."""
     return re.sub(r"[\s_-]+", " ", name).strip().casefold()
+
+
+# What `read` appends to the id of each document it hands out: which screen, and of a design from which revision. The id
+# comes back with every version made from it, over a restart of Home Assistant too, where names and ids are often the
+# same for several designs ("ha_page_1" is every one without a title).
+MARK = re.compile(r"(.*)__([0-9a-f]{8})r(\d*)", re.S)
+
+
+def _token(kind: str, screen_id: str) -> str:
+    return hashlib.sha256(f"{kind}:{screen_id}".encode()).hexdigest()[:8]
+
+
+def marked(document: dict[str, Any], ref: dict[str, Any]) -> dict[str, Any]:
+    """A copy whose id says which screen it is."""
+    return {**document, "id": f"{document['id']}__{_token(ref['kind'], ref['id'])}r{ref.get('rev', '')}"}
+
+
+def unmarked(hass: HomeAssistant, document: Any) -> tuple[Any, dict[str, Any] | None]:
+    """(the document with its own id again, the screen of this home it was made from); None where its id does not say,
+    or says one there is no more."""  # @req HA-148
+    said = document.get("id") if isinstance(document, dict) else None
+    if not isinstance(said, str) or not (found := MARK.fullmatch(said)):
+        return document, None
+    own, token, rev = found.groups()
+    rows = [{"name": stem(f), "kind": FILE, "id": f} for f in hass.data[FILES].screens]
+    rows += [{"name": d["name"], "kind": DESIGN, "id": d["id"]} for d in hass.data[DESIGNS].list()]
+    meant = [r for r in rows if _token(r["kind"], r["id"]) == token]
+    ref = meant[0] if len(meant) == 1 else None
+    if ref and ref["kind"] == DESIGN and rev:
+        ref["rev"] = int(rev)
+    return {**document, "id": own}, ref
+
+
+def named(hass: HomeAssistant, kind: str, screen_id: str) -> dict[str, Any] | None:
+    """The screen a person picked, as `read` names it, without the revision a version was made from."""
+    if kind == FILE:
+        known = screen_id in hass.data[FILES].screens
+        return {"name": stem(screen_id), "kind": FILE, "id": screen_id} if known else None
+    design = hass.data[DESIGNS].get(screen_id)
+    return {"name": design["name"], "kind": DESIGN, "id": screen_id} if design else None
 
 
 def _panels(hass: HomeAssistant) -> Iterator[tuple[str, str | None, str | None]]:
@@ -87,7 +128,7 @@ async def source(hass: HomeAssistant, ref: dict[str, Any] | None) -> dict[str, A
         return {k: dict(side.get(k) or {}) for k in out}
     from .link import ASSISTANTS  # here: link imports this
 
-    own = await hass.data[ASSISTANTS].own_sidecar({"id": ref["id"], "rev": ref["rev"]})
+    own = await hass.data[ASSISTANTS].own_sidecar({"id": ref["id"], "rev": ref.get("rev")})
     return {**out, **own, "state": await _design_state(hass, ref["id"]) if own["bindings"] or own["actions"] else {}}
 
 
@@ -173,4 +214,6 @@ async def read(hass: HomeAssistant, name: str | None) -> tuple[dict[str, Any], d
     answer["formatted"] = sorted(k for k, b in bindings.items() if templated(b))
     if len(json.dumps(answer)) > MAX_DOCUMENT:
         return {**{k: row[k] for k in ("name", "kind", "panels")}, "problem": "screen_too_large"}, None
-    return answer, _ref(hass, row)
+    ref = _ref(hass, row)
+    answer["documents"] = [marked(d, ref) for d in answer["documents"]]
+    return answer, ref

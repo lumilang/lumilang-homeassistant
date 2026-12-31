@@ -2126,7 +2126,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
         `screen["document"]` is what the panel got; `screen["source"]` what was asked, when it was written out or its
         looks were rewritten. One marked `assistant` in `extra` is judged as the panel would get it."""
-        source = parse_document(document)
+        source = parse_document(document, bindings, state or ())
         if source["id"] == asking.DOC_ID:
             raise LumiLangError(f"the id {asking.DOC_ID} is the one of Home Assistant's own question: use another")
         if not (extra or {}).get("spec"):
@@ -2209,6 +2209,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self.clock.jump(stamps.NEW_DOCUMENT)
             self.table.note(PAGE_KEY, self.clock.tick())
         await self._async_save()
+        if (studio := self.asks.hass.data.get(f"{DOMAIN}_studio")) is not None:  # by name: its imports reach this file
+            studio.shown(self)
         self.async_update_listeners()
         self._gone_unsub = async_track_state_change_event(self.hass, list(self.referenced()), self._on_state)
         self._check_missing()

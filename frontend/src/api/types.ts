@@ -278,6 +278,8 @@ export type PanelStatus = "online" | "offline" | "attention" | "unknown";
 export interface HomeSettings {
   ask: string[];
   ai_url: string;
+  /** The AI reads the names and rooms of the whole home, not only of what a wish can mean (HA-294). */
+  ai_everything?: boolean;
   /** Conversation agents that have LumiLang turned on. */
   agents: string[];
   /** Assistants (Settings → Voice assistants) whose agent has LumiLang turned on; null where Home Assistant does not let it be read. */
@@ -288,7 +290,7 @@ export interface HomeSettings {
   assistant_links: number;
   records: { sent: number; undeleted: number };
 }
-export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "ai_everything" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
 
 export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
 export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }
@@ -321,7 +323,7 @@ export interface Panel {
   /** The screen file it shows, where a file put its screen there. */
   file?: string | null;
   /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
-  connect?: { waiting: number; idle?: number } | null;
+  connect?: { waiting: number; idle?: number; /** It follows a design of the studio, which connecting it ends. */ follows?: boolean } | null;
   /** An assistant or the website put this screen up and nobody kept it yet; what `keepScreen` is given (HA-147). */
   unconfirmed?: string | null;
   board: string | null;
@@ -336,7 +338,7 @@ export interface Panel {
   /** Why it needs attention: each open repair of it, by its translation key (websocket.py `_attention`). */
   attention?: { issue_id: string; key: string | null; placeholders?: Record<string, string> }[];
   /** The glass it announced: its size, and the features (`caps`) a document for it may use. */
-  display?: { w: number; h: number; dpi?: number; shape?: string; caps?: string[] } | null;
+  display?: { w: number; h: number; dpi?: number; shape?: string; nodes?: number; caps?: string[] } | null;
 }
 
 /** What was added to a screen being edited, and what fills it. */
@@ -436,12 +438,35 @@ export interface LinkPreview {
   /** What `linkCreate` must quote: the exact answer that was looked at. */
   sha: string;
 }
+/** A design the LumiLang studio sent, waiting for the person's yes (studio.py, HA-100): its panel and what it asks for. */
+export interface WaitingDesign {
+  id: string;
+  panel_id: string;
+  panel: string;
+  online: boolean;
+  display: { w: number; h: number; dpi?: number; shape?: "rect" | "round"; touch?: boolean; color?: string };
+  version: number;
+  /** A newer version of the design the panel shows. */
+  newer: boolean;
+  /** Later versions are asked about too. */
+  follow: boolean;
+  at: string;
+  until: string;
+  /** The names of the entities it reads. */
+  reads: string[];
+  /** The controls it proposes; none runs before the person allows it under Connect. */
+  buttons: { verb: string; name: string; control: string }[];
+  /** Web addresses it names for pictures; none is loaded. */
+  links: string[];
+}
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
 export interface AssistEntry {
   /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
   save_request?: { name: string | null; at: string };
   /** The screen of this home it is an edit of; `id` and `rev` (a design's) tell which design and from which revision. */
   screen?: { name: string; kind?: "design" | "file"; id?: string; rev?: number };
+  /** Where `screen` is not known: the screens its assistant had read by then, the last one last. */
+  read?: { name: string; kind: "design" | "file"; id: string }[];
   id: string;
   time: string;
   link: string;
@@ -524,10 +549,16 @@ export interface Assistant {
   /** What it calls itself: its own claim, never checked. */
   name: string | null;
   /** An assistant that wants this waiting connection and still belongs to another Home Assistant of the account. */
-  elsewhere?: { name: string | null } | null;
-  /** When it stops working: a trial link's end, or the end of an account connection's wait for its assistant; null once
-   * one has taken it, which lasts until the person revokes it. */
+  elsewhere?: { name: string | null; host?: string | null; /** The person ended it a moment ago. */ revoked?: boolean } | null;
+  /** The host its sign-in came from, checked by the service; `name` is only its own claim. */
+  host?: string | null;
+  /** The seconds the person chose; they run from the moment an assistant takes the connection. */
+  lifetime_s?: number | null;
+  /** When it stops working: a trial link's end, or for an account connection the end of its wait and then the end the
+   * person chose; null for one made before there was a choice, which lasts until the person revokes it. */
   expires_at: number | null;
+  /** Its time is up: it reads nothing, and the person can extend it. */
+  ended?: boolean;
   first_seen: number | null;
   last_used: number | null;
   /** Entities it was given when it was connected; null for one made before this was recorded. */
@@ -544,11 +575,15 @@ export interface Assistant {
    * editing, and that the call was this one's (HA-176). */
   editing?: { name: string; kind: "design" | "file"; id: string; rev?: number } | null;
   editing_op?: number | null;
+  /** Its last try, where the checker refused it and nothing was drawn (seconds; `message` in English, as its checker says it; `part`: the words on the part). */
+  refused?: { screen: { kind: "design" | "file"; id: string }; at: number; errors: number; problems: { message: string; code?: string; part?: string }[] } | null;
 }
 
 /** A connection that reads nothing: one being ended until the cloud confirms it, or one the cloud lists and Home
  * Assistant did not make. */
-export interface DeadLink { id: string; kind: "account" | "trial"; name: string | null }
+export interface DeadLink { id: string; kind: "account" | "trial"; name: string | null; host?: string | null;
+  /** It waits for its assistant in another Home Assistant of the account. */
+  waits?: boolean }
 
 export interface LinkStatus {
   /** The MCP server address a person pastes into their assistant; the same for everyone unless one is configured. */
@@ -712,7 +747,7 @@ export interface StoreItemDetail {
   account: boolean;
 }
 export type WhyMatch = "domain" | "device_class" | "unit" | "area" | "name";
-export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[] }
+export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[]; /** Another kind of thing than the value (a measured one for a target): never offered. */ unlike?: boolean; /** A door, or what may be one: offered by itself, never taken with others. */ by_hand?: boolean }
 export interface StorePort {
   key: string;
   direction: "in" | "out";
@@ -749,13 +784,14 @@ export type ConnectValue = string | { entity_id: string; attribute?: string; sca
 /** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
 export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
 export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
-export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean }
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean;
+  /** The author's words for a person; why Home Assistant left it open. */ description?: string; group?: string; open?: "several" | "no_match" | "your_choice"; /** Nothing of the right kind is in this home. */ lacks?: "target" | "match" }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
-export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** The control its own name is: offered, never filled in. */ suggested?: string; /** It can do harm: taken only by itself. */ careful?: boolean }
-export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** The control its own name or its words name: offered, never filled in. */ suggested?: string; /** It can do harm: taken only by itself. */ careful?: boolean }
+export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; /** The values this answer filled. */ guessed?: string[]; /** Buttons of the design past the most that are listed. */ more_buttons?: number; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;
-  findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
+  findings: { code: string; level: "error" | "warning"; detail?: string; /** The devices an earlier link had and has now. */ was?: string; now?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
 /** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
 export interface ConnectSource { document?: string; file?: string; panel_id?: string }
 export interface ConnectResult { file: string; shown: boolean; online: boolean; problem: string | null; buttons: string[]; unmapped: string[] }
@@ -840,7 +876,11 @@ export interface Api {
   /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
   storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
   /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
-  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
+  /** The links of the pictures of the cameras picked for a design, for its preview: at once and at each rotation. */
+  connectPictures?(input: { document: string; cameras: Record<string, string>; size: [number, number] }, cb: (values: Record<string, unknown>) => void): Promise<() => void>;
+  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean; device?: string; /** Values disconnected by hand. */ leave?: string[] }): Promise<ConnectCheck>;
+  /** Only what the connected devices say now. */
+  connectLive?(input: ConnectSource & { mapping: ConnectMapping }): Promise<{ values: Record<string, unknown> }>;
   /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
   connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[]; pictures?: boolean }): Promise<ConnectResult>;
   /** Open a screen file to edit it (no `text`), or make one change to the draft of it; nothing is written (HA-150). */
@@ -953,8 +993,10 @@ export interface Api {
   /** Connect one assistant. A trial link's `url` carries its secret and this answer is the only time it is shown; an
    * account assistant's `url` is the shared MCP server address, and `expires_at` the end of its wait for the assistant.
    * `mode`: HA's light or dark as the person sees it, the look the assistant draws in. */
-  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial" }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
+  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial"; lifetime_s?: number; /** In place of one that still waits, here or in another home of the account. */ replace?: boolean }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
   linkRevoke?(linkId: string): Promise<void>;
+  /** Gives an account connection a new end, counted from now, also after it ended: the same assistant goes on. */
+  linkExtend?(linkId: string, lifetimeS: number): Promise<void>;
   /** Lets a connection made with a picked list read everything (`accepted`: that preview's hash); it stays the same connection. */
   linkWiden?(linkId: string, accepted: string): Promise<void>;
   /** Takes the assistant that wants a waiting connection from its other Home Assistant. */
@@ -972,13 +1014,19 @@ export interface Api {
   assistList?(): Promise<AssistEntry[]>;
   /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */
   subscribeAssist?(cb: (entries: AssistEntry[], dropped: number) => void): Promise<() => void>;
+  /** The studio's designs that wait for a yes, now and after every change; the unsubscribe. */
+  subscribeWaiting?(cb: (waiting: WaitingDesign[]) => void): Promise<() => void>;
+  /** The person's answer to one of them; after a yes the panel's render report, null when none came. */
+  studioAnswer?(entryId: string, show: boolean): Promise<{ t: string; why?: string } | null>;
   /** An entry with its picture(s), document and state. */
   assistGet?(entryId: string): Promise<{ renderings: { board: string; png: string }[] }>;
+  /** The person says which screen of this home a version is of that did not say so itself. */
+  assistAssign?(entryId: string, kind: "design" | "file", screenId: string): Promise<void>;
   assistDelete?(entryId: string): Promise<void>;
   /** Preview on a panel, not retained; an entry with errors needs `confirm_errors`. Refused `in_use` unless `force`. */
   assistPreview?(input: { entry_id: string; panel_id: string; force?: boolean; mine?: boolean; confirm_errors?: boolean }, onEvent: (e: PreviewEvent) => void): Promise<{ stop: () => void }>;
   /** Try it on an entry: the same messages as `tryIt`. */
-  tryEntry?(input: { entry_id: string; board: string }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+  tryEntry?(input: { entry_id: string; board: string; acts?: boolean }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
   diagnostics(): Promise<Diagnostics>;
   /** "Delete what this Home Assistant sent": every setup record, at once. Absent: the integration predates it. */
   deleteSetupData?(): Promise<SetupData>;

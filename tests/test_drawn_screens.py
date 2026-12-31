@@ -42,11 +42,12 @@ async def tapped(hass, heard, doc: str = "hall", verb: str = "open_the_door") ->
 
 
 async def studio_up(ws, hass, cloud, mqtt_mock) -> None:
-    sent = {"id": SCREEN, "version": 1, "document": json.dumps(DRAWN), "state": {}, "values": {}, "theme": None}
-    serve(cloud, lambda: {**sent, "board": {"size": "480x480", "dpi": 170}})
+    sent = {"id": SCREEN, "document": json.dumps(DRAWN), "state": {}, "values": {}, "theme": None}
+    board = {"size": "480x480", "dpi": 170}
+    asked = serve(cloud, lambda: {**sent, "board": board, "version": asked[-1]["version"]})
     await ok(ws, type="lumilang/studio/allow", allowed=True, consent={"domains": ["sensor"]})
     await cloud.connected.wait()
-    assert (await show(cloud, hass, mqtt_mock))["ok"]
+    await show(ws, cloud, hass, mqtt_mock)
 
 
 async def test_a_studio_screen_stays_drawn_after_a_reload(ws, hass, cloud, mqtt_mock, panel_entry, heard):
@@ -270,7 +271,7 @@ async def test_keeping_a_studio_screen_holds_until_its_next_version(
     client = await hass_ws_client(hass)
     assert (await keep_screen(client, panel))["success"]
     assert await tapped(hass, heard) == (1, 0)
-    assert (await show(cloud, hass, mqtt_mock))["ok"]
+    await show(ws, cloud, hass, mqtt_mock, version=2)
     assert await tapped(hass, heard) == (0, 1)
 
 

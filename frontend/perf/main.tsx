@@ -145,6 +145,7 @@ api.tryIt = async (input, onMessage) => {
     onMessage("dn/lumilang/doc", JSON.stringify(c.screen.document));
     onMessage("dn/lumilang/state", JSON.stringify({ ...c.screen.state, ...c.screen.values }));
   };
+  (window as any).__trySend = onMessage; // what a session sends by itself, as after a tap on a page tile
   show(at);
   return {
     stop() {},

@@ -46,7 +46,7 @@ describe("the editor hands the design to the person's own AI", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Your own AI (MCP)" }));
     const card = await screen.findByRole("region", { name: "Edit with your own AI" });
     expect(document.querySelector(".handoff-slot")).toBeNull();
-    await waitFor(() => expect(card.querySelector("#df-handoff-prompt")!.textContent).toBe(`Use the LumiLang MCP server to edit this LumiLang design.\nDesign: ${design.name}`));
+    await waitFor(() => expect(card.querySelector("#df-handoff-prompt")!.textContent).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: ${design.name} (id ${design.id})\nIf I haven't said what to change, ask me once you have shown it.`));
     expect(within(card).getByText("Your AI is connected. Send it this prompt:")).toBeTruthy();
     // A version of this design arrives while the editor is open: it shows on the card, with no reload.
     const entryOf = (id: string): AssistEntry => ({ id, time: "2026-12-29T10:00:00+00:00", link: "l1", board: "480x320", errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 1, caught_up: false, screen: { name: design.name, kind: "design", id: design.id, rev: design.rev } });
