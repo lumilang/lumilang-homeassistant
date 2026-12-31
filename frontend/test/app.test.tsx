@@ -1100,7 +1100,11 @@ describe("the editor", () => {
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 2: Kitchen"));
     turnGlass(1);
-    expect(screen.getByRole("heading", { name: "This page (2 of 2)" })).toBeTruthy();
+    const head = screen.getByRole("heading", { name: "This page (2 of 2)" });
+    expect(head.closest("details")).toBeNull();  // not folded away: people looked for Delete and did not find it
+    fireEvent.click(screen.getByRole("button", { name: "Page 2 of 2: Hall. Page settings" }));
+    expect(screen.getByRole("tab", { name: "Tile" }).getAttribute("aria-selected")).toBe("true");  // on a phone
+    await waitFor(() => expect(document.activeElement).toBe(head));
     fireEvent.change(screen.getByLabelText("Title of page 2"), { target: { value: "Hallway" } });
     await waitFor(() => expect(pageAt()).toBe("Page 2 of 2: Hallway"));
     fireEvent.click(screen.getByRole("button", { name: "Delete this page" }));

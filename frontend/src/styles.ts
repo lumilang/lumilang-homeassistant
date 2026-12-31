@@ -359,6 +359,10 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .pager.small .page-key svg { width: 36px; height: 36px; }
 .pager.small.adds > .pager-at { height: 46px; margin-top: 2px; }
 .pager.small .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.small .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
+.pg-name { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } /* a touch on it reaches beyond the line */
+.pg-name::after { content: ""; position: absolute; inset: -6px -10px; }
+.pg-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pg-name svg { flex: none; width: 14px; height: 14px; fill: var(--secondary-text-color); }
 .pager.small .pg-at { font-size: 14px; line-height: 20px; }
 @container (max-width: 559px) {
   .pager.auto > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
