@@ -152,7 +152,9 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   }, [api, said_of_it]);
   const wordy = (field: WordsLeak["field"]) => wrong.filter((x) => x.field === field).map((x) => <p class="alert err" role="alert" data-wrong={field}><Icon name="alert-circle-outline" /><span>{t("sharing.words", { where: t(WHERE[field]), why: t(whyKey(x.why)) })}</span></p>);
 
-  const glass = boards.find((b) => preview?.boards.includes(`${b.w}x${b.h}`)) ?? board ?? boards[0];
+  // A screen file and what a panel shows are drawn on their own glass, which the catalogue may not have.
+  const found = boards.find((b) => preview?.boards.includes(`${b.w}x${b.h}`));
+  const glass = source.kind === "file" ? board ?? found : (source.kind === "panel" && board) || found || board || boards[0];
   useHeld(glass);
   const drawn = useShot(null, JSON.stringify([glass?.id, preview?.document ?? null, preview?.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: preview.state, page: 0 } : null, crop: "glass" }), !!preview, glass && { api, board: glass });
 
@@ -311,7 +313,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
       {stage.s === "form" && (
         <div class="share" tabIndex={-1} autofocus>
           <div class="share-top">
-            <div class="gl publish-shot">{preview && glass ? <GlassShot board={glass} px={Math.min(1, 300 / glass.w, 240 / glass.h)} drawn={drawn} label={t("sharing.picture")} /> : <span class="muted" aria-busy={!failed}>{failed ? "" : t("common.loading")}</span>}</div>
+            <div class="gl publish-shot">{preview && glass ? <GlassShot board={glass} px={Math.min(1, 300 / glass.w, 240 / glass.h)} drawn={drawn} label={t("sharing.picture")} /> : <span class="muted" aria-busy={!failed && !preview}>{failed ? "" : preview ? t("screen.no_size") : t("common.loading")}</span>}</div>
             <div class="share-main">
               <label class="fld"><span class="lbl">{t("sharing.name")}</span><input value={title} maxLength={80} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)} /></label>
               {wordy("title")}

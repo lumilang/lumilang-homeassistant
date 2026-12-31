@@ -82,6 +82,16 @@ export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   return { ...customBoard(customId(glass), glass), name: board.name };
 }
 
+/** The glass a screen file is drawn on: that of a panel showing it, as the panel announced it, else the one it was drawn
+ * for. Undefined where neither is known: on any other glass its parts would lie elsewhere than on a panel. */
+export function boardOfScreen(boards: Board[], panels: Panel[], screen: { file: string; board?: string | null } | undefined): Board | undefined {
+  const on = panels.filter((p) => p.file === screen?.file);
+  const p = on.find((x) => x.display?.w && x.display.h);
+  if (p) return onGlass(boardById(boards, p.board), p.display!);
+  const known = [...on.map((x) => x.board), screen?.board].find((id) => id && (glassOf(id) || boards.some((b) => b.id === id)));
+  return known ? boardById(boards, known) : undefined;
+}
+
 /** Whether two glasses are one: width, height and round or not. */
 const sameGlass = (a: { w: number; h: number; shape?: string }, b: { w: number; h: number; shape?: string }) =>
   a.w === b.w && a.h === b.h && (a.shape === "round") === (b.shape === "round");

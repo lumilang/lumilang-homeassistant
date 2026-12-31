@@ -7303,6 +7303,21 @@
     "review": "machine",
     "by": "claude"
   },
+  "screen.no_size": {
+    "sha": "61d66d762a51",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.pick_size": {
+    "sha": "d030c0969366",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.pick_size_none": {
+    "sha": "7ca41615c19b",
+    "review": "machine",
+    "by": "claude"
+  },
   "board.yours_browser": {
     "sha": "9621eee60730",
     "review": "machine",

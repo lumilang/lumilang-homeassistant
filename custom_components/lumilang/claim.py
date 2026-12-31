@@ -34,7 +34,7 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, messages, pictures, relay_protocol as proto, screen_read
+from . import assistant_document, catalog, controls, drawn_for, messages, pictures, relay_protocol as proto, screen_read
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
@@ -219,6 +219,7 @@ class Pad:
     agreed: list[dict[str, dict[str, str]]] = field(default_factory=list)
     runs: list[dict[str, list[dict[str, str]]]] = field(default_factory=list)
     own: dict[str, Any] | None = None  # what Home Assistant holds for the screen an entry edits (screen_read.source)
+    board: str | dict[str, Any] | None = None  # the glass it was drawn for, where the history says it
 
 
 def _wanted(path: str) -> bool:
@@ -460,6 +461,7 @@ class Claims:
             raise ClaimError("failed")
         for pad in pads:
             await self._keep_own(pad)
+            pad.board = self._drawn_for(entry_id, pad)
         for pad in pads:  # a key that names an entity of this house is bound to it, as Try it and a preview draw it
             own = pad.sidecar.get("bindings") or {}
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]  # judged below as a panel gets them
@@ -477,6 +479,15 @@ class Claims:
         self.pending[claim_id] = Pending(kind, pads, hub, link_id, entry_id)
         ref = self.hass.data[HISTORY].get(entry_id).get("screen") if entry_id else None
         return await self._describe(claim_id, kind, pads, origin, ref)
+
+    def _drawn_for(self, entry_id: str | None, pad: Pad) -> str | dict[str, Any] | None:
+        """The glass of the newest picture of this version."""
+        history = self.hass.data[HISTORY]
+        found = [history.get(entry_id)] if entry_id else reversed(history.entries)
+        return next(
+            (b for e in found if (entry_id or e.get("pad_version") == pad.sha) and (b := drawn_for.of_entry(e))),
+            None,
+        )
 
     async def _own(self, origin: str | None) -> dict[str, Any]:
         """The bindings and actions Home Assistant compiles for the design a pad started from, none once it changed."""
@@ -637,6 +648,7 @@ class Claims:
                         "controls": agreed,
                         "runs": runs,
                         **({"origin": pad.origin} if pad.origin else {}),
+                        **({"board": pad.board} if pad.board else {}),
                     },
                     "bindings": pad.sidecar.get("bindings") or {},
                     "actions": {v: a for v, a in (pad.sidecar.get("actions") or {}).items() if v in runs},

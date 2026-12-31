@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import { forgetDownloads } from "../src/editor/PanelPreview";
-import { FALLBACK_BOARDS, customId } from "../src/model/boards";
+import { FALLBACK_BOARDS, boardOfScreen, customId } from "../src/model/boards";
 import { drawOnBoard, forgetShots, holdRenderer, preload } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -67,7 +67,7 @@ function home(extra: Record<string, unknown> = {}) {
     panels: [{ panel_id: "p1", name: "Hall", status: "online", board: BIG.id, design_id: null, file: "assistant.lumi.json" }] as any,
   });
   Object.assign(api, {
-    listScreens: async () => ["assistant", "assistant-2"].map((n) => ({ file: `${n}.lumi.json`, origin: "assistant" })),
+    listScreens: async () => ["assistant", "assistant-2"].map((n) => ({ file: `${n}.lumi.json`, origin: "assistant", board: BIG.id })),
     connectCheck: async ({ file }: any) => ({ needs: [], buttons: [], mapping: { values: {}, controls: {} }, values: {}, findings: [], document: doc(file), source: "document", state: {}, text: file }),
     ...extra,
   });
@@ -101,4 +101,38 @@ it("the editor of a kept screen shows its preview over an overview of other boar
   expect(sheet.getByDisplayValue("Hi")).toBeTruthy();
   fireEvent.click(sheet.getAllByRole("button", { name: "Close" })[0]);
   await waitFor(() => expect(drawn()).toEqual(Array(6).fill("true")), { timeout: 4000 });
+});
+
+const TAB = { w: 1280, h: 720, dpi: 294, shape: "rect" };
+const onTab = { panel_id: "p9", name: "Tab5", status: "online", board: "m5stack_tab5", design_id: null, file: "assistant.lumi.json", display: TAB };
+/** width / height of the glass in `el`. */
+const ratio = (el: Element | null) => { const g = el!.querySelector<HTMLElement>(".glass")!.style; return parseFloat(g.width) / parseFloat(g.height); };
+const card = (file: string) => document.querySelector(`[data-screen-file="${file}"]`);
+
+it("a kept screen is drawn on its panel's announced glass, though the catalogue has no such board (HA-82)", () => {
+  const on = (screen: any, panels: any[]) => boardOfScreen(FALLBACK_BOARDS, panels, screen);
+  expect(on({ file: "assistant.lumi.json", board: SMALL.id }, [onTab])).toMatchObject(TAB);
+  expect(on({ file: "a", board: customId({ ...TAB, shape: "rect" }) }, [onTab])).toMatchObject(TAB);
+  expect(on({ file: "a", board: SMALL.id }, [])).toBe(FALLBACK_BOARDS.find((b) => b.id === SMALL.id));
+  expect(on({ file: "a" }, [onTab])).toBeUndefined();
+  expect(on({ file: "a" }, [{ ...onTab, file: "a", display: null }])).toBeUndefined(); // a board nobody knows
+});
+
+it("the card and the editor draw it at its size, and one of unknown size is never drawn at another's", async () => {
+  const parts = [{ path: "r/0", depth: 1, type: "label", text: "Hi", clock: false, devices: [], removable: true }];
+  home({
+    subscribeFleet: async (cb: any) => { cb({ panels: [onTab], found: [], listening_since: null }); return () => {}; },
+    listScreens: async () => ["assistant", "assistant-2"].map((n) => ({ file: `${n}.lumi.json`, origin: "assistant", board: null })),
+    editScreen: async ({ file }: any) => ({ text: file, added: { values: {}, controls: {} }, parts, document: doc(file), state: {}, problem: null, can_add: true, base: "b", versions: [] }),
+  });
+  await waitFor(() => expect(card("assistant.lumi.json")!.querySelector<HTMLElement>(".shotwrap")?.dataset.drawn).toBe("true"), { timeout: 4000 });
+  expect(ratio(card("assistant.lumi.json"))).toBeCloseTo(1280 / 720, 1);
+  expect(card("assistant-2.lumi.json")!.textContent).toContain("Size unknown");
+  expect(card("assistant-2.lumi.json")!.querySelector(".glass")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Open assistant-2" }));
+  const pick = await screen.findByLabelText(/size of this design is not known/);
+  expect(document.querySelector(".adopt-preview .glass")).toBeNull();
+  fireEvent.change(pick, { target: { value: [...pick.querySelectorAll("option")].find((o) => o.textContent === "Tab5")!.value } });
+  await waitFor(() => expect(ratio(document.querySelector(".adopt-preview"))).toBeCloseTo(1280 / 720, 1));
 });

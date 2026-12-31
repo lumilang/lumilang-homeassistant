@@ -10,11 +10,13 @@ import json
 
 from aiohttp import web
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util.yaml import dump, parse_yaml
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.lumilang import claim, link as links, relay_protocol as proto
 from custom_components.lumilang.account import ACCOUNT
+from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.files import FILES
@@ -417,3 +419,35 @@ async def test_a_screen_kept_before_the_check_stops_acting_and_says_so_one_made_
     (folder / "kept.lumi.json").unlink()
     await hass.data[FILES].async_poll()
     assert issues.async_get_issue(DOMAIN, "file_stopped.kept.lumi.json") is None
+
+
+async def test_a_kept_screen_says_the_glass_it_was_drawn_for(ws, hass, cloud):
+    """The list names it for the page to draw it on: as it was kept, else as the history still says it."""
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
+
+    async def keep(name: str, board: str) -> None:
+        shots = [{**SHOT[0], "board": board}]
+        got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=doc(name, name), renderings=shots, board=board)
+        review = await ok(ws, type=f"{C}/review", entry_id=got["result"]["entry_id"])
+        await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name=name)
+
+    async def listed() -> dict:
+        return {s["file"]: s["board"] for s in (await ok(ws, type=f"{DOMAIN}/screens/list"))["screens"]}
+
+    await keep("tab", "1280x720")
+    await keep("small", "480x320")
+    await keep("none", "nope")
+    boards = await listed()
+    assert {k: boards["tab.lumi.json"][k] for k in ("w", "h", "dpi")} == {"w": 1280, "h": 720, "dpi": 294}
+    assert boards["small.lumi.json"] == "dlc35010r" and boards["none.lumi.json"] is None
+
+    side = hass.data[FILES].folder / "tab.lumi.yaml"  # one kept before this: the sidecar has no board
+    kept = parse_yaml(side.read_text())
+    del kept["claim"]["board"]
+    side.write_text(dump(kept))
+    await hass.data[FILES].async_poll()
+    assert (await listed())["tab.lumi.json"]["w"] == 1280
+    hass.data[HISTORY].entries.clear()
+    assert (await listed())["tab.lumi.json"] is None
