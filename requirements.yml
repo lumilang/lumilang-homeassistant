@@ -1401,6 +1401,14 @@ requirements:
     depends_on: [HA-203]
     text: requirements/HA-301.md
 
+  - id: HA-302
+    title: "A repair for too little memory names what could not open and ends when it opens or the panel restarts"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-11]
+    text: requirements/HA-302.md
+
   - id: HA-303
     title: "A camera's picture on a panel is as fresh as the camera, Home Assistant and the panel allow, and no design says how fast"
     status: next

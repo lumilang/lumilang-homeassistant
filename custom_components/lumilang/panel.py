@@ -170,6 +170,7 @@ def digest(text: str) -> str:
     return f"{value:016x}"
 
 
+RESTART_SLACK = 5.0  # s: how late a health message may arrive and still not look like a restart (HA-302)
 CLOCK_EVERY = timedelta(hours=1)  # the time goes out this often while a panel is online; never per minute (HA-40)
 
 OPTIMISE_INLINE = 32_000  # bytes: a smaller document is optimised on the loop (~20 ms), a larger one in the executor
@@ -289,6 +290,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.system_verbs_dropped = 0  # `sys.` emits, which Home Assistant implements none of
         self._sent_listeners: list[Callable[[str, str, bool], None]] = []
         # Waited shows in the order their documents went out, each with its document's id (#129).
+        self._short_of: tuple[str, float] | None = None  # what was refused for memory last, and when
+        self._document_report: dict[str, Any] | None = None  # the last report on something Home Assistant sent
         self._report_waiters: list[tuple[str | None, asyncio.Future[dict[str, Any]]]] = []
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.screen: dict[str, Any] | None = None  # document, bindings, state, actions[, spec, page, pages]
@@ -871,6 +874,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if isinstance(health, dict) and isinstance(health.get("brightness"), int | float):
             changes["brightness"] = int(health["brightness"])
         self._update(**changes)
+        up_ms = health.get("up_ms") if isinstance(health, dict) else None
+        # A retained health is as old as the panel left it: its uptime names no start.
+        fresh = self._short_of and not _retained and isinstance(up_ms, int | float)
+        if fresh and time.monotonic() - up_ms / 1000 > self._short_of[1] + RESTART_SLACK:
+            self._refusal_over()
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
 
@@ -1152,15 +1160,33 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return
         # It may quote a picture's link; an entity, a repair and the log show it (HA-82).
         report = {k: v if k == "id" else pictures.blanked(v) for k, v in report.items()}
+        if report.get("t") == "opened":  # a screen of the panel's own it had refused before
+            if self._short_of and self._short_of[0] == report.get("what"):
+                self._refusal_over()
+            return
+        if not repairs.own_screen(report):
+            self._document_report = report
         changes: dict[str, Any] = {"report": report}
         if report.get("t") == "built":
             changes["screen"] = report.get("id")
+            self._short_of = None
             ir.async_delete_issue(self.hass, DOMAIN, f"{repairs.SCREEN_REFUSED}.{self.config_entry.entry_id}")
         elif report.get("t") == "refused":
             _LOGGER.warning("%s refused a %s: %s", self.panel_id, report.get("what"), report.get("why"))
+            short = report.get("why") == "no_memory"
+            self._short_of = (str(report.get("what")), time.monotonic()) if short else None
             repairs.async_screen_refused(self.hass, self.config_entry.entry_id, self.config_entry.title, report)
         self._update(**changes)
         self._answer_waiters(report)
+
+    @callback
+    def _refusal_over(self) -> None:  # @req HA-302
+        """What the panel had no memory for opened, or the panel restarted: the repair goes, and the last render is
+        again that of what Home Assistant sent."""
+        self._short_of = None
+        ir.async_delete_issue(self.hass, DOMAIN, f"{repairs.SCREEN_REFUSED}.{self.config_entry.entry_id}")
+        if self.data.report and repairs.own_screen(self.data.report):
+            self._update(report=self._document_report)
 
     @callback
     def _answer_waiters(self, report: dict[str, Any]) -> None:
