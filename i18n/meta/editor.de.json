@@ -9896,9 +9896,9 @@
     "by": "claude-opus-5-6"
   },
   "ai.named": {
-    "sha": "b33d6e7cdf4f",
+    "sha": "da5f839dd527",
     "review": "machine",
-    "by": "claude-opus-5-6"
+    "by": "claude"
   },
   "ai.sends": {
     "by": "claude-opus-5-6",
@@ -9911,9 +9911,9 @@
     "by": "claude-opus-5-6"
   },
   "ai.sends_hidden": {
-    "by": "claude-opus-5-6",
+    "sha": "e76e99f4162b",
     "review": "machine",
-    "sha": "33f689eada7c"
+    "by": "claude"
   },
   "ai.sends_shared": {
     "by": "claude-opus-5-6",
