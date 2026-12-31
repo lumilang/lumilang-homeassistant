@@ -46,7 +46,7 @@ export function tagged(document: Json): Tagged {
       return { ...c, id: own };
     }) };
     if (v.on && Array.isArray(v.children)) {
-      const said = v.children.map((c) => (isObj(c) && typeof c.text === "string" && !c.text.includes("{") && wordy(c.text) ? c.text : "")).find(Boolean);
+      const said = v.children.map((c: Json) => (isObj(c) && typeof c.text === "string" && !c.text.includes("{") && wordy(c.text) ? c.text : "")).find(Boolean);
       if (said) uses.inner.set(id, said);
     }
     return { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "type" || k === "id" ? x : walk(x, id, ASIDE.has(k))])), id };
@@ -77,7 +77,7 @@ export function placesOf(uses: Uses, tree: Drawn[], keys: string[], w: number, h
   for (const [id, d] of uses.drawn) {
     const on = whole.get(d.on);
     if (!on || whole.has(id)) continue;
-    const line = 20 * density, W = d.chars ? d.chars * 0.55 * line : px(d.w, on.w), H = d.chars ? line : px(d.h, on.h);
+    const line = 20 * density, W = d.chars ? d.chars * (uses.words.has(id) ? 0.4 : 0.55) * line : px(d.w, on.w), H = d.chars ? line : px(d.h, on.h);
     if (W && H) byId.set(id, [{ x: on.x + (d.at[0] / 100) * on.w - (d.anchor[0] / 100) * W, y: on.y + (d.at[1] / 100) * on.h - (d.anchor[1] / 100) * H, w: W, h: H }]);
   }
   const captions = [...uses.words].flatMap(([id, text]) => (byId.get(id) ?? []).map((box) => ({ text, box })));
