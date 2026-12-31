@@ -76,6 +76,7 @@ def test_the_manifest_has_what_the_catalog_requires():
 def test_the_catalog_reads_the_brand_icon_and_the_zip():
     hacs = json.loads((ROOT / "hacs.json").read_text())
     assert hacs["name"] and hacs["zip_release"] is True and hacs["filename"] == "lumilang.zip"
+    assert hacs["hide_default_branch"] is True, "main has no release zip: offered as a version, it cannot install"
     assert (ROOT / "custom_components/lumilang/brand/icon.png").is_file()
 
 
