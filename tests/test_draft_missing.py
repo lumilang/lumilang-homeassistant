@@ -276,3 +276,10 @@ async def test_a_drawing_says_what_it_can_open(home, asking):  # noqa: F811
     keys = {"go": {"entity": "cover.garage", "do": "open"}, "stop": {"entity": "cover.garage", "do": "stop"}}
     assert draft.opens(home, {"controls": keys}) == [{"entity": "cover.garage", "name": "Garage door"}]
     assert draft.opens(home, {"controls": {"stop": keys["stop"]}}) == []
+
+
+async def test_an_ai_that_refuses_is_not_quoted(home, asking):  # noqa: F811
+    """@req HA-292"""
+    with pytest.raises(draft.Failed) as failed:
+        await asking(Ai({"cannot": "Sadly no"}), "open the Garage door")
+    assert failed.value.key == "ai_cannot" and "Sadly" not in str(failed.value.placeholders)
