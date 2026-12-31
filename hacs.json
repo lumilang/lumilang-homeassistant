@@ -3,5 +3,6 @@
   "homeassistant": "2026.2.0",
   "render_readme": true,
   "zip_release": true,
-  "filename": "lumilang.zip"
+  "filename": "lumilang.zip",
+  "hide_default_branch": true
 }
