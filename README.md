@@ -142,6 +142,16 @@ rm lumilang.zip
 
 **Displays** is now in the sidebar. *Displays → Panels* names the version you have at the bottom.
 
+### Try new versions early
+Every new version comes out as a pre-release first. You are only offered it if you ask for it, and it may still have
+faults. It works in the Marketplace and in HACS, once LumiLang is installed there:
+1. *Settings → Devices & services → Devices*: open the *LumiLang* that belongs to the Marketplace or HACS, not a panel.
+2. Show its disabled entities, open *Pre-release* and enable it. It appears as a switch about half a minute later.
+3. Turn the switch on. A pre-release is then offered like any other update.
+
+When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, turn the
+switch off: you keep the version you have until a newer stable one comes out.
+
 ### Add a panel
 Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
 

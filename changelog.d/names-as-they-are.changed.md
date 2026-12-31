@@ -1,1 +1,0 @@
-- About names, more exactly than the notes of 0.4.8 said it: a tile whose name would be cut shows the short one ("Nozzle temperature") only where the page's title names the device. Elsewhere the whole name stays, a sensor's takes two lines where there is room, and a very long one is still cut off (HA-211).

@@ -1,5 +1,5 @@
 /* The previews of a page with several boards: one renderer after another draws them all, and one that cannot be drawn
- * says so. @req HA-55 @req HA-150 */
+ * says so. @req HA-55 @req HA-150 @req HA-164 */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
