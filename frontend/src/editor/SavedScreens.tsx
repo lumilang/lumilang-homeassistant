@@ -184,7 +184,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
           </div>
-          <p class="fine">{t("ai.named")}</p>
+          <p class="fine">{t("ai.named_drawn")}</p>
           <p class="fine">{t("ai.guarded")}</p>
           <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => setLook((e.target as HTMLInputElement).checked)} /> {t("change.look")}</label>
           {look && <p class="fine">{t("change.look_note")}</p>}

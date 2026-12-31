@@ -178,15 +178,13 @@ def going(hass: HomeAssistant, wish: str) -> tuple[list[State], int]:
 
 
 def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
-    """`going` as rows for a design's tiles: id, name, room and unit."""
+    """`going` as rows for a design's tiles: id, name and room."""
     states, more = going(hass, wish)
     rows = []
     for state in states:
         row = {"entity": state.entity_id, "name": state.name[:80]}
         if room := room_of(hass, state.entity_id):
             row["room"] = room[:60]
-        if unit := state.attributes.get("unit_of_measurement"):
-            row["unit"] = str(unit)[:12]
         rows.append(row)
     return rows, more
 

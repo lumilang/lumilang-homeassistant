@@ -148,7 +148,7 @@ async def test_what_the_wish_names_goes_along_without_a_value(home, printer):  #
         "name": "Printer camera",
         "room": "Workshop",
     }
-    assert by["sensor.nozzle"] == {"entity": "sensor.nozzle", "name": "Nozzle heat", "unit": "°C"} and more == 0
+    assert by["sensor.nozzle"] == {"entity": "sensor.nozzle", "name": "Nozzle heat"} and more == 0
     assert goes(home, "a nice screen with a camera") == set()  # nothing is named
 
 

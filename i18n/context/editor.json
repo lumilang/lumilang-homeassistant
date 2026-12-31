@@ -226,6 +226,7 @@
     "ai.can_disarm": "The same for alarm systems.",
     "editor.checks.ask": "In place of 'No issues' under the design, while the warning about what the AI's draft can open waits for an answer.",
     "editor.checks.choose": "In place of 'No issues' under the design, while tiles wait for a device the AI did not find.",
+    "ai.named_drawn": "As ai.named, where the AI draws a whole screen and gets more: what a device can do, its limits and choices, no value.",
     "ai.named": "A fine line at the field for a wish to the AI: what of a device that is not exposed to Assist goes to the AI provider.",
     "ai.named_more": "A toast while the AI draws: the wish named a device with more entities than are sent along.",
     "ailine.ask": "After 'Can open or unlock: …' on the AI's draft, before the button 'Allow all and continue'.",

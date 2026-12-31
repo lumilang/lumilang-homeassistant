@@ -103,7 +103,8 @@ export function defineEditor(fit, Card) {
                     font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; }
                 .link:hover, .icon:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
                 .head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; } .head h3 { margin: 0; } .lead { color: var(--secondary-text-color); margin: 0 0 8px; }
-                .asks { background: color-mix(in srgb, var(--warning-color) 16%, transparent); } .asks .go { margin-top: 12px; }
+                .asks { background: color-mix(in srgb, var(--warning-color) 16%, transparent); } .asks .go { margin-top: 12px; } .sends { margin-top: 8px; }
+                details { color: var(--secondary-text-color); margin-bottom: 8px; } summary { min-height: 44px; line-height: 44px; cursor: pointer; }
                 label.own { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; } label.own input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary-color); }
             </style><div class="body"></div>`;
             const body = this.shadowRoot.querySelector(".body");
@@ -178,8 +179,8 @@ export function defineEditor(fit, Card) {
                 pick.onchange = () => { this.agent = pick.value; this.draw(); };
                 act.append(pick);
             }
-            act.append(el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
-            body.append(act);
+            body.append(act, el("p", { className: "lead sends", textContent: this.say("ed_named") }), el("details", {}, el("summary", { textContent: this.say("ed_sends_all") }),
+                el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) })));
         }
 
         /* Asked once for each AI task; null while unread. Where Home Assistant does not tell it, nothing is said. */
