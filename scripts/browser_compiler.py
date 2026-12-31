@@ -81,6 +81,8 @@ def data() -> dict[str, Any]:
             "RUN_COMPONENTS": sorted(tiles.RUN_COMPONENTS),
             "WAIT_KINDS": tiles.WAIT_KINDS,
             "COMPONENTS": tiles.COMPONENTS,
+            "MARKED": tiles.MARKED,
+            "MARK": tiles.MARK,
             "ROWS": tiles.ROWS,
             "ROUNDS": tiles.ROUNDS,
             "BESIDE_MM": tiles.BESIDE_MM,
@@ -237,7 +239,7 @@ def _lib() -> library.Library:
     return library.Library.parse(blob)
 
 
-def _context(fx: dict[str, Any], lib: library.Library | None) -> specs.Context:
+def _context(fx: dict[str, Any], lib: library.Library | None, design: str = "") -> specs.Context:
     entities = {
         s["entity_id"]: tiles.Entity(
             s["entity_id"],
@@ -256,7 +258,7 @@ def _context(fx: dict[str, Any], lib: library.Library | None) -> specs.Context:
         entities,
         fx["translations"],
         fx["temp_unit"],
-        tiles.TEXTS | fx["texts"],
+        tiles.TEXTS | fx["texts"] | fx["design_texts"].get(design, {}),
         lib,
         fx.get("scripts", {}),
         outlines=fx.get("outlines", {}),
@@ -289,7 +291,7 @@ def cases() -> dict[str, list[dict[str, Any]]]:
             display = displays.BOARDS[board.split("+")[0]]
             if board.endswith("+caps"):
                 display = replace(display, caps=frozenset(library.CAPS | {"mdi", styles.SOFT_CAP}))
-            ctx = _context(fx, lib)
+            ctx = _context(fx, lib, name)
             full = specs.SPEC_SCHEMA(spec_of(design))
             for glass in fx["glasses"].get(name, [None]):
                 colours = GLASSES[glass]

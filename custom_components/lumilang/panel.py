@@ -2159,7 +2159,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
         `screen["document"]` is what the panel got; `screen["source"]` what was asked, when it was written out or its
         looks were rewritten. One marked `assistant` in `extra` is judged as the panel would get it."""
-        source = parse_document(document)
+        source = parse_document(document, bindings, state or ())
         if source["id"] == asking.DOC_ID:
             raise LumiLangError(f"the id {asking.DOC_ID} is the one of Home Assistant's own question: use another")
         if not (extra or {}).get("spec"):

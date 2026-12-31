@@ -202,7 +202,9 @@ def load(folder: Path, name: str) -> ScreenFile:
         own = {k: b for k, b in sidecar["bindings"].items() if not templated(b)}
         stopped = bool(sidecar["actions"]) or len(own) < len(sidecar["bindings"])
         sidecar = {**sidecar, "actions": {}, "bindings": own}
-    document = parse_document(text)
+    # A kept screen's values are samples; those of one written by hand are what it shows.
+    given = () if "claim" in sidecar else sidecar.get("state") or ()
+    document = parse_document(text, sidecar.get("bindings"), given)
     if "claim" in sidecar and not needs_writing(document) and (why := assistant_document.refusal(document, sidecar)):
         raise Outside(why)  # one that needs writing out is judged by _async_check_written, and not offered before
     return ScreenFile(name, document=document, sidecar=sidecar, stopped=stopped)

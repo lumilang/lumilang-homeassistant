@@ -604,6 +604,15 @@
     "unknown_panel": {
       "message": "Gerät {device_id} ist kein LumiLang-Panel."
     },
+    "picture_outside": {
+      "message": "Das Bild {part} käme von einer Adresse außerhalb deines Zuhauses. Nimm eine Kamera, ein anderes Gerät mit Bild oder den Namen eines Symbols."
+    },
+    "picture_no_picture": {
+      "message": "{part} ist kein Bild und kann nicht als Bild gezeigt werden. Nimm eine Kamera, zum Beispiel {example}, oder den Namen eines Symbols."
+    },
+    "picture_unknown": {
+      "message": "Home Assistant kann nicht erkennen, woher das Bild {part} kommt. Nimm eine Kamera, zum Beispiel {example}, oder den Namen eines Symbols."
+    },
     "bad_document": {
       "message": "Der Bildschirm, seine Bindungen oder seine Aktionen sind ungültig: {error}"
     },
