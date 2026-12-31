@@ -344,6 +344,10 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .page-key svg { box-sizing: border-box; width: 48px; height: 48px; border: 2px solid var(--primary-text-color); border-radius: 50%; background: var(--card-background-color); fill: currentColor; box-shadow: var(--df-shadow); }
 .page-key:hover svg, .edge-l .page-key.back svg, .edge-r .page-key.on svg { background: var(--primary-text-color); color: var(--card-background-color); }
 .page-key:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 1px; }
+.pager.keys-under { min-width: 0; }
+.pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 48px / 48px 1fr 48px; column-gap: 0; row-gap: 6px; }
+.pager.keys-under > .pager-at { margin-top: -36px; margin-bottom: 12px; }
+.pager.keys-under .pager-line { max-width: calc(100% - 112px); }
 .pager.small > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
 .pager.small .page-key { width: 44px; height: 44px; }
 .pager.small .page-key svg { width: 36px; height: 36px; }
@@ -959,16 +963,17 @@ textarea.inp { height: auto; padding: 8px 10px; resize: vertical; width: 100%; b
 textarea.inp.code { font-size: 12.5px; }
 .adopt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 20px; }
 .adopt-preview .gl { display: grid; place-items: center; }
-.adopt.places .adopt-preview { position: sticky; top: 0; align-self: start; z-index: 2; background: var(--card-background-color); }
-.adopt.places { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
+.adopt.places .adopt-preview { position: sticky; top: -8px; margin-top: -8px; padding-top: 8px; align-self: start; z-index: 2; background: var(--card-background-color); }
+.adopt.places { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.dlg.wide:has(.adopt.places) { max-width: 1280px; }
 .connect-paste > summary { cursor: pointer; color: var(--primary-color); padding: 10px 0; }
 .connect-glass .parts { overflow: visible; z-index: 3; position: absolute; inset: 0; width: 100%; height: 100%; }
 .crow, .fold, .connect-glass { --lit: color-mix(in srgb, var(--primary-color) 74%, black); }
 .parts .keep { fill: white; }
 .parts .cut { fill: black; }
-.parts .dim { fill: black; opacity: .5; pointer-events: none; }
+.parts .dim { fill: black; opacity: .25; pointer-events: none; }
 .parts .part { fill: transparent; stroke: none; cursor: pointer; }
-.parts .part:hover { fill: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+@media (hover: hover) { .parts .part:hover { fill: color-mix(in srgb, var(--primary-color) 14%, transparent); } }
 .parts .part.lit { fill: color-mix(in srgb, var(--primary-color) 26%, transparent); }
 .parts .part.small { fill: transparent; }
 .parts .corner { fill: none; stroke: white; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }

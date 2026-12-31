@@ -18,7 +18,7 @@ import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, 
 import { OffArrow, PartsOverlay, points } from "./ConnectParts";
 import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
-import { PAGER_SMALL, Pager, pagerRoom } from "../ui/Pager";
+import { Pager, pagerRoom } from "../ui/Pager";
 import { useAskPictures } from "../ui/AskPictures";
 
 /** The most a paste or file is read, so a huge one cannot freeze the page; the design itself is measured without its
@@ -131,6 +131,13 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const [folded, setFolded] = useState<Map<number | "all" | "popup" | "none", boolean>>(new Map());
   const [example, setExample] = useState<{ key: string; state: Record<string, unknown> } | null>(null);
   const [tree, setTree] = useState<any[] | null>(null);
+  const side = useRef<HTMLElement>(null), [column, setColumn] = useState(() => Math.min(420, (globalThis.innerWidth || 1024) - 32));
+  useEffect(() => {
+    if (!side.current || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { if (side.current?.clientWidth) setColumn(side.current.clientWidth); });
+    ro.observe(side.current);
+    return () => ro.disconnect();
+  }, []);
   const control = useRef<PreviewControl | null>(null);
   const seen = useRef("");
   const laid = useRef({ page: 0, tiles: [] });
@@ -347,9 +354,9 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   </>;
   const pageAt = pages ? Math.max(0, pages.at.indexOf(shownPage ?? page ?? pages.at[0])) : 0;
   const turn = (step: number) => { const to = pages?.at[pageAt + step]; if (to !== undefined) { goal.current = null; setPage(to); } };
-  // The keys stand beside the glass, in the column's own width.
-  const column = Math.min(420, (globalThis.innerWidth || 1024) - 64), small = column < PAGER_SMALL;
-  const px = glass ? thumbScale(glass, column - pagerRoom(small, !!pages).w) : 1;
+  // The keys stand beside the glass; in a narrow column under it, and the glass has the whole width.
+  const under = column < 480;
+  const px = glass ? thumbScale(glass, Math.min(600, column - (under ? 0 : pagerRoom(false, !!pages).w))) : 1;
   const scrolls = !!tree?.some((n) => n.scroll && n.type !== "label" && ((n.scroll_y_max ?? 0) > 0 || (n.scroll_x_max ?? 0) > 0));
   const wheel = (e: WheelEvent) => {
     if (!scrolls || !glass) return;
@@ -480,11 +487,11 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
           </>}
           {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}
         </div>
-        <section class="adopt-preview" aria-label={previewName}>
+        <section class="adopt-preview" ref={side} aria-label={previewName}>
           <h3 class="sect">{previewName}</h3>
           <p class="muted" role="note">{sampled.length ? sampleNames.length > 4 ? t("connect.sample_many", { n: sampleNames.length }) : t("connect.sample_note", { what: sampleNames.join(", ") }) : t("connect.preview_note")}</p>
           {/* the whole glass in the column, a tall or a round one too; it runs for itself, and nothing it sends goes anywhere */}
-          {check && glass && drawn && (pages ? <Pager at={pageAt} count={pages.at.length} names={pages.at.map((id) => called.get(id))} onTurn={turn} small={small}>{shown}</Pager> : shown)}
+          {check && glass && drawn && (pages ? <Pager at={pageAt} count={pages.at.length} names={pages.at.map((id) => called.get(id))} onTurn={turn} small={false} under={under}>{shown}</Pager> : shown)}
           {example && <p class="connect-samples" role="note"><span class="chip warn">{t("connect.example")}</span> {t("connect.example_note")}{" "}
             <button type="button" class="btn text" onClick={() => { goal.current = null; setExample(null); }}>{t("connect.example_off")}</button></p>}
         </section>
