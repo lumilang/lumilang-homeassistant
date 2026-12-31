@@ -13,7 +13,7 @@ import { byMode } from "../theme/custom";
 import { useSubscription } from "../util";
 import type { Live } from "./remix";
 import type { TileSheets } from "./sheet";
-import { drawOnBoard, takeSpare, type Crop, type Shot, type Signal, type Snapshots } from "./Snapshots";
+import { drawOnBoard, holdRenderer, takeSpare, type Crop, type Shot, type Signal, type Snapshots } from "./Snapshots";
 
 /** designs/compiler, asked once, wearing the person's own themes as the integration does: undefined while asked, null
  * where the integration has none. */
@@ -114,6 +114,12 @@ export function useShot(snaps: Snapshots | null, key: string, make: () => Promis
   // The last drawing stays up while the next is drawn: no blank frame between two choices.
   const fresh = shot?.key === key;
   return { shot: shot ? shot.s : undefined, fresh, error: fresh ? shot?.error : undefined };
+}
+
+/** The renderer kept on `board` while the sheet that draws on it is open. Before anything else runs: a waiting thumbnail
+ * would start its own board's in between. */
+export function useHeld(board: Board | undefined) {
+  useLayoutEffect(() => (board ? holdRenderer(board) : undefined), [board?.id]);
 }
 
 /** A catalogue card's tile, drawn by `sheet` (sheet.ts) with the others once the card is near the view; as useShot's. */
