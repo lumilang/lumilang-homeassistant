@@ -36,7 +36,6 @@ import voluptuous as vol
 
 from . import display as displays, drawn_for, messages, picture_sources, stamps, styles, theme as looks
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
-from .assistant_document import scripted
 from .bindings import (
     BindingSet,
     async_forecast_values,
@@ -1404,7 +1403,7 @@ def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
             "file": name,
             "origin": _origin(found[name].sidecar or {}),
             "board": drawn_for.of_screen(hass, found[name]),
-            "code": scripted(found[name].document),
+            "code": bool((found[name].document or {}).get("script")),  # on a node the panel ignores it
         }
         for name in sorted(found)
     ]
