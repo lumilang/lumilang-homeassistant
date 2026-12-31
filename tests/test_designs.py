@@ -286,7 +286,7 @@ async def test_a_design_that_came_back_older_keeps_its_next_saves(hass):
     await kept.async_add("d", version(5, "after 5"), version(6, "after 6"))
     entry = await kept.async_read("d")
     names = ["before 1", "before 2", "before 3", "after 4", "after 5", "after 6"]
-    assert [(v["rev"], v["name"]) for v in entry["versions"]] == list(enumerate(names, 1)) and entry["saves"] == 8
+    assert [(v["rev"], v["name"]) for v in entry["versions"]] == list(enumerate(names, 1)) and entry["saves"] == 6
 
 
 async def test_a_design_is_deleted_though_its_versions_stay(hass, caplog):

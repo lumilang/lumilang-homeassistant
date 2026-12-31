@@ -112,7 +112,7 @@ class Versions:
                     continue
                 have[version["rev"]] = version
                 kept["versions"] = [have[rev] for rev in sorted(have)]
-                kept["saves"] += 1
+                kept["saves"] += not same  # one that takes another's place drops none
 
         async with self._lock:
             try:
