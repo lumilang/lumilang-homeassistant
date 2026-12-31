@@ -27,6 +27,8 @@ export interface MarkSpec {
   ink?: boolean;
   /** A focus glass: one tile fills it, no grid. */
   focus: boolean;
+  /** A round glass has no corners: what stands in one stands at the top. */
+  round?: boolean;
   /** The page's layout: a scroller's marks sit in the tiles' own scroller (a second one would scroll on its own). */
   layout?: Layout;
   /** The page's first tile (flat index) and how many it has, for the places a drag can go. */
@@ -184,7 +186,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   };
   const tileMark = (lt: LaidPage["tiles"][number], node: Obj | undefined): Obj => {
     const i = lt.index;
-    const cls: unknown[] = ["mk_t", pick(cmp("mk_tile", "==", i), "mk_hot")];
+    // One tile alone needs no line around it: on a drawing it looked like the design's own frame, with no room inside.
+    const cls: unknown[] = [...(focus ? [] : ["mk_t"]), pick(cmp("mk_tile", "==", i), "mk_hot")];
     if (s.selected === i) cls.push("mk_sel");
     const z = s.sizing?.index === i ? s.sizing : null;
     if (z?.bad || z?.leaves) cls.push(z.bad ? "mk_size_bad" : "mk_leaves");
@@ -193,7 +196,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const kids: Obj[] = [];
     if (extras) {
       const sev = s.severity[i];
-      if (sev) kids.push({ type: "label", text: "!", class: [`mk_bad_${sev}`], at: [92, 16], width: "4mm", height: "4mm" });
+      if (sev && !focus) kids.push({ type: "label", text: "!", class: [`mk_bad_${sev}`], at: [92, 16], width: "4mm", height: "4mm" });
       if (s.moved.includes(i)) kids.push({ type: "label", text: "^", class: ["mk_moved"], at: [8, 16], width: "4mm", height: "4mm" });
       if (s.replacing === i) kids.push({ type: "label", text: s.tags.replace, class: ["mk_tag"], at: [50, 50] });
       if (i >= s.first && i < s.first + s.n) {
@@ -274,10 +277,13 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     : kids.map((k, i) => (i === gi || (gi < 0 && k.class === "state") ? marksGrid() : spacer(k)));
   if (gi < 0 && !focus && !kids.some((k) => k.class === "state")) return doc;
   const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
+  // A finding on a tile that fills the glass stands in the glass's corner, off its values.
+  const sev = focus && extras && laid.tiles.length ? s.severity[laid.tiles[0].index] : undefined;
+  const corner = sev ? [{ type: "col", width: "fill", height: "fill", padding: "0.2mm", align: s.round ? "center" : "end", children: [{ type: "label", text: "!", class: [`mk_bad_${sev}`], width: "3mm", height: "3mm" }] }] : [];
   const over = { type: "col", width: "fill", height: "fill", padding: root.padding, gap: root.gap, align: root.align, children: flow };
-  // An empty page's own text sits where the cells go.
-  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { ...k, text: "" } : k)) } : root;
-  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { type: "box", width: "fill", height: "fill", children: [base, over] } };
+  // An empty page's own text sits where the cells go: its room stays, or the dots under it would rise into the cells.
+  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { type: "box", width: "fill", height: "fill" } : k)) } : root;
+  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { type: "box", width: "fill", height: "fill", children: [base, over, ...corner] } };
 }
 
 /** The state a marked document is sent with: the pointer's marks. */

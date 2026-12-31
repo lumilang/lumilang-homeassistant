@@ -93,6 +93,7 @@ from .tiles import (
     default_kind,
     default_size,
     library_tile,
+    marked,
     on_card,
     pictured,
     settle_camera,
@@ -1783,7 +1784,7 @@ def compile_spec(
     elif any(t.node.get("type") == "clock" for t in shown):  # a clock tile reads the panel's time
         document = {**document, "globals": dict(CLOCK_GLOBALS)}
     document = styles.apply(
-        document,
+        marked(document, ctx.texts["decimal"]),
         drawn,
         mode or (colours or {}).get("mode") or "dark",
         looks_while,
@@ -2104,7 +2105,9 @@ def _content(
                 "children": [n for head, t in zip(heads, tiles, strict=True) for n in (*head, t.node)],
             }
         ]
-    return [{"type": "label", "class": "state", "width": "fill", "text-align": "center", "max-lines": 6, "text": empty}]
+    # As tall as a page of tiles, so that the dots' band stays at the glass's foot.
+    note = {"type": "label", "class": "state", "width": "fill", "text-align": "center", "max-lines": 6, "text": empty}
+    return [{"type": "col", "class": "state", "width": "fill", "height": "fill", "children": [note]}]
 
 
 def _shell(

@@ -1,8 +1,8 @@
 /* What the assistant drew (display-fleet HA-81): each render Home Assistant checked, with its error and warning counts,
  * opened in Try it (live values; a tap on a linked control acts as the person, R73) or shown on a panel (not kept). An entry with errors asks first.  @req HA-81 */
-import { useEffect, useState } from "preact/hooks";
-import type { AssistEntry, Board, Panel, TryNote, TryQuestion, TrySession, TryStatus } from "../api/types";
-import { useApp, type Confirm } from "../context";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { AssistEntry, Board, Panel, TryStatus } from "../api/types";
+import { useApp } from "../context";
 import { formatTime } from "../hass";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
@@ -11,6 +11,7 @@ import { Claim } from "./Claim";
 import { Glass } from "./Glass";
 import { isPaper, mmScale, naturalScale, paperLook } from "./paper";
 import { PanelPreview } from "./PanelPreview";
+import { TryBar, TrySay, useTryControl } from "./tryControl";
 
 /** "3 warnings", "1 error" (and the touch findings, which never gate the picture). */
 export function countsText(e: Pick<AssistEntry, "errors" | "warnings" | "touch_errors">, t: T): string {
@@ -29,39 +30,7 @@ export function Picture({ entry }: { entry: Pick<AssistEntry, "id" | "pictures">
   return png ? <img class="assist-pic" alt="" src={`data:image/png;base64,${png}`} /> : <span class="assist-pic" />;
 }
 
-/** What a tap in Try it is about to do on the real home, as the server says (assist.py).  @req HA-174 */
-export function askBody(q: TryQuestion, t: T): string {
-  if (q.wide) {
-    const where = [q.wide.all && t("assist.wide_all"), ...q.wide.where].filter(Boolean).join(", ");
-    return [t("assist.ask_wide_body", { action: q.action }), where && t("assist.ask_wide_where", { where }),
-      q.also?.length && t("assist.ask_also", { names: q.also.join(", ") })].filter(Boolean).join(" ");
-  }
-  return [q.opens ? t(`assist.real.${q.opens}`, { device: q.device }) : t("assist.ask_body", { device: q.device, action: q.action }),
-    q.also?.length && t("assist.ask_also", { names: q.also.join(", ") })].filter(Boolean).join(" ");
-}
-
-/** The question of a tap that reaches what guards the home, on the page: true for yes. One question for an assistant's
- * version and for a design in the editor.  @req HA-174 */
-export const askTap = (confirm: (q: Confirm) => Promise<boolean>, q: TryQuestion, t: T): Promise<boolean> =>
-  confirm({ title: q.wide ? t("assist.ask_wide_title") : t("assist.ask_title", { device: q.device }), body: askBody(q, t), ok: t("assist.ask_ok"), cancel: t("common.cancel"), danger: true });
-
-/** What an entry's Try it says (assist.py DocumentTry, R73/R74): its status for TryNotes, and a tap's outcome as a toast;
- * a tap on what opens the home asks here first and runs only on yes. */
-export function useTryNotes(): [{ entry: string; status: TryStatus } | null, (id: string, note: TryNote, value: any, s: TrySession | null) => void] {
-  const { t, toast, confirm } = useApp();
-  const [status, setStatus] = useState<{ entry: string; status: TryStatus } | null>(null);
-  const onNote = async (id: string, note: TryNote, value: any, s: TrySession | null) => {
-    if (note === "status") return setStatus({ entry: id, status: value as TryStatus });
-    if (note === "ran") return toast(t("assist.ran", { device: value.device, action: value.action }));
-    if (note === "dead") return toast(t("assist.dead", { cause: value.why }));
-    if (note === "ask" && s?.confirm && (await askTap(confirm, value, t))) {
-      s.confirm(value.token).catch((e: Error) => toast(t("common.error", { reason: e.message })));
-    }
-  };
-  return [status, onNote];
-}
-
-/** Beside the glass, always (R74): that the values are live and a tap acts, and every reason a part does not. */
+/** Beside the glass, always (R74): that the values are live, and every reason a part does not. */
 /** @req HA-144 */
 export function TryNotes({ status }: { status: TryStatus | null }) {
   const { t } = useApp();
@@ -88,14 +57,18 @@ export function TryNotes({ status }: { status: TryStatus | null }) {
 function TryEntry({ entry, board, onClose }: { entry: AssistEntry; board: Board; onClose: () => void }) {
   const { t } = useApp();
   const px = naturalScale();
-  const [status, onNote] = useTryNotes();
+  const stage = useRef<HTMLDivElement>(null), tried = useTryControl(stage, true, { entry: entry.id });
   return (
     <Dialog title={t("assist.try_title")} onClose={onClose} wide footer={<button class="btn text" onClick={onClose}>{t("link.close")}</button>}>
-      <TryNotes status={status?.entry === entry.id ? status.status : null} />
+      <TryNotes status={tried.status} />
+      <div class="try-stage" ref={stage}>
+      <TrySay control={tried} />
       <Glass board={board} s={mmScale(board, px)} px={px} mode="try" light={isPaper(board) || entry.theme?.mode === "light"}>
-        <PanelPreview key={entry.id} session={{ entry: entry.id }} board={board} onNote={(note, value, s) => onNote(entry.id, note, value, s)} />
+        <PanelPreview key={entry.id} session={tried.session({ entry: entry.id }, board, 0)} board={board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} />
         {isPaper(board) && paperLook() && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
       </Glass>
+      <TryBar control={tried} more="" />
+      </div>
     </Dialog>
   );
 }

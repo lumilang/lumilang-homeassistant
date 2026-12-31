@@ -12,7 +12,7 @@ import { grow, lone } from "./fill";
 import { calc, loneKey, pick as pickValue, read } from "./value";
 import {
   ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_EM, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
-  barless, defaultKind, defaultSize, libraryTile, ownOf, pictured, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
+  barless, defaultKind, defaultSize, libraryTile, marked, ownOf, pictured, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
   isCamera, settleCamera,
 } from "./tiles";
 
@@ -913,7 +913,9 @@ function content(tiles: Tile[], grid: Grid, kind: Layout, empty: string, gridId 
     const children = tiles.flatMap((t) => (begins.has(t) ? [heading(lay.names[lay.heads.get(t)!], grid.columns), t.node] : [t.node]));
     return [{ type: "row", id: gridId, width, height: "fill", columns: grid.columns, gap: mm(GAP), scroll: "y", children }];
   }
-  return [{ type: "label", class: "state", width: "fill", "text-align": "center", "max-lines": 6, text: empty }];
+  // As tall as a page of tiles, so that the dots' band stays at the glass's foot.
+  const note = { type: "label", class: "state", width: "fill", "text-align": "center", "max-lines": 6, text: empty };
+  return [{ type: "col", class: "state", width: "fill", height: "fill", children: [note] }];
 }
 
 /** spec.py `_filled`: a filled screen's grid, its tiles grown right, then down, over the cells left free. */
@@ -1244,7 +1246,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   }
   if ((why === null && pages.length > 1 ? laid : [laid[page]]).some(([, , k]) => k === "bedside")) document = bedded(document, bed);
   else if (shown.some((t) => t.node.type === "clock")) document = { ...document, globals: { ...S.CLOCK_GLOBALS } }; // its time is the panel's
-  document = styles.apply(document, drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d), d.caps.has(styles.SOFT_CAP));
+  document = styles.apply(marked(document, ctx.texts.decimal), drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d), d.caps.has(styles.SOFT_CAP));
   if (mdi) document = asMdi(document);
   document = withOutlines(document, spec, d, ctx);
   // A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.

@@ -554,6 +554,16 @@ def test_a_paged_screen_shows_where_it_is():
     assert [c["text"] for c in shown(many, 2)["root"]["children"][-1]["children"]] == ["3 / 10"]
 
 
+def test_the_dots_of_an_empty_page_stay_at_the_foot():
+    """Its text takes the grid's room; the dots stood right under the text, in the middle of the glass.  @req HA-60"""
+    spec = {"pages": [{"tiles": ["light.kitchen"]}, {"tiles": []}]}
+    doc = shown(compile_spec(spec, SIZES["480x320"], CTX, page=1)["document"], 1)
+    _, note, dots = doc["root"]["children"]
+    assert note["height"] == "fill" and note["children"][0]["text"]
+    assert dots["id"] == "dots" and len(dots["children"]) == 2
+    check_document(doc)
+
+
 @pytest.mark.parametrize("theme", ["ha", "ha_dark", "ha_light", "panel", "seed"])
 def test_themes(theme):
     doc = compile_spec({"tiles": ["light.kitchen"], "theme": theme}, SIZES["480x320"], CTX)["document"]

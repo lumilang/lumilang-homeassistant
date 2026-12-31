@@ -73,6 +73,7 @@ from homeassistant.helpers.translation import async_get_cached_translations
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import (
     DistanceConverter,
+    DurationConverter,
     EnergyConverter,
     MassConverter,
     PowerConverter,
@@ -432,6 +433,7 @@ def _converted(b: Binding, raw: Any) -> Any:
 
 
 _CONVERTERS = (
+    DurationConverter,
     TemperatureConverter,
     SpeedConverter,
     PressureConverter,

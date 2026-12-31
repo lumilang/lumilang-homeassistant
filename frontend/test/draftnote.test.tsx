@@ -2,6 +2,8 @@
 import { render, screen, fireEvent, cleanup } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DraftNote, REPORT_LINES } from "../src/editor/DraftNote";
+import { App as Ctx, type AppCtx } from "../src/context";
+import { fakeHass } from "./fixtures";
 import en from "../src/i18n/en.json";
 import de from "../src/i18n/de.json";
 
@@ -12,7 +14,7 @@ describe("the draft's note", () => {
     it(`keeps a report of 20 lines to ${REPORT_LINES} lines high at 360 px, ${name}, and the keys stay`, () => {
       const report = Array.from({ length: 20 }, (_, i) => `${words["change.second_failed"]} ${i + 1}`).join("\n");
       const onKeep = vi.fn(), onUndo = vi.fn();
-      const { container } = render(<div style={{ width: "360px" }}><DraftNote said={`${words["change.drafted"]} ${report}`} keep={words["change.keep"]} undo={words["editor.undo"]} onKeep={onKeep} onUndo={onUndo} /></div>);
+      const { container } = render(<Ctx.Provider value={{ t: (k: string) => k, hass: fakeHass({}) } as unknown as AppCtx}><div style={{ width: "360px" }}><DraftNote said={`${words["change.drafted"]} ${report}`} keep={words["change.keep"]} undo={words["editor.undo"]} onKeep={onKeep} onUndo={onUndo} /></div></Ctx.Provider>);
       const box = container.querySelector(".alert") as HTMLElement, text = box.querySelector("span") as HTMLElement;
       expect(text.style.maxHeight).toBe(`calc(${REPORT_LINES} * 1.4em)`);  // the report never grows past three lines
       expect(text.style.overflowY).toBe("auto");  // and scrolls in its own place

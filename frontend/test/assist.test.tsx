@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistEntry } from "../src/api/types";
 import { App } from "../src/context";
-import { AssistHistory, askBody, countsText } from "../src/editor/AssistHistory";
+import { AssistHistory, countsText } from "../src/editor/AssistHistory";
+import { askBody } from "../src/editor/tryAsk";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
