@@ -13,7 +13,9 @@ keep what they show and follow nothing.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import datetime, timedelta
+import hashlib
 import json
 import logging
 import re
@@ -37,7 +39,7 @@ import voluptuous as vol
 from . import catalog, legacy, messages, picture_sources, relay_protocol as proto
 from .account import ACCOUNT, SIGNAL_LINKED, SIGNAL_UNLINKED, linked
 from .assist_history import HISTORY
-from .const import DOMAIN
+from .const import DOMAIN, MAX_MESSAGE
 from .lumilang import LumiLangError, parse_document
 from .relay import RelayError
 from .write_out import async_readable
@@ -135,6 +137,7 @@ class Studio:
             self._turns = {panel_id: turn + 1 for panel_id, turn in self._turns.items()}  # nor what is on its way
             self._newest.clear()
             self._keep_waiting([])
+            await self._waits.async_save(self.queue)  # at once, so that no crash brings it back
         await self._store.async_save(self.data)
         self.assistants.audit("Studio allowed to send designs" if allowed else "Studio access withdrawn")
         if allowed:
@@ -204,6 +207,7 @@ class Studio:
                 if follow:  # off holds at once, whatever was asked before
                     self._spend(panel_id)
                 shown[FOLLOW] = follow
+                self.shown(panel)  # a saved version that waited only because of it goes with it
                 await panel._async_save()
             kept = {k: (shown.get(MAPPING) or {}).get(k) or {} for k in ("values", "controls")}
             asked = {k: (mapping or {}).get(k) or {} for k in kept}  # values: `kept` has the screen's own beside them
@@ -214,7 +218,10 @@ class Studio:
                 self._drop(panel_id)  # back to what is up: a newer one is not wanted any more
                 return {"waiting": False, "version": version, "report": None, "buttons_waiting": len(kept["controls"])}
         entry = self._waiting_for(panel_id)
-        asked_for = {"screen": screen_id, "version": version, "asked": mapping, "follow": follow}
+        if entry is not None and entry["follow"] and not follow and entry["screen"] == screen_id:
+            entry = {**entry, "follow": False}  # at once, also when the rest of this call is refused
+            self._keep_waiting([entry if e["id"] == entry["id"] else e for e in self.queue])
+        asked_for = {"screen": screen_id, "version": version, "asked": _digest(mapping), "follow": follow}
         if entry is None or any(entry[k] != v for k, v in asked_for.items()):  # the same again asks nothing new
             if self._left_to_ask(panel_id) < 1:
                 raise RelayError(TOO_OFTEN)
@@ -225,7 +232,7 @@ class Studio:
             "version": entry["version"],
             "expires_at": entry["until"],
             "report": None,  # nothing was sent to the panel
-            "buttons_waiting": len(entry["buttons"]),
+            "buttons_waiting": len(_buttons(entry)),
         }
 
     async def _fetched(
@@ -285,24 +292,24 @@ class Studio:
             "screen": screen_id,
             "version": got.get("version"),
             "follow": follow,
-            "asked": mapping,
+            "account": self._account(),
+            "asked": _digest(mapping),
             "saved": saved,  # asked about only because the panel follows the screen
             "at": now.isoformat(),
             "until": (now + WAITS).isoformat(),
             "document": document,
             "state": state,
             "bindings": bindings,
-            "buttons": buttons,
             # kept only here; buttons run nothing until allowed in Home Assistant. The studio's own bindings too.
-            "mapping": {"values": values, "controls": buttons, "needs": document.get("_needs")}
-            if mapping or "_needs" in document
-            else None,
+            "mapping": {"values": values, "controls": buttons} if mapping or "_needs" in document else None,
             "links": links,
         }
         try:
-            json_bytes(entry)  # what the store and the page cannot write (half a character) does not come in
+            size = len(json_bytes(entry))  # what the store and the page cannot write (half a character) stays out
         except (TypeError, ValueError) as err:
             raise RelayError("bad_document") from err
+        if size > MAX_MESSAGE:  # more than a panel's link carries (HA-190)
+            raise RelayError("too_large")
         return entry
 
     # --- how often a panel is asked about ---
@@ -336,7 +343,9 @@ class Studio:
         return [
             e
             for e in self.queue
-            if dt_util.parse_datetime(e["until"]) > now and not _left(e, panels.get(e["panel_id"]))
+            if e["account"] == self.data["account"]
+            and dt_util.parse_datetime(e["until"]) > now
+            and not _left(e, panels.get(e["panel_id"]))
         ]
 
     @callback
@@ -358,7 +367,7 @@ class Studio:
             return st.name if (st := self.hass.states.get(entity_id)) else entity_id
 
         buttons = []
-        for verb, spec in entry["buttons"].items():
+        for verb, spec in _buttons(entry).items():
             control = str(spec.get("control") if isinstance(spec, dict) else spec)
             entity_id, does = ".".join(control.split(".", 2)[:2]), control.split(".", 2)[2:]
             buttons.append({"verb": verb, "name": name(entity_id), "control": "".join(does)})
@@ -439,7 +448,7 @@ class Studio:
         extra = {SHOWN: entry["screen"], FOLLOW: entry["follow"], VERSION: entry["version"], "unconfirmed": True}
         extra["pictures"] = []  # nobody was asked about any address of it (HA-287)
         if entry["mapping"]:
-            extra[MAPPING] = entry["mapping"]
+            extra[MAPPING] = {**entry["mapping"], "needs": entry["document"].get("_needs")}
         # wait: the panel's render report, within REPORT_TIMEOUT (10 s)
         try:
             report = await panel.async_show(entry["document"], bindings, entry["state"], wait=True, extra=extra)
@@ -498,6 +507,8 @@ class Studio:
             if self._follows(panel, screen_id) is not None and self._known(panel) < version:
                 await self._ask(entry, turn)
         except RelayError as err:
+            with contextlib.suppress(RelayError):
+                self._spend(panel.panel_id)  # it counts like a question: no stream of bad versions fills the log
             _LOGGER.warning("%s: the studio's new version was not taken: %s", panel.panel_id, err.code)
 
     def _known(self, panel: Any) -> int:
@@ -533,6 +544,15 @@ def _is_button(button: tuple[Any, Any]) -> bool:
     verb, spec = button
     control = spec.get("control") if isinstance(spec, dict) else spec
     return len(verb) <= VERB and isinstance(control, str) and CONTROL.fullmatch(control) is not None
+
+
+def _digest(mapping: dict[str, Any] | None) -> str | None:
+    """Which devices it was sent with, to know the same request again without keeping them twice."""
+    return None if mapping is None else hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest()
+
+
+def _buttons(entry: dict[str, Any]) -> dict[str, Any]:
+    return (entry["mapping"] or {}).get("controls") or {}
 
 
 def _report(report: dict[str, Any] | None) -> dict[str, Any] | None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import json
+import time
 from unittest.mock import patch
 
 import pytest
@@ -17,6 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.lumilang import relay_protocol as proto
 from custom_components.lumilang.account import ACCOUNT
 from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.const import MAX_MESSAGE
 from custom_components.lumilang.relay import RelayError
 from custom_components.lumilang.studio import BURST, MOST, SAVE_DELAY, STUDIO, WAITS, Studio
 
@@ -360,6 +362,51 @@ async def test_a_sender_in_a_loop_is_refused_and_leaves_the_design_that_waits(ws
     assert (await send(cloud, version=20))["ok"]
 
 
+async def test_turning_following_off_holds_even_when_the_question_is_refused(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    studio = hass.data[STUDIO]
+    await send(cloud, follow=True)
+    before = studio.queue[0]["id"]
+    studio._budget["disp-b2"] = (0.0, time.monotonic())
+    assert (await send(cloud, follow=False))["result"]["waiting"]  # the same design: only following ends
+    assert (await send(cloud, version=2, follow=False))["error"]["code"] == "relay-limit"
+    assert [(e["id"], e["version"], e["follow"]) for e in studio.queue] == [(before, 1, False)]
+    await yes(ws, hass, mqtt_mock)
+    assert studio._panels()[0].screen["studio_follow"] is False
+
+    studio._budget.clear()
+    await send(cloud, follow=True)
+    await saved(cloud, 2)
+    await until(lambda: waits(hass) == [2])
+    studio._budget["disp-b2"] = (0.0, time.monotonic())
+    assert (await send(cloud, version=3, follow=False))["error"]["code"] == "relay-limit"
+    assert studio.queue == [] and "lumilang_show_disp-b2" not in hass.data["persistent_notification"]
+
+
+async def test_a_queue_from_before_a_crash_is_never_asked_under_another_account(ws, hass, cloud, studio_on):  # noqa: F811
+    studio = hass.data[STUDIO]
+    await send(cloud)
+    old = list(studio.queue)
+    with patch.object(studio._waits, "async_save", wraps=studio._waits.async_save) as written:
+        await studio.async_allow(False, None)
+    written.assert_awaited_once_with([])  # at once, not within the delay
+    await studio.async_allow(True, {"domains": ["sensor"]})
+    studio.queue = [{**old[0], "account": "another"}]
+    assert studio.waiting() == [] and studio.asked(old[0]["id"]) is None
+    studio.queue = old
+    assert waits(hass) == [1]
+
+
+async def test_versions_that_cannot_be_taken_are_fetched_no_more_often(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
+    await show(ws, cloud, hass, mqtt_mock, follow=True)
+    cloud.hook = lambda op, args: ("screen_not_followed", "no") if op == proto.SCREEN_GET else None
+    fetches = lambda: sum(ask["op"] == proto.SCREEN_GET for ask in cloud.seen)  # noqa: E731
+    before = fetches()
+    for version in range(2, 20):
+        hass.data[STUDIO].on_saved({"screen": SCREEN, "version": version})
+        await asyncio.sleep(0.02)
+    assert 0 < fetches() - before < BURST
+
+
 async def test_many_saves_ask_once_about_the_newest(ws, hass, cloud, mqtt_mock, studio_on):  # noqa: F811
     await show(ws, cloud, hass, mqtt_mock, follow=True)
     fetched, tasks = len(studio_on), []
@@ -405,6 +452,7 @@ async def test_what_ended_or_changed_while_a_design_was_fetched_counts(ws, hass,
         ({"version": "1"}, None, "bad_answer"),
         ({"version": 2}, None, "bad_answer"),  # not the one that was asked for
         ({"state": {"a": "\ud800"}}, None, "bad_document"),  # half a character: no store and no page can write it
+        ({"state": {"a": "x" * MAX_MESSAGE}}, None, "too_large"),  # more than a panel's link carries
         ({}, {"controls": {"lamp": "The front door stays shut"}}, "bad_args"),
         ({}, {"controls": {"lamp": "light.a"}}, "bad_args"),
         ({}, {"controls": {f"v{i}": "light.a.toggle" for i in range(MOST + 1)}}, "too_large"),
