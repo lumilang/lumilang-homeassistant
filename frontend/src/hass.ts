@@ -34,7 +34,7 @@ export interface Hass {
   /** HA's profile: its language, and its time format ("language" follows the language, "system" the browser's, else 12 or 24). */
   locale?: { language?: string; time_format?: "language" | "system" | "12" | "24" | string };
   themes?: { darkMode?: boolean };
-  user?: { is_admin?: boolean };
+  user?: { id?: string; is_admin?: boolean };
   connection: HassConnection;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   /** A request to Home Assistant with the person's own sign-in. */

@@ -82,7 +82,7 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       // Try it's note and the wait are read whole, in two lines at most: a finger has no tooltip. An error is read whole too,
       // however long: it grows up over the glass, which does not move.
       if (state === "working" || state === "error" || state === "try" || state === "tryempty") {
-        const q = state === "working" || state === "error" ? ".addslot .alert .grow" : ".addslot .banner", said = page.locator(q);
+        const q = state === "working" || state === "error" ? ".addslot .alert .grow" : ".trybar .said", said = page.locator(q);
         if (!(await said.count())) fail(`${q} is not shown`);
         else { const o = await said.first().evaluate((e) => [e.scrollHeight - e.clientHeight, e.textContent]); if (o[0] > 1) fail(`the words are cut by ${o[0]} px: ${o[1]}`); }
       }

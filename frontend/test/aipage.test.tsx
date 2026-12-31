@@ -11,6 +11,7 @@ import { translator } from "../src/i18n";
 import { FALLBACK_BOARDS, boardById } from "../src/model/boards";
 import { changedPage, isDrawnScreen, withScreenPage } from "../src/model/screens";
 import { forgetShots } from "../src/setup/Snapshots";
+import { known, vouch } from "../src/editor/tryKnown";
 import { fakeHass, nativeApi } from "./fixtures";
 
 const measured = vi.hoisted(() => ({ faults: [] as { say: string; texts: string[] }[], of: [] as unknown[] }));
@@ -236,7 +237,7 @@ describe("Change with AI", () => {
   it("says that the names and values on the screen go to the AI provider with the picture", async () => {
     ask([]);
     fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
-    expect(await screen.findByText(/names and values on the screen.*AI provider/)).toBeTruthy();
+    expect(await screen.findByText(/names and values on the screen.*other pages.*AI provider/)).toBeTruthy();
     expect(screen.getByText(/at most four for one wish/)).toBeTruthy();
   });
 
@@ -323,6 +324,43 @@ describe("a saved AI screen is added to a design in the editor", () => {
     vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("asks again in Try it for a saved screen and for Change with AI, whoever said yes before (HA-34)", async () => {
+    const page = { title: "Sofa lamp", layout: "focus", tiles: [drawing(DRAWN)] }, next = { title: "Bigger", tiles: [drawing(NEXT)] };
+    const mine = { id: "dmine", name: "Kitchen", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [lamp] }] };
+    const saved = { id: DRAWN, name: "Sofa lamp", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [drawing(DRAWN)] }] };
+    const hass = fakeHass({ callWS: async (m: any): Promise<any> => { if (m.type === "lumilang/draft/page" && m.draft === DRAWN) return { page }; if (m.type === "lumilang/draft/page") return { page: next }; if (m.type === "lumilang/draft/agents") return { agents: [{ id: "ai_task.one", name: "One" }], preferred: "ai_task.one" }; throw { code: "unknown_command" }; } });
+    const connection = hass.connection as any, subscribe = connection.subscribeMessage?.bind(connection);
+    connection.subscribeMessage = async (cb: any, msg: any, ...rest: any[]) => {
+      if (msg.type !== "lumilang/draft/make") return subscribe ? subscribe(cb, msg, ...rest) : async () => {};
+      queueMicrotask(() => cb({ made: { screen: NEXT } }));
+      return async () => {};
+    };
+    hass.user = { id: "u1", is_admin: true } as any;
+    const api = nativeApi({ designs: [mine, saved] as unknown as Design[] });
+    localStorage.setItem("df-try-devices:u1", "on");
+    vouch(hass, mine as unknown as Design);
+    render(<Harness api={api} hass={hass} start="/design/dmine" />);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add a saved AI screen as a page" }));
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: "Add a saved AI screen as a page" })).findByRole("button", { name: "Add as a page" }));
+    await screen.findAllByText(/is a page of this design now/);
+    const now = async () => (await api.listDesigns()).find((d) => d.id === "dmine")!;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await now()).pages).toHaveLength(2));
+    expect(known(hass, await now())).toBe(false);
+
+    vouch(hass, await now()); // they said yes to it; then an AI changes the drawing
+    await waitFor(() => { fireEvent.click(document.querySelector(".glass .tile.hit")!); expect(screen.getByRole("button", { name: "Change with AI" })).toBeTruthy(); });
+    fireEvent.click(screen.getByRole("button", { name: "Change with AI" }));
+    fireEvent.input(await screen.findByLabelText("What should change?"), { target: { value: "bigger" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Change it" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Change it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await now()).pages[1]!.tiles[0]!.made?.draft).toBe(NEXT));
+    expect(known(hass, await now())).toBe(false);
+  });
 
   it("lists only saved AI screens, adds one as the last page, and saves it with where it came from", async () => {
     const mine = { id: "dmine", name: "Kitchen", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [lamp] }] };
