@@ -42,6 +42,7 @@ from . import (
     draft_look,
     draft_missing,
     draft_read,
+    draft_refused,
     pictures,
     vector_icons,
 )
@@ -257,6 +258,10 @@ class Faults(Exception):
         self.faults = faults
 
 
+class NoDesign(Faults):
+    """The answer is empty or plain words: nothing in it could be mended."""
+
+
 # --- what the AI is sent ------------------------------------------------------------------
 
 
@@ -464,6 +469,8 @@ def answer_of(text: Any, wants: tuple[str, ...] = ("root", "cannot")) -> dict[st
         if isinstance(found, dict) and any(k in found for k in wants):
             return found
         at = text.find("{", at + 1)
+    if "{" not in text:
+        raise NoDesign([f"the answer is not one whole JSON object with `{wants[0]}`"])
     where = f": {broken.msg} after {broken.doc[max(0, broken.pos - 40) : broken.pos]!r}" if broken else ""
     raise Faults([f"the answer is not one whole JSON object with `{wants[0]}`{where}"])
 
@@ -1801,7 +1808,7 @@ async def _ask(
     more = {"context": context} if "context" in known else {}
     if attachments:
         if "attachments" not in known:
-            raise Failed("ai_failed", reason="this Home Assistant takes no attachments")
+            raise Failed("ai_failed")
         more["attachments"] = attachments
     try:
         async with asyncio.timeout(limit):
@@ -1813,7 +1820,9 @@ async def _ask(
     except Exception as err:  # whatever the provider's integration raises, the person gets the same sentence
         # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
         _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
-        raise Failed("ai_cut_off" if cut_off(err) else "ai_failed") from err
+        if cut_off(err):
+            raise Failed("ai_cut_off") from err
+        raise Failed("ai_failed", **draft_refused.refusal(str(err))) from err
     try:
         return answer_of(result.data, wants)
     except Faults as err:
@@ -1917,7 +1926,7 @@ async def async_make(
                 raise
             _LOGGER.debug("a drawn screen has faults: %s", err)
             if faults:
-                raise Failed("ai_poor") from err
+                raise Failed("ai_nothing" if isinstance(err, NoDesign) else "ai_poor") from err
             # An answer that is no whole object is not sent back: only what is wrong with it.
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
     scrolls = spec_overflow(spec, glass) if glass else 0
@@ -2018,6 +2027,46 @@ def made(
 @callback
 def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     connection.send_result(msg["id"], agents(hass))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/draft/ask",
+        vol.Required("text"): vol.All(str, vol.Length(max=200_000)),
+        vol.Required("agent_id"): str,
+        vol.Optional("language"): vol.Any(None, str),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Home Assistant's `conversation/process` for the editor's request. There a provider's error text goes to the
+    browser as it is; here it is told by its kind, or cleaned."""
+    from homeassistant.components.conversation import async_converse
+
+    try:
+        result = await async_converse(
+            hass, msg["text"], None, connection.context(msg), msg.get("language"), msg["agent_id"]
+        )
+        told = result.as_dict()
+    except Exception as err:  # as for a drawn screen: whatever the provider's integration raises
+        _LOGGER.warning("the AI %s did not answer: %s", msg["agent_id"], _without_secrets(str(err))[:300])
+        told = {
+            "response": {
+                "response_type": "error",
+                "data": {"code": "unknown"},
+                "speech": {"plain": {"speech": str(err)}},
+            }
+        }
+    response = told["response"]
+    if response.get("response_type") == "error":
+        text = str(((response.get("speech") or {}).get("plain") or {}).get("speech") or "")
+        code = (response.get("data") or {}).get("code")
+        no = {"why": "cut"} if CUT_OFF_WORDS.search(text) else draft_refused.refusal(text)
+        response = {"response_type": "error", "data": {"code": code, **(no if code == "unknown" else {})}}
+    else:
+        response = {k: response[k] for k in ("response_type", "speech", "data") if k in response}
+    connection.send_result(msg["id"], {"response": response})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/draft/limit", vol.Required("agent"): str})
@@ -2201,7 +2250,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
     draft_look.async_setup(hass)
-    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
+    for command in (ws_agents, ws_ask, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback

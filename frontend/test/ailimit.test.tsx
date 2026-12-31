@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App as Ctx, type AppCtx } from "../src/context";
 import { limitDocs } from "../src/editor/AiLimit";
 import { AiLine } from "../src/editor/AiLine";
-import { AiSheet, cutOff, unfinished } from "../src/editor/AiSheet";
+import { AiSheet, unfinished } from "../src/editor/AiSheet";
 import { DraftNote } from "../src/editor/DraftNote";
 import { ChangeWithAi } from "../src/editor/SavedScreens";
 import { translator } from "../src/i18n";
@@ -29,7 +29,7 @@ function app(limit: object | (() => object), answer = "", lang = "en") {
       if (m.type === "lumilang/draft/limit") return typeof limit === "function" ? limit() : limit;
       if (m.type === "lumilang/draft/page") return { faults: [] };
       if (m.type === "lumilang/draft/devices") return { devices: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }] };
-      if (m.type === "conversation/process") { asked.push(m.text); return { response: { speech: { plain: { speech: answer } } } }; }
+      if (m.type === "lumilang/draft/ask") { asked.push(m.text); return { response: { speech: { plain: { speech: answer } } } }; }
       throw { code: "unknown_command", message: "Unknown command." };
     },
   });
@@ -300,9 +300,7 @@ describe("how long the person's AI may answer", () => {
     expect(screen.getByRole("link", { name: "Mehr dazu" }).getAttribute("href")).toBe("https://lumilang.ai/de/home-assistant/ai/#token-limit");
   });
 
-  it("knows OpenAI's and Home Assistant Cloud's words for a cut-off, and an unfinished answer", () => {
-    expect(cutOff("OpenAI response incomplete: max output tokens reached")).toBe(true);
-    expect(cutOff("OpenAI response incomplete: content filter triggered")).toBe(false);
+  it("knows an unfinished answer", () => {
     expect(unfinished('{"pages": [{"tiles": ["a"')).toBe(true);
     expect(unfinished('{"pages": [{"title": "a } b"}]}')).toBe(false);
     expect(unfinished("no {brace} here {")).toBe(false);

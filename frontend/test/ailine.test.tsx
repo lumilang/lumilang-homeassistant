@@ -31,7 +31,7 @@ function home(agents: { id: string; name: string }[], answer: () => string, aske
       asked.push(m);
       if (m.type === "conversation/agent/list") return { agents };
       if (m.type === "lumilang/draft/devices") return { devices: Object.keys(h.states).map((entity) => ({ entity, name: entity })) }; // what the person shares
-      if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answer() } } } };
+      if (m.type === "lumilang/draft/ask") return { response: { speech: { plain: { speech: answer() } } } };
       throw { code: "unknown_command", message: "Unknown command." };
     },
   });
@@ -69,12 +69,12 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
-    expect(asked.some((m) => m.type === "conversation/process")).toBe(false); // nothing is sent before asking
+    expect(asked.some((m) => m.type === "lumilang/draft/ask")).toBe(false); // nothing is sent before asking
     const pageBefore = document.querySelector(".pg-at")?.textContent;
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByText(/The AI's draft, not saved yet/);
     expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
-    expect(asked.find((m) => m.type === "conversation/process").text).toContain("The page shows these already: light.kitchen_ceiling.");
+    expect(asked.find((m) => m.type === "lumilang/draft/ask").text).toContain("The page shows these already: light.kitchen_ceiling.");
     expect(line().value).toBe(""); // the line is ready for the next
     // Undo takes it back, and the line stops talking of a draft.
     fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));
@@ -105,7 +105,7 @@ describe("the AI line", () => {
     await screen.findByText(/The AI's draft, not saved yet/);
     await send("something nicer");
     const said = await screen.findByRole("alert");
-    expect(said.textContent).toContain("did not become a design");
+    expect(said.textContent).toContain("Your AI sent no design");
     expect(line().value).toBe("something nicer");
     fireEvent.click(within(said).getByRole("button", { name: "Close" }));
     expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
@@ -124,7 +124,7 @@ describe("the AI line", () => {
     await screen.findByText(/The AI's draft, not saved yet/);
     await send("something nicer");
     const said = await screen.findByRole("alert");
-    expect(said.textContent).toContain("did not become a design");
+    expect(said.textContent).toContain("Your AI sent no design");
     expect(line().value).toBe("something nicer");
     fireEvent.click(within(said).getByRole("button", { name: "Close" }));
     expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
@@ -171,7 +171,7 @@ describe("the AI line", () => {
     await screen.findByText(/The AI's draft, not saved yet/);
     await send("something nicer");
     const said = await screen.findByRole("alert");
-    expect(said.textContent).toContain("did not become a design");
+    expect(said.textContent).toContain("Your AI sent no design");
     expect(line().value).toBe("something nicer");
     fireEvent.click(within(said).getByRole("button", { name: "Close" }));
     expect(await screen.findByText(/The AI's draft, not saved yet/)).toBeTruthy();
@@ -189,7 +189,7 @@ describe("the AI line", () => {
       await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
       fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
-      return asked.filter((m) => m.type === "conversation/process").at(-1).text as string;
+      return asked.filter((m) => m.type === "lumilang/draft/ask").at(-1).text as string;
     };
     expect(await ask(false)).not.toContain("The design has these pages now");
     const replacing = await ask(true);
@@ -202,7 +202,7 @@ describe("the AI line", () => {
     const slow = new Promise<void>((r) => { release = r; });
     const h = home(claude, () => '{"tiles": ["switch.coffee"]}');
     const call = h.callWS;
-    h.callWS = async (m: any) => { if (m.type === "conversation/process") await slow; return call(m); };
+    h.callWS = async (m: any) => { if (m.type === "lumilang/draft/ask") await slow; return call(m); };
     const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => noAssistant } as unknown as Api;
     render(<Harness api={api} hass={h} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
@@ -253,7 +253,7 @@ describe("the AI line", () => {
     // The card that hands the design over opens as a sheet (HA-176); the editor stays where it is.
     await screen.findByRole("region", { name: "Edit with your own AI" });
     expect(screen.getByTestId("path").textContent).toBe("/design/k1");
-    expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
+    expect(asked.some((m) => m.type === "lumilang/draft/ask")).toBe(false);
   });
 
   it("says that a declined wish gave no design, asks once, and keeps what was typed", async () => {
@@ -261,7 +261,7 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "something odd" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    expect(await screen.findByText(/did not become a design/)).toBeTruthy();
+    expect(await screen.findByText(/Your AI sent no design/)).toBeTruthy();
     expect(screen.queryByText(/I cannot do that/)).toBeNull();
     expect(screen.queryByText(/did not come back with a design/)).toBeNull();
     expect(line().value).toBe("something odd");

@@ -56,8 +56,8 @@ const hass: any = {
     if (ai && m.type === "conversation/agent/list") return { agents: ai === "none" ? [] : [{ id: "conversation.claude", name: "Claude" }] };
     if (ai && m.type === "lumilang/draft/devices") return { devices: Object.entries(states).map(([entity, s]: [string, any]) => ({ entity, name: s.attributes.friendly_name ?? entity })) };
     if (m.type === "lumilang/draft/limit" && (ai === "low" || ai === "cut")) return { model: "claude-haiku-5-5", limit: ai === "low" ? 3000 : 19400, small: ai === "low", name: "Claude conversation" };
-    if (ai && m.type === "conversation/process") {
-      if (ai === "cut") return { response: { response_type: "error", data: { code: "unknown" }, speech: { plain: { speech: "Claude reached the output token limit before completing the response" } } } };
+    if (ai && m.type === "lumilang/draft/ask") {
+      if (ai === "cut") return { response: { response_type: "error", data: { code: "unknown", why: "cut" } } };
       if (ai === "slow") return new Promise(() => {});
       if (ai === "error") throw { code: "home_assistant_error", message: "The assistant could not be reached just now, the service answered with a long explanation that goes on and on so that the line has to hold it." };
       const id = Object.keys(states).find((k) => k.startsWith("switch.") || k.startsWith("fan.")) ?? Object.keys(states)[3];

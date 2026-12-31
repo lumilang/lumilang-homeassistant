@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Design, LaidPage, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
-import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
+import { BadAnswer, type Bad, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
 import { localCompile, pagesOf } from "../model/layout";
@@ -207,13 +207,11 @@ function resolve(x: unknown, states: States, devices?: Device[]): { id?: string;
   return { fault: same.length > 1 ? `"${ask.slice(0, 80)}" names more than one device: give the \`entity\` id` : `"${ask.slice(0, 80)}" is not one of the devices listed` };
 }
 
+/** Said to the agent where its answer cannot be read as a design at all. */
+const UNREAD = "the answer holds no JSON object with `pages` and tiles of the listed devices";
+
 /** A draft's pages from an agent's answer (the first JSON object in it with `pages` or `tiles`), only devices that are
  * shared (all entities, when no list is given), and what was wrong with the answer, to be said to the agent once.  @req HA-210 */
-/** Home Assistant says it in its own words, in its language: the provider stopped at the token limit. It sends no code for it. */
-export function cutOff(error: string): boolean {
-  return /(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max output tokens reached|max_tokens|ausgabe-?token|uitvoertokens/i.test(error);
-}
-
 /** The answer holds a JSON object that never closes: it stopped in the middle. Some providers cut an answer off at their
  * limit and say nothing. A closed code fence shows the answer was finished, only broken.  @req HA-290 */
 export function unfinished(answer: string): boolean {
@@ -267,7 +265,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
     }
   }
   if (empty && !faults.length) return { pages: null, faults: [], empty: true };
-  return { pages: null, faults: faults.length ? faults : ["the answer holds no JSON object with `pages` and tiles of the listed devices"] };
+  return { pages: null, faults: faults.length ? faults : [UNREAD] };
 }
 
 export const draftOf = (answer: string, states: Record<string, unknown>, devices?: Device[]): Page[] | null => readDraft(answer, states, devices).pages;
@@ -335,12 +333,20 @@ export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Pa
   return "camera" in fits && !seen && last ? [...out.slice(0, -1), { ...last, tiles: [...last.tiles, tileOf("camera")] }] : out;
 }
 
+/** Why a provider gave no answer, as the integration tells it: a kind it knows, or else the provider's own words, cleaned. */
+export interface Refusal { why?: string; reason?: string }
+const WHY = { credit: "ai.why.credit", key: "ai.why.key", busy: "ai.why.busy", limited: "ai.why.limited", away: "ai.why.away" } as const;
+export const refusalSaid = ({ why, reason }: Refusal, t: T): string => {
+  const known = WHY[why as keyof typeof WHY];
+  return known ? t(known) : reason ? t("ai.refused", { reason }) : t("ai.failed");
+};
+
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
-export function useAsk(name: string, board: Board, agent: string, placed: string[] = []) {
+export function useAsk(name: string, board: Board, agent: string, placed: string[] = [], filled = false) {
   const { hass, t, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-  const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
+  const [bad, setBad] = useState<Bad | null>(null);  // what kind of bad answer is said: its way out goes with it
   const [waited, setWaited] = useState(0);
   const live = useRef(true);  // the sheet is open: once it closes, what comes back is thrown away
   useEffect(() => () => { live.current = false; }, []);
@@ -353,8 +359,10 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
   const ask = async (what: string, present?: Page[], onto = false): Promise<Page[] | null> => {
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
-    setCut(false);
-    const short = (key: "ai.cut_off" | "ai.unfinished") => { setCut(true); setSaid(t(key)); };
+    setBad(null);
+    const tell = (text: string, kind: Bad) => { setBad(kind); setSaid(text); };
+    const none = () => tell(t("ai.nothing"), "poor");
+    const refused = (no: Refusal) => (no.why === "cut" ? tell(t("ai.cut_off"), "cut") : tell(refusalSaid(no, t), "service"));
     // The design's pages go along on Replace; a design too large for that is said, not asked about unchanged.
     if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { setSaid(t("ai.too_big")); return null; }
     setBusy(true);
@@ -366,11 +374,12 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
       // What the page shows already, of the devices the AI is told of: a wish to add brings what is new alone.
       const shown = onto ? devices.filter((d) => placed.includes(d.entity)).map((d) => d.entity) : [];
       const only = shown.length ? ` ${t("ai.only_new", { shown: shown.join(", ") })}` : "";
-      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head + only, devices, before), agent_id: agent, language: hass.language });
+      // Asked through the integration, which keeps the provider's keys, addresses and account data out of an error (draft_refused.py).
+      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string } & Refusal; speech?: { plain?: { speech?: string } } } }>({ type: "lumilang/draft/ask", text: requestOf(head + only, devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
-      if (r?.response?.response_type === "error") return { answer, failed: true, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };
-      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, [...devices, ...has], t) };
+      if (r?.response?.response_type === "error") return { answer, failed: true, empty: false, no: r.response.data ?? {}, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };
+      return { answer, failed: false, no: {}, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, [...devices, ...has], t) };
     };
     try {
       const { devices, more, fits = {} } = await hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: what.trim().slice(0, 1000), used: placed });
@@ -382,30 +391,31 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
       if (!first.failed && wasWords(first.answer)) {
         const own = made(null, fits, hass.states, t);
-        if (!own) setSaid(t("ai.declined"));
+        if (!own) none();
         return own;
       }
+      if (!first.failed && !first.answer.trim()) { none(); return null; }  // some services say nothing where the limit was reached
       // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is no design.
       if (first.failed) {
-        if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined"));
-        else if (cutOff(first.answer)) short("ai.cut_off");
-        else setSaid(t("ai.refused"));
+        if (first.intent && first.intent !== "unknown") none();
+        else refused(first.no);
         return null;
       }
       // Cut off without a word about it: asking again would be billed and cut off the same way.
-      if (!first.pages && unfinished(first.answer)) { short("ai.unfinished"); return null; }
-      if (first.empty) { setSaid(t("ai.nothing_drawn")); return null; }   // pages with no tile: no result, nothing to ask again
+      if (!first.pages && unfinished(first.answer)) { tell(t("ai.unfinished"), "cut"); return null; }
+      if (first.empty) { none(); return null; }   // pages with no tile: no result, nothing to ask again
       let got = first;
       if (!first.pages || first.faults.length) {
         // One more try, with what was wrong; a first draft that was only partly wrong stands if the second gets none.
-        try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { if (cutOff(again.answer)) short("ai.cut_off"); else setSaid(t("ai.refused")); return null; } else if (!first.pages && unfinished(again.answer)) { short("ai.unfinished"); return null; } } catch (e) { if (!first.pages) throw e; }
+        try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { refused(again.no); return null; } else if (!first.pages && unfinished(again.answer)) { tell(t("ai.unfinished"), "cut"); return null; } } catch (e) { if (!first.pages) throw e; }
       }
       if (!alive()) return null;
       if (got.pages) return made(got.pages, fits, hass.states, t);
-      setSaid(t("ai.no_draft"));
+      tell([t(got.faults.includes(UNREAD) ? "ai.faulty" : "ai.no_draft"), filled ? t("ai.kept") : ""].filter(Boolean).join(" "), "poor");
       return null;
     } catch (e) {
-      if (alive()) setSaid(t("ai.failed", { reason: (await apiError(hass, e)).message }));
+      console.warn("LumiLang: the AI could not be asked:", (await apiError(hass, e)).message);
+      if (alive()) tell(t("ai.failed"), "service");
       return null;
     } finally {
       if (alive()) setBusy(false);
@@ -413,7 +423,7 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
   };
   /** Stop waiting: the answer that comes later is thrown away (the provider may still finish it). */
   const cancel = () => { run.current++; setBusy(false); };
-  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null) };
+  return { ask, busy, said, bad: said !== null ? bad : null, waited, cancel, clear: () => setSaid(null) };
 }
 
 /** What goes to the AI, in one line, and the exact list behind it with the switch for the whole home.  @req HA-294 */
@@ -465,9 +475,9 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const [text, setText] = useState("");
   const [replace, setReplace] = useState(false);
   const placed = placedOn(present ?? []);
-  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent, placed);
+  const { ask: wish, busy, said, bad, waited, clear } = useAsk(name, board, agent, placed, filled);
   const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
-  const limit = useLimit(agent, cut || !!steps);
+  const limit = useLimit(agent, bad === "cut" || !!steps);
   const field = useRef<HTMLTextAreaElement>(null);
   const ask = async () => {
     if (limit?.small) return setSteps("held");
@@ -508,11 +518,13 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
               </select>
             </div>
           )}
-          {!cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
+          {!said && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <div class="fld">
             <label for="df-ai-text">{t("ai.what")}</label>
             <textarea id="df-ai-text" ref={field} rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           </div>
+          {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
+          {said && <BadAnswer key={agent} said={said} bad={bad} limit={limit} onOpen={() => setSteps(true)} onClose={clear} />}
           <AiSends wish={text} placed={placed} />
           <p class="fine">{t("ai.guarded")}</p>
           {filled && (
@@ -526,8 +538,6 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
           {onLink && <OwnAi onOpen={onLink} />}
         </>
       )}
-      {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
     {steps && <LimitDialog limit={limit} field={() => field.current} onSend={steps === "held" ? () => void ask() : undefined} onClose={() => setSteps(false)} />}
   </>;

@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { openIds, cutOff, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, type Device } from "../src/editor/AiSheet";
+import { openIds, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -134,7 +134,7 @@ describe("Ask AI in the app", () => {
       callWS: async (m: any): Promise<any> => {
         if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.claude", name: "Claude" }] };
         if (m.type === "lumilang/draft/devices") return { devices: ["light.kitchen_ceiling", "switch.coffee"].map((entity) => ({ entity, name: entity })) };
-        if (m.type === "conversation/process") return { response: { speech: { plain: { speech: `{"tiles": ["${answer}"]}` } } } };
+        if (m.type === "lumilang/draft/ask") return { response: { speech: { plain: { speech: `{"tiles": ["${answer}"]}` } } } };
         throw { code: "unknown_command", message: "Unknown command." };
       },
     });
@@ -309,7 +309,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
   const agent = (m: any, devices: Device[], answers: string[], asked: string[]) => {
     if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.claude", name: "Claude" }] };
     if (m.type === "lumilang/draft/devices") return { devices };
-    if (m.type === "conversation/process") { asked.push(m.text); return { response: { speech: { plain: { speech: answers.shift() } } } }; }
+    if (m.type === "lumilang/draft/ask") { asked.push(m.text); return { response: { speech: { plain: { speech: answers.shift() } } } }; }
     throw { code: "unknown_command", message: "Unknown command." };
   };
 
@@ -338,7 +338,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
     const asked: string[] = [];
     const said = ['{"pages": [{"tiles": [{"entity": "Secret raw"}]}]}', "no"];
     const sheet = await open(async (m) => agent(m, recorded.devices, said, asked));
-    expect(await within(sheet).findByText(/even on a second try/)).toBeTruthy();
+    expect(await within(sheet).findByText(/did not fit your devices/)).toBeTruthy();
     expect(sheet.textContent).not.toContain("Secret raw");
     expect(asked).toHaveLength(2);
   });
@@ -350,14 +350,14 @@ describe("Ask AI with the recorded answer, in the app", () => {
     expect(asked).toHaveLength(0);
   });
 
-  const refusing = (speech: string, asked: string[]) => async (m: any) => {
-    if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", speech: { plain: { speech } } } }; }
+  const refusing = (no: object, asked: string[]) => async (m: any) => {
+    if (m.type === "lumilang/draft/ask") { asked.push(m.text); return { response: { response_type: "error", data: { code: "unknown", ...no } } }; }
     return agent(m, recorded.devices, [], asked);
   };
 
   it("says the answer was cut off at the token limit, where to raise it, and asks once", async () => {
     const asked: string[] = [];
-    const sheet = await open(refusing("Claude reached the output token limit before completing the response", asked));
+    const sheet = await open(refusing({ why: "cut" }, asked));
     await within(sheet).findByText(/longer than your AI may give/);
     expect(within(sheet).getByRole("button", { name: "How to change it" })).toBeTruthy();
     expect(sheet.textContent).not.toContain("did not come back with a design");
@@ -366,17 +366,11 @@ describe("Ask AI with the recorded answer, in the app", () => {
 
   it("says a provider's refusal in a plain sentence, without its body, and asks once", async () => {
     const asked: string[] = [];
-    const sheet = await open(refusing("Anthropic API error: Error code: 529 - {'type': 'error'}", asked));
-    expect(await within(sheet).findByText(/could not answer just now/)).toBeTruthy();
+    const sheet = await open(refusing({}, asked));
+    expect(await within(sheet).findByText(/could not be asked/)).toBeTruthy();
     expect(sheet.textContent).not.toContain("529");
     expect(sheet.textContent).not.toContain("did not come back with a design");
     expect(asked).toHaveLength(1);
-  });
-
-  it("knows Home Assistant's own words for the limit in its languages", () => {
-    for (const said of ["Claude reached the output token limit before completing the response.", "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort abgeschlossen werden konnte.", "Claude heeft de limiet voor uitvoertokens bereikt voordat het antwoord klaar was."]) expect(cutOff(said)).toBe(true);
-    expect(cutOff("Anthropic API error: Error code: 529 - overloaded")).toBe(false);
-    for (const other of ["rate limit: 50,000 input tokens per minute", "the input token limit was exceeded", "Token-Limit pro Minute erreicht"]) expect(cutOff(other)).toBe(false);
   });
 
   it("stops waiting when the person cancels: the answer that comes back later is thrown away, and waiting says so", async () => {
@@ -384,7 +378,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
     let release: () => void = () => {};
     const slow = new Promise<void>((r) => { release = r; });
     const sheet = await open(async (m) => {
-      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: recorded.answer } } } }; }
+      if (m.type === "lumilang/draft/ask") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: recorded.answer } } } }; }
       return agent(m, recorded.devices, [], asked);
     });
     await within(sheet).findByText(/Asking the assistant/);
@@ -413,7 +407,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("says in its own words that a declined wish gave no design, and asks once", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => agent(m, recorded.devices, ["That is not a screen, so I drew nothing."], asked));
-    const said = await within(sheet).findByText(/did not become a design/);
+    const said = await within(sheet).findByText(/Your AI sent no design/);
     expect(said.textContent).not.toContain("That is not a screen");
     expect(asked).toHaveLength(1);
   });
@@ -423,7 +417,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
     let release: () => void = () => {};
     const slow = new Promise<void>((r) => { release = r; });
     const sheet = await open(async (m) => {
-      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: '{"tiles": ["Nozzle"]}' } } } }; }   // faults: it would be asked again
+      if (m.type === "lumilang/draft/ask") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: '{"tiles": ["Nozzle"]}' } } } }; }   // faults: it would be asked again
       return agent(m, recorded.devices, [], asked);
     });
     await within(sheet).findByText(/Asking the assistant/);
@@ -436,10 +430,10 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("tells an intent error as no design and not as a refused key", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => {
-      if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", data: { code: "no_intent_match" }, speech: { plain: { speech: "Sorry, I couldn't understand that" } } } }; }
+      if (m.type === "lumilang/draft/ask") { asked.push(m.text); return { response: { response_type: "error", data: { code: "no_intent_match" }, speech: { plain: { speech: "Sorry, I couldn't understand that" } } } }; }
       return agent(m, recorded.devices, [], asked);
     });
-    const said = await within(sheet).findByText(/did not become a design/);
+    const said = await within(sheet).findByText(/Your AI sent no design/);
     expect(said.textContent).not.toContain("couldn't understand that");
     expect(sheet.textContent).not.toContain("check its connection and key");
     expect(asked).toHaveLength(1);
@@ -454,7 +448,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("offers no page without a tile: one sentence that nothing was drawn, and no second request", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => agent(m, recorded.devices, ['{"pages": [{"title": "Tell me a joke", "tiles": []}]}'], asked));
-    expect(await within(sheet).findByText(/The assistant drew nothing/)).toBeTruthy();
+    expect(await within(sheet).findByText(/Your AI sent no design/)).toBeTruthy();
     expect(sheet.textContent).not.toContain("second try");
     expect(asked).toHaveLength(1);
   });
