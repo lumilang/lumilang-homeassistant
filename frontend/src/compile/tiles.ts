@@ -407,14 +407,15 @@ function cover(b: Build): Tile {
 
 function lock(b: Build): Tile {
   let t = toggle(b);
-  if (b.tap !== "toggle" || !supports(b.entity, T.LOCK_OPEN)) return t; // Home Assistant asks; the sheet is only a choice
+  if (b.tap !== "toggle") return t;
   t = as(t, "guard", []);
   const ask = format(b.texts.unlock_ask, { name: b.name });
   const k = key(b, "sheet");
   const cancel = press(`${b.tid}s_n`, b.texts.cancel, { set: { [k]: 0 } });
   const unlock = press(`${b.tid}s_y`, b.texts.unlock, { set: { [k]: 0 }, emit: key(b, "unlock") });
-  const latch = press(`${b.tid}s_o`, b.texts.open_lock, { set: { [k]: 0 }, emit: key(b, "open") });
-  return add(t, sheet(b, ask, [row([cancel, unlock, latch], { width: "fill" })], "center"));
+  const keys = [cancel, unlock];
+  if (supports(b.entity, T.LOCK_OPEN)) keys.push(press(`${b.tid}s_o`, b.texts.open_lock, { set: { [k]: 0 }, emit: key(b, "open") }));
+  return add(t, sheet(b, ask, [row(keys, { width: "fill" })], "center"));
 }
 
 const button = (b: Build): Tile => (b.script ? script(b) : tile(instance(b, "action")));

@@ -2406,25 +2406,27 @@ def cover(b: Build, span: int) -> Tile:
 def lock(b: Build, span: int) -> Tile:
     e = b.entity.entity_id
     t = toggle(b, span)
-    if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py)
-        return t
-    # Home Assistant asks before a lock moves (asking.py), so the tile does not ask too. Only a door whose latch opens
-    # as well has a sheet: it chooses between the two, and its tap while locked only opened it.  @req HA-306
-    latched = _supports(b.entity, LOCK_OPEN)
-    unlocked = {"condition": "template", "value_template": f"{{{{ not is_state('{e}', 'locked') }}}}"}
-    step = {"if": [unlocked], "then": _call(b, "lock.lock")}
-    t.actions[b.key("tap")] = [step if latched else {**step, "else": _call(b, "lock.unlock")}]
-    if not latched:
+    if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py), not in a sheet
         return t
     t = _as(t, "guard")
+    # Locked, the tap only opened the confirm; anything else, it locks.
+    t.actions[b.key("tap")] = [
+        {
+            "if": [{"condition": "template", "value_template": f"{{{{ not is_state('{e}', 'locked') }}}}"}],
+            "then": _call(b, "lock.lock"),
+        }
+    ]
     ask = b.texts["unlock_ask"].format(name=b.name)
     k = b.key("sheet")
     cancel = _press(f"{b.tid}s_n", b.texts["cancel"], {"set": {k: 0}})
     unlock = _press(f"{b.tid}s_y", b.texts["unlock"], {"set": {k: 0}, "emit": b.key("unlock")})
-    latch = _press(f"{b.tid}s_o", b.texts["open_lock"], {"set": {k: 0}, "emit": b.key("open")})
-    sheet = _sheet(b, ask, _row(cancel, unlock, latch, width="fill"), anchor="center")
+    keys = [cancel, unlock]
+    if _supports(b.entity, LOCK_OPEN):  # a door whose latch opens too: HA's lock card offers Open
+        keys.append(_press(f"{b.tid}s_o", b.texts["open_lock"], {"set": {k: 0}, "emit": b.key("open")}))
+    sheet = _sheet(b, ask, _row(*keys, width="fill"), anchor="center")
     sheet.actions[b.key("unlock")] = _call(b, "lock.unlock")
-    sheet.actions[b.key("open")] = _call(b, "lock.open")
+    if len(keys) > 2:
+        sheet.actions[b.key("open")] = _call(b, "lock.open")
     return _add(t, sheet)
 
 

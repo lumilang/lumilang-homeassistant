@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import json
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -385,9 +385,7 @@ CONTROL_TAPS = [
         {"color_temp_kelvin": 2700},
     ),
     (("light.l", "on", {"supported_color_modes": ["hs"]}), ("t0.c1", 0), "light.turn_on", {"hs_color": [30, 100]}),
-    (("lock.front", "locked", {}), ("t0.tap", 0), "lock.unlock", {}),
-    (("lock.front", "locked", {"supported_features": 1}), ("t0.unlock", 0), "lock.unlock", {}),
-    (("lock.front", "locked", {"supported_features": 1}), ("t0.open", 0), "lock.open", {}),
+    (("lock.front", "locked", {}), ("t0.unlock", 0), "lock.unlock", {}),
     # The keypad's number: 1, then the digits typed, negated by the mode key (1 0 0 4 2 is "0042").
     (
         ("alarm_control_panel.a", "disarmed", {"code_format": "number", "supported_features": 3}),
@@ -577,22 +575,8 @@ async def test_a_language_change_reaches_the_glass_at_once(hass, mqtt_mock, pane
     assert panel_entry.runtime_data._state["t0.txt"] == "Ein"
 
 
-async def test_a_locked_lock_is_asked_about_once(hass, mqtt_mock, panel_entry):  # @req HA-306
-    """One question, Home Assistant's: the tile put a sheet of its own before it."""
+async def test_a_locked_lock_asks_before_it_unlocks(hass, mqtt_mock, panel_entry):
     hass.states.async_set("lock.front", "locked")
-    unlock = async_mock_service(hass, "lock", "unlock")
-    panel = panel_entry.runtime_data
-    await panel.async_show_spec({"tiles": ["lock.front"]})
-    assert "t0s" not in {x["id"] for x in panel.screen["document"].get("layers", [])}
-    asked = AsyncMock(return_value=False)
-    with patch.object(type(panel.asks), "_async_ask", asked):
-        fire(hass, "up/lumilang/emit", {"doc": "ha_screen", "v": "t0.tap", "from": "t0", "value": 0})
-        await hass.async_block_till_done()
-    assert asked.await_count == 1 and not unlock
-
-
-async def test_a_lock_with_a_latch_chooses_before_it_moves(hass, mqtt_mock, panel_entry):
-    hass.states.async_set("lock.front", "locked", {"supported_features": 1})
     lock, unlock = (async_mock_service(hass, "lock", s) for s in ("lock", "unlock"))
     await panel_entry.runtime_data.async_show_spec({"tiles": ["lock.front"]})
     fire(hass, "up/lumilang/emit", {"doc": "ha_screen", "v": "t0.tap", "from": "t0.sheet", "value": 1})

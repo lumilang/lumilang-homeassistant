@@ -632,7 +632,7 @@ CONTROLS = {
     "timer.laundry": (None, "timer", {"pp", "cancel"}),
     "alarm_control_panel.home": (None, "opener", {"disarm", "arm_home", "arm_away"}),
     "alarm_control_panel.shed": (None, "opener", {"disarm", "arm_away"}),
-    "lock.front": (None, "tile", {"tap"}),  # Home Assistant asks (HA-103); the sheet is a latch's choice
+    "lock.front": (None, "guard", {"tap", "unlock"}),
     "sensor.humidity": ("2x1", "trend", set()),
     "screen.clock": (None, "clock", set()),
     "screen.page": (None, "action", {"tap"}),
@@ -834,7 +834,6 @@ def test_glass_texts_come_in_the_language_given():
     assert _label_texts(compile_spec({"tiles": [], "header": "none"}, SIZES["480x320"], ctx)) == [
         "Noch nichts anzuzeigen"
     ]
-    ctx.entities = {**ENTITIES, "lock.front": replace(ENTITIES["lock.front"], attributes={"supported_features": 1})}
     lock = compile_spec({"tiles": ["lock.front"]}, SIZES["480x320"], ctx)["document"]["layers"][0]
     assert _label_texts(lock["root"])[0] == "Front door entriegeln?"
 

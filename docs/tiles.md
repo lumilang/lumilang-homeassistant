@@ -22,7 +22,7 @@ A tile reads its entity as Home Assistant's own card does: in HA's words for the
 | humidifier | a tap toggles; a target-humidity bar within its range |
 | climate, water_heater | target − and +, the mode (HVAC or operation) in a sheet |
 | media_player | play/pause, previous, next; volume on a 2x2 tile |
-| lock | a tap locks or unlocks; a sheet with *Unlock* and *Open* where the lock opens its latch; each use is [confirmed](#what-asks-before-it-acts) |
+| lock | a tap locks; unlocking has its own sheet; *Open* where the lock opens its latch; each use is then [confirmed](#what-asks-before-it-acts) |
 | alarm_control_panel | arm and disarm keys, a keypad when it needs a code |
 | select, input_select | the option in HA's words, a sheet to pick one |
 | number, input_number | a bar within its range; the value at its step's decimals |
