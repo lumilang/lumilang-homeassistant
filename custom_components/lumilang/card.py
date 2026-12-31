@@ -597,7 +597,8 @@ class CardSession(ActingSession):
         try:
             await self.async_show(page)
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
-            self._event({"error": str(err)})
+            if not self.stopped:  # its screen went while it was compiled: that is said already
+                self._event({"error": str(err)})
 
     @callback
     def _unfollow(self) -> None:
@@ -647,7 +648,8 @@ class KeptSession(CardSession):  # @req HA-305
 
     def _look(self) -> dict[str, Any] | None:
         if self._drawn_colours:
-            return drawn_for.colours(self.hass, self.hass.data[FILES].screens[self.file])
+            kept = self.hass.data[FILES].screens.get(self.file)
+            return drawn_for.colours(self.hass, kept) if kept else None
         return super()._look()
 
     @property
@@ -655,7 +657,9 @@ class KeptSession(CardSession):  # @req HA-305
         return self.own_colours or self.colours is None
 
     async def _compiled(self, page: int, design_page: int | None, theme: dict[str, Any] | None) -> dict[str, Any]:
-        hass, kept = self.hass, self.hass.data[FILES].screens[self.file]
+        hass, kept = self.hass, self.hass.data[FILES].screens.get(self.file)
+        if kept is None:
+            raise vol.Invalid("the screen was deleted")  # meanwhile: the file's listener says so
         side, marks = kept.sidecar or {}, kept_screen.marks(hass, kept)
         bindings, state = side.get("bindings") or {}, kept_screen.state_of(kept)
         self._say_glass(drawn_for.of_screen(hass, kept))
@@ -885,6 +889,9 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     cards[key] = session
     unsubs = []
 
+    async def refused() -> None:
+        session._event({"error": await messages.async_error_text(hass, "no_screen", file=file)})
+
     @callback
     def saved(ids: set[str] | None = None) -> None:
         if ids is not None and (file or design_id) not in ids:
@@ -896,8 +903,12 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
                 design_id
             ):  # this page's dashboard still names it: it goes on as it is
                 return
-            session._event({"deleted": True})
             session.stop()  # an undo brings the screen back: the card stays open for it
+            why = hass.data[FILES].missing(file) if file is not None else "gone"
+            if why == "refused":
+                hass.async_create_task(refused())
+            elif why == "gone":
+                session._event({"deleted": True})
             return
         session.stopped = False
         session.show_again()

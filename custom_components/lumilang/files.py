@@ -259,6 +259,13 @@ class ScreenFiles:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
 
+    def missing(self, name: str) -> str | None:
+        """Why there is no screen by this name: "read" while it is still looked at, "refused" (a repair says why), or
+        "gone"; None: there is one."""
+        if name in self.screens:
+            return None
+        return "read" if name in self._unwritten else "refused" if name in self._mtimes else "gone"
+
     async def async_poll(self, _now: Any = None) -> None:
         """Look for saved and deleted files now (the interval does this every second)."""
         mtimes = await self.hass.async_add_executor_job(scan, self.folder)

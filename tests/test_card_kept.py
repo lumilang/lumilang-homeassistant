@@ -85,6 +85,49 @@ async def test_what_opens_the_home_still_asks(home: HomeAssistant, hass_ws_clien
     assert len(opened) == 1
 
 
+async def test_a_lock_and_an_alarm_ask_too(home: HomeAssistant, hass_ws_client: Any) -> None:
+    home.states.async_set("lock.front", "locked", {"friendly_name": "Front door"})
+    home.states.async_set("alarm_control_panel.home", "armed_away", {"friendly_name": "Alarm"})
+    ran = async_mock_service(home, "lock", "unlock") + async_mock_service(home, "alarm_control_panel", "alarm_disarm")
+    side = claim("lock.front.unlock", runs={"off": [{"entity_id": "alarm_control_panel.home"}]})
+    aim = {"entity_id": "alarm_control_panel.home"}
+    side["actions"] = {"off": [{"action": "alarm_control_panel.alarm_disarm", "target": aim}]}
+    await save(home, screen(button("lock.front.unlock"), button("off", "o")), side)
+    c = Card(await hass_ws_client(home))
+    await c.open(file=NAME)
+    await c.leaf("dn/lumilang/state")
+    for verb, name in (("lock.front.unlock", "Front door"), ("off", "Alarm")):
+        await c.press(verb)
+        asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+        assert asked["name"] == name
+        await c.send(decline=asked["id"])
+        await home.async_block_till_done()
+    assert not ran
+
+
+async def test_a_camera_the_viewer_may_not_see_leaves_no_link(
+    home: HomeAssistant, hass_ws_client: Any, hass_read_only_access_token: str, hass_read_only_user: Any
+) -> None:
+    home.states.async_set("camera.yard", "idle", {"entity_picture": "/api/camera_proxy/camera.yard?token=x"})
+    picture = {"type": "image", "id": "i", "src": {"$": "pic"}, "width": "20mm", "height": "10mm"}
+    await save(home, screen(picture), {**claim(), "bindings": {"pic": {"camera": "camera.yard"}}})
+    c = Card(await hass_ws_client(home))
+    await c.open(file=NAME)
+    assert "/camera/" in (await c.leaf("dn/lumilang/state"))["pic"]
+    limit(hass_read_only_user, {"entities": {"entity_ids": {"light.sofa": {"read": True}}}})
+    c = Card(await hass_ws_client(home, hass_read_only_access_token))
+    await c.open(file=NAME)
+    assert "Not visible to you" in json.dumps(await c.leaf("dn/lumilang/doc"))
+    assert "pic" not in await c.leaf("dn/lumilang/state") and "/camera/" not in json.dumps(c.events)
+
+
+async def test_a_file_that_does_not_load_is_not_called_deleted(home: HomeAssistant, hass_ws_client: Any) -> None:
+    await save(home, {"lumilang": 1})
+    c = Card(await hass_ws_client(home))
+    await c.open(file=NAME)
+    assert "Repairs" in (await c.until(lambda e: "error" in e or "deleted" in e))["error"]
+
+
 async def test_another_device_under_the_same_name_is_not_moved(home: HomeAssistant, hass_ws_client: Any) -> None:
     on, scene = async_mock_service(home, "light", "toggle"), async_mock_service(home, "light", "turn_on")
     side = claim("light.sofa.toggle", runs={"go": [{"entity_id": "light.sofa"}]})
