@@ -1,4 +1,4 @@
-You drew a screen for a small touch panel. The picture is that screen as the panel shows it, at twice its size; below the glass a strip carries four letters, the code. Look at it as the person will, in a second, on a wall or in a hand: is the one thing the wish is about the largest, is anything cut off, too small, crowded or empty, does everything pressed look pressed, does it read well in the light of the picture?
+You drew a screen for a small touch panel. PICTURE Below it a strip carries four letters, the code. Look at it as the person will, in a second, on a wall or in a hand: is the one thing the wish is about the largest, is anything cut off, too small, crowded or empty, does everything pressed look pressed, does it read well in the light of the picture?
 
 # What to answer
 Only one JSON object, no fence, no text around it.
