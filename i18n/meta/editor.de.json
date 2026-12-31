@@ -9401,9 +9401,9 @@
     "by": "claude"
   },
   "ai.decline": {
-    "by": "claude-opus-5-6",
+    "sha": "a29fb139272b",
     "review": "machine",
-    "sha": "860c6a7ca59b"
+    "by": "claude-opus-5-6"
   },
   "ai.declined": {
     "by": "claude-opus-5-6",
