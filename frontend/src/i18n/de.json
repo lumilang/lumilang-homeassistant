@@ -1730,6 +1730,7 @@
   "change.keys": "Geänderte Tasten: {keys}.",
   "change.nolook.no_glass": "Der Assistent hat nicht noch einmal hingesehen: Diese Zeichnung hat kein Panel, auf dem sie gezeichnet werden kann.",
   "change.nolook.by_hand": "Der Assistent hat nicht noch einmal hingesehen: Der Screen nutzt ein Gerät, das du ihm nicht freigegeben hast.",
+  "change.nolook.camera": "Der Assistent hat nicht noch einmal hingesehen: Der Screen zeigt eine Kamera, und ihr Bild bleibt bei dir.",
   "change.nolook.slow": "Der Assistent hat nicht noch einmal hingesehen: Das Zeichnen hat zu lange gedauert.",
   "change.nolook.no_pictures": "Der Assistent hat nicht noch einmal hingesehen: Dieser Assistent kann keine Bilder lesen.",
   "change.nolook.picture": "Der Assistent hat nicht noch einmal hingesehen: Das Bild des Screens kam nicht rechtzeitig an.",
