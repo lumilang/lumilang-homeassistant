@@ -751,7 +751,7 @@ export function marked(document: Obj, mark: string): Obj {
     if (typeof out.text === "string" && has(T.MARKED, out.text)) out.text = T.MARKED[out.text].replace(T.MARK, () => mark);
     return out;
   };
-  return { ...document, components: said(document.components) };
+  return { ...document, components: Object.fromEntries(Object.entries(document.components as Obj).map(([k, c]) => [k, has(COMPONENTS, k) ? said(c) : c])) }; // a library's stay
 }
 
 /** tiles.py `pictured`: the components an instance chose a picture's sitting for, taking it as parameters. */

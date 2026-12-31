@@ -2999,7 +2999,7 @@ MARKED = {
 
 
 def marked(document: dict[str, Any], mark: str) -> dict[str, Any]:
-    """`document` with its components' setpoints written with the language's decimal mark; as it is for a point."""
+    """`document` with its own components' setpoints written with the language's decimal mark; as it is for a point."""
 
     def said(v: Any) -> Any:
         if isinstance(v, list):
@@ -3013,7 +3013,8 @@ def marked(document: dict[str, Any], mark: str) -> dict[str, Any]:
 
     if mark == "." or "components" not in document:
         return document
-    return {**document, "components": said(document["components"])}
+    # Our own components alone: a library's may use the same names for something else.
+    return {**document, "components": {k: said(c) if k in COMPONENTS else c for k, c in document["components"].items()}}
 
 
 def pictured(components: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any]:

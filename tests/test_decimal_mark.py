@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 import pytest
 
 from custom_components.lumilang.spec import Context, compile_spec
-from custom_components.lumilang.tiles import MARK, MARKED, TEXTS
+from custom_components.lumilang.tiles import COMPONENTS, MARK, MARKED, TEXTS, marked
 from custom_components.lumilang.values import read, tenths
 
 from .test_card import _opened, home  # noqa: F401  the fixture
@@ -54,6 +54,13 @@ def test_every_size_has_the_languages_mark(shape: str, board: str) -> None:
 def test_a_language_with_a_point_keeps_the_panels_own_number(shape: str) -> None:
     english = _targets(_document(SPECS[shape], "dlc35010r", "."))
     assert english and all(t in (*MARKED, "{t0.sp}", read("t0.sp", 0.5)) for t in english)
+
+
+def test_a_librarys_tile_keeps_its_own_text() -> None:
+    own = {"root": {"type": "label", "text": "{sp}"}}
+    got = marked({"components": {"climate": own, "ha.tile": own}}, ",")["components"]
+    assert "climate" in COMPONENTS and "ha.tile" not in COMPONENTS
+    assert got["ha.tile"] == own and "," in got["climate"]["root"]["text"]
 
 
 def test_a_step_of_whole_degrees_has_no_mark() -> None:

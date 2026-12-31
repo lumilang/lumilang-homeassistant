@@ -1,6 +1,7 @@
 /* A thermostat's target as the panel writes it in a language with a decimal comma: each text is worked out here.  @req HA-310 */
 import { describe, expect, it } from "vitest";
 import { D } from "../src/compile/data";
+import { marked as documentMarked } from "../src/compile/tiles";
 import { read, tenths } from "../src/compile/value";
 
 const T = D.tiles;
@@ -29,6 +30,12 @@ describe("a target in a language with a decimal comma", () => {
 
   it("stays under the length a panel reads", () => {
     for (const text of Object.keys(T.MARKED)) expect(marked(text).length, text).toBeLessThanOrEqual(253);
+  });
+
+  it("leaves a library's tile its own text", () => {
+    const own = { root: { type: "label", text: "{sp}" } };
+    const got = documentMarked({ components: { climate: own, "ha.tile": own } }, ",").components;
+    expect([got["ha.tile"], got.climate.root.text]).toEqual([own, marked("{sp}")]);
   });
 
   it("is the panel's own number where the language writes a point, or the step is whole", () => {
