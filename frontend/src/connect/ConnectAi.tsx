@@ -229,8 +229,8 @@ export function ConnectAi() {
     return (
       <div class="pad cai">
         {/* One lead: the card where the home has a design (it says where the AI is and what to paste), else the line. */}
-        {hasDesign ? <AiHandoffPick onPage onStatus={setStatus} /> : <Lead phase={phase} versions={0} />}
-        {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
+        {hasDesign ? <AiHandoffPick alone onStatus={setStatus} /> : <Lead phase={phase} versions={0} />}
+        {status && !hasDesign /* the card has it */ && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
             {/* Plain words first (HA-167): how to connect, and what the assistant can then do. */}
@@ -273,7 +273,7 @@ export function ConnectAi() {
   ];
   return (
     <div class="pad cai">
-      {hasDesign && <AiHandoffPick onPage onStatus={setStatus} />}
+      {hasDesign && <AiHandoffPick alone={false} onStatus={setStatus} />}
       {asked && (
         <div class="alert cai-asked" role="alert">
           <Icon name="content-save-outline" />
@@ -366,14 +366,14 @@ export function ConnectAi() {
               <Setup address={status?.address ?? null} />
               <Examples board={board.name} mine={hasDesign ? null : mine} />
             </details>
-            <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
+            {!hasDesign /* else the card at the head has it, under More options */ && <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
                 <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
               {status && <McpAddress address={status.address} />}
               {path}
-            </details>
+            </details>}
           </div>
         </section>
       </div>

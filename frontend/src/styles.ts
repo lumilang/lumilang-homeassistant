@@ -705,15 +705,34 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-clients p { margin: 0; line-height: 1.5; }
 .cai-prompt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
 .cai-prompt q { flex: 1 1 260px; font-style: italic; line-height: 1.45; }
-.handoff { padding: 12px 14px; display: grid; gap: 8px; margin: 10px 0; }
+.handoff { margin: 10px 0; }
+.card.cai-conn.handoff { margin: 0 0 16px; }
+.cai-conn.handoff > summary { flex-wrap: nowrap; }
+.cai-conn.handoff > summary .grow { min-width: 0; }
+.handoff > summary .chip { flex: none; }
+.handoff > summary > .i:last-child { transition: transform .15s ease-out; }
+.handoff[open] > summary > .i:last-child { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .handoff > summary > .i:last-child { transition: none; } }
+.handoff-body { display: grid; gap: 12px; max-width: 720px; }
+.cai-conn .handoff-body { padding: 4px 0; }
 .handoff p { margin: 0; line-height: 1.45; }
-.handoff-head { display: flex; align-items: center; gap: 8px; }
-.handoff-head h3 { margin: 0; font-size: 16px; font-weight: 500; }
-.handoff-prompt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
-.handoff-prompt q { flex: 1 1 240px; line-height: 1.45; }
+.handoff-prompt { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: var(--df-radius); background: var(--df-hover); }
+.handoff-prompt .text { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.handoff-which { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.handoff-which label { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--secondary-text-color); }
+.handoff-which select { min-width: 0; height: 40px; padding: 0 8px; font: inherit; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--df-radius); }
+.handoff .handoff-steps details > summary { display: block; line-height: 24px; margin: 0; font-weight: 400; color: var(--secondary-text-color); cursor: pointer; list-style: none; }
+.handoff .handoff-steps details > summary::-webkit-details-marker { display: none; }
+.handoff .handoff-steps details[open] > summary { font-weight: 500; color: var(--primary-text-color); }
+.handoff-steps details > :not(summary) { margin-top: 10px; }
+.handoff-steps .link-now { gap: 10px; }
+.cai-conn.handoff .handoff-details > summary, .handoff .handoff-details > summary { display: list-item; list-style: disclosure-closed inside; margin: 0; font-weight: 500; }
+.cai-conn.handoff .handoff-details[open] > summary, .handoff .handoff-details[open] > summary { list-style-type: disclosure-open; margin-bottom: 12px; }
+.handoff-done { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 24px; color: var(--secondary-text-color); }
+.handoff-done .btn { margin: -8px 0; }
 .handoff-state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .handoff-state .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--disabled-text-color); flex: none; }
-.handoff-state.editing .dot, .handoff-state.version .dot, .handoff-state.home .dot { background: var(--success-color); }
+.handoff-state.editing .dot, .handoff-state.version .dot, .handoff-state.home .dot, .handoff-state.waiting .dot { background: var(--success-color); }
 .handoff-state.quiet .dot { background: var(--warning-color); }
 .handoff-version { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
 .handoff-pic { flex: 0 0 140px; }
@@ -727,22 +746,15 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .handoff-steps .n .i { width: 16px; height: 16px; fill: currentColor; }
 .handoff-steps .next .n { background: var(--primary-color); color: var(--text-primary-color); }
 .handoff-steps .done .n { background: var(--success-color); color: var(--text-primary-color); }
-.handoff-steps .done > div > p:first-child { color: var(--secondary-text-color); }
-.handoff-steps p { margin: 0 0 4px; }
-.handoff-steps .handoff-prompt { margin: 4px 0; }
 /* The step's own line says what the address is: the field keeps only the address and its key, one row (a phone has no room for more). */
-.handoff-steps .link-address, .handoff .handoff-steps .link-address { grid-template-columns: minmax(0, 1fr) auto; }
-.handoff-steps .link-address > label, .handoff-steps .link-address > p:not([role="status"]) { display: none; }
-.handoff-guide { font-size: 13px; margin: -2px 0 2px; }
 .handoff-addr { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: var(--df-radius); background: var(--df-hover); }
 .handoff-addr code { flex: 1; min-width: 0; font: 500 13px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
-.handoff-guide a { color: var(--primary-color); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
-.handoff-guide a .i { width: 14px; height: 14px; fill: currentColor; }
+.handoff-guide { color: var(--primary-color); white-space: nowrap; }
+.handoff-guide .i { margin-left: 4px; vertical-align: -2px; width: 14px; height: 14px; fill: currentColor; }
 .handoff-consent { font-size: 12px; }
 .handoff ul.plain { margin: 4px 0; padding: 0; }
 .handoff ul.plain li { margin: 6px 0; }
 .handoff-details > summary { cursor: pointer; color: var(--primary-color); font-size: 13px; }
-.handoff-pick { display: grid; gap: 8px; }
 .cai-emu { display: grid; justify-items: center; gap: 10px; position: sticky; top: 16px; min-width: 0; }
 .cai-split .cai-emu { justify-items: stretch; position: static; }
 .cai-glass { justify-self: center; }

@@ -116,11 +116,13 @@ export type Choice = Partial<LinkConsent> | undefined;
  * Signing in and connecting, the trial link beneath it, what it shares, and every connected assistant with its Revoke.
  * `designId` null: the assistant starts on an empty page (Connect your own AI's page offers no design to edit).
  */
-export function LinkPanel({ designId, howTo = true, compact = false, path = false, addressBelow = false, waitingHelp, connectedHelp, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
+export function LinkPanel({ designId, howTo = true, compact = false, path = false, part, addressBelow = false, waitingHelp, connectedHelp, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
   designId: string | null;
   /** One path, one action at a time (sign in → connect → waiting → connected), every other option behind "More
    * options": the Connect your own AI page. `waitingHelp` and `connectedHelp` are the page's words for those states. */
   path?: boolean;
+  /** The hand-off card shows the path in two places: the step to take now, and what is rare behind its "More options". */
+  part?: "now" | "more";
   /** The address is shown under the waiting sentence, not above it (the card): the sentence says "below". */
   addressBelow?: boolean;
   waitingHelp?: ComponentChildren;
@@ -305,6 +307,53 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
       <button class={`btn ${confirming ? "" : "text"}`} disabled={busy} onClick={resetIdentity}><Icon name="account" />{t(confirming ? "link.identity.confirm" : "link.identity.renew")}</button>
     </details>
   );
+
+  if (path && part) {
+    const connected = open.filter((a) => a.first_seen !== null);
+    const said = <>{claiming && <Claim source={claiming} onClose={() => setClaiming(null)} onDone={() => { setPasted(""); refresh(); }} />}
+      {error && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{error}</span></div>}</>;
+    if (part === "now") return (
+      <div class="link-now">
+        {warnings}
+        {signedIn && <p>{t("link.signed_in", { name: signedIn.email && signedIn.name ? `${signedIn.name} (${signedIn.email})` : signedIn.email ?? signedIn.name ?? "?" })}</p>}
+        <p>{t("path.reads")}</p>
+        {signedIn ? <button class="btn" disabled={busy || full} onClick={() => create("account")}><Icon name="link-variant" />{t("handoff.connect")}</button>
+          : account === "unreachable" ? <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
+          : <>{account === "signed_out" && <p role="status">{t("link.sign_in_ended")}</p>}<SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.main.title")} onDone={signedInHere} /></>}
+        {full && <p class="muted" role="status">{t("link.full", { n: status?.max ?? 4 })}</p>}
+        {unknown}
+        {said}
+      </div>
+    );
+    return (
+      <div class="link-panel link-path">
+        {(connected.length > 0 || !!status?.ending?.length) && (
+          <section class="link-list" aria-labelledby="df-link-list">
+            <h4 id="df-link-list">{t("link.list")}</h4>
+            <ul class="plain">{list(connected)}</ul>
+            {signedIn && !waiting && !full && connected.some((a) => a.kind === "account") && <button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>}
+          </section>
+        )}
+        {connected.length > 0 && unknown}
+        <section class="link-trial">
+          <h4>{t("link.trial.title")}</h4>
+          <p class="muted">{t("link.trial.body")}{!signedIn && ` ${t("link.identity.consent")}`}</p>
+          {designId !== null && <p class="muted">{t("link.design_sent")}</p>}
+          {shown && (
+            <details class="link-consent">
+              <summary>{t("path.sees", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0) })} <span class="link-change">{t("link.change")}</span></summary>
+              {boxes(shown, { ...shown.consent, ...consent })}
+            </details>
+          )}
+          <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
+          {trialAddress}
+        </section>
+        {claimField}
+        {identity}
+        {said}
+      </div>
+    );
+  }
 
   if (path) {
     // One step is the one to take now; a step that is done is one line with a tick; the rest waits under More options.

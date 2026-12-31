@@ -404,6 +404,8 @@ export type SignIn =
 export interface Account {
   entry_id: string;
   name: string | null;
+  /** Its sign-in address, where the service gives it: two accounts can carry one name. */
+  email?: string | null;
   state: "signed_in" | "unreachable" | "signed_out";
   /** Its service's address, where a shared design is confirmed. */
   base?: string;
