@@ -8728,6 +8728,26 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
   },
+  "handoff.refused_one": {
+    "sha": "86812bc2d467",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.refused": {
+    "sha": "cc158d2edd4f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.refused_more": {
+    "sha": "827ab9506d94",
+    "review": "machine",
+    "by": "claude"
+  },
+  "handoff.refused_note": {
+    "sha": "066b00660825",
+    "review": "machine",
+    "by": "claude"
+  },
   "handoff.dismissed": {
     "sha": "b5629743d9b8",
     "review": "machine",

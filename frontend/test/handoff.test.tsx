@@ -227,6 +227,19 @@ describe("the card", () => {
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("(id d1)"));
   });
 
+  it("shows the problems of a try that was not drawn, for this design only (HA-176)", async () => {
+    // Planted: the refusal left out of the card. Watched: the person saw nothing at all while their AI repaired a design.
+    const refused = (id: string) => ({ screen: { kind: "design" as const, id }, at: Date.now() / 1000, errors: 7, problems: ["one", "two", "three", "four", "five", "six"] });
+    mount(status({ assistants: [reader({ refused: refused("d1") })] }));
+    expect(await screen.findByText("The last try has 7 problems")).toBeTruthy();
+    expect([...document.querySelectorAll(".handoff-refused li")].map((l) => l.textContent)).toEqual(["one", "two", "three", "four", "five"]);
+    expect(screen.getByText("and 2 more")).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [reader({ refused: refused("d9") })] }));
+    await screen.findByText("Copy prompt");
+    expect(document.querySelector(".handoff-refused")).toBeNull();
+  });
+
   it("says in German with the words design, panel and screen", async () => {
     mount(status({ assistants: [reader()] }), { lang: "de" });
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: abcd (Kennung d1)\nPanel: Kitchen"));

@@ -288,6 +288,8 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   };
   // The account the AI has to be signed in to as well: two accounts can carry one name, so its email is named where it is known.
   const me = status?.signed_in, who = me ? (me.email && me.name ? `${me.name} (${me.email})` : me.email ?? me.name) : null;
+  // The newest try of any assistant at this design that was not drawn; Home Assistant drops it when a version arrives.
+  const refused = (status?.assistants ?? []).map((a) => a.refused).filter((r) => r?.screen.kind === "design" && r.screen.id === design.id).sort((a, b) => b!.at - a!.at)[0];
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
   const wish = hass ? wishDevice(hass, design.entities) : null;
@@ -376,6 +378,17 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
                 )}
                 {onVersions && <button class="btn text" onClick={onVersions}>{t("handoff.all_versions")}</button>}
               </div>
+            </div>
+          </div>
+        )}
+        {refused && (
+          <div class="alert warn handoff-refused" role="status">
+            <Icon name="alert-circle-outline" />
+            <div class="grow">
+              <b>{t(refused.errors === 1 ? "handoff.refused_one" : "handoff.refused", { n: refused.errors })}</b> <span class="muted">{formatTime(hass, refused.at * 1000)}</span>
+              <ul>{refused.problems.slice(0, 5).map((p) => <li>{p}</li>)}</ul>
+              {refused.errors > Math.min(5, refused.problems.length) && <p>{t("handoff.refused_more", { n: refused.errors - Math.min(5, refused.problems.length) })}</p>}
+              <p>{t("handoff.refused_note")}</p>
             </div>
           </div>
         )}
