@@ -236,7 +236,7 @@ describe("Change with AI", () => {
   it("says that the names and values on the screen go to the AI provider with the picture", async () => {
     ask([]);
     fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
-    expect(await screen.findByText(/names and values on the screen.*AI provider/)).toBeTruthy();
+    expect(await screen.findByText(/names and values on the screen.*other pages.*AI provider/)).toBeTruthy();
     expect(screen.getByText(/at most four for one wish/)).toBeTruthy();
   });
 

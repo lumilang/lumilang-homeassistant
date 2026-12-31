@@ -13,6 +13,7 @@ from homeassistant.components import media_source
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.setup import async_setup_component
 import pytest
+import voluptuous as vol
 
 from custom_components.lumilang import draft, draft_look
 from custom_components.lumilang.const import DOMAIN
@@ -203,6 +204,20 @@ def paged(count=3, **more):
     keys = [{**KEY, "id": f"to{n}", "on": {"tap": {"set": {"page": n}}}} for n in range(count)]
     box = {"type": "box", "width": "fill", "height": 60, "children": pages}
     return answer(children=[box, KEY, {"type": "row", "children": keys}], state={"page": 1}, **more)
+
+
+def test_the_picture_of_the_most_pages_on_the_largest_panel_has_a_limit():
+    side = max(m.max for m in draft.GLASS["w"].validators if isinstance(m, vol.Range))
+    pages = draft_look.pages_of(paged(30))
+    assert len(pages["values"]) == draft_look.PAGES_MOST == 4 and pages["total"] == 30
+    for glass in ({**GLASS, "w": side, "h": side}, {**GLASS, "w": side, "h": 120}, {**GLASS, "w": 120, "h": side}, GLASS):
+        wide, high = draft_look.picture_size(glass, 1)
+        for n in range(2, draft_look.PAGES_MOST + 1):  # as wide as of one page, and higher by the names alone
+            size = draft_look.picture_size(glass, n)
+            assert size[0] == wide and size[1] <= high + 2 * draft_look.NAME_PX
+        full = png(*size)
+        assert draft_look.png_checked(full + bytes(draft_look.PAGES_PNG_MOST - len(full)), glass, 4)
+        assert not draft_look.png_checked(full + bytes(draft_look.PAGES_PNG_MOST - len(full) + 1), glass, 4)
 
 
 async def test_every_page_is_looked_at_in_one_picture_about_as_large(looking, home):  # noqa: F811
