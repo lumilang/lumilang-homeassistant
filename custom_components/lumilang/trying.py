@@ -21,7 +21,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import asking, messages
-from .card import HALTS, ActingSession, CardAsks
+from .card import ActingSession, CardAsks
 from .const import DOMAIN
 from .websocket import SESSION, TRIES, TrySession
 
@@ -30,6 +30,7 @@ WHY_MAX = 300  # characters of a failure's reason
 
 
 # What ends a movement or a noise a press began: it still goes out after the person chose to look only, for that device.
+STOPS = {"cover.stop_cover", "cover.stop_cover_tilt", "valve.stop_valve"}
 WINDS_DOWN = {
     "homeassistant.turn_off",
     "fan.turn_off",
@@ -60,6 +61,11 @@ def _reached(hass: HomeAssistant, ids: Iterable[str]) -> set[str]:
         if one.startswith("script."):
             todo += entities_in_script(hass, one)
     return found
+
+
+def _single(hass: HomeAssistant, ids: Iterable[str]) -> set[str]:
+    """Those that stand for nothing but themselves."""
+    return {e for e in ids if _reached(hass, [e]) == {e}}
 
 
 class _Skipped(Exception):
@@ -116,12 +122,13 @@ class TryAsks(CardAsks):
         this very press's yes. A stop of any other cover moves nothing, so it always goes."""
         if not ids or not all(map(self._session.may_control, ids)):
             return False
-        halts = service.partition(".")[2] in HALTS
-        if not halts and service not in WINDS_DOWN | SHUTS:
+        if service not in STOPS | WINDS_DOWN | SHUTS:
             return False
-        if asked := set().union(*asking.reach(self._real, service, target, data)[0].values()):
-            return asked <= self._said_yes.get(tap, set())
-        return halts or bool(_reached(self._real, ids) & _reached(self._real, self._moved.get(tap, set())))
+        asked = set().union(*asking.reach(self._real, service, target, data)[0].values())
+        if not asked <= self._said_yes.get(tap, set()):
+            return False
+        began = _reached(self._real, self._moved.get(tap, set())) | asked
+        return service in STOPS or _reached(self._real, ids) - set(ids) | _single(self._real, ids) <= began
 
     async def async_check(
         self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None

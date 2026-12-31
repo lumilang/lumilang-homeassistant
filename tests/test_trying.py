@@ -224,7 +224,7 @@ async def test_a_tap_that_calls_nothing_is_neither_named_nor_asked(home: HomeAss
 PUMP = {"target": {"entity_id": "switch.pump"}}
 
 
-@pytest.mark.parametrize("way", ["marked", "group", "script", "not_begun"])
+@pytest.mark.parametrize("way", ["marked", "group", "script", "not_begun", "more_than_begun", "mixed"])
 async def test_looking_only_still_switches_off_what_the_press_switched_on(
     home: HomeAssistant,  # noqa: F811
     tried: Try,
@@ -233,7 +233,8 @@ async def test_looking_only_still_switches_off_what_the_press_switched_on(
 ) -> None:
     home.states.async_set("switch.pump", "off", {"friendly_name": "Pump"})
     home.states.async_set("group.water", "off", {"entity_id": ["switch.pump"]})
-    if way == "marked":
+    home.states.async_set("switch.freezer", "on", {"friendly_name": "Freezer"})
+    if way in ("marked", "mixed"):
         monkeypatch.setattr("custom_components.lumilang.asking._marked", lambda _hass: {"switch.pump"})
     sequence = [{"action": "switch.turn_on", **PUMP}]
     assert await async_setup_component(home, "script", {"script": {"water": {"sequence": sequence}}})
@@ -245,17 +246,24 @@ async def test_looking_only_still_switches_off_what_the_press_switched_on(
         "group": {"action": "homeassistant.turn_on", "target": {"entity_id": "group.water"}},
         "script": {"action": "script.turn_on", "target": {"entity_id": "script.water"}},
         "not_begun": SOFA,
+        "more_than_begun": {"action": "switch.turn_on", **PUMP},
+        "mixed": {"action": "switch.turn_on", **PUMP},
     }[way]
     async_mock_service(home, "light", "turn_on")
-    await tried.open(first, {"delay": {"milliseconds": 300}}, {"action": "switch.turn_off", **PUMP}, acts=True)
+    end = (
+        PUMP
+        if way not in ("more_than_begun", "mixed")
+        else {"target": {"entity_id": ["switch.pump", "switch.freezer"]}}
+    )
+    await tried.open(first, {"delay": {"milliseconds": 300}}, {"action": "switch.turn_off", **end}, acts=True)
     await tried.tap()
-    if way == "marked":
+    if way in ("marked", "mixed"):
         await tried.act(confirm=(await tried.get("ask"))["token"])
     await asyncio.sleep(0.1)
     await tried.act(on=False)
     await asyncio.sleep(0.5)
     await home.async_block_till_done()
-    assert len(off) == (way != "not_begun")
+    assert len(off) == (way in ("marked", "group", "script"))
 
 
 BLIND = {"target": {"entity_id": "cover.blind"}}
@@ -368,3 +376,14 @@ async def test_only_the_devices_reached_are_named(home: HomeAssistant, tried: Tr
     await tried.open({**SOFA, "target": {"entity_id": ["light.sofa", "light.hall"]}}, acts=True)
     await tried.tap()
     assert await tried.get("ran") == {"devices": ["Sofa"], "away": ["Hall"]}
+
+
+async def test_a_script_named_like_a_stop_is_no_stop(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    ran = async_mock_service(home, "script", "stop_cover")
+    await tried.open({"delay": {"milliseconds": 200}}, {"action": "script.stop_cover"}, acts=True)
+    await tried.tap()
+    await asyncio.sleep(0.05)
+    await tried.act(on=False)
+    await asyncio.sleep(0.4)
+    await home.async_block_till_done()
+    assert not ran
