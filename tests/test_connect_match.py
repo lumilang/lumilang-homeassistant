@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import connect_hints, connect_match, connect_notes
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.screen_connect import check, proposed, read
+from custom_components.lumilang.screen_connect import _bindings, check, proposed, read
 
 PRINTER = (Path(__file__).parent / "fixtures" / "printer_screen.lumi.json").read_text()
 READINGS = (
@@ -300,6 +300,11 @@ async def test_only_an_admin_gets_a_picked_cameras_picture_and_only_a_cameras(
     assert "/api/lumilang/camera/" in link and "token=" not in link
     assert not (await ask(admin, {"cam": "person.anna"}))["success"], "only cameras"
     assert not (await ask(admin, {"other": "camera.door"}))["success"], "only where the screen shows one"
+    ports = read(document)[1]
+    for picked in ("camera.door", {"entity_id": "camera.door"}):
+        assert _bindings(hass, json.loads(document), ports, {"cam": picked}) == {
+            "cam": {"entity_id": "camera.door", "attribute": "entity_picture"}
+        }, "a picked camera is shown, never its state"
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     refused = await ask(guest, {"cam": "camera.door"})
     assert refused["error"]["code"] == "unauthorized" and "door" not in json.dumps(refused)

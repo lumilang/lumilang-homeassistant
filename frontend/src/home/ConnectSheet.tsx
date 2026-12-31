@@ -148,7 +148,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
       .then((stop) => (gone ? stop() : (off = stop)), () => undefined); // without a link the design's own placeholder stands there
     return () => { gone = true; off?.(); };
   }, [cameraKey]);
-  const view = { ...state, ...Object.fromEntries(picked.map(([k]) => [k, shots[k] ?? ""])), ...(pages && page !== null ? { [pages.key]: page } : {}), ...example?.state };
+  const view = { ...state, ...(pages && page !== null ? { [pages.key]: page } : {}), ...example?.state, ...Object.fromEntries(picked.map(([k]) => [k, shots[k] ?? ""])) };
   const viewKey = JSON.stringify(view);
   const drawn = useMemo(() => (check ? { document: parts.document as any, state: view, page: 0 } : null), [parts, viewKey]);
   const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
@@ -292,7 +292,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         {share ? <ShareOf now={`${hass?.states[entity]?.state} %`} unit={n.unit!} spec={spec} shows={shows} onChange={(v) => pickValue(n.key, v)} />
           : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
         <Pick choices={valueChoices(hass, n)} value={entity} label={title} onChange={(eid) => pickValue(n.key, eid)} />
-        {spec && <ReadPicker entity={entity} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
+        {spec && n.domain !== "camera" && <ReadPicker entity={entity} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
         {typeof samples[n.key] === "number" && <p class="muted" data-sample={n.key}>{t("connect.sample_here", { what: String(samples[n.key]) })}</p>}
         <p class="crow-key">{t("connect.key", { key: n.key })}</p>
       </div>

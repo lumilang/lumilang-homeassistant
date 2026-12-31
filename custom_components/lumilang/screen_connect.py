@@ -432,6 +432,7 @@ def _bindings(
     """The values as a sidecar's bindings; ConnectError(bad_mapping) for a key no need names or an entity not here."""
     keys = {p["key"] for p in ports if p["direction"] == "in"} | state_keys(document)
     numeric = numeric_keys(document)
+    pictured = {p["key"] for p in ports if p.get("attribute") == "entity_picture"}
     out = {}
     for key, spec in values.items():
         if key not in keys:
@@ -447,6 +448,9 @@ def _bindings(
         st = hass.states.get(spec["entity_id"])
         if st is None:
             raise ConnectError("bad_mapping", f"{key}: {spec['entity_id']} is not in this home")
+        if key in pictured:  # whatever was picked is shown as a picture, never as its state
+            out[key] = {"entity_id": spec["entity_id"], "attribute": "entity_picture"}
+            continue
         # a light that is off may report no brightness at all: what a control of its kind shows is its own all the same
         shows = {r.key for r in controls._ranges(st.domain).values()}
         if spec.get("attribute") and spec["attribute"] not in st.attributes and spec["attribute"] not in shows:
