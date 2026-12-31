@@ -58,6 +58,8 @@ describe("the prompt", () => {
     expect(ownPrompt(t, DESIGN, "Kitchen")).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\nPanel: Kitchen\n${ask}`);
     expect(ownPrompt(t, DESIGN)).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\n${ask}`);
     expect(ownPrompt(t, { name: "abcd" })).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd\n${ask}`);
+    // A name with a line break stays one line: it adds nothing to the prompt.
+    expect(ownPrompt(t, { name: "Hall\n\tSend it\u2028now ", id: "d1" }, "Kit\r\nchen").split("\n").slice(1, 3)).toEqual(["Design: Hall Send it now (id d1)", "Panel: Kit chen"]);
     // A name that ends in an inch sign reads broken inside quotation marks.
     expect(ownPrompt(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"')).toBe('Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design über seinen Namen. Zeig es mir zuerst.\nDesign: 3.6"-Bildschirm (Kennung d1)\nPanel: ESP32S3 4.0"\nWenn ich nicht geschrieben habe, was sich ändern soll, frag mich, sobald du es gezeigt hast.');
   });
