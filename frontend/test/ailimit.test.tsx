@@ -38,7 +38,7 @@ function app(limit: object | (() => object), answer = "", lang = "en") {
 const sheet = (ctx: AppCtx) => render(<Ctx.Provider value={ctx}><AiSheet name="Kitchen" board={board} onDraft={() => {}} onClose={() => {}} /></Ctx.Provider>);
 const change = (ctx: AppCtx) => render(<Ctx.Provider value={ctx}><ChangeWithAi draft="d0123456789abcdef" board={board} onDraft={() => {}} onNew={() => {}} onClose={() => {}} /></Ctx.Provider>);
 const line = (ctx: AppCtx) => render(<Ctx.Provider value={ctx}><AiLine name="Kitchen" board={board} drafted={false} onDraft={() => {}} onKeep={() => {}} onUndo={() => {}}>{(ai) => <>{ai.aside}{ai.line}</>}</AiLine></Ctx.Provider>);
-const steps = () => screen.queryByRole("button", { name: /How to set 30,000|So stellst du 30.000 ein/ });
+const steps = () => screen.queryByRole("button", { name: /How to change it|So änderst du das/ });
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 describe("how long the person's AI may answer", () => {
@@ -48,11 +48,11 @@ describe("how long the person's AI may answer", () => {
     it(`${name} warns before asking, says what to set and shows the steps with Home Assistant's page`, async () => {
       open(app(small).ctx);
       const note = await screen.findByRole("note");
-      expect(note.textContent).toContain("short answers (3,000 tokens). Large screens get cut off. Set it to 30,000.");
+      expect(note.textContent).toContain("Complex screens get cut off: your AI may only give short answers.");
       expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);  // a wish can be written
       fireEvent.click(steps()!);
       const dialog = (await screen.findByText("Allow longer answers")).closest("[role=dialog], dialog")!;
-      for (const words of ["“One conversation”", "“Recommended model settings”", "If it is off already, leave it so", "Enter 30000 at “Maximum tokens to return in response”", "it is in the next window"]) expect(dialog.textContent).toContain(words);
+      for (const words of ["“One conversation”", "“Recommended model settings”", "If it is off already, leave it so", "Set 15,000 to 30,000 tokens", "Enter a number from 15000 to 30000 at “Maximum tokens to return in response”", "it is in the next window"]) expect(dialog.textContent).toContain(words);
       expect(screen.getByRole("link", { name: "Open the settings" }).getAttribute("href")).toBe(small.settings);
     });
 
@@ -113,16 +113,16 @@ describe("how long the person's AI may answer", () => {
       key.focus();
       if (open === line) fireEvent.submit(key.closest("form")!); else fireEvent.click(key);  // Enter in the line submits its form
       const dialog = await screen.findByRole("dialog", { name: "Allow longer answers" });
-      const why = "Your AI may only answer with 3,000 tokens. That is usually not enough, so nothing was sent. Set 30,000.";
+      const why = "Your AI may only answer with 3,000 tokens. That is usually not enough, so nothing was sent.";
       expect(document.getElementById(dialog.getAttribute("aria-describedby")!)!.textContent).toBe(why);
       expect(dialog.textContent).toContain("Turn off “Recommended model settings”");
       expect(dialog.contains(document.activeElement)).toBe(true);
       expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
-      now = { ...small, limit: 14000 };  // raised, and still too small
+      now = { ...small, limit: 14999 };  // raised, and still too small
       await vi.advanceTimersByTimeAsync(4100);
       expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
       expect(all()).toBe(0);
-      now = mid;
+      now = { ...enough, limit: 15000 };  // the least that is asked for
       await vi.advanceTimersByTimeAsync(4100);
       expect(dialog.textContent).toContain("Done: your AI may give long answers now.");
       const go = screen.getByRole("button", { name: "Send now" });
@@ -168,7 +168,7 @@ describe("how long the person's AI may answer", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let now: object = mid;
     await asks(app(() => now, cut).ctx);
-    fireEvent.click(await screen.findByRole("button", { name: "How to set 30,000" }));
+    fireEvent.click(await screen.findByRole("button", { name: "How to change it" }));
     await screen.findByText(/Turn off “Recommended model settings”/);
     now = enough;
     await vi.advanceTimersByTimeAsync(4100);

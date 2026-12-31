@@ -9,7 +9,9 @@ import { Icon } from "../ui/Icon";
 
 export interface Limit { model: string | null; limit: number | null; small: boolean; /** The agent's row on Home Assistant's page, whose gear holds the limit. */ name?: string | null; /** That page. */ settings?: string | null }
 
-/** What the person is told to set: whole screens took up to 11,516 output tokens. */
+/** What the person is told to set, from and to: whole screens took up to 11,516 output tokens. The least is what the
+ * integration asks for (NEEDS in ai_limits.py; tests/test_ai_limits.py holds the two together). */
+const LEAST = 15_000;
 export const ADVICE = 30_000;
 /** How often a limit that is too small is read again, so that the warning goes once the person has raised it. */
 const AGAIN_MS = 4000;
@@ -59,11 +61,11 @@ const large = (limit: Limit | null) => (limit?.limit ?? 0) >= ADVICE;
 
 /** The way out beside a cut-off answer: the button to the steps, or that the limit was raised since. */
 export function CutKey({ limit, onOpen }: { limit: Limit | null; onOpen: () => void }) {
-  const { t, hass } = useApp();
+  const { t } = useApp();
   const from = useRef(limit);
   from.current ??= limit;
   if (raised(from.current, limit)) return <strong>{t("ai.limit.done")}</strong>;
-  return <button type="button" class="btn" onClick={onOpen}>{large(limit) ? t("ai.limit.what_now") : t("ai.limit.how", { advice: ADVICE.toLocaleString(hass.language) })}</button>;
+  return <button type="button" class="btn" onClick={onOpen}>{large(limit) ? t("ai.limit.what_now") : t("ai.limit.how")}</button>;
 }
 
 /** The steps: Home Assistant's own names for each switch and field, and its page. It stands beside the form, the message and
@@ -74,7 +76,7 @@ export function LimitDialog({ limit: now, field, onSend, onClose }: { limit: Lim
   const from = useRef(now), key = useRef<HTMLButtonElement>(null);
   from.current ??= now;
   const limit = onSend && now?.limit == null ? from.current : now, sends = !!onSend && !now?.small;  // held: a limit that went unknown stops nothing, and its steps stay
-  const advice = ADVICE.toLocaleString(hass.language), known = !!limit?.settings, done = raised(from.current, limit), high = !done && large(limit);
+  const least = LEAST.toLocaleString(hass.language), advice = ADVICE.toLocaleString(hass.language), known = !!limit?.settings, done = raised(from.current, limit), high = !done && large(limit);
   useEffect(() => { if (done) key.current?.focus(); }, [done]);  // the link that was used to get there is gone
   const close = () => {
     onClose();
@@ -91,12 +93,12 @@ export function LimitDialog({ limit: now, field, onSend, onClose }: { limit: Lim
     </>}>
       {done ? <div class="alert ok" role="status"><Icon name="check-circle" /><span>{t("ai.limit.done")}</span></div>
         : high ? <p style={{ marginTop: 0 }}>{t("ai.limit.high", { limit: limit!.limit!.toLocaleString(hass.language) })}</p> : <>
-          {onSend && <p id="df-ai-held" style={{ marginTop: 0 }}><strong>{t("ai.limit.held", { limit: (limit?.limit ?? 0).toLocaleString(hass.language), advice })}</strong></p>}
-          <p style={{ marginTop: 0 }}>{t(known ? "ai.limit.what" : "ai.limit.what_unknown", { advice })}</p>
+          {onSend && <p id="df-ai-held" style={{ marginTop: 0 }}><strong>{t("ai.limit.held", { limit: (limit?.limit ?? 0).toLocaleString(hass.language) })}</strong></p>}
+          <p style={{ marginTop: 0 }}>{t(known ? "ai.limit.what" : "ai.limit.what_unknown", { least, advice })}</p>
           {known && <ol class="steps">
             <li>{t("ai.limit.step_open", { name: limit!.name ?? limit!.model ?? "" })}</li>
             <li>{t("ai.limit.step_switch")}</li>
-            <li>{t("ai.limit.step_set", { advice: String(ADVICE) })}</li>
+            <li>{t("ai.limit.step_set", { least: String(LEAST), advice: String(ADVICE) })}</li>
             <li>{t("ai.limit.step_end")}</li>
           </ol>}
           <p class="fine"><a href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
@@ -106,17 +108,15 @@ export function LimitDialog({ limit: now, field, onSend, onClose }: { limit: Lim
 }
 
 /** The warning itself, beside the field and before anything is asked. `unseen` keeps its room while a message stands in its
- * place, so that nothing moves. In a low window a shorter sentence stands for it (styles.ts). */
+ * place, so that nothing moves. */
 export function LimitWarning({ limit, unseen, onOpen }: { limit: Limit | null; unseen?: boolean; onOpen: () => void }) {
-  const { t, hass } = useApp();
+  const { t } = useApp();
   if (!limit?.small) return null;
-  const advice = ADVICE.toLocaleString(hass.language);
   return (
     <div class="alert warn ai-limit" role="note" style={unseen ? { visibility: "hidden" } : undefined}>
       <Icon name="alert-circle-outline" />
-      <span class="whole">{t("ai.limit.short", { limit: (limit.limit ?? 0).toLocaleString(hass.language), advice })}</span>
-      <span class="low">{t("ai.limit.low")}</span>
-      <button type="button" class="btn" onClick={onOpen}>{t("ai.limit.how", { advice })}</button>
+      <span>{t("ai.limit.low")}</span>
+      <button type="button" class="btn" onClick={onOpen}>{t("ai.limit.how")}</button>
     </div>
   );
 }

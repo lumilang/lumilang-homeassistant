@@ -1,6 +1,7 @@
 """@req HA-290 The model and output limit behind an AI task or conversation agent, and an answer that never closes."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigSubentryData
@@ -40,6 +41,7 @@ def agent(hass, platform, domain, data, model="Made-up model 1"):
         ("anthropic", "conversation", {"recommended": True}, 3000, True),  # the default warns for both kinds
         ("openai_conversation", "conversation", {"max_tokens": 500}, 500, True),
         ("openai_conversation", "ai_task", {"max_tokens": 14999}, 14999, True),
+        ("openai_conversation", "ai_task", {"max_tokens": 15000}, 15000, False),
         ("openai_conversation", "ai_task", {"max_tokens": 16000}, 16000, False),
         ("google_generative_ai_conversation", "ai_task", {}, 19400, False),
         ("google_generative_ai_conversation", "ai_task", {"max_tokens": 3000}, 3000, True),
@@ -101,3 +103,8 @@ async def test_an_answer_that_stops_in_the_middle_says_so_and_asks_once(home):  
         await draft._ask(home, "ai_task.one", "a card", None)
     assert told.value.key == "ai_unfinished" and len(asked) == 1
     assert json.dumps(told.value.placeholders) == "{}"
+
+
+def test_the_least_the_steps_name_is_what_the_warning_asks_for():
+    page = Path(__file__).parents[1] / "frontend/src/editor/AiLimit.tsx"
+    assert f"const LEAST = {ai_limits.NEEDS:_};" in page.read_text(encoding="utf-8")
