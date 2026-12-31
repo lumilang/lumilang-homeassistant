@@ -150,7 +150,7 @@ class Grant:
             # the screen its last `screens.read` named: the one it is editing. Never what is in the document.
             "editing": self.editing[0] if self.editing else None,
             "editing_op": self.editing_op if self.editing else None,
-            "all": bool(self.consent.get("all")),  # False: a picked list, which `screens.read` refuses (connect again)
+            "all": bool(self.consent.get("all")),  # False: a picked list, which `screens.read` refuses (HA-176)
         }
 
 
@@ -728,6 +728,21 @@ class Assistants:
                 if isinstance(v, dict) and isinstance(v.get("sha256"), str):
                     await history.async_known(v["sha256"])
 
+    async def widen(self, link_id: str, accepted: str) -> None:
+        """The person accepted that this account connection reads everything (`accepted`: that preview's hash). What a
+        connection may read is Home Assistant's alone to say, so the assistant keeps the one it holds: the hub gives an
+        assistant that holds one no second, and one opened beside it would wait its ten minutes in vain (HA-176)."""
+        shown = await self.preview(None, {"all": True})
+        if shown["sha"] != accepted:
+            raise RelayError("consent_stale")
+        grant = self.grants.get(link_id)  # after the wait above: it may have ended meanwhile
+        if grant is None or grant.kind != proto.KIND_ACCOUNT:
+            raise RelayError("unknown_link")
+        grant.consent = shown["consent"]
+        grant.shares = len(shown["catalog"]["entities"])
+        self._save()
+        self.audit(f"Assistant {link_id[:8]} may now read the whole home; shares {grant.shares} entities")
+
     async def revoke(self, link_id: str) -> bool:
         """End a connection, one Home Assistant does not know included. It reads nothing from here on, whatever the
         hub answers; whether the hub confirmed it. Until it does the connection stands in the list as being ended."""
@@ -1109,6 +1124,26 @@ async def ws_revoke(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], {"confirmed": confirmed})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/link/widen",
+        vol.Required("link_id"): str,
+        vol.Required("accepted"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_widen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Let an account connection made with a picked list read everything, for the preview hash `accepted`: {widened}.
+    @req HA-176"""
+    try:
+        await hass.data[ASSISTANTS].widen(msg["link_id"], msg["accepted"])
+    except RelayError as err:
+        _fail(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], {"widened": True})
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/move", vol.Required("link_id"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -1130,5 +1165,15 @@ async def async_setup(hass: HomeAssistant) -> None:
     links.studio = await studio.async_setup(hass, links)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, links.async_stop)
     assist.async_setup(hass)
-    for command in (ws_status, ws_subscribe, ws_preview, ws_create, ws_catch_up, ws_revoke, ws_move, ws_reset_identity):
+    for command in (
+        ws_status,
+        ws_subscribe,
+        ws_preview,
+        ws_create,
+        ws_catch_up,
+        ws_revoke,
+        ws_widen,
+        ws_move,
+        ws_reset_identity,
+    ):
         websocket_api.async_register_command(hass, command)

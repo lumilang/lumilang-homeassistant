@@ -8,13 +8,13 @@ The fake hub of test_relay stands in for the assistant's side: it asks Home Assi
 
 from __future__ import annotations
 
-from custom_components.lumilang import relay_protocol as proto
+from custom_components.lumilang import link as links, relay_protocol as proto
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.files import FILES
 
 from .test_claim import C
 from .test_controls import home  # noqa: F401
-from .test_relay import SHOT, T, call, cloud, ok, ws  # noqa: F401 - the fixtures
+from .test_relay import SHOT, T, call, cloud, ok, until, ws  # noqa: F401 - the fixtures
 from .test_screen_read import connect, read
 
 SPEC = {"pages": [{"tiles": [{"entity": "light.sofa"}]}]}
@@ -73,6 +73,59 @@ async def test_a_connection_made_with_a_picked_list_says_it_cannot_open_designs(
     assert only(await pushed(ws))["all"] is False
     got = await cloud.ask(proto.SCREENS_READ, link_id=link, name="x")
     assert not got["ok"] and got["error"]["code"] == "reconnect_needed"
+
+
+async def picked(ws, hass, cloud) -> str:
+    """An account connection made with a picked list, as releases before HA-146 made it, that an assistant has taken."""
+    shown = await ok(ws, type=f"{T}/preview", consent={"domains": ["light"]})
+    made = await ok(ws, type=f"{T}/create", kind="account", accepted=shown["sha"], consent=shown["consent"])
+    await cloud.arrive()
+    await until(lambda: hass.data[links.ASSISTANTS].grants[made["link_id"]].first_seen)
+    return made["link_id"]
+
+
+async def test_the_persons_yes_widens_the_connection_their_assistant_already_holds(ws, hass, cloud, home):
+    """@req HA-176 Planted: a new connection is made and the old one ended. Watched: nobody took the new one within ten
+    minutes and the person was left with none. The hub never gives an assistant that holds one a second, so the same
+    connection reads more from the press on: nothing is opened, waited for or ended, and it holds over a restart."""
+    await hass.data[DESIGNS].async_create({"name": "Abcd", "board": "dlc35010r", "spec": SPEC})
+    link = await picked(ws, hass, cloud)
+    asked = len(cloud.seen)
+    everything = await ok(ws, type=f"{T}/preview", consent={"all": True})
+    # looking at what it would share widens nothing
+    assert (await cloud.ask(proto.SCREENS_READ, link_id=link, name="Abcd"))["error"]["code"] == "reconnect_needed"
+    assert await ok(ws, type=f"{T}/widen", link_id=link, accepted=everything["sha"]) == {"widened": True}
+    assert (await read(cloud, link, name="Abcd"))["documents"]
+    grant = only(await ok(ws, type=f"{T}/status"))
+    assert grant["id"] == link and grant["all"] is True and grant["name"] and grant["expires_at"] is None
+    assert grant["shares"] == len(everything["catalog"]["entities"])
+    assert len(cloud.seen) == asked  # the hub was asked for nothing
+    restarted = links.Assistants(hass)
+    await restarted.async_load()
+    assert restarted.grants[link].consent["all"] is True
+    await restarted.async_stop()
+
+
+async def test_a_connection_is_widened_only_for_what_the_person_accepted(ws, hass, cloud, home):
+    """@req HA-176 Planted: `accepted` not compared, or a trial link let through. Watched: the hash of a picked list
+    opened the whole home, and a trial link read more than its ticks."""
+    link = await picked(ws, hass, cloud)
+    lights = await ok(ws, type=f"{T}/preview", consent={"domains": ["light"]})
+    everything = await ok(ws, type=f"{T}/preview", consent={"all": True})
+    trial = await connect(ws, consent={"domains": ["light"]})
+    for asked, code in (
+        ({"link_id": link, "accepted": lights["sha"]}, "consent_stale"),
+        ({"link_id": trial, "accepted": everything["sha"]}, "unknown_link"),
+        ({"link_id": "gone", "accepted": everything["sha"]}, "unknown_link"),
+    ):
+        assert (await call(ws, type=f"{T}/widen", **asked))["error"]["code"] == code
+    assert [a["all"] for a in (await ok(ws, type=f"{T}/status"))["assistants"]] == [False, False]
+
+
+async def test_only_an_administrator_may_widen(ws, hass, hass_ws_client, hass_read_only_access_token):
+    """@req HA-176 Planted: `require_admin` removed. Watched: a read-only user opened the home to an assistant."""
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    assert (await call(guest, type=f"{T}/widen", link_id="x", accepted="y"))["error"]["code"] == "unauthorized"
 
 
 async def test_only_an_administrator_may_subscribe(ws, hass, hass_ws_client, hass_read_only_access_token):

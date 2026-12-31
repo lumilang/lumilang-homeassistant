@@ -229,27 +229,17 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
   const text = promptOf(t, design, panel, twice);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
   // A connection made with a picked list cannot open designs (HA-146): to open them it must read everything, which is wider
-  // than what the person picked. So the person says yes first; the new connection is made before the old one is ended, and
-  // a failure leaves the old one as it was and says so.
+  // than what the person picked. So the person says yes first, for that one connection, and it stays the same connection:
+  // a new one would wait for an assistant that never takes a second, and a failure leaves it as it was.
   const [leftAlone, setLeftAlone] = useState(false);
-  const [reconnectNote, setReconnectNote] = useState<string | null>(null);
-  const [connected, setConnected] = useState(false); // the new connection exists: pressing again would make a second
-  const reconnect = async () => {
-    const old = status?.assistants.filter((x) => x.kind === "account" && x.all === false) ?? [];
-    setReconnectNote(null);
+  const [widenNote, setWidenNote] = useState<string | null>(null);
+  const picked = status?.assistants.filter((a) => taken(a) && a.all === false) ?? [];
+  const widen = async (id: string) => {
+    setWidenNote(null);
     try {
-      const all = await api.linkPreview!(null, { all: true });
-      await api.linkCreate!(null, all.consent, all.sha, {});
-      setConnected(true);
+      await api.linkWiden!(id, (await api.linkPreview!(null, { all: true })).sha);
     } catch (e) {
-      setReconnectNote(t("handoff.reconnect_failed", { reason: (e as Error)?.message || String(e) }));
-      read();
-      return;
-    }
-    try {
-      for (const a of old) await api.linkRevoke!(a.id);
-    } catch (e) {
-      setReconnectNote(t("handoff.reconnect_old", { reason: (e as Error)?.message || String(e) }));
+      setWidenNote(t("handoff.reconnect_failed", { reason: (e as Error)?.message || String(e) }));
     }
     read();
   };
@@ -304,13 +294,11 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
         <div class="alert warn" role="status">
           <Icon name="alert-circle-outline" /><span class="grow">{t("handoff.reconnect")}</span>
         </div>
-        {!connected && (
-          <div class="acts">
-            <button class="btn" onClick={reconnect}>{t("handoff.reconnect_do")}</button>
-            <button class="btn out" onClick={() => setLeftAlone(true)}>{t("handoff.reconnect_keep")}</button>
-          </div>
-        )}
-        {reconnectNote && <p class="muted" role="alert">{reconnectNote}</p>}
+        <div class="acts">
+          {picked.map((a) => <button class="btn" onClick={() => widen(a.id)}>{picked.length > 1 && a.name ? t("handoff.reconnect_do_for", { name: a.name }) : t("handoff.reconnect_do")}</button>)}
+          <button class="btn out" onClick={() => setLeftAlone(true)}>{t("handoff.reconnect_keep")}</button>
+        </div>
+        {widenNote && <p class="muted" role="alert">{widenNote}</p>}
       </>
     );
   } else {

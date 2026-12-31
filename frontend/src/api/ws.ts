@@ -169,6 +169,7 @@ export function wsApi(hass: () => Hass): Api {
     subscribeLink: (cb) => subscribe<LinkStatus>("link/subscribe", cb),
     linkPreview: (design_id, consent) => call<LinkPreview>("link/preview", { design_id, ...(consent ? { consent } : {}) }),
     linkCreate: (design_id, consent, accepted, how) => call("link/create", { design_id, consent, accepted, ...(how ?? {}) }),
+    linkWiden: async (link_id, accepted) => void (await call<{ widened: boolean }>("link/widen", { link_id, accepted })),
     linkMove: async (link_id) => void (await call<{ moved: boolean }>("link/move", { link_id })),
     linkRevoke: async (link_id) => void (await call<{ confirmed: boolean }>("link/revoke", { link_id })),
     linkResetIdentity: () => call<IdentityReset>("link/reset_identity"),
