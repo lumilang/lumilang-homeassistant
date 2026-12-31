@@ -161,6 +161,8 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
     design("Abcd two", [{"entity": "switch.coffee"}])
     page = _home(chrome, stack, "/lumilang/ai")
     page.locator(".handoff").first.wait_for(timeout=60_000)
+    assert page.get_by_text("Connection", exact=True).count() == 0  # the card has it
+    page.locator("details.handoff > summary").click()  # one line where the home has versions
     assert (
         page.locator("#df-handoff-design").count() == 1
     )  # the person picks the design; the page no longer takes the first

@@ -1,6 +1,6 @@
 {
   "sidebar": {
-    "sha": "b0c70a73470a",
+    "sha": "5a3452eb50bc",
     "review": "machine",
     "by": "claude"
   },
@@ -737,7 +737,7 @@
     "by": "legacy"
   },
   "editor.back": {
-    "sha": "b0c70a73470a",
+    "sha": "5a3452eb50bc",
     "review": "machine",
     "by": "claude"
   },
@@ -3121,7 +3121,7 @@
     "by": "legacy"
   },
   "diag.no_panels": {
-    "sha": "ec4672f52db8",
+    "sha": "15e45c3e7b3a",
     "review": "machine",
     "by": "claude"
   },
@@ -3331,7 +3331,7 @@
     "by": "claude"
   },
   "home.back": {
-    "sha": "b0c70a73470a",
+    "sha": "5a3452eb50bc",
     "review": "machine",
     "by": "claude"
   },
@@ -3913,7 +3913,7 @@
     "date": "2026-10-09"
   },
   "link.off": {
-    "sha": "e4bd10cbf936",
+    "sha": "afb5daecd485",
     "review": "machine",
     "by": "claude"
   },
@@ -4904,7 +4904,7 @@
     "by": "claude"
   },
   "link.insecure": {
-    "sha": "b48560b6bb01",
+    "sha": "85fd0a2c0c0f",
     "review": "machine",
     "by": "claude"
   },
@@ -5959,6 +5959,46 @@
     "review": "machine",
     "by": "claude"
   },
+  "panels.again": {
+    "sha": "b921b467e623",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_code": {
+    "sha": "ad56c87ece8f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_name": {
+    "sha": "9d22432c93cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_title": {
+    "sha": "43771f3cb224",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_pair": {
+    "sha": "989da04b0aaa",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_fine": {
+    "sha": "d2d6adf7dd03",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_disabled": {
+    "sha": "1f086e4a063a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.again_toast": {
+    "sha": "d4932ecb0e20",
+    "review": "machine",
+    "by": "claude"
+  },
   "panels.code": {
     "sha": "c61bceb4f305",
     "review": "machine",
@@ -5976,7 +6016,7 @@
     "date": "2026-12-26"
   },
   "link.address_missing": {
-    "sha": "05b7cbb629ff",
+    "sha": "af90e17cc9ed",
     "review": "machine",
     "by": "claude"
   },
@@ -6022,7 +6062,7 @@
     "date": "2026-12-26"
   },
   "link.address_insecure": {
-    "sha": "7f011ccb57c9",
+    "sha": "9dd7d4fee020",
     "review": "machine",
     "by": "claude"
   },
@@ -6171,7 +6211,7 @@
     "date": "2026-12-26"
   },
   "link.account_elsewhere": {
-    "sha": "63232dbe4c85",
+    "sha": "21e390923d84",
     "review": "machine",
     "by": "claude"
   },
@@ -7139,12 +7179,12 @@
     "by": "claude-sonnet-5-6"
   },
   "claim.listed": {
-    "sha": "4a1c37078b9c",
+    "sha": "4b650c2fec8c",
     "review": "machine",
     "by": "claude"
   },
   "claim.show_list": {
-    "sha": "e59bd9eca306",
+    "sha": "d935e504a091",
     "review": "machine",
     "by": "claude"
   },
@@ -7295,6 +7335,26 @@
   },
   "screen.discard": {
     "sha": "eb1a70e39274",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.no_preview": {
+    "sha": "4b8bacd8a13f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.no_size": {
+    "sha": "61d66d762a51",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.pick_size": {
+    "sha": "d030c0969366",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.pick_size_none": {
+    "sha": "7ca41615c19b",
     "review": "machine",
     "by": "claude"
   },

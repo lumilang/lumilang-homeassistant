@@ -57,7 +57,7 @@ async function emptyDisplay() {
   fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 }
 
-describe("Designs home", () => {
+describe("Displays home", () => {
   it("first run shows only the empty state, and Design a screen opens the board picker on the 3.5\"", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} />);
     expect(await screen.findByText("A screen for your wall")).toBeTruthy();
@@ -1052,13 +1052,13 @@ describe("the editor", () => {
   it("asks before leaving with unsaved changes, and not when nothing changed", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Designs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Displays" }));
     expect(await screen.findByRole("button", { name: "Open Kitchen" })).toBeTruthy();
     expect(screen.queryByText("Leave without saving?")).toBeNull();
     cleanup();
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     fireEvent.click(await screen.findByRole("listitem", { name: /Counter strip/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Displays" }));
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByText("Leave without saving?")).toBeNull());
@@ -1073,7 +1073,7 @@ describe("the editor", () => {
     // One press, no render between: the field commits on blur, then the click lands (raw events, outside act).
     title.value = "Not saved";
     title.dispatchEvent(new Event("change", { bubbles: true }));
-    screen.getByRole("button", { name: "Designs" }).click();
+    screen.getByRole("button", { name: "Displays" }).click();
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
   });
 
@@ -1089,7 +1089,7 @@ describe("the editor", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
     await waitFor(() => expect(resolve).toBeTypeOf("function"));
     fireEvent.change(title(), { target: { value: "Not saved" } }); // an edit while the save is on its way
-    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Displays" }));
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
     await waitFor(() => expect(document.getElementById("df-p-title")).toBeNull());
     await act(async () => { resolve(); await new Promise((r) => setTimeout(r, 50)); });
@@ -1391,7 +1391,7 @@ describe("the editor", () => {
     await waitFor(async () => expect((await api.getDesign("k1")).pages[0].tiles[0].size).toBe("2x2"));
   });
 
-  it("lists waiting, connecting, blocked and gone panels under Designs; Add names it and moves it to the added ones", async () => {
+  it("lists waiting, connecting, blocked and gone panels under Displays; Add names it and moves it to the added ones", async () => {
     const found: FoundPanel[] = [
       { panel_id: "disp-a1", board: "dlc35010r", fw: "0.9.1", via: "ha_mqtt", state: "waiting", ignored: false, heard: true, last_seen: new Date().toISOString() },
       { panel_id: "old", board: "esp32_2432s024", via: "ha_mqtt", state: "blocked", reason: "no_remote", ignored: false, heard: true, last_seen: new Date().toISOString() },
@@ -1440,7 +1440,7 @@ describe("the editor", () => {
     expect(paths).toEqual([""]);
     await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
     expect((scrolled.mock.contexts[0] as Element).textContent).toContain("Panels");
-    expect(screen.getByRole("heading", { level: 1, name: "Designs" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Displays" })).toBeTruthy();
     expect(document.querySelector(".empty-p")).toBeNull();
     expect(screen.queryByRole("button", { name: /Waiting/ })).toBeNull();
   });
@@ -1500,6 +1500,23 @@ describe("the editor", () => {
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456" });
   });
 
+  it("takes the code of an added panel that lost its login on its own row, and asks for no name or room", async () => {
+    const api = mockApi({ designs: [kitchen], panels: [{ panel_id: "hall", name: "Hall", area_id: null, status: "offline", board: null }], found: [{ panel_id: "hall", name: "Hall", via: "ws", state: "waiting", ignored: false, again: true, heard: true, code: true }] });
+    const addPanel = vi.spyOn(api, "addPanel");
+    render(<Harness api={api} hass={fakeHass()} />);
+    expect(await screen.findByText(/Wants to pair again/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Hall" })).toBeNull(); // one row for one panel
+    fireEvent.click(screen.getByRole("button", { name: "Enter the code of Hall" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pair Hall again" }));
+    expect(dialog.queryByLabelText("Name")).toBeNull();
+    expect(dialog.queryByLabelText("Room")).toBeNull();
+    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Pair" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "hall", code: "123456" });
+    expect(screen.queryByText(/Wants to pair again/)).toBeNull();
+  });
+
   it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {
     const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true, both: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
@@ -1556,7 +1573,7 @@ describe("the editor", () => {
     expect(screen.queryByText("Signed in as Alex")).toBeNull();
   });
 
-  it("Diagnostics names each check and its fix, from the foot of Designs", async () => {
+  it("Diagnostics names each check and its fix, from the foot of Displays", async () => {
     const base = mockApi({ panels: [panel] });
     const api = { ...base, diagnostics: async () => ({ ...(await base.diagnostics()), panels: [{ ...panel, screen: false, dn: "unreadable" as const }] }) };
     render(<Harness api={api} hass={fakeHass()} />);
@@ -1571,7 +1588,7 @@ describe("the editor", () => {
     expect(screen.getAllByRole("link", { name: "Open live view" })[0].getAttribute("href")).toBe("?mirror=p1");
     expect(screen.getByRole("heading", { level: 1, name: "Diagnostics" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Panels" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Designs" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Displays" })).toBeTruthy();
   });
 
   it("Diagnostics deletes what this Home Assistant sent", async () => {

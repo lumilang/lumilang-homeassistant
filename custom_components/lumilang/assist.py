@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import json
-import re
 import secrets
 from typing import Any
 
@@ -31,6 +30,7 @@ from . import (
     catalog,
     controls,
     display as displays,
+    drawn_for,
     messages,
     screen_read,
     stamps,
@@ -265,46 +265,9 @@ class DocumentPreview(_Document, PreviewSession):
         await super().async_show(page, design_page)
 
 
-# A size the cloud drew that is no catalogue board (lumilang-mcp's custom board): "WxH", "WxH@dpi", "-round", "-i1".
-# A bare size the MCP server offers is first read as the glass it drew it on (display.drawn_name).
-_SIZE = re.compile(r"^([1-9]\d{0,4})x([1-9]\d{0,4})(?:@([1-9]\d{0,3}))?(-round)?(?:-(rgb565|i1|l8))?$")
-SIZE_DPI = 160  # the cloud's density for a size given without one
-
-
-def size_ref(named: str) -> dict[str, Any] | None:
-    """The glass of a size the cloud names ("1024x600@170"), as a design's own board is stored; None if not one."""
-    if not (m := _SIZE.match(named)):
-        return None
-    glass = {"w": int(m[1]), "h": int(m[2]), "dpi": int(m[3] or SIZE_DPI), "shape": "round" if m[4] else "rect"}
-    if m[5] and m[5] != "rgb565":
-        glass["color"] = m[5]  # e-paper (display.PAPER)
-    try:
-        return board_ref(glass)  # type: ignore[return-value]
-    except vol.Invalid:
-        return None
-
-
-def _glass_of(key: str) -> tuple[int, int, int, str, bool, str]:
-    d = displays.BOARDS[key]
-    return (d.w, d.h, d.dpi, d.shape, d.touch, d.color)
-
-
 def _ref_of(entry: dict[str, Any], board: str | None) -> Any:
-    """The board to draw on: the one asked for, else the entry's own (the cloud names a catalogue board by its id, and
-    any other size it drew by that size), else the catalogue's board of the entry's size, else the first."""
-    for named in (board, displays.drawn_name(entry.get("board"))):
-        if named:
-            try:
-                return board_ref(named)
-            except vol.Invalid:
-                pass
-            if isinstance(named, str) and named not in displays.CATALOGUE and (glass := size_ref(named)):
-                same = (glass["w"], glass["h"], glass["dpi"], glass["shape"], glass["touch"], glass["color"])
-                return next((key for key in displays.CATALOGUE if _glass_of(key) == same), glass)
-    for key, glass in displays.BOARDS.items():
-        if key in displays.CATALOGUE and f"{glass.w}x{glass.h}" == entry.get("board"):
-            return key
-    return next(iter(displays.CATALOGUE))
+    """The board to draw on: the one asked for, else the entry's own, else the first."""
+    return drawn_for.named(board) or drawn_for.named(entry.get("board")) or next(iter(displays.CATALOGUE))
 
 
 def _entry(

@@ -1,4 +1,5 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Board } from "../api/types";
 import { gridFor } from "../model/layout";
 import { mmScale } from "./paper";
@@ -28,6 +29,25 @@ export const thumbScale = (board: Board, box = thumbBox()): number => {
   const [w, h] = frameSize(board, 1);
   return Math.min(Math.max(1, Math.round(dpr())) / dpr(), box / w, (box * 0.8) / h);
 };
+
+const CARD = 240, CARD_PAD = 16; // .dthumb's padding, both sides
+
+/** The width a design card has for its picture: `ref` is in the card, whose column is narrower than the window says beside
+ * Home Assistant's sidebar and on a phone. */
+export function useCardThumb(ref: RefObject<HTMLElement>): number {
+  const [box, setBox] = useState(() => ((globalThis.innerWidth || 1024) < 600 ? thumbBox() : CARD));
+  useLayoutEffect(() => {
+    const card = ref.current?.closest(".dthumb");
+    if (!card) return;
+    const fit = () => { if (card.clientWidth > CARD_PAD) setBox(Math.min(CARD, card.clientWidth - CARD_PAD)); };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, []);
+  return box;
+}
 
 export interface GlassProps {
   board: Board;

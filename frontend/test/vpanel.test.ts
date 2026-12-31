@@ -191,7 +191,7 @@ describe("this browser as a panel", () => {
     expect(m.el.getAttribute("view")).toBe("panel");
     m.q(".kebab").click();
     const items = [...m.root.querySelectorAll(".menu button")].map((b) => b.textContent);
-    expect(items).toEqual(["Open device page", "Open Designs", "Screen size…", "Exit panel mode"]);
+    expect(items).toEqual(["Open device page", "Open Displays", "Screen size…", "Exit panel mode"]);
     (m.root.querySelectorAll(".menu button")[3] as HTMLElement).click();
     expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
     expect(location.pathname).toBe("/lumilang");
@@ -298,7 +298,7 @@ describe("the GPU drawing modes (display-fleet WEB-109)", () => {
   });
 });
 
-describe("which added panels offer Remove (Designs → Panels)", () => {
+describe("which added panels offer Remove (Displays → Panels)", () => {
   it("a browser's panel always does, a physical one only while it isn't online", async () => {
     const { removable } = await import("../src/home/PanelRow");
     const p = { panel_id: "x", name: "x", board: null };

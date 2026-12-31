@@ -109,8 +109,8 @@
       "held_by_predecessor": "Dieses Panel ist in einer früheren Integration eingerichtet, die LumiLang ersetzt. Lösche es zuerst dort, damit nur eine Integration es steuert.",
       "moved": "Dieses Panel hat bereits einen Eintrag. Es meldet sich jetzt unter seiner eigenen Kennung, und Eintrag, Gerät und Entitäten sind mitgezogen.",
       "awaiting_claim": "Dieses Panel wurde über einen Installationslink eingerichtet; es fügt sich selbst hinzu, sobald es das nachgewiesen hat.",
-      "no_panels": "Kein Panel wartet darauf, hinzugefügt zu werden. Schalte das Panel ein, verbinde es mit deinem WLAN und warte, bis es sechs Ziffern zeigt, oder installiere ein neues unter Designs → Panel installieren.",
-      "already_linked": "Es ist bereits ein Konto verknüpft. Trenne es zuerst auf der Seite Designs.",
+      "no_panels": "Kein Panel wartet darauf, hinzugefügt zu werden. Schalte das Panel ein, verbinde es mit deinem WLAN und warte, bis es sechs Ziffern zeigt, oder installiere ein neues unter Displays → Panel installieren.",
+      "already_linked": "Es ist bereits ein Konto verknüpft. Trenne es zuerst auf der Seite Displays.",
       "link_denied": "Die Verknüpfung wurde abgelehnt, daher ist kein Konto verknüpft. Starte neu, um einen neuen Code zu erhalten.",
       "link_expired": "Der Code ist abgelaufen, bevor er bestätigt wurde. Starte erneut für einen neuen.",
       "wrong_account": "Das ist ein anderes Konto. Bestätige den Code mit dem verknüpften Konto oder trenne es zuerst.",
@@ -124,7 +124,7 @@
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort.",
-      "virtual_no_page": "Dieses Browser-Panel braucht die Designs-Seite, und diese Installation hat sie nicht: Sie wurde aus git kopiert, und git enthält keine gebaute Seite. Installiere das LumiLang-Release (HACS oder lumilang.zip) und starte Home Assistant neu; Einstellungen → Reparaturen sagt dasselbe. Die ID des Panels ist {panel_id}."
+      "virtual_no_page": "Dieses Browser-Panel braucht die Displays-Seite, und diese Installation hat sie nicht: Sie wurde aus git kopiert, und git enthält keine gebaute Seite. Installiere das LumiLang-Release (HACS oder lumilang.zip) und starte Home Assistant neu; Einstellungen → Reparaturen sagt dasselbe. Die ID des Panels ist {panel_id}."
     },
     "progress": {
       "link_wait": "Öffne [{url}]({link}) und gib den Code **{code}** ein, oder bestätige ihn in der LumiLang-App. Diese Seite geht von selbst weiter."
@@ -134,7 +134,7 @@
     "step": {
       "init": {
         "title": "Panel",
-        "description": "Helligkeit, Drehung, Name und Raum stehen auf der [Geräteseite dieses Panels]({device}). Modell, Aussehen und Inhalt stehen [auf seiner Seite in Designs]({panel}). Was alle Panels teilen, steht unter [Designs → Einstellungen]({settings}).",
+        "description": "Helligkeit, Drehung, Name und Raum stehen auf der [Geräteseite dieses Panels]({device}). Modell, Aussehen und Inhalt stehen [auf seiner Seite in Displays]({panel}). Was alle Panels teilen, steht unter [Displays → Einstellungen]({settings}).",
         "menu_options": {
           "screen": "Bildschirm"
         }
@@ -165,7 +165,7 @@
       },
       "init_no_page": {
         "title": "Panel",
-        "description": "Helligkeit, Drehung, Name und Raum stehen auf [der Geräteseite dieses Panels]({device}). Die Designs-Seite, auf der sein Modell, sein Aussehen und sein Inhalt eingestellt werden, fehlt in dieser Installation: Installiere das LumiLang-Release (siehe Einstellungen → Reparaturen).",
+        "description": "Helligkeit, Drehung, Name und Raum stehen auf [der Geräteseite dieses Panels]({device}). Die Displays-Seite, auf der sein Modell, sein Aussehen und sein Inhalt eingestellt werden, fehlt in dieser Installation: Installiere das LumiLang-Release (siehe Einstellungen → Reparaturen).",
         "menu_options": {
           "screen": "Bildschirm"
         }
@@ -668,7 +668,7 @@
       "message": "Das Bild ist kein Base64-Text."
     },
     "panel_not_added": {
-      "message": "{panel_id} ist nicht hinzugefügt. Füge es unter Designs → Panels hinzu."
+      "message": "{panel_id} ist nicht hinzugefügt. Füge es unter Displays → Panels hinzu."
     },
     "panel_not_loaded": {
       "message": "{panel_id} ist nicht eingerichtet: {reason}"
@@ -808,6 +808,9 @@
     "claim_taken": {
       "message": "Eine Bildschirmdatei mit diesem Namen existiert und stammt nicht von einer Übernahme. Wähle einen anderen Namen."
     },
+    "claim_changed": {
+      "message": "Dieser Bildschirm wurde geändert oder entfernt, nachdem du dieses Fenster geöffnet hast. Nichts wurde ersetzt. Schließe das Fenster und behalte die Version noch einmal."
+    },
     "claim_name": {
       "message": "Dieser Name kann für Bildschirmdateien nicht verwendet werden."
     },
@@ -911,7 +914,7 @@
       "message": "Home Assistant hat keine Adresse, die ein Panel erreicht, deshalb kann kein Installationslink erstellt werden. Einstellungen → Reparaturen nennt den Grund."
     },
     "install_needs_websocket": {
-      "message": "Diese App kann sich noch nicht mit Home Assistant verbinden: Sie spricht einfaches MQTT, und Panels melden sich über ein WebSocket an. Aktualisiere die App, oder installiere ein Board unter Designs → Panel installieren."
+      "message": "Diese App kann sich noch nicht mit Home Assistant verbinden: Sie spricht einfaches MQTT, und Panels melden sich über ein WebSocket an. Aktualisiere die App, oder installiere ein Board unter Displays → Panel installieren."
     },
     "pairing_code_wrong": {
       "message": "Der Code stimmte nicht. Sieh auf das Panel und gib den Code ein, den es jetzt zeigt: Nach drei falschen zeigt es einen neuen."
@@ -1030,7 +1033,7 @@
     },
     "screen_refused": {
       "title": "{panel} hat seinen Bildschirm abgelehnt",
-      "description": "**Warum:** {panel} hat {what} abgelehnt und zeigt weiter seinen vorigen Bildschirm; als Grund nannte es `{why}`.\n\n**Lösung:** wähle unter [Designs → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** {panel} hat {what} abgelehnt und zeigt weiter seinen vorigen Bildschirm; als Grund nannte es `{why}`.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "ws_unavailable": {
       "title": "Die WebSocket-Verbindung ist nicht verfügbar",
@@ -1046,7 +1049,7 @@
     },
     "buttons_stopped": {
       "title": "Einige Knöpfe auf {panel} tun nichts mehr",
-      "description": "**Warum:** das Gerät hinter {buttons} auf dem Bildschirm {file} hat sich geändert oder ist weg, seit du diese Knöpfe erlaubt hast. Deshalb tun sie nichts.\n\n**Lösung:** öffne den Bildschirm in Designs, tippe auf Verbinden und erlaube die Knöpfe erneut. Diese Reparatur schließt sich dann von selbst."
+      "description": "**Warum:** das Gerät hinter {buttons} auf dem Bildschirm {file} hat sich geändert oder ist weg, seit du diese Knöpfe erlaubt hast. Deshalb tun sie nichts.\n\n**Lösung:** öffne den Bildschirm in Displays, tippe auf Verbinden und erlaube die Knöpfe erneut. Diese Reparatur schließt sich dann von selbst."
     },
     "copy_stopped": {
       "title": "Die Knöpfe auf {panel} tun nichts mehr",
@@ -1061,16 +1064,16 @@
       "description": "**Warum:** das Panel hat diese Farben des Home-Assistant-Themes verschoben, bis Text und Markierungen auf seinem Bildschirm die Kontrastgrenzen erreichen: {walked}.\n\n**Lösung:** nichts nötig. Um die eigenen Farben des Themes zu behalten, gib ihm mehr Kontrast, etwa eine hellere `secondary-text-color` bei einem dunklen Theme. Diese Reparatur schließt sich selbst, sobald das Panel ein Theme unverändert übernimmt."
     },
     "panels_waiting": {
-      "title": "Panels, die auf das Hinzufügen warten: {count}",
-      "description": "**Warum:** sie haben sich am Broker gemeldet, aber Home Assistant betreibt sie erst, wenn sie hinzugefügt sind.\n\n**Lösung:** füge sie unter [Designs → Panels](/lumilang/panels) hinzu oder vergiss sie."
+      "title": "Panels, die auf dich warten: {count}",
+      "description": "**Warum:** ein neues Panel läuft erst, wenn es hinzugefügt ist, und eins ohne Zugang erst, wenn sein Code eingegeben ist.\n\n**Lösung:** erledige das unter [Displays → Panels](/lumilang/panels), oder vergiss das Panel dort."
     },
     "panel_away": {
       "title": "Von {panel} nichts gehört seit {since}",
-      "description": "**Warum:** Home Assistant hat seit über einer Stunde nichts von {panel} gehört, daher wird sein Bildschirm nicht aktuell gehalten.\n\n**Lösung:** prüfe Strom, WLAN und Broker ([Designs → Panels](/lumilang/panels) → *Diagnose*). Ausgemustert? Lösche sein Gerät. Diese Reparatur verschwindet, sobald das Panel zurück ist."
+      "description": "**Warum:** Home Assistant hat seit über einer Stunde nichts von {panel} gehört, daher wird sein Bildschirm nicht aktuell gehalten.\n\n**Lösung:** prüfe Strom, WLAN und Broker ([Displays → Panels](/lumilang/panels) → *Diagnose*). Ausgemustert? Lösche sein Gerät. Diese Reparatur verschwindet, sobald das Panel zurück ist."
     },
     "panel_away_never": {
       "title": "Von {panel} nichts gehört seit dem Start von Home Assistant",
-      "description": "**Warum:** Home Assistant hat seit über einer Stunde nichts von {panel} gehört, daher wird sein Bildschirm nicht aktuell gehalten.\n\n**Lösung:** prüfe Strom, WLAN und Broker ([Designs → Panels](/lumilang/panels) → *Diagnose*). Ausgemustert? Lösche sein Gerät. Diese Reparatur verschwindet, sobald das Panel zurück ist."
+      "description": "**Warum:** Home Assistant hat seit über einer Stunde nichts von {panel} gehört, daher wird sein Bildschirm nicht aktuell gehalten.\n\n**Lösung:** prüfe Strom, WLAN und Broker ([Displays → Panels](/lumilang/panels) → *Diagnose*). Ausgemustert? Lösche sein Gerät. Diese Reparatur verschwindet, sobald das Panel zurück ist."
     },
     "bindings_broken": {
       "title": "Zu reparierende Kacheln auf {design}: {n}",
@@ -1122,11 +1125,11 @@
     },
     "screen_refused_limit": {
       "title": "{panel} hat einen zu großen Bildschirm abgelehnt",
-      "description": "**Warum:** der Bildschirm ist größer oder tiefer verschachtelt, als {panel} annimmt, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Designs → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** der Bildschirm ist größer oder tiefer verschachtelt, als {panel} annimmt, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "screen_refused_memory": {
       "title": "{panel} hat zu wenig Speicher frei für seinen Bildschirm",
-      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Designs → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "screen_refused_unreadable": {
       "title": "{panel} konnte seinen Bildschirm nicht lesen",
@@ -1154,7 +1157,7 @@
     },
     "local_broker_old_port": {
       "title": "Diese Panels nutzen noch den alten Port: {panels}",
-      "description": "**Warum:** Der Broker von LumiLang hat früher auf dem eigenen Port {port} gelauscht. Er bleibt für die Panels offen, die darauf waren, und für nichts sonst, und schließt endgültig, sobald sich das letzte über die eigene Adresse von Home Assistant anmeldet. Ein Panel, das Home Assistant im Netzwerk gefunden hat, wechselt von selbst; diese haben die alte Adresse aus einem Installationslink bekommen und behalten sie, bis ihre Firmware eine neue Adresse annehmen kann: {panels}\n\n**Lösung:** Es ist nichts nötig. Um ein Panel jetzt zu wechseln, öffne Designs → Panel installieren und installiere es erneut."
+      "description": "**Warum:** Der Broker von LumiLang hat früher auf dem eigenen Port {port} gelauscht. Er bleibt für die Panels offen, die darauf waren, und für nichts sonst, und schließt endgültig, sobald sich das letzte über die eigene Adresse von Home Assistant anmeldet. Ein Panel, das Home Assistant im Netzwerk gefunden hat, wechselt von selbst; diese haben die alte Adresse aus einem Installationslink bekommen und behalten sie, bis ihre Firmware eine neue Adresse annehmen kann: {panels}\n\n**Lösung:** Es ist nichts nötig. Um ein Panel jetzt zu wechseln, öffne Displays → Panel installieren und installiere es erneut."
     },
     "no_panel_address": {
       "title": "Panels haben keine Adresse, unter der sie Home Assistant erreichen",
@@ -1162,11 +1165,11 @@
     },
     "design_too_large": {
       "title": "{panel} hat sein Design nicht bekommen: es ist zu groß",
-      "description": "**Warum:** das Design ist {size} KB groß, und die Verbindung zu {panel} trägt höchstens {limit} KB auf einmal. Home Assistant hat es nicht gesendet, deshalb zeigt {panel} weiter sein voriges Design.\n\n**Lösung:** wähle unter [Designs → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design. Diese Reparatur schließt sich selbst, sobald ein passendes Design gesendet wird."
+      "description": "**Warum:** das Design ist {size} KB groß, und die Verbindung zu {panel} trägt höchstens {limit} KB auf einmal. Home Assistant hat es nicht gesendet, deshalb zeigt {panel} weiter sein voriges Design.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design. Diese Reparatur schließt sich selbst, sobald ein passendes Design gesendet wird."
     },
     "page_not_built": {
-      "title": "Die Designs-Seite fehlt in dieser LumiLang-Installation",
-      "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Designs-Seite, darum fehlt der Designs-Eintrag in der Seitenleiste.\n\n**Lösung:** Installiere ein Release (eine HACS-Version oder [lumilang.zip]({releases_url})) und starte Home Assistant neu."
+      "title": "Die Displays-Seite fehlt in dieser LumiLang-Installation",
+      "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Displays-Seite, darum fehlt der Displays-Eintrag in der Seitenleiste.\n\n**Lösung:** Installiere ein Release (eine HACS-Version oder [lumilang.zip]({releases_url})) und starte Home Assistant neu."
     }
   },
   "device_automation": {
@@ -1185,8 +1188,8 @@
   "config_panel": {
     "panel": {
       "empty": "Noch nichts anzuzeigen",
-      "no_room": "Wähle auf der Geräteseite in Home Assistant einen Raum für dieses Panel oder unter Designs ein Design.",
-      "empty_room": "{area} hat noch keine Geräte. Ordne dem Raum in Home Assistant Geräte zu oder wähle unter Designs ein Design für dieses Panel.",
+      "no_room": "Wähle auf der Geräteseite in Home Assistant einen Raum für dieses Panel oder unter Displays ein Design.",
+      "empty_room": "{area} hat noch keine Geräte. Ordne dem Raum in Home Assistant Geräte zu oder wähle unter Displays ein Design für dieses Panel.",
       "position": "Position",
       "tilt": "Neigung",
       "unlock_ask": "{name} entriegeln?",
@@ -1268,7 +1271,7 @@
       "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})",
       "card_hidden": "Für dich nicht sichtbar",
       "not_connected_head": "Nicht verbunden",
-      "not_connected": "Verbinde den Knopf in Home Assistant: Designs, dann Verbinden.",
+      "not_connected": "Verbinde den Knopf in Home Assistant: Displays, dann Verbinden.",
       "ask_head": "Bitte bestätigen",
       "ask_cancel": "Abbrechen",
       "ask_close": "OK",

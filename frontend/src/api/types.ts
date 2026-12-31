@@ -355,7 +355,7 @@ export interface ScreenDraft {
 }
 
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
-export interface ScreenFile { file: string; origin: "assistant" | "store" | "file" }
+export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null }
 
 /** Why a panel the broker shows can't be added by hand (seen.py). */
 export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";
@@ -372,6 +372,10 @@ export interface FoundPanel {
   state: "waiting" | "connecting" | "blocked";
   reason?: FoundReason | null;
   ignored: boolean;
+  /** Added already, but it lost its login: its code gives it a new one, and name, room and screen stay. */
+  again?: boolean;
+  /** That entry is disabled in Home Assistant: paired again, the panel still shows nothing until it is enabled. */
+  disabled?: boolean;
   /** It shows a code, which alone adds it (docs/api.md `panels/add`). */
   code?: boolean;
   /** Home Assistant is reached over HTTPS and HTTP, so the person picks one. */
@@ -488,6 +492,8 @@ export interface ClaimReview {
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];
+  /** The first of them is the screen this began from, not only one of the same name. */
+  same?: boolean;
   blocked: boolean;
   keep_seconds: number;
 }

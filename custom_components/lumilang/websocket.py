@@ -34,7 +34,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import display as displays, messages, picture_sources, stamps, styles, theme as looks
+from . import display as displays, drawn_for, messages, picture_sources, stamps, styles, theme as looks
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
 from .bindings import (
     BindingSet,
@@ -1398,7 +1398,10 @@ async def _show_on(
 def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The screen files a panel can show: kept from an assistant, installed from the store or written by hand."""
     found = hass.data[FILES].screens
-    rows = [{"file": name, "origin": _origin(found[name].sidecar or {})} for name in sorted(found)]
+    rows = [
+        {"file": name, "origin": _origin(found[name].sidecar or {}), "board": drawn_for.of_screen(hass, found[name])}
+        for name in sorted(found)
+    ]
     connection.send_result(msg["id"], {"screens": rows})
 
 

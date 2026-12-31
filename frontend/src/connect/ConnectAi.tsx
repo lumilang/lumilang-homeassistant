@@ -366,14 +366,14 @@ export function ConnectAi() {
               <Setup address={status?.address ?? null} />
               <Examples board={board.name} mine={hasDesign ? null : mine} />
             </details>
-            <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
+            {!hasDesign /* else the card at the head has it, under More options */ && <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
                 <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
               {status && <McpAddress address={status.address} />}
               {path}
-            </details>
+            </details>}
           </div>
         </section>
       </div>

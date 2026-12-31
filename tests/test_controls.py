@@ -20,6 +20,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.lumilang import asking, catalog, controls, relay_protocol as proto, store_publish
+from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.bindings import async_values, implied, named_entity, parse_bindings, short_name
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.controls import NoControl
@@ -227,6 +228,21 @@ async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
     assert named_entity(hass, "e.aaaaaa") is None
 
 
+async def test_a_key_leaves_room_for_what_a_screen_shows(hass):
+    """And an id that fits stays the key. A player that switches on and off keeps its readable id in its verb."""
+    for entity_id, attribute in {
+        "camera.k2pro_8588_chamber_camera": "entity_picture",
+        "media_player.den": "media_album_name",
+        "weather.forecast_home": "temperature",
+    }.items():
+        hass.states.async_set(entity_id, "on", {"supported_features": 384})
+        told = controls.described(hass.states.get(entity_id))
+        assert told["key"] == short_name(entity_id) and len(f"{told['key']}.{attribute}") <= controls.KEY_LEN
+        assert told.get("verb") == (entity_id if entity_id == "media_player.den" else None)
+    hass.states.async_set("camera.door", "idle")
+    assert controls.described(hass.states.get("camera.door")) == {}
+
+
 async def test_a_blind_out_of_reach_says_so_on_the_panel(hass, home):
     """HA-116: a screen that knows no word for it would draw `open` over a blind nobody can move."""
     names = ["cover.window_blind", "light.sofa", "cover.window_blind.current_position"]
@@ -339,10 +355,12 @@ async def test_only_a_screen_kept_with_its_controls_runs_them(ws, hass, cloud, p
     assert not ran(calls)
 
 
-async def keep_again(ws, entry: dict, file: str) -> None:
+async def keep_again(ws, hass, entry: dict, file: str) -> None:
+    name = file.removesuffix(".lumi.json")
+    # A version of the kept screen, as one the assistant drew after reading it.
+    hass.data[HISTORY].get(entry["entry_id"])["screen"] = {"kind": "file", "id": file, "name": name}
     review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
     assert not review["pads"][0]["not_allowed"]
-    name = file.removesuffix(".lumi.json")
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", name=name)
 
 
@@ -369,7 +387,7 @@ async def test_a_device_that_appears_later_is_refused_until_the_screen_is_kept_a
     await tap(hass, "light.sofa.on")
     assert ran(calls) == [("light.turn_on", {"entity_id": "light.sofa"})]
     calls.clear()
-    await keep_again(ws, entry, file)
+    await keep_again(ws, hass, entry, file)
     await panel.async_show_file(file)
     await tap(hass, "switch.heater.on")
     assert ran(calls) == [("switch.turn_on", {"entity_id": "switch.heater"})]
@@ -395,7 +413,7 @@ async def test_what_a_device_offers_only_later_is_refused(ws, hass, cloud, panel
     await panel_entry.runtime_data.async_show_file(file)
     await tap(hass, name)
     assert not ran(calls)
-    await keep_again(ws, entry, file)
+    await keep_again(ws, hass, entry, file)
     await panel_entry.runtime_data.async_show_file(file)
     await tap(hass, name)
     assert len(ran(calls)) == 1
@@ -1021,7 +1039,9 @@ async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(
     ws, hass, cloud, panel_entry, hass_ws_client, hass_read_only_access_token, home, calls
 ):
     _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("light.sofa.toggle"))))["entry_id"])
-    assert await ok(ws, type=f"{DOMAIN}/screens/list") == {"screens": [{"file": file, "origin": "assistant"}]}
+    assert await ok(ws, type=f"{DOMAIN}/screens/list") == {
+        "screens": [{"file": file, "origin": "assistant", "board": "dlc35010r"}]
+    }
     shown = await ok(ws, type=f"{DOMAIN}/screens/assign", file=file, panel_ids=["disp-b2"])
     assert shown["panels"][0]["file"] == file and shown["reports"] == {"disp-b2": None}
     await tap(hass, "light.sofa.toggle")

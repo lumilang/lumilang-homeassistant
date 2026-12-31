@@ -6,7 +6,7 @@ stories:
     who: "a person who has Home Assistant"
     goal: "install LumiLang and add a panel by the README alone"
     why: "to have a panel on the wall without help"
-    accepts: ["Following the README ends with Designs in the sidebar and a panel that draws a screen", "The page names the version installed"]
+    accepts: ["Following the README ends with Displays in the sidebar and a panel that draws a screen", "The page names the version installed"]
     requirements: [HA-98, HA-106]
 
   - id: US-02

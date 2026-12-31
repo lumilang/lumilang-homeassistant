@@ -17,7 +17,7 @@
     "back": "A button's tooltip: the arrow in the page header that leaves the page.",
     "cancel": "A button.",
     "open_device": "A link in the live view's header to the panel's page in Home Assistant's device registry.",
-    "open_displays": "A menu item that opens the Designs app.",
+    "open_displays": "A menu item that opens the Displays app.",
     "exit_panel": "A menu item: this browser stops being a panel.",
     "menu": "The tooltip of the corner menu button of a browser acting as a panel.",
     "details": "The tooltip of an info button that shows which renderer drew the live view.",

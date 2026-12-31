@@ -187,6 +187,18 @@ describe("Connect your own AI", () => {
     await waitFor(() => expect(claimReview).toHaveBeenCalledWith({ entry_id: "a" }));
   });
 
+  it("has no second card for the connection where the home has a design: it is under More options of the card (HA-176)", async () => {
+    const { push } = mount(status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" } }), FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
+    await push([entry({ id: "a" })]);
+    await screen.findByText("Versions");
+    await waitFor(() => expect(document.querySelector(".handoff")).toBeTruthy());
+    expect(screen.queryByText("Connection")).toBeNull();
+    const card = document.querySelector("details.handoff")!;
+    await waitFor(() => expect(card.textContent).toContain("https://")); // the server's address
+    fireEvent.click(screen.getByText("More options"));
+    expect(card.contains(await screen.findByText("Try it without an account"))).toBe(true);
+  });
+
   it("opens the Connection card with versions there and no assistant, and keeps it open after a trial link", async () => {
     const { push } = mount();
     push([entry({ id: "a" })]);
