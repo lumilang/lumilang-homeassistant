@@ -111,7 +111,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
     const start = { panel_id: p.panel_id, area_id: p.area_id ?? null };
     if (!from || !p.display?.w || !p.display.h) return setPicker(start);
     const name = freeName((p.area_id && hass.areas?.[p.area_id]?.name) || p.name, designs!.map((d) => d.name));
-    setSetup({ ...start, name, board: boardOfPanel(p, boards), from });
+    setSetup({ ...start, name, board: boardOfPanel(p, boards), from, panel_name: p.name });
   };
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */
@@ -223,7 +223,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {fleet && <OtherPanels fleet={fleet} />}
       <PanelsFoot since={fleet?.listening_since} />
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
-      {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
+      {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); const p = s.from && panels.find((x) => x.panel_id === s.panel_id); if (p) setChange(p); else setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       {sharing && <ShareSheet source={sharing} board={sharing.kind === "file" ? boardOfScreen(boards, panels, files.find((f) => f.file === sharing.id)) : undefined} onClose={() => setSharing(null)} />}
       {guide && <AddPanel fleet={fleet} onDesign={designs.length ? setChange : undefined} onClose={() => setGuide(false)} />}

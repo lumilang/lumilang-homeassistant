@@ -95,20 +95,21 @@ export function Setup(p: SetupProps) {
   // A step is taller than the view (cards at 1x): the next opens at its top, not where the last was scrolled to.
   const head = useRef<HTMLParagraphElement>(null);
   useEffect(() => void head.current?.closest(".body")?.scrollTo(0, 0), [step]);
-  const back = () => (at > 0 ? setStep(STEPS[at - 1]) : p.onBack(p.start));
+  // From a panel this step is the only one: Back leads to where it was opened, not into the steps it left out.
+  const back = () => (at > 0 && !p.start.from ? setStep(STEPS[at - 1]) : p.onBack(p.start));
   // The AI start makes the display at once: the editor's AI sheet chooses its widgets (HA-58).
   const next = (c: Choice) => (at < STEPS.length - 1 && c.start !== AI ? (setChoice(c), setStep(STEPS[at + 1])) : finish(c));
   // Skip goes on with what the layout and style step would have chosen by itself: the usual look.
   const skip = () => next({ ...initialChoice(p.start, board, mode), picked: choice.picked, start: null });
   return (
-    <Dialog title={t("setup.title")} onClose={p.onClose} wide footer={<>
+    <Dialog title={p.start.from ? t("setup.title_panel", { panel: p.start.panel_name ?? p.start.name }) : t("setup.title")} onClose={p.onClose} wide footer={<>
       <button class="btn text" onClick={back}>{t("setup.back")}</button>
       <span class="grow" />
       {/* The last step has none: Finish with nothing added is what it would do, and two ways out read as two outcomes. */}
       {at < STEPS.length - 1 && <button class="btn text" disabled={busy} onClick={skip}>{t("setup.skip")}</button>}
       <button class="btn" disabled={busy} onClick={() => next(choice)}>{busy ? t("common.loading") : at < STEPS.length - 1 && choice.start !== AI ? t("setup.next") : t("setup.finish")}</button>
     </>}>
-      <p class="muted setup-step" ref={head}>{t("setup.step", { n: at + 2, of: STEPS.length + 1, name: t(`setup.step.${step}`) })}</p>
+      {!p.start.from && <p class="muted setup-step" ref={head}>{t("setup.step", { n: at + 2, of: STEPS.length + 1, name: t(`setup.step.${step}`) })}</p>}
       {noRenderer && <div class="alert err" role="alert"><Icon name="alert-circle-outline" />{t("preview.failed", { reason: noRenderer })}</div>}
       {step === "look" && <LookStep board={board} choice={choice} onChoice={(c) => { if (c.theme !== choice.theme) setStylePicked(true); setChoice(c); }} themes={themes} snaps={ready} info={info} mode={mode} />}
       {step === "devices" && <DevicesStep board={board} choice={choice} onChoice={(c) => { if (c.theme !== choice.theme) setStylePicked(true); setChoice(c); }} themes={themes} snaps={ready} compiler={compiler} />}

@@ -63,7 +63,7 @@ const finish = async (api: Api) => {
 describe("a new design for a panel starts from what is on it (HA-299)", () => {
   it("opens the devices with the room's ticked and the panel's colours, asking for nothing before", async () => {
     const { api, assign } = await change(ROOM);
-    expect(await screen.findByText("Step 3 of 3: Devices")).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Devices for Wall" })).toBeTruthy();
     for (const name of ["Ceiling", "Coffee machine", "Blind"]) expect(within(document.querySelector(".wide")! as HTMLElement).getAllByRole("button", { name: `Remove ${name}` }).length).toBeGreaterThan(0);
     expect([pressed("Dark"), pressed("Light")]).toEqual(["true", "false"]);
     expect(assign).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe("a new design for a panel starts from what is on it (HA-299)", () => {
 
   it("keeps the design's pages, sizes and order, but for what is added and removed", async () => {
     const { api } = await change(OWN);
-    await screen.findByText("Step 3 of 3: Devices");
+    await screen.findByRole("dialog", { name: "Devices for Wall" });
     fireEvent.click(screen.getAllByRole("button", { name: "Remove Ceiling" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "Add Living room TV" }));
     fireEvent.click(screen.getByRole("button", { name: "Add Front door" }));
@@ -89,22 +89,33 @@ describe("a new design for a panel starts from what is on it (HA-299)", () => {
 
   it("keeps an emptied page where a tile opens a page by its place", async () => {
     const { api } = await change(OWN);
-    await screen.findByText("Step 3 of 3: Devices");
+    await screen.findByRole("dialog", { name: "Devices for Wall" });
     fireEvent.click(screen.getAllByRole("button", { name: "Remove Floor lamp" })[0]);
     expect((await finish(api)).pages.map((p) => p.tiles.length)).toEqual([3, 0]);
   });
 
   it.each([[[]], [["https://pictures.example/a.png"]]])("takes along which addresses its pictures may use: %j (HA-287)", async (pictures) => {
     const { api } = await change({ ...ROOM, pictures });
-    await screen.findByText("Step 3 of 3: Devices");
+    await screen.findByRole("dialog", { name: "Devices for Wall" });
     expect((await finish(api)).pictures).toEqual(pictures);
+  });
+
+  it("counts no steps, explains nothing at length, and goes back to the choice of designs", async () => {
+    await change(ROOM);
+    await screen.findByRole("dialog", { name: "Devices for Wall" });
+    expect(screen.queryByText(/^Step \d/)).toBeNull();
+    expect(screen.queryByText(/^Add the devices you want/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("option", { name: /Pick devices for it/ })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Devices for Wall" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Layout" })).toBeNull();
   });
 
   it("closing it leaves the panel and the list as they were", async () => {
     const { api, assign } = await change(ROOM);
-    await screen.findByText("Step 3 of 3: Devices");
+    await screen.findByRole("dialog", { name: "Devices for Wall" });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByText("Step 3 of 3: Devices")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Devices for Wall" })).toBeNull());
     expect(assign).not.toHaveBeenCalled();
     expect(await api.listDesigns()).toEqual([]);
   });
@@ -112,6 +123,6 @@ describe("a new design for a panel starts from what is on it (HA-299)", () => {
   it("asks for the size first where the panel's is not known", async () => {
     await change(ROOM, { ...PANEL, display: undefined, board: null });
     expect(await screen.findByRole("button", { name: "Next" })).toBeTruthy();
-    expect(screen.queryByText("Step 3 of 3: Devices")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Devices for Wall" })).toBeNull();
   });
 });

@@ -68,6 +68,7 @@
   "board.focus": "One tile at a time",
   "board.price": "about ${price}",
   "setup.title": "Set up your design",
+  "setup.title_panel": "Devices for {panel}",
   "setup.step": "Step {n} of {of}: {name}",
   "setup.step.board": "Panel",
   "setup.step.look": "Layout and style",

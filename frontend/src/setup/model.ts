@@ -15,7 +15,9 @@ export interface Start { name: string; board: string; area_id: string | null; pa
   /** "Design with AI" was pressed at the board step (HA-172). */
   ai?: boolean;
   /** What the panel shows now, which the design starts from (HA-299): its tiles stay as they are until removed. */
-  from?: Shown }
+  from?: Shown;
+  /** The name of that panel, which the devices step is then all there is to. */
+  panel_name?: string }
 
 /** What the setup has chosen: the board step's answers, a layout, a style (a look: spec.py's or `custom:<id>`), the
  * devices in the order they were added, and the style's colours remixed into a theme (made on Finish, worn instead). */

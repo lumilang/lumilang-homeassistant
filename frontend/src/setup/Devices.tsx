@@ -109,7 +109,7 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   return (
     <>
     {/* Above both columns: on a phone the glass stacks over the catalogue, and the step still says first what it is for. */}
-    <p class="muted" style={{ margin: "0 0 12px" }}>{t("setup.devices.body")}</p>
+    {!choice.from && <p class="muted" style={{ margin: "0 0 12px" }}>{t("setup.devices.body")}</p>}
     <div class={`setup-dev${stack}`} style={{ ["--cell" as string]: `${cell}px`, ["--pvw" as string]: `${Math.max(380, Math.ceil(pvw) + 8)}px` }}>
       <div class="cat">
         <label class="search">
