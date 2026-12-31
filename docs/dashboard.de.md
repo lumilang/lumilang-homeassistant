@@ -23,7 +23,7 @@ Ein in YAML geschriebenes Dashboard steht nie darin: Kopiere die Karte dafür im
 ## Vom Dashboard aus
 
 Öffne dein Dashboard, wähle **Dashboard bearbeiten**, **Karte hinzufügen**, den Reiter **Nach Karte** und suche `LumiLang`.
-Dort wählst du eines deiner Designs, einen behaltenen Bildschirm oder eine fertige Karte (Licht, Rollos, Heizung, Musik, ein Raum, ein 3D-Drucker), oder
+Dort wählst du eines deiner Designs, einen behaltenen Bildschirm oder eine fertige Karte (Licht, Rollos, Heizung, Musik, ein Raum), oder
 [lässt deine KI eine zeichnen](ai.de.md).
 
 Die Karte fehlt in der Liste? Lade die Seite neu: Ein Browser-Tab, der während der Installation offen war, kennt sie noch

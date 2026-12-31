@@ -1,1 +1,0 @@
-- A panel that was disconnected with *Forget server* is asked for in plainer words: that it was disconnected, that its code connects it again, and that its design, name and room stay.
