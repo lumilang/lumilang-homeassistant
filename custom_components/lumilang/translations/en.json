@@ -993,6 +993,18 @@
     },
     "timers_overlap": {
       "message": "Dim after ({dim} min) has to be shorter than Off after ({off} min): the panel turns the screen off first and would drop the dim. Set Off after to 0 (never) or to a later time."
+    },
+    "studio_not_waiting": {
+      "message": "This design no longer waits: a newer version took its place, or it was answered or ran out."
+    },
+    "studio_value_not_shared": {
+      "message": "The design reads a device you no longer share with the studio. Tick its type under Settings, LumiLang studio, or send it again."
+    },
+    "studio_panel_gone": {
+      "message": "This panel is no longer set up here."
+    },
+    "studio_design_refused": {
+      "message": "This Home Assistant cannot show the design. Open it in the studio, save it again and send it."
     }
   },
   "issues": {
@@ -1132,7 +1144,15 @@
     },
     "screen_refused_memory": {
       "title": "{panel} has too little memory free for its screen",
-      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This notice goes away by itself once the panel shows a design again or restarts."
+    },
+    "screen_refused_settings": {
+      "title": "{panel} could not open Settings: too little memory free",
+      "description": "**Why:** {panel} had too little memory free to open Settings. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open Settings again. This notice goes away by itself once Settings opens or the panel restarts."
+    },
+    "screen_refused_app": {
+      "title": "{panel} could not open the app {what}: too little memory free",
+      "description": "**Why:** {panel} had too little memory free to open its app {what}. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open the app again. This notice goes away by itself once the app opens or the panel restarts."
     },
     "screen_refused_unreadable": {
       "title": "{panel} could not read its screen",
@@ -1301,7 +1321,9 @@
       "taken": "{name} is now connected to this Home Assistant through your LumiLang account. If you do not know it, end its access: [open LumiLang](/lumilang/ai).",
       "taken_nameless": "An assistant that gave no name is now connected to this Home Assistant through your LumiLang account. If you do not know it, end its access: [open LumiLang](/lumilang/ai).",
       "save_asked_title": "Your assistant asks to save a screen",
-      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai)."
+      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai).",
+      "show_asked_title": "A design waits for your yes",
+      "show_asked": "The LumiLang studio sent a design for {panel}. The panel keeps what it shows until you say yes: [look at it](/lumilang)."
     }
   }
 }

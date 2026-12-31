@@ -641,7 +641,7 @@ requirements:
     text: requirements/HA-99.md
 
   - id: HA-100
-    title: The studio shows a screen of the linked account on a panel only once an admin allowed it, with values only from what that allowance shares
+    title: A design of the LumiLang studio is on a panel only after a person said yes to it in Home Assistant, with values only from what an admin shares
     status: next
     kind: capability
     projects: [ha]
@@ -1345,6 +1345,13 @@ requirements:
     depends_on: [HA-174, HA-210]
     text: requirements/HA-292.md
 
+  - id: HA-294
+    title: "A device a wish names goes to the AI with that wish, and what it draws needs no detour through sharing"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-174, HA-210, HA-292]
+    text: requirements/HA-294.md
   - id: HA-295
     title: "A panel that lost its connection to the home comes back as the same panel"
     status: next
@@ -1400,6 +1407,22 @@ requirements:
     projects: [ha]
     depends_on: [HA-203]
     text: requirements/HA-301.md
+
+  - id: HA-302
+    title: "A repair for too little memory names what could not open and ends when it opens or the panel restarts"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-11]
+    text: requirements/HA-302.md
+
+  - id: HA-305
+    title: "A screen a person kept from their AI works on a dashboard card as on a panel"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-82, HA-110, HA-300]
+    text: requirements/HA-305.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

@@ -2184,7 +2184,27 @@
     "by": "legacy"
   },
   "issues.screen_refused_memory.description": {
-    "sha": "6c8a8d8bda4b",
+    "sha": "27756ca2559f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_settings.title": {
+    "sha": "50448f688219",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_settings.description": {
+    "sha": "5ddeefb1e84c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_app.title": {
+    "sha": "9240c884d4e3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_app.description": {
+    "sha": "8060f75aeee7",
     "review": "machine",
     "by": "claude"
   },
@@ -2949,6 +2969,36 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "exceptions.studio_not_waiting.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "01767fda4b0a"
+  },
+  "exceptions.studio_value_not_shared.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d297db20562d"
+  },
+  "exceptions.studio_panel_gone.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "d87b900c6448"
+  },
+  "exceptions.studio_design_refused.message": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "b7521ff3afe9"
+  },
+  "config_panel.text.show_asked_title": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2bbe7e20e193"
+  },
+  "config_panel.text.show_asked": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "10ca504a4d82"
   },
   "exceptions.link_taken.message": {
     "sha": "79aab6d03d7d",

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .lumilang import LumiLangError
 from .values import literal, quote
 
 FORMS = ("$", "expr")
@@ -179,6 +180,16 @@ def _look(entry: Any, left: list[str]) -> Any:
             return entry
         return {"state": "{" + text + "}", **{k: _walk(v, k, "while", left) for k, v in entry.items() if k not in cond}}
     return _walk(entry, "while", None, left)
+
+
+def refuse(document: dict[str, Any]) -> None:
+    """Raise for a document that still holds one: it would be drawn as text."""
+    if left := old_forms(document):
+        more = f" and {len(left) - 1} more" if len(left) > 1 else ""
+        raise LumiLangError(
+            f"the document holds old value forms at {left[0]}{more}: "
+            "write them as value strings (LumiLang's valuemigrate tool does)"
+        )
 
 
 def old_forms(doc: Any, path: str = "", key: str | None = None, parent: str | None = None) -> list[str]:

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistEntry, Assistant, LinkStatus } from "../src/api/types";
 import { ConnectAi, boardOf, fitScale, phaseOf } from "../src/connect/ConnectAi";
@@ -7,9 +7,10 @@ import scene from "../src/connect/scarf-hare.lumi.json";
 import { App } from "../src/context";
 import de from "../src/i18n/de.json";
 import { translator } from "../src/i18n";
+import { forgetChoices } from "../src/editor/tryControl";
 import { FALLBACK_BOARDS } from "../src/model/boards";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); localStorage.clear(); forgetChoices(); });
 const t = translator("en");
 const TRIAL = "https://mcp.example/mcp/l/secret";
 const entry = (over: Partial<AssistEntry>): AssistEntry => ({ id: "e1", time: "2026-10-10T10:00:00+00:00", link: "l1", board: "480x320", errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 1, caught_up: false, ...over });
@@ -32,7 +33,7 @@ function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS, extra: Re
     ...extra,
   };
   const toast = vi.fn();
-  const ctx: any = { api, t, toast, confirm: vi.fn(async () => true), boards, navigate: vi.fn() };
+  const ctx: any = { api, t, hass: { user: { id: "u1", is_admin: true }, language: "en" }, toast, confirm: vi.fn(() => new Promise((r) => setTimeout(() => r(true), 650))), boards, navigate: vi.fn() };
   render(<App.Provider value={ctx}><ConnectAi /></App.Provider>);
   return { api, toast, push: (e: AssistEntry[], dropped = 0) => act(() => push(e, dropped)) };
 }
@@ -239,6 +240,20 @@ describe("Connect your own AI", () => {
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "c" }), expect.any(Function)));
   });
 
+  it("leaves the panel as it is when a newer version arrives; only a press sends it (HA-81)", async () => {
+    // Planted: the panel following to the newest version. Watched: assistPreview called for "b" with nobody pressing.
+    const assistPreview = vi.fn(async (_: { entry_id: string }) => ({ stop: () => {} }));
+    const { api, push } = mount(status(), FALLBACK_BOARDS, { assistPreview, subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb([{ panel_id: "p1", name: "Tab5", status: "online" }]); return () => {}; }) });
+    push([entry({ id: "a" })]);
+    fireEvent.click(await screen.findByText("Show on a panel"));
+    await waitFor(() => expect(assistPreview).toHaveBeenCalledTimes(1));
+    push([entry({ id: "b" }), entry({ id: "a" })]);
+    await waitFor(() => expect(api.tryEntry).toHaveBeenCalledWith(expect.objectContaining({ entry_id: "b" }), expect.any(Function)));
+    expect(assistPreview).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByText("Show on a panel"));
+    await waitFor(() => expect(assistPreview.mock.calls.at(-1)![0].entry_id).toBe("b"));
+  });
+
   it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {
     const { push } = mount();
     await screen.findByText("Sign in and connect");
@@ -275,12 +290,44 @@ describe("Connect your own AI", () => {
     m.push([entry({ board: "480x320" })]);
     await waitFor(() => expect(said).not.toBeNull());
     await act(async () => said!("status", JSON.stringify({ live: ["light.porch"], unbound: [{ key: "kitchen_state", sample: true }], controls: [{ verb: "light.porch.toggle", device: "Porch" }, { verb: "lock.front.unlock", device: "Front door", asks: true }, { verb: "made_up", why: "made_up: no control of an entity" }] })));
-    expect(await screen.findByText(/Live values of your home\. A tap on a control linked to a device switches it for real/)).toBeTruthy();
+    expect(await screen.findByText(/Live values of your home\. The assistant itself changes nothing/)).toBeTruthy();
     expect(screen.getByText(/show the assistant's sample value, not your home's: kitchen_state/)).toBeTruthy();
     expect(screen.getByText("Asks before it acts: Front door.")).toBeTruthy();
     expect(screen.getByText("made_up: no control of an entity")).toBeTruthy();
     await act(async () => said!("ask", JSON.stringify({ token: "t1", verb: "lock.front.unlock", device: "Front door", action: "lock.unlock" })));
     await waitFor(() => expect(confirmTap).toHaveBeenCalledWith("t1"));
+  });
+
+  it("asks before a version's first tap controls a device, says when it only looks, and asks again for the next one (HA-34)", async () => {
+    let said: ((leaf: string, payload: string) => void) | null = null;
+    const turn = vi.fn(async (_on: boolean) => {});
+    const tryEntry = vi.fn(async (_input: unknown, onMessage: (leaf: string, payload: string) => void) => { said = onMessage; return { emit: vi.fn(), act: turn, confirm: vi.fn(), stop: vi.fn() }; });
+    const m = mount(status(), FALLBACK_BOARDS, { previewBundle: vi.fn(() => new Promise(() => {})), tryEntry });
+    m.push([entry({ id: "a", board: "480x320" })]);
+    await waitFor(() => expect(tryEntry).toHaveBeenCalledTimes(1));
+    expect(tryEntry.mock.calls[0]![0]).not.toHaveProperty("acts");
+    const tap = () => act(async () => said!("would_run", JSON.stringify(["light.toggle · Porch"])));
+    const press = async (name: string) => { await act(async () => { await new Promise((r) => setTimeout(r, 650)); }); fireEvent.click(await screen.findByRole("button", { name })); };
+    await tap();
+    expect(await screen.findByText("Taps here will control real devices. Continue?")).toBeTruthy();
+    const dlg = screen.getByRole("dialog");
+    await act(async () => { await new Promise((r) => setTimeout(r, 650)); });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Look only" }));
+    await waitFor(() => expect(turn).toHaveBeenLastCalledWith(false));
+    await tap();
+    expect(await screen.findByText("This tap would switch Porch.")).toBeTruthy();
+    await press("Control real devices");
+    await waitFor(() => expect(turn).toHaveBeenLastCalledWith(true));
+    expect(screen.getByText("Taps control your real devices.")).toBeTruthy();
+    await act(async () => said!("ran", JSON.stringify({ device: "Porch", action: "light.toggle" })));
+    expect(await screen.findByText("Sent to Porch.")).toBeTruthy();
+    m.push([entry({ id: "b", board: "480x320" }), entry({ id: "a", board: "480x320" })]);
+    await waitFor(() => expect(tryEntry).toHaveBeenCalledTimes(2));
+    expect(tryEntry.mock.calls[1]![0]).toMatchObject({ entry_id: "b" });
+    expect(tryEntry.mock.calls[1]![0]).not.toHaveProperty("acts");
+    fireEvent.click(screen.getByText("Version 1")); // allowed before: it does not ask again
+    await waitFor(() => expect(tryEntry).toHaveBeenCalledTimes(3));
+    expect(tryEntry.mock.calls[2]![0]).toMatchObject({ entry_id: "a", acts: true });
   });
 
   it("knows the phase, the board and the scale", () => {

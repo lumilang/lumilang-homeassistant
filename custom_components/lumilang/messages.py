@@ -66,6 +66,13 @@ def send_translated(connection: websocket_api.ActiveConnection, msg_id: int, cod
         connection.send_error(msg_id, code, str(err))
 
 
+async def async_error_text(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
+    """strings.json's `exceptions.<key>` in HA's language, filled: for a sentence that is no answer to a command."""
+    found = await async_get_translations(hass, hass.config.language, "exceptions", {DOMAIN})
+    text = found.get(f"component.{DOMAIN}.exceptions.{key}.message")
+    return _fill(text, placeholders) if text else english(key, **placeholders)
+
+
 async def async_text(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
     """strings.json's `config_panel.text.<key>` in HA's language (English where it lacks one), filled."""
     found = await async_get_translations(hass, hass.config.language, TEXTS_CATEGORY, {DOMAIN})

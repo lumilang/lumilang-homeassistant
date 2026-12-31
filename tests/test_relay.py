@@ -357,7 +357,7 @@ class FakeCloud:
                                 "seq": v["seq"],
                                 "sha256": hashlib.sha256(raw(v)).hexdigest(),
                                 "size": len(raw(v)),
-                                "at": "t",
+                                "at": v.get("at", "t"),
                             }
                             for v in self.versions
                         ],
@@ -834,6 +834,100 @@ async def test_a_reconnect_finds_the_versions_pushes_missed_and_catches_up_unask
     assert caught[1]["warnings"] == 1 and caught[0]["document"]["root"]["text"].startswith("twotwo")
     assert (await ok(ws, type=f"{T}/status"))["assistants"][0]["missed"] == 0
     assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 0  # nothing twice
+
+
+async def test_a_return_to_an_earlier_state_is_a_version_of_its_own(ws, hass, cloud, monkeypatch):
+    """The cloud lists the same files again as the newest version. Made while Home Assistant was away, the return is
+    caught up; pushed while it listens, it is filed as it comes. Neither is filed twice."""
+    monkeypatch.setattr(relay, "BACKOFF", (0.05, 0.1))
+    link = (await make(ws))["link_id"]
+    doc = lambda text: {"lumilang": 1, "id": "d", "root": {"type": "label", "text": text}}  # noqa: E731
+    history = hass.data[HISTORY]
+    shown = lambda: [e["document"]["root"]["text"] for e in history.entries]  # noqa: E731
+
+    def saved(*texts: str) -> None:
+        cloud.versions = [
+            {"seq": n, "document": doc(t), "at": f"2999-01-01T00:00:{n:02}Z"} for n, t in enumerate(texts, 1)
+        ]
+
+    async def pushed(text: str, board: str = "480x320") -> None:
+        sha = hashlib.sha256(json.dumps(doc(text)).encode()).hexdigest()
+        args = {"document": doc(text), "png": ["AAAA"], "board": board, "version_sha256": sha}
+        await cloud.ask(proto.HISTORY_ADD, link_id=link, **args)
+
+    async def back(count: int) -> None:
+        asked = lambda: sum(f["op"] == proto.PAD_VERSIONS for f in cloud.seen)  # noqa: E731
+        before = asked()
+        cloud.connected.clear()
+        await cloud.ws.close()
+        await asyncio.wait_for(cloud.connected.wait(), 5)
+        await until(lambda: asked() > before and len(history.entries) >= count)
+        await until(lambda: not hass.data[links.ASSISTANTS]._syncing.locked())
+
+    await pushed("one")
+    await pushed("one", "800x480")  # the same version on a second board: an entry, no version
+    await pushed("two")
+    saved("one", "two", "one")
+    await back(4)
+    assert shown() == ["one", "one", "two", "one"] and history.entries[-1]["caught_up"]
+    await back(4)
+    assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 0 and len(shown()) == 4
+    saved("one", "two", "one", "two", "one", "two")
+    await back(7)
+    assert shown()[4:] == ["two", "one", "two"]
+    await pushed("one")
+    saved("one", "two", "one", "two", "one", "two", "one")
+    await back(8)
+    assert shown()[7:] == ["one"] and history.entries[-1]["renderings"] and not history.entries[-1]["caught_up"]
+    await history.async_delete(history.entries[-1]["id"])
+    await back(7)
+    assert len(shown()) == 7, "a deleted return stays deleted"
+
+    # deleted before the next reconnect: it stays deleted too
+    await pushed("two")
+    await pushed("one")
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one")
+    await history.async_delete(history.entries[-1]["id"])
+    await back(8)
+    assert shown()[7:] == ["two"]
+
+    # a return whose files could not be fetched is asked for again, and what came after it is not filed twice
+    pull = links.Assistants._pull_document
+
+    async def torn(self, link_id, pad_id, seq):
+        return None if seq == 10 else await pull(self, link_id, pad_id, seq)
+
+    monkeypatch.setattr(links.Assistants, "_pull_document", torn)
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one", "two", "one", "three")
+    await back(10)
+    assert shown()[8:] == ["one", "three"]
+    monkeypatch.setattr(links.Assistants, "_pull_document", pull)
+    await back(11)
+    assert shown()[8:] == ["two", "one", "three"]
+    await back(11)
+    assert len(shown()) == 11
+
+    # kept by a release that did not count returns: the old ones are not listed, a new one is
+    for grant in hass.data[links.ASSISTANTS].grants.values():
+        grant.seen = None
+    history._trail = [m for m in history._trail if m[0] in {e["id"] for e in history.entries}]
+    gone = history.entries[-2]["id"]
+    history._trail = [m for m in history._trail if m[0] != gone]
+    await history.async_delete(gone)
+    await back(10)
+    assert shown()[8:] == ["two", "three"]
+    saved("one", "two", "one", "two", "one", "two", "one", "two", "one", "two", "one", "three", "one")
+    await back(11)
+    assert shown()[8:] == ["two", "three", "one"]
+
+    # both deleted, with a lost version between them: only the lost one is caught up
+    for _ in range(2):
+        await pushed("four")
+        await history.async_delete(history.entries[-1]["id"])
+    order = ["one", "two"] * 5 + ["one", "three", "one", "four", "five", "four"]
+    saved(*order)
+    await back(12)
+    assert shown()[8:] == ["two", "three", "one", "five"]
 
 
 async def test_a_link_outlives_a_restart_and_what_came_while_it_was_down_is_caught_up(
