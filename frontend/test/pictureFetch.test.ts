@@ -162,8 +162,8 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
   it("says why a picture is missing in the person's words, the feed's reason too, and counts only the failed", () => {
     const failed = { slot: 1, state: "failed" as const, code: "source", reason: "source timed out" };
     expect(pictureFaults([{ slot: 0, state: "ok" }, failed, { slot: 2, state: "waiting" }])).toEqual([failed]);
-    expect(pictureWords(failed, translator("en"))).toBe("No picture: the camera could not make one (the camera took too long).");
-    expect(pictureWords(failed, translator("de"))).toBe("Kein Bild: Die Kamera konnte keins liefern (die Kamera brauchte zu lange).");
+    expect(pictureWords(failed, translator("en"))).toBe("The camera gives no picture right now: it takes too long.");
+    expect(pictureWords(failed, translator("de"))).toBe("Die Kamera liefert gerade kein Bild: Sie braucht zu lange.");
     expect(pictureWords({ slot: 1, state: "failed", code: "nonsense", reason: "odd" }, translator("en"))).toContain("odd");
   });
 });
@@ -178,7 +178,9 @@ describe("what the glass says beyond the cameras that are named", () => {
   });
   it("says a camera's own reason and a missing link differently", () => {
     const t = translator("en");
-    expect(missingWords("source timed out", t)).toBe("No picture: the camera could not make one (the camera took too long).");
-    expect(missingWords("no address", t)).toContain("Home Assistant refused it (it has no address of its own");
+    expect(missingWords("source timed out", t, "Hall")).toBe("Hall gives no picture right now: it takes too long.");
+    expect(missingWords("no address", t)).toBe("The camera has no picture right now: Home Assistant has no address of its own. Set one under Settings, System, Network.");
+    expect(missingWords("source unreachable", translator("de"), "K2 Drucker Camera")).toBe("K2 Drucker Camera liefert gerade kein Bild: Sie ist nicht erreichbar.");
+    expect(missingWords("", t)).toBe("The camera gives no picture right now: the reason is not known.");
   });
 });

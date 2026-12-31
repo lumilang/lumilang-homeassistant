@@ -458,8 +458,8 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .stage.edge-r .frame { box-shadow: 6px 0 0 0 var(--primary-color), var(--df-shadow); }
 .glass > .slide.springing { transition: transform 180ms ease-out; }
 .glass canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; }
-.would-run { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 16px;
-  background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); z-index: 5; pointer-events: none; }
+.would-run { flex: none; align-self: center; box-sizing: border-box; max-width: calc(100% - 32px); margin: 0 0 8px; padding: 6px 14px; border-radius: 16px;
+  background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); }
 /* What became of a tap in Try it, beside the finger: a tile's answer is read where the tile was pressed. */
 .try-say { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35;
   background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
@@ -475,7 +475,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .trybar .seg button { height: 38px; }
 @media (max-width: 700px) { .trybar { gap: 8px; } .trybar .said { font-size: 13px; } .trybar .said.long { font-size: 12px; line-height: 1.1; } .trybar .said svg { display: none; } .trybar .seg button { padding: 0 10px; } }
 .picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
-.picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
+.picture-fault .held { overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
 /* The glass before its first picture, and when it can't have one: never blank (PanelPreview's Phase). */
 .glass .pstate { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -601,11 +601,16 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   section.center:not(:has(.selkeys)) .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; z-index: 2; min-height: 40px; background: var(--df-canvas); }
   section.center:has(.ailine:not(.waits) .own-ai.named) .addrow { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
-  .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
+  .under { gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
-  .checks .lbl, .under .chk .lbl { display: none; }
+  .checks .lbl { display: none; }
+  .under .chk .lbl { font-size: 13px; line-height: 1.15; width: min-content; }
+  .under .seg { flex: none; } .under .seg button { white-space: nowrap; }
+  /* "Go to page 2" beside them: the two keys give up their icons before the row takes a second line from the design. */
+  .under:has(> .btn.out) .seg button > * { display: none; }
+  .under:has(> .btn.out) .seg button { padding: 0 6px; } .under > .btn.out { padding: 0 10px; }
 }
-@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
+@media (max-height: 780px) and (max-width: 700px) { .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; grid-template-rows: 100%; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }

@@ -33,16 +33,16 @@ export function unnamed(faults: PictureState[], named: number): PictureState[] {
 
 // The camera feed's own words (camera_feed.py Slot.error), in the person's.
 const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated", "no address": "no_address", "too many links": "too_many_links", "no new picture": "stale" };
-const reasonWords = (reason: string, t: T) => (REASONS[reason] ? t(`picture.reason.${REASONS[reason]}` as Key) : reason);
+const reasonWords = (reason: string, t: T) => (REASONS[reason] || !reason ? t(`picture.reason.${REASONS[reason] ?? "unknown"}` as Key) : /[.!?]$/.test(reason) ? reason : `${reason}.`);
 
 const CODES = ["source", "refused", "ended", "unreachable", "insecure", "format", "address", "many", "panel"];
 
-/** Why Home Assistant gives no picture of a camera, or no link to one, in words. */
-export const missingWords = (reason: string, t: T): string =>
-  pictureWords({ slot: -1, state: "failed", code: reason === "no address" || reason === "too many links" ? "refused" : "source", reason }, t);
+/** Why Home Assistant gives no picture of the camera `who`, or no link to one: one sentence. */
+export const missingWords = (reason: string, t: T, who?: string): string =>
+  pictureWords({ slot: -1, state: "failed", code: reason === "no address" || reason === "too many links" ? "refused" : "source", reason }, t, who);
 
 /** A failed picture in words: its code's text, with the reason the source gave where the text asks for it. */
-export function pictureWords(f: PictureState, t: T): string {
+export function pictureWords(f: PictureState, t: T, who = t("picture.who")): string {
   const code = CODES.includes(f.code ?? "") ? f.code : "source";
-  return t(`picture.fault.${code}` as Key, { reason: reasonWords(f.reason ?? "", t) });
+  return t(`picture.fault.${code}` as Key, { who, reason: reasonWords(f.reason ?? "", t) });
 }

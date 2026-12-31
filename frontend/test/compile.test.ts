@@ -65,7 +65,7 @@ describe("the browser compiler", () => {
   });
 
   it("keeps a name's $ as written (Python's format has no replacement patterns)", () => {
-    const odd = { ...states, "lock.cash": { entity_id: "lock.cash", state: "locked", attributes: { friendly_name: "Cash $$ box $&" } } };
+    const odd = { ...states, "lock.cash": { entity_id: "lock.cash", state: "locked", attributes: { friendly_name: "Cash $$ box $&", supported_features: 1 } } };
     const design = { id: "l", name: "L", rev: 1, panels: [], board: "dlc35010r", pages: [{ tiles: [{ entity: "lock.cash" }] }] };
     const { compiled } = compileDesign(design as any, board("dlc35010r") as any, info, { states: odd } as any, 0, "dark");
     expect(JSON.stringify(compiled.screen!.document)).toContain("Cash $$ box $&?");
