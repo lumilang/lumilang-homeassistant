@@ -23,6 +23,15 @@ MEASURE = """(bars) => bars.flatMap((bar) => [...bar.querySelectorAll("button, a
     .map((e) => { const r = e.getBoundingClientRect();
         return { name: e.getAttribute("aria-label") || e.innerText, left: r.left, right: r.right }; }))"""
 
+# What of the page can be pressed and lies under the note; the glass's own tiles may, for the seconds it stays.
+UNDER_NOTE = """(note) => { const n = note.getBoundingClientRect();
+    return [...note.getRootNode().querySelectorAll("button, a, input, select, textarea")]
+        .filter((e) => !note.contains(e) && !e.closest(".glass") && e.getClientRects().length)
+        .filter((e) => { const r = e.getBoundingClientRect();
+            return r.left < n.right - 0.5 && n.left < r.right - 0.5
+                && r.top < n.bottom - 0.5 && n.top < r.bottom - 0.5; })
+        .map((e) => e.getAttribute("aria-label") || e.innerText || e.placeholder); }"""
+
 
 @pytest.fixture(scope="module")
 def long_name(ha, glass) -> Iterator[str]:  # noqa: F811
@@ -95,3 +104,35 @@ def test_every_button_of_the_other_pages_bars_is_on_the_screen(stack, chrome, lo
         finally:
             page.context.close()
     assert not found, "\n".join(found)
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_note_after_a_change_covers_nothing_to_press(stack, ha, chrome, long_name, design, language):  # noqa: F811
+    lamp = {"entity": "light.kitchen"}
+    design_id = design("Garten", [lamp, lamp, lamp])
+    ha.ws(type="lumilang/designs/assign", design_id=design_id, panel_ids=[long_name])
+    page = open_page(chrome, stack, f"/lumilang/design/{design_id}", language)
+    found = []
+    try:
+        page.set_viewport_size({"width": 390, "height": 844})
+        tiles = page.locator(".glass .tile.hit")
+        tiles.first.wait_for(timeout=60_000)
+        for tab in (1, 0, 2):  # the screen, the devices, the tile
+            page.locator(".mtabs button").nth(1).click()
+            tiles.first.click()
+            page.keyboard.press("Delete")
+            note = page.locator(".toast")
+            note.wait_for()
+            page.locator(".mtabs button").nth(tab).evaluate("(b) => b.click()")  # a real click waits for the note to go
+            if shots := os.environ.get("BAR_SHOTS"):
+                page.screenshot(path=f"{shots}/note-{language}-{tab}.png")
+            for width, height in [(w, h) for h in (844, 640) for w in WIDTHS]:
+                page.set_viewport_size({"width": width, "height": height})
+                page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                found += [f"tab {tab} at {width}x{height}: {name!r}" for name in note.evaluate(UNDER_NOTE)]
+            page.set_viewport_size({"width": 390, "height": 844})
+            note.get_by_role("button").click()  # Undo: the tile is back, the note is gone
+            note.wait_for(state="detached")
+        assert not found, "under the note: " + ", ".join(found)
+    finally:
+        page.context.close()
