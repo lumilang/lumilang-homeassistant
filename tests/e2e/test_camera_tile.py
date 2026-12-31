@@ -111,29 +111,50 @@ def test_the_editor_draws_the_camera_tile_and_calls_an_offline_camera_a_problem(
 LOWER = (0.3, 0.6, 0.4, 0.25)  # empty under one 2x1 tile; the full-screen picture is there while it is open
 
 
+def opens_and_closes_by_taps(page: Page, canvas: Locator, shot: str) -> None:
+    glass = canvas.bounding_box()
+    assert glass and colours(canvas, LOWER) < PICTURED
+    for _ in range(2):  # closed once, it opens again
+        # Both taps at one place, on the tile and on the open picture: neither acts twice, and the closing one does
+        # not reach the tile that lies under it.
+        tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * 0.3)
+        try:
+            shows_the_scene(canvas, "the full-screen picture", LOWER)
+            page.wait_for_timeout(1500)
+            assert colours(canvas, LOWER) > PICTURED  # still open
+        finally:
+            keep(page, shot)
+        tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * 0.3)
+        wait_for(lambda: colours(canvas, LOWER) < PICTURED, "the picture closed by the tap on it", 10)
+        page.wait_for_timeout(1500)
+        assert colours(canvas, LOWER) < PICTURED  # still closed
+
+
 def test_a_tap_opens_the_camera_full_screen_and_a_tap_on_the_picture_closes_it(stack, ha, chrome, cameras):  # noqa: F811
-    page = _editor(chrome, stack, cameras({"entity": "camera.fake_nursery", "size": "2x1"}))
+    # In colour: the nursery's infrared picture has 14 shades there, too few to tell it from text.
+    page = _editor(chrome, stack, cameras({"entity": "camera.fake_front_door", "size": "2x1"}))
     try:
         page.get_by_role("button", name="Try it").click()
         page.wait_for_timeout(2000)
         keep(page, "camera-try.png")
-        canvas = page.locator(".glass canvas").first
-        glass = canvas.bounding_box()
-        assert colours(canvas, LOWER) < PICTURED
-        for _ in range(2):  # closed once, it opens again
-            # Both taps at one place, on the tile and on the open picture: neither acts twice, and the closing one does
-            # not reach the tile that lies under it.
-            tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * 0.3)
-            shows_the_scene(canvas, "the full-screen picture", LOWER)
-            page.wait_for_timeout(1500)
-            assert colours(canvas, LOWER) > PICTURED  # still open
-            keep(page, "camera-try-full.png")
-            tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] * 0.3)
-            wait_for(lambda: colours(canvas, LOWER) < PICTURED, "the picture closed by the tap on it", 10)
-            page.wait_for_timeout(1500)
-            assert colours(canvas, LOWER) < PICTURED  # still closed
+        opens_and_closes_by_taps(page, page.locator(".glass canvas").first, "camera-try-full.png")
     finally:
         page.context.close()
+
+
+def test_on_the_browser_panel_too_a_tap_opens_the_camera_and_a_tap_closes_it(stack, ha, chrome):  # noqa: F811
+    p = ChromePanel(stack, ha, chrome)
+    try:
+        size = {"w": 480, "h": 320, "dpi": 160, "shape": "rect"}
+        ha.ws(type="lumilang/virtual/size", panel_id=p.id, size=size)
+        wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
+        spec = {"title": "Cameras", "tiles": [{"entity": "camera.fake_front_door", "size": "2x1"}]}
+        ha.call("lumilang.show", device_id=p.device_id, spec=spec)
+        wait_for(lambda: p.state.get("t0.pic_on") == 1, "the picture on in the panel's state", 30)
+        p.page.wait_for_timeout(2000)
+        opens_and_closes_by_taps(p.page, p.page.locator("lumilang-panel canvas").first, "camera-panel-full.png")
+    finally:
+        p.close()
 
 
 def test_a_panel_is_given_the_cameras_picture_at_the_tiles_box(stack, ha, chrome):  # noqa: F811
