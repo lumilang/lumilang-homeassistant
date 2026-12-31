@@ -1,5 +1,5 @@
 /* The pages of a design in its own editor and in the share dialog (home/usePages.tsx). @verifies HA-60 */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const made: any[] = [];
@@ -11,6 +11,7 @@ vi.mock("../src/setup/draw", async (real) => ({
 }));
 const { App } = await import("../src/context");
 const { ScreenEdit } = await import("../src/home/ScreenEdit");
+const { usePages } = await import("../src/home/usePages");
 const { ShareSheet } = await import("../src/store/ShareSheet");
 const { translator } = await import("../src/i18n");
 const { mountWith } = await import("./storeHelpers");
@@ -50,4 +51,17 @@ it("reaches every page of a design before it is shared", async () => {
   const entry = { id: "e1", link: "l1", time: "2026-10-13T08:00:00Z", document: doc(3), state: { page: 0 } };
   mountWith(<ShareSheet source={{ kind: "assist", id: "e1" }} onClose={() => {}} />, { entries: [entry] } as any);
   await walks();
+});
+
+// Planted: the page kept by its place in the list. Watched: with the first page taken away, page 3 stood for page 2.
+it("stays on its page when an edit takes another away", () => {
+  const without = (...gone: number[]) => { const d = doc(4); return { ...d, root: { ...d.root, children: d.root.children.filter((_, i) => !gone.includes(i)) } }; };
+  const { result, rerender } = renderHook(({ d }) => usePages(d, { page: 1 }), { initialProps: { d: doc(4) } });
+  const turn = (step: number) => act(() => { (result.current.keys(null) as any).props.onTurn(step); });
+  turn(1);
+  expect(result.current.state).toEqual({ page: 2 });
+  rerender({ d: without(0) });
+  expect(result.current.state).toEqual({ page: 2 });
+  rerender({ d: without(2) });
+  expect(result.current.state).toEqual({ page: 1 });
 });
