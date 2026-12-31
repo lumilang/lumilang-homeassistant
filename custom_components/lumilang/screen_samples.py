@@ -86,7 +86,11 @@ def samples(document: dict[str, Any], unknown: str | None = None) -> dict[str, A
             text = node.get("text") if isinstance(node.get("text"), str) else node.get("note")  # a tile's note too
             for holder in _HOLDER.finditer(text) if isinstance(text, str) else ():
                 after = text[holder.end() :].lstrip()
-                if holder[0] == text.strip() and len(inner := keys_in(holder[0])) == 1 and holder[0][1:-1].strip() == inner[0]:
+                if (
+                    holder[0] == text.strip()
+                    and len(inner := keys_in(holder[0])) == 1
+                    and holder[0][1:-1].strip() == inner[0]
+                ):
                     alone.update(k for k in [key_of(inner[0])] if k)
                 for name in keys_in(holder[0]):
                     if not (key := key_of(name)):

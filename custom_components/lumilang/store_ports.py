@@ -219,9 +219,7 @@ def candidates(
         for score, st, area, unit, why in scored[:MAX_CANDIDATES]
     ]
     auto = None
-    strong = [
-        c for c in out if c["state"] not in AWAY and ("device_class" in c["why"] or not port.get("device_class"))
-    ]
+    strong = [c for c in out if c["state"] not in AWAY and ("device_class" in c["why"] or not port.get("device_class"))]
     if (
         domain != "*"
         and len(strong) == 1

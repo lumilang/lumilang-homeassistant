@@ -22,15 +22,43 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, connect_match, connect_notes, controls, messages, picture_sources, screen_edit, screen_samples
-from .bindings import ON_OFF, TWO_STATE, BindingSet, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
+from . import (
+    connect_hints,
+    connect_match,
+    connect_notes,
+    controls,
+    messages,
+    picture_sources,
+    screen_edit,
+    screen_samples,
+)
+from .bindings import (
+    ON_OFF,
+    TWO_STATE,
+    BindingSet,
+    async_values,
+    numeric_keys,
+    parse_bindings,
+    shape_of,
+    unit_converted,
+    unit_of,
+)
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .spec import SpecError
 from .store_browse import panel_area
 from .store_install import NAME, InstallError, async_allowed, slug
-from .store_ports import AWAY, MAX_CANDIDATES, Places, PortsError, candidates, is_safety_port, legacy_ports, parse_bindings_file
+from .store_ports import (
+    AWAY,
+    MAX_CANDIDATES,
+    Places,
+    PortsError,
+    candidates,
+    is_safety_port,
+    legacy_ports,
+    parse_bindings_file,
+)
 from .websocket import _loaded, async_panels_changed
 from .write_out import async_readable
 
@@ -336,7 +364,8 @@ def check(
     own = {} if asked else connect_hints.own_state(document)
     reads = [p for p in ports if p["direction"] == "in" and p["key"] not in own]
     fit = connect_match.suggest(
-        hass, [{**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric} for p in reads],
+        hass,
+        [{**p, "near": key_hints.get(p["key"], {}).get("near"), "numeric": p["key"] in numeric} for p in reads],
         device,
         str(document.get("title") or document.get("id") or ""),
     )
@@ -379,7 +408,9 @@ def check(
             found.sort(key=lambda c: (e := ents.async_get(c["entity_id"])) is None or e.device_id not in near)
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
         if port["key"] not in buttons and (
-            offer := connect_match.suggest_press(hass, str(port.get("name_hint") or hint.get("text") or ""), found, near)
+            offer := connect_match.suggest_press(
+                hass, str(port.get("name_hint") or hint.get("text") or ""), found, near
+            )
         ):
             words["suggested"] = offer
         found_buttons.append({**port, "candidates": found, **words})
@@ -648,7 +679,9 @@ async def async_connect(
     if missing:
         raise ConnectError("bad_mapping", f"{', '.join(missing)}: needed")
     sidecar = {k: v for k, v in side.items() if k not in ("bindings", "connect", "store")}
-    sidecar["state"] = _own_start(document, connect_notes.start(text)) | (state if state is not None else side.get("state") or {})
+    sidecar["state"] = _own_start(document, connect_notes.start(text)) | (
+        state if state is not None else side.get("state") or {}
+    )
     ported = {p["key"] for p in ports}  # a binding the sheet does not show (a template, a forecast) stays
     bindings = {**{k: b for k, b in (side.get("bindings") or {}).items() if k not in ported}, **bindings}
     if bindings:

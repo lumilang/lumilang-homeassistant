@@ -75,10 +75,14 @@ _STEMS = sorted((w for w in _CANON if len(w) >= 5), key=len, reverse=True)  # in
 _ENDS = frozenset({"duse", "bett", "zeit", "rest", "akku", "soll", "ziel"})  # the short ones only at its start or end
 # Too common to say which entity is meant when nothing else does.
 _QUANTITY = frozenset({"temperature", "time", "status", "power", "energy", "humidity", "battery", "moisture"})
-_FILLER = frozenset({"value", "sensor", "the", "and", "von", "der", "die", "now", "today", "current", "level", "aktuell", "heute"})
+_FILLER = frozenset(
+    {"value", "sensor", "the", "and", "von", "der", "die", "now", "today", "current", "level", "aktuell", "heute"}
+)
 _COMMON = frozenset({"temperature", "time", "status", "power", "energy", "light"}) | _FILLER
 # A value of a lock, an alarm or a door is the person's own choice, whatever else in the home is called alike.
-_GUARDED = frozenset({"lock", "locked", "unlock", "unlocked", "door", "garage", "alarm", "schloss", "tur", "tor", "haustur"})
+_GUARDED = frozenset(
+    {"lock", "locked", "unlock", "unlocked", "door", "garage", "alarm", "schloss", "tur", "tor", "haustur"}
+)
 _SAYS = frozenset({"fan", "light", "climate", "vacuum", "media_player"})  # a domain that is a word people use
 _THERMOSTATS = frozenset({"climate", "water_heater"})
 _DEGREES = frozenset({"°C", "°F", "K"})
@@ -86,7 +90,11 @@ _HEATING = frozenset({"target", "temperature", "heating", "heizung", "thermostat
 _TELLS = frozenset({"total", "left"})  # in one name only, they mean another thing: "Total layers" is not the layer
 # "Fertig um", "Done at": a time of day, though the word alone means the progress.
 _CLOCK = re.compile(r"\b(?:fertig|done|ready|finished|finishes|complete|ends?|endet)\s+(?:um|gegen|at|by)\b")
-_FORMULAS = (("hotwater", re.compile(r"\bhot water\b")), ("carbon", re.compile(r"\bco2\b")), ("dust", re.compile(r"\bpm(?:\b|_|\s?\d)")))
+_FORMULAS = (
+    ("hotwater", re.compile(r"\bhot water\b")),
+    ("carbon", re.compile(r"\bco2\b")),
+    ("dust", re.compile(r"\bpm(?:\b|_|\s?\d)")),
+)
 _BOTH = {"restzeit": {"left", "time"}}
 _TIMES = frozenset({"ms", "s", "min", "h", "d"})
 _WHEN = frozenset({"timestamp", "date", "duration"})
@@ -140,12 +148,18 @@ class Suggestion:
     rated: dict[str, list[str]] = field(default_factory=dict)  # what fits each value, the best first
     devices: list[dict[str, Any]] = field(default_factory=list)
     ask: bool = False
-    unlike: dict[str, set[str]] = field(default_factory=dict)  # what is another kind of thing than the value: never proposed
+    unlike: dict[str, set[str]] = field(
+        default_factory=dict
+    )  # what is another kind of thing than the value: never proposed
     targets: set[str] = field(default_factory=set)  # the values that are something to reach, not a reading
 
     def lacks(self, key: str, fits: list[Any]) -> dict[str, str]:
         """What to say where nothing of the right kind is there: "target" for a target value, "match" for any other."""
-        return {} if fits or self.open.get(key) == "your_choice" else {"lacks": "target" if key in self.targets else "match"}
+        return (
+            {}
+            if fits or self.open.get(key) == "your_choice"
+            else {"lacks": "target" if key in self.targets else "match"}
+        )
 
     def counts(self) -> dict[str, Any]:
         """How many are filled and why the others are open, for a place that may not learn the home's devices."""
@@ -232,7 +246,11 @@ def score(port: dict[str, Any], need: Need, entity: Entity, about: frozenset[str
         if "target" not in tokens(port.get("key")) | tokens(port.get("name_hint")):
             return 0  # only the words beside it say so, and those may be its neighbour's
         rest = need.named - _HEATING - entity.words - entity.belongs - about
-        return 0 if rest or st.attributes.get("temperature") is None else STRONG + 1 + 2 * bool(about & entity.belongs - _COMMON)
+        return (
+            0
+            if rest or st.attributes.get("temperature") is None
+            else STRONG + 1 + 2 * bool(about & entity.belongs - _COMMON)
+        )
     if port.get("device_class") and st.attributes.get("device_class") != port["device_class"]:
         return 0
     if wrong_kind(port, need, entity) or (unit := _unit_fits(port, st)) is None:
@@ -241,11 +259,22 @@ def score(port: dict[str, Any], need: Need, entity: Entity, about: frozenset[str
         return 0
     own, whose = need.named & entity.words, (need.named & entity.belongs) - entity.words
     left = need.named - entity.words - entity.belongs - {"time", "status"}
-    hints = min(2, len(need.said & (entity.words | entity.belongs) - _COMMON)) + 2 * bool(about & entity.belongs - _COMMON)
+    hints = min(2, len(need.said & (entity.words | entity.belongs) - _COMMON)) + 2 * bool(
+        about & entity.belongs - _COMMON
+    )
     telling = own - _COMMON
     if telling:
         odd = len((need.named ^ entity.words) & _TELLS)
-        return max(1, 4 * len(telling) + 2 * len(whose - _COMMON) + len(own - telling) + unit + hints - 2 * odd - min(2, len(left)))
+        return max(
+            1,
+            4 * len(telling)
+            + 2 * len(whose - _COMMON)
+            + len(own - telling)
+            + unit
+            + hints
+            - 2 * odd
+            - min(2, len(left)),
+        )
     # "Temperature" alone, or "Car power" by its device: only where nothing in the name is left over.
     # "Solar today" in kWh is the solar inverter's "Energy today".
     if (own & _QUANTITY or (unit == 3 and whose - _COMMON)) and not left and unit:
@@ -377,12 +406,16 @@ def suggest(
     devs = dr.async_get(hass)
     for d in rivals or order:
         entry = devs.async_get(d)
-        out.devices.append({"id": d, "name": ((entry.name_by_user or entry.name) if entry else None) or "", "n": len(per_device[d])})
+        out.devices.append(
+            {"id": d, "name": ((entry.name_by_user or entry.name) if entry else None) or "", "n": len(per_device[d])}
+        )
     out.values = {k: e.state.entity_id for k, (_, e) in picks.items()}
     return out
 
 
-def suggest_press(hass: HomeAssistant, text: str, candidates: list[dict[str, Any]], devices: set[str | None]) -> str | None:
+def suggest_press(
+    hass: HomeAssistant, text: str, candidates: list[dict[str, Any]], devices: set[str | None]
+) -> str | None:
     """The control a button's own words name ("Stopp" is the printer's "Stop print"), to be offered to the person and
     never filled in: what the button does has to be what the entity does, each of its words has to be in the entity's
     name ("Home Z" is not "Home XY"), and only one may fit. Never a lock, an alarm or a door."""

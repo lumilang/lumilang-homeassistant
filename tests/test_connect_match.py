@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 import time
 
-import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import connect_hints, connect_match, connect_notes
@@ -29,7 +29,9 @@ READINGS = (
 def device(hass, name, readings=READINGS, domain="sensor"):
     entry = MockConfigEntry(domain="demo", title=name)
     entry.add_to_hass(hass)
-    dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("demo", name)}, name=name)
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("demo", name)}, name=name
+    )
     ids = {}
     for i, (what, state, unit) in enumerate(readings):
         ent = er.async_get(hass).async_get_or_create(
@@ -127,7 +129,13 @@ async def test_a_lamps_switch_follows_the_lamp_of_its_button(hass):
 
 
 async def test_the_authors_words_are_read_and_an_older_need_still_is(hass):
-    need = {"key": "a", "domain": "sensor", "name_hint": "Düse", "description": "Wärme der Düse", "group": "Temperaturen"}
+    need = {
+        "key": "a",
+        "domain": "sensor",
+        "name_hint": "Düse",
+        "description": "Wärme der Düse",
+        "group": "Temperaturen",
+    }
     text = screen(label("{a}"), label("{b}"), _needs={"format": 1, "ports": [need, {"key": "b", "domain": "sensor"}]})
     document, ports, source = read(text)
     assert source == "needs" and "_needs" not in document  # a panel is never sent it
@@ -178,10 +186,14 @@ async def test_a_target_is_never_filled_with_what_is_measured(hass, name, readin
         assert all(c.get("unlike") for c in needs["nozzle_set"]["candidates"])
 
 
-@pytest.mark.parametrize("words", ["Fertig um {eta}", "Done at {eta}", "Endet um {x}", "Restzeit {rest}", "Uhrzeit {when}"])
+@pytest.mark.parametrize(
+    "words", ["Fertig um {eta}", "Done at {eta}", "Endet um {x}", "Restzeit {rest}", "Uhrzeit {when}"]
+)
 async def test_a_time_is_never_filled_with_a_percentage_or_a_bare_number(hass, words):
     _, ids = device(hass, "K2", PRINTS)
-    values = sheet(hass, screen(label(words), label("Düse {nozzle}°C"), label("{p}%"), label("Schicht {layer}")))["mapping"]["values"]
+    values = sheet(hass, screen(label(words), label("Düse {nozzle}°C"), label("{p}%"), label("Schicht {layer}")))[
+        "mapping"
+    ]["values"]
     got = " ".join(str(v) for k, v in values.items() if k in ("eta", "x", "rest", "when"))
     assert ids["Print Progress"] not in got and ids["Working Layer"] not in got and ids["Nozzle Temperature"] not in got
 
@@ -192,7 +204,16 @@ async def test_the_only_sensor_of_the_home_is_not_guessed_into_a_target(hass):
 
 
 NOTED = {
-    "_start": {"cam": "", "cam_since": "", "page": 2, "noz": 214, "job": "Case", "bad": [1], "long": "x" * 300, "nan": None},
+    "_start": {
+        "cam": "",
+        "cam_since": "",
+        "page": 2,
+        "noz": 214,
+        "job": "Case",
+        "bad": [1],
+        "long": "x" * 300,
+        "nan": None,
+    },
     "_parts": [
         {"key": "noz", "name": "Nozzle", "description": "How hot\n it is", "group": "Heat"},
         {"key": "print.stop", "name": "Stop"},
@@ -205,7 +226,13 @@ NOTED = {
 
 
 def noted_screen(**more):
-    tap = {"type": "button", "id": "files", "text": "Files", "on": {"tap": {"set": {"page": 1}}}, "hidden": "{page == 1}"}
+    tap = {
+        "type": "button",
+        "id": "files",
+        "text": "Files",
+        "on": {"tap": {"set": {"page": 1}}},
+        "hidden": "{page == 1}",
+    }
     stop = {"type": "button", "id": "x", "text": "X", "on": {"tap": "print.stop"}}
     picture = {"type": "image", "id": "c", "src": "{cam}", "hidden": "{cam == ''}"}
     since = label("{cam_since == '' ? 'Connect a camera' : cam_since}")
@@ -218,7 +245,9 @@ async def test_a_files_own_values_and_names_are_used_and_a_wrong_entry_is_skippe
     assert source == "document" and not any(k.startswith("_") for k in document)
     by = {p["key"]: p for p in ports}
     assert (by["noz"]["name_hint"], by["noz"]["description"], by["noz"]["group"]) == ("Nozzle", "How hot it is", "Heat")
-    assert by["print.stop"]["name_hint"] == "Stop" and "name_hint" not in by["job"] and len(by["cam"]["name_hint"]) == 80
+    assert (
+        by["print.stop"]["name_hint"] == "Stop" and "name_hint" not in by["job"] and len(by["cam"]["name_hint"]) == 80
+    )
     start = connect_notes.start(text)
     assert start == {"cam": "", "cam_since": "", "page": 2, "noz": 214, "job": "Case"}
     got = check(hass, document, ports, {}, None, start=start)
@@ -231,13 +260,19 @@ async def test_a_camera_is_a_line_with_cameras_and_its_reason_is_none(hass):
     by = {p["key"]: p for p in ports}
     assert (by["cam"]["domain"], by["cam"]["attribute"], by["cam"]["required"]) == ("camera", "entity_picture", False)
     assert "cam_since" not in by
-    hass.states.async_set("camera.printer", "idle", {"friendly_name": "Printer camera", "entity_picture": "/api/camera_proxy/camera.printer"})
+    hass.states.async_set(
+        "camera.printer",
+        "idle",
+        {"friendly_name": "Printer camera", "entity_picture": "/api/camera_proxy/camera.printer"},
+    )
     device(hass, "K2", PRINTS)
     row = next(n for n in sheet(hass, noted_screen())["needs"] if n["key"] == "cam")
     assert [c["entity_id"] for c in row["candidates"]] == ["camera.printer"]
 
 
-@pytest.mark.parametrize("notes", [{"_start": 3, "_parts": {}}, {"_start": [], "_parts": [[]]}, {"_start": {}, "_parts": None}])
+@pytest.mark.parametrize(
+    "notes", [{"_start": 3, "_parts": {}}, {"_start": [], "_parts": [[]]}, {"_start": {}, "_parts": None}]
+)
 def test_notes_of_the_wrong_shape_never_refuse_the_design(notes):
     text = noted_screen(**notes)
     assert connect_notes.start(text) == {} and connect_notes.parts(text) == {}
@@ -265,7 +300,12 @@ def test_a_caption_is_the_nearest_fixed_text_before_a_part_going_outward():
     keys, _ = connect_hints.read(read(text)[0])
     near = {k: v.get("near") for k, v in keys.items()}
     assert (near["rest"], near["noz"], near["noz_set"]) == ("Restzeit", "Düse", "Düse")
-    assert (near["bed"], near["bed_set"], near["layer"], near["layers"]) == ("Bett", "Soll", "Schicht", "Schicht gesamt")
+    assert (near["bed"], near["bed_set"], near["layer"], near["layers"]) == (
+        "Bett",
+        "Soll",
+        "Schicht",
+        "Schicht gesamt",
+    )
     assert near.get("file") != "Restzeit"
     units = {k: v["unit"] for k, v in keys.items() if v.get("unit")}
     assert units == {"rest": "h", "noz": "°C", "noz_set": "°C", "bed": "°C", "bed_set": "°C"}
@@ -316,7 +356,9 @@ async def test_only_an_admin_gets_a_picked_cameras_picture_and_only_a_cameras(
 async def test_a_buttons_words_offer_the_one_press_that_does_that(hass):
     entry = MockConfigEntry(domain="demo")
     entry.add_to_hass(hass)
-    dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("demo", "p")}, name="K2 Printer")
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("demo", "p")}, name="K2 Printer"
+    )
     found = []
     for name in ("Pause Resume Print", "Stop Print", "Home XY"):
         ent = er.async_get(hass).async_get_or_create(
@@ -324,7 +366,9 @@ async def test_a_buttons_words_offer_the_one_press_that_does_that(hass):
         )
         hass.states.async_set(ent.entity_id, "unknown", {"friendly_name": f"K2 Printer {name}"})
         found.append({"entity_id": ent.entity_id, "safety": False, "controls": [f"{ent.entity_id}.press"]})
-    offers = {t: connect_match.suggest_press(hass, t, found, {dev.id}) for t in ("Pause", "Fortsetzen", "Stopp", "Home XY")}
+    offers = {
+        t: connect_match.suggest_press(hass, t, found, {dev.id}) for t in ("Pause", "Fortsetzen", "Stopp", "Home XY")
+    }
     assert offers == {
         "Pause": "button.k2_pause_resume_print.press",
         "Fortsetzen": "button.k2_pause_resume_print.press",
@@ -340,7 +384,10 @@ async def test_a_buttons_words_offer_the_one_press_that_does_that(hass):
 HOME = (
     ("Solar Inverter", [("Solar Power", "3.42", "kW")]),
     ("Home Battery", [("State of Charge", "67", "%"), ("Battery Power", "0.8", "kW")]),
-    ("Smart Meter", [("Grid Power", "-1.2", "kW"), ("Home Consumption", "2.1", "kW"), ("Grid Import Today", "3.9", "kWh")]),
+    (
+        "Smart Meter",
+        [("Grid Power", "-1.2", "kW"), ("Home Consumption", "2.1", "kW"), ("Grid Import Today", "3.9", "kWh")],
+    ),
     ("Family Car", [("Battery Level", "54", "%"), ("Range", "231", "km")]),
     ("Living Room Climate Sensor", [("Temperature", "21.3", "°C"), ("Humidity", "46", "%")]),
     ("Bedroom Climate Sensor", [("Temperature", "18.6", "°C"), ("Humidity", "52", "%")]),
@@ -402,7 +449,15 @@ async def test_designs_that_never_saw_this_home_get_the_right_value_or_none(hass
         _, ids = device(hass, name, readings)
         names |= {ids[what]: f"{name} {what}" for what, *_ in readings}
     ports = [
-        {"key": key, "name_hint": name, "description": told, "direction": "in", "domain": "*", "required": False, "unit": unit}
+        {
+            "key": key,
+            "name_hint": name,
+            "description": told,
+            "direction": "in",
+            "domain": "*",
+            "required": False,
+            "unit": unit,
+        }
         for (key, name, unit), _ in DESIGNS[design]
     ]
     got = connect_match.suggest(hass, ports, about=design)
@@ -417,7 +472,12 @@ async def test_designs_that_never_saw_this_home_get_the_right_value_or_none(hass
 
 
 async def test_a_target_is_the_thermostats_and_a_nozzles_target_is_not(hass):
-    hass.states.async_set("climate.living", "heat", {"temperature": 21.5, "current_temperature": 19.0, "friendly_name": "Living"})
+    hass.states.async_set(
+        "climate.living", "heat", {"temperature": 21.5, "current_temperature": 19.0, "friendly_name": "Living"}
+    )
     port = {"direction": "in", "domain": "*", "required": False, "unit": "°C", "numeric": True}
-    ports = [{**port, "key": "target", "name_hint": "Target"}, {**port, "key": "nozzle_set", "name_hint": "Nozzle target"}]
+    ports = [
+        {**port, "key": "target", "name_hint": "Target"},
+        {**port, "key": "nozzle_set", "name_hint": "Nozzle target"},
+    ]
     assert connect_match.suggest(hass, ports).values == {"target": "climate.living"}

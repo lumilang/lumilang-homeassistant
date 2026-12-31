@@ -12,14 +12,42 @@ from homeassistant.core import State
 
 from .lumilang import _instances, _scoped, _walk, keys_in
 
-UNITS = ("°C", "°F", "%", "kWh", "Wh", "kW", "W", "kg", "g", "km/h", "m/s", "hPa", "ppm", "lx", "min", "mm", "h", "s", "l")
+UNITS = (
+    "°C",
+    "°F",
+    "%",
+    "kWh",
+    "Wh",
+    "kW",
+    "W",
+    "kg",
+    "g",
+    "km/h",
+    "m/s",
+    "hPa",
+    "ppm",
+    "lx",
+    "min",
+    "mm",
+    "h",
+    "s",
+    "l",
+)
 AMOUNTS = ("g", "kg", "l")  # what a percentage of the design's own full amount can be shown in
 _UNIT = re.compile(r"\s*(" + "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True)) + r")(?![\w/°])")
 _FIXED_UNIT = re.compile(r"(?<!\w)" + _UNIT.pattern.removeprefix(r"\s*"))
 # A placeholder that shows the value itself, at most rounded: only its unit is the value's own.
 _ITSELF = re.compile(r"^\{\s*(?:(?:round|fixed|floor|ceil|int)\(\s*)?[A-Za-z_][\w.]*\s*(?:,\s*\d+\s*)?\)?\s*\}$")
 _CHOICE = re.compile(r"'([^'{}]{0,12})'")
-_ALSO = {"std": "h", "std.": "h", "min.": "min", "sek": "s", "sek.": "s", "hrs": "h", "hours": "h"}  # as people write them
+_ALSO = {
+    "std": "h",
+    "std.": "h",
+    "min.": "min",
+    "sek": "s",
+    "sek.": "s",
+    "hrs": "h",
+    "hours": "h",
+}  # as people write them
 _IS = re.compile(r"\s+(?:ist|soll|actual|target|now|set)$", re.IGNORECASE)
 _JOIN = re.compile(r"^[\s/|–-]*$")  # "{a} / {b} °C": both are °C
 _WHOLE = {"of": "total", "von": "gesamt", "aus": "gesamt"}
@@ -55,7 +83,9 @@ def _unit_word(text: Any) -> str | None:
     """The unit a label of its own shows: `h`, or `{a ? '' : 'h'}`."""
     if not isinstance(text, str):
         return None
-    said = {c.strip() for c in _CHOICE.findall(text)} if _HOLDER.fullmatch(text.strip()) else {_IS.sub("", text.strip())}
+    said = (
+        {c.strip() for c in _CHOICE.findall(text)} if _HOLDER.fullmatch(text.strip()) else {_IS.sub("", text.strip())}
+    )
     said = {_ALSO.get(c.lower(), c) for c in said if c}
     return said.pop() if len(said) == 1 and said <= set(UNITS) else None
 
@@ -78,7 +108,9 @@ def _placed(row: list[Any]) -> dict[int, tuple[str, str | None]]:
     """{index: (the words nearest to it, the unit written right of it)} for the parts of a drawing, which stand where
     `at` says and in no order. The page corrects the words by the boxes the engine drew; this is what the matching of
     devices knows without a picture."""
-    labels = [(i, s, n) for i, n in enumerate(row) if isinstance(n, dict) and n.get("type") == "label" and (s := _spot(n))]
+    labels = [
+        (i, s, n) for i, n in enumerate(row) if isinstance(n, dict) and n.get("type") == "label" and (s := _spot(n))
+    ]
     if len(labels) > PLACED:
         return {}
     words = [(s, w) for _, s, n in labels if not keys_in(n.get("text") or "") and (w := _words(n.get("text")))]
@@ -114,7 +146,9 @@ def own_state(document: dict[str, Any]) -> dict[str, str | None]:
                 sets = act.get("set") if isinstance(act, dict) else None
                 verb = act.get("emit") if isinstance(act, dict) else None
                 for name, value in sets.items() if isinstance(sets, dict) else []:
-                    flips = isinstance(value, str) and re.fullmatch(rf"\{{\s*(?:1\s*-|!)\s*{re.escape(name)}\s*\}}", value)
+                    flips = isinstance(value, str) and re.fullmatch(
+                        rf"\{{\s*(?:1\s*-|!)\s*{re.escape(name)}\s*\}}", value
+                    )
                     by = _scoped(prefix, verb) if flips and isinstance(verb, str) and "{" not in verb else None
                     key = _scoped(prefix, name)
                     out[key] = by if key not in out or out[key] == by else None
