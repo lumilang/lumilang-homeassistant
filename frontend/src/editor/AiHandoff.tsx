@@ -17,6 +17,7 @@ import { countsText, Picture } from "./AssistHistory";
 import { Claim } from "./Claim";
 import { Asks, called, lifeText, Lifetime, LIFETIME } from "./Lifetime";
 import { LinkPanel, type MadeLink } from "./LinkSheet";
+import { ownPrompt } from "./ownPrompt";
 
 /** Seconds without a call after which the card says nothing was heard. A guess to be set after a run with a real
  * assistant: an assistant is silent between calls and while a picture is drawn (up to 30 s), so this is no "finished". */
@@ -84,14 +85,6 @@ const PROBLEM: Record<string, Kind> = {
 export function problemOf(t: T, p: { message: string; code?: string; part?: string }): string {
   const part = p.part ? t("handoff.problem.part", { part: p.part }) : null, kind = PROBLEM[p.code ?? ""];
   return kind ? t(`handoff.problem.${kind}`, { part: part ?? t("handoff.problem.unnamed") }) : part ? `${part}: ${p.message}` : p.message;
-}
-
-/** What to paste. Names stand on lines of their own, without quotation marks: a name that ends in an inch sign (4.0") reads
- * broken inside them. The panel is left out where the design has none. The design's id is always there (`screens.read`
- * accepts it as a name): another design may get the same name before the prompt is sent. */
-export function promptOf(t: T, design: Pick<HandoffDesign, "id" | "name">, panel: string | null): string {
-  const name = t("handoff.with_id", { name: design.name, id: design.id });
-  return [t("handoff.prompt"), t("handoff.prompt_design", { name }), ...(panel ? [t("handoff.prompt_panel", { name: panel })] : [])].join("\n");
 }
 
 /** The clock in seconds, read again every few seconds while `on`: a quiet period begins without any event. */
@@ -178,6 +171,7 @@ function Prompt({ text, id = "df-handoff-prompt" }: { text: string; id?: string 
       <div class="text" ref={box} id={id}>{text}</div>
       <button class="btn" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("handoff.copy")}</button>
       {manual && <p class="muted" role="status">{t("link.copy_manual")}</p>}
+      <p class="muted">{t("handoff.chatgpt")}</p>
     </div>
   );
 }
@@ -323,7 +317,7 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   };
   const lasts = lifeText(t, claim?.lifetime_s);
   const phase = phaseOf({ status, design, base: ready ? base : null, fresh, now });
-  const text = promptOf(t, design, panel);
+  const text = ownPrompt(t, design, panel);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
   // A connection made with a picked list cannot open designs (HA-146): to open them it must read everything, which is wider
   // than what the person picked. So the person says yes first, for that one connection, and it stays the same connection:
