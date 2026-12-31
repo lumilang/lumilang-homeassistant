@@ -950,7 +950,7 @@ textarea.inp.code { font-size: 12.5px; }
 .crow-head .where > * { flex: none; }
 .crow.lit > button.crow-head, .crow.lit > button.crow-head :is(.from, .val, .where) { background: var(--lit, var(--primary-color)); color: white; }
 .crow.lit > button.crow-head :is(.from, .val, .where) { background: none; }
-.offarrow { position: absolute; z-index: 5; max-width: 60%; padding: 5px 10px; border-radius: 14px; background: var(--primary-color); color: var(--text-primary-color, #fff); font-size: 13px; pointer-events: none; }
+.offarrow { position: absolute; z-index: 5; max-width: 60%; padding: 5px 10px; border-radius: 14px; background: var(--primary-color); color: var(--text-primary-color, white); font-size: 13px; pointer-events: none; }
 .offarrow.up { top: 6%; left: 50%; transform: translateX(-50%); }
 .offarrow.down { bottom: 6%; left: 50%; transform: translateX(-50%); }
 .offarrow.left { left: 4%; top: 50%; transform: translateY(-50%); }

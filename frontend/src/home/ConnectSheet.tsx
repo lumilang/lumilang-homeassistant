@@ -340,7 +340,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
   const lit = hover ?? open, litOff = lit && !places.get(lit)?.boxes.length ? places.get(lit)?.off[0] : undefined;
   const partOf = (key: string, title: string, isOpen: boolean) => { const place = places.get(key)!; return { key, title, open: isOpen, place, way: place && !place.boxes.length ? wayTo(parts.uses, tree ?? [], place.off[0]) : undefined }; };
   const overlay = tree && <>
-    <PartsOverlay w={W} h={H} lit={lit} onLit={setHover} onPick={openRow}
+    <PartsOverlay w={W} h={H} round={glass?.shape === "round"} lit={lit} onLit={setHover} onPick={openRow}
       parts={[...needs.map((n) => partOf(n.key, needTitle(n), !mapping?.values[n.key])), ...buttons.map((b) => partOf(b.key, buttonTitle(b), !mapping?.controls[b.key]))].filter((p) => p.place)} />
     {litOff && <OffArrow off={litOff} now={shownPage} words={offWords(litOff)} />}
   </>;

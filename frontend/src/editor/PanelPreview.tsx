@@ -408,6 +408,7 @@ export function PanelPreview(p: PreviewProps) {
             if (leaf === "lumilang/report" && payload.includes('"refused"')) {
               pending.current = null;
               refused.current = true;
+              onSent.current = null; // it does not hold this one: it goes again with the next state
               try { refusal = JSON.parse(payload).why ?? ""; } catch { refusal = ""; }
             }
             return true;
@@ -561,8 +562,9 @@ export function PanelPreview(p: PreviewProps) {
     const doc = m ? marked(s.document as Record<string, unknown>, laid, m, level.current) : s.document;
     onGlass.current = doc as Record<string, any>;
     // The same document again with another state (a connected value moved): only the state goes, so its scroller stays.
-    if (doc !== s.document || onSent.current !== doc) r.send("lumilang/doc", JSON.stringify(doc));
-    onSent.current = doc;
+    const same = doc === s.document && onSent.current === doc;
+    onSent.current = doc; // before it goes: a refusal comes back at once
+    if (!same) r.send("lumilang/doc", JSON.stringify(doc));
     r.send("lumilang/state", JSON.stringify(doc !== s.document ? withMarks({ ...s.state, ...s.values }, hot.current) : { ...s.state, ...s.values }));
     r.kick();
   };

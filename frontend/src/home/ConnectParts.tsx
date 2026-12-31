@@ -24,7 +24,7 @@ function around(b: Box, w: number, h: number): Box {
 /** Whether there is a pointer that points without pressing: with a finger the last tap alone says which part is meant. */
 export const points = (e: { pointerType: string }) => e.pointerType === "mouse" && !globalThis.matchMedia?.("(hover: none)").matches;
 
-export function PartsOverlay({ parts, lit, w, h, onLit, onPick }: { parts: Part[]; lit: string | null; w: number; h: number; onLit: (key: string | null) => void; onPick: (key: string) => void }) {
+export function PartsOverlay({ parts, lit, w, h, round, onLit, onPick }: { parts: Part[]; lit: string | null; w: number; h: number; /** A round glass cuts the corners of a mark as wide as itself off: a circle marks that. */ round?: boolean; onLit: (key: string | null) => void; onPick: (key: string) => void }) {
   const id = useId();
   const boxesOf = (p: Part) => (p.place.boxes.length ? p.place.boxes : p.way ? [p.way] : []);
   const at = parts.find((p) => p.key === lit);
@@ -34,8 +34,12 @@ export function PartsOverlay({ parts, lit, w, h, onLit, onPick }: { parts: Part[
     const x = Math.max(edge, b.x - off), y = Math.max(edge, b.y - off);
     return { x, y, w: Math.min(b.x + b.w + off, w - edge) - x, h: Math.min(b.y + b.h + off, h - edge) - y };
   });
-  const r = Math.min(w, h) * 0.015, arm = Math.min(w, h) * 0.035;
+  const r = Math.min(w, h) * 0.015, bend = (b: Box) => (round && Math.min(b.w / w, b.h / h) > 0.7 ? Math.min(b.w, b.h) / 2 : r), arm = Math.min(w, h) * 0.035;
   const corners = (b: Box) => {
+    if (bend(b) !== r) {
+      const c = [b.x + b.w / 2, b.y + b.h / 2], R = bend(b) - r / 2, at = (deg: number) => `${c[0] + R * Math.cos((deg * Math.PI) / 180)} ${c[1] + R * Math.sin((deg * Math.PI) / 180)}`;
+      return [45, 135, 225, 315].map((d) => `M${at(d - 9)}A${R} ${R} 0 0 1 ${at(d + 9)}`).join("");
+    }
     const a = Math.min(arm, b.w / 3, b.h / 3), R = b.x + b.w, B = b.y + b.h;
     return `M${b.x} ${b.y + a}V${b.y}H${b.x + a}M${R - a} ${b.y}H${R}V${b.y + a}M${R} ${B - a}V${B}H${R - a}M${b.x + a} ${B}H${b.x}V${B - a}`;
   };
@@ -49,14 +53,14 @@ export function PartsOverlay({ parts, lit, w, h, onLit, onPick }: { parts: Part[
   return <>
     <svg class={`parts${on.length ? " picked" : ""}`} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       {!!on.length && <>
-        <mask id={id}><rect class="keep" width={w} height={h} />{on.map((b) => <rect class="cut" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} />)}</mask>
+        <mask id={id}><rect class="keep" width={w} height={h} />{on.map((b) => <rect class="cut" x={b.x} y={b.y} width={b.w} height={b.h} rx={bend(b)} />)}</mask>
         <rect class="dim" width={w} height={h} mask={`url(#${id})`} />
       </>}
       {all.filter(({ p }) => p.open && p.key !== lit).map(({ b }) => <><path class="corner under" d={corners(b)} /><path class="corner" d={corners(b)} /></>)}
-      {on.map((b) => <g class="ring"><rect class="edge" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} /><rect class="line" x={b.x} y={b.y} width={b.w} height={b.h} rx={r} /></g>)}
+      {on.map((b) => <g class="ring"><rect class="edge" x={b.x} y={b.y} width={b.w} height={b.h} rx={bend(b)} /><rect class="line" x={b.x} y={b.y} width={b.w} height={b.h} rx={bend(b)} /></g>)}
       {/* the largest first, so a number inside a ring is the one a press meets */}
       {all.sort((x, y) => y.b.w * y.b.h - x.b.w * x.b.h).map(({ p, b }) => (
-        <rect class={`part${p.open ? " open" : ""}${p.key === lit ? " lit" : ""}${small(b) ? " small" : ""}`} data-part={p.key} x={b.x} y={b.y} width={b.w} height={b.h} rx={r}
+        <rect class={`part${p.open ? " open" : ""}${p.key === lit ? " lit" : ""}${small(b) ? " small" : ""}`} data-part={p.key} x={b.x} y={b.y} width={b.w} height={b.h} rx={bend(b)}
           onPointerEnter={(e) => points(e) && onLit(p.key)} onPointerLeave={(e) => points(e) && onLit(null)} onClick={() => onPick(p.key)}><title>{p.title}</title></rect>
       ))}
     </svg>
