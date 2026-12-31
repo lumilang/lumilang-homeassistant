@@ -66,7 +66,8 @@ async def test_a_provider_error_is_one_sentence_and_the_log_holds_it_without_a_k
         await draft.async_make(
             home, {"wish": "lamp by the sofa", "width": 400, "language": "en"}, None, lambda _e: None
         )
-    assert (told.value.key, told.value.placeholders) == ("ai_failed", {})  # no reason travels to the card editor
+    assert told.value.key == "ai_failed"
+    assert told.value.placeholders == {"why": "busy"}  # the kind alone travels, never the provider's text
     assert "529" in caplog.text and "overloaded_error" in caplog.text  # the technical text is in the log
     assert MADE_UP_KEY not in caplog.text and "sk-ant" not in caplog.text
 
@@ -74,7 +75,7 @@ async def test_a_provider_error_is_one_sentence_and_the_log_holds_it_without_a_k
 def test_every_failure_has_a_plain_sentence_in_both_languages():
     text = json.loads((Path(draft.__file__).parent / "frontend" / "text.json").read_text("utf-8"))
     for lang in ("en", "de"):
-        for key in ("ai_none", "ai_slow", "ai_failed", "ai_poor"):
+        for key in ("ai_none", "ai_slow", "ai_failed", "ai_poor", "ai_nothing"):
             sentence = text[lang][key]
             assert "{" not in sentence and sentence.rstrip().endswith((".", "?")), (lang, key, sentence)
         assert "Settings" in text["en"]["ai_failed"] and "Einstellungen" in text["de"]["ai_failed"]  # the next step
@@ -140,3 +141,19 @@ def test_the_cut_off_sentences_name_the_ai_task_and_a_value_in_both_languages():
     for key in ("ai_cut_off", "ai_unfinished"):  # the setting's name differs by provider: the linked steps name it
         assert "AI task" in texts["en"][key] and "30,000" in texts["en"][key]
         assert "KI-Task" in texts["de"][key] and "30.000" in texts["de"][key]
+
+
+@pytest.mark.parametrize(
+    ("answer", "key"), [("", "ai_nothing"), ("I cannot draw.", "ai_nothing"), ('{"a": 1}', "ai_poor")]
+)
+async def test_an_answer_without_a_design_is_told_from_one_with_faults(home, answer, key):  # noqa: F811  @req HA-185
+    asked = []
+
+    async def generate(hass, **_):
+        asked.append(1)
+        return SimpleNamespace(data=answer)
+
+    known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
+    with ai_task(generate), patch.object(draft, "agents", return_value=known), pytest.raises(draft.Failed) as told:
+        await draft.async_make(home, {"wish": "a lamp", "width": 400, "language": "en"}, None, lambda _e: None)
+    assert told.value.key == key and len(asked) == 2

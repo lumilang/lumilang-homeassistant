@@ -657,6 +657,8 @@ ol.steps { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; line-h
 .addslot .alert .own-ai > span { flex: 1; min-width: 0; }
 .addslot .alert.warn.cut { flex-wrap: wrap; gap: 8px; padding: 8px 8px 10px; max-height: 260px; } /* its words over the whole width, the way out below them */
 .addslot .alert.warn.cut .grow { flex: 1 1 calc(100% - 100px); }
+.alert.warn.bad { flex-wrap: wrap; align-items: center; margin-bottom: 12px; } /* in a window: the sentence and its close key, the way out below them */
+.alert.warn.bad > span { flex: 1 1 calc(100% - 110px); min-width: 0; }
 .addslot .alert.warn.cut > .btn, .addslot .alert.warn.cut > strong { order: 1; margin-left: 30px; min-height: 36px; }
 .addslot .alert.warn.cut .own-ai { order: 2; } /* what goes to the AI comes last */
 .addslot .alert.draft { background: var(--df-sel); }

@@ -335,6 +335,11 @@
     "review": "machine",
     "by": "claude"
   },
+  "ai_nothing": {
+    "sha": "557340dc14fd",
+    "review": "machine",
+    "by": "claude"
+  },
   "ed_limit": {
     "sha": "b09568cd7570",
     "review": "machine",

@@ -23,7 +23,7 @@ function open(answers: string[], devices: any[], more = 0, present?: any[]) {
     sent.push(m);
     if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.a", name: "A" }] };
     if (m.type === "lumilang/draft/devices") return { devices, more };
-    if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answers.shift() } } } };
+    if (m.type === "lumilang/draft/ask") return { response: { speech: { plain: { speech: answers.shift() } } } };
     throw { code: "unknown_command", message: "Unknown command." };
   } };
   render(<Ctx.Provider value={{ hass, t, api: {}, toast: (x: string) => toasts.push(x) } as unknown as AppCtx}><AiSheet name="Printer" board={{ w: 480, h: 320 } as any} filled={!!present} present={present} onDraft={(p) => drafts.push(p)} onClose={() => {}} /></Ctx.Provider>);
@@ -70,7 +70,7 @@ describe("a device the assistant may not see", () => {
     await waitFor(() => expect(drafts).toHaveLength(1));
     expect(drafts[0][0].tiles).toHaveLength(3);
     expect(screen.queryByText("Something is missing")).toBeNull();
-    expect(of("conversation/process")).toHaveLength(1);
+    expect(of("lumilang/draft/ask")).toHaveLength(1);
     expect(sent.some((m) => /expose|missing/.test(m.type))).toBe(false);
   });
 
@@ -87,13 +87,13 @@ describe("a device the assistant may not see", () => {
     await wish();
     await waitFor(() => expect(drafts).toHaveLength(1));
     expect(drafts[0][0].tiles[0].entity).toBe("sensor.printer_state");
-    expect(of("conversation/process")).toHaveLength(1);
+    expect(of("lumilang/draft/ask")).toHaveLength(1);
   });
 
   it("does not quote an answer in words", async () => {
     const { wish } = open(["Sadly your secret printer has no camera."], [{ entity: "sensor.printer_state", name: "Printer state" }]);
     await wish();
-    expect(await screen.findByText(/did not become a design/)).toBeTruthy();
+    expect(await screen.findByText(/Your AI sent no design/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("Sadly");
   });
 });

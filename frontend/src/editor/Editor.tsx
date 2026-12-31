@@ -1277,7 +1277,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
-          <AiLine unseen={mode !== "edit"} name={design.name} board={board} placed={placedOn(design.pages, page)} free={() => roomOn(design, page, board, hass)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} placed={placedOn(design.pages, page)} free={() => roomOn(design, page, board, hass)} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages, wish) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: besides(d, pages, page, board, hass, wish) ?? withDraft(d.pages, pages, false) }) });
                 endName.current?.();

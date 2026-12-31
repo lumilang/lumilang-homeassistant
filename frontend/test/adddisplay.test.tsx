@@ -211,7 +211,7 @@ describe("start from (HA-58)", () => {
         asked.push(m);
         if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }, { id: "conversation.claude", name: "Claude" }] };
         if (m.type === "lumilang/draft/devices") return { devices: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }] };
-        if (m.type === "conversation/process") return { response: { speech: { plain: { speech: 'Here: {"pages": [{"title": "Kitchen", "tiles": [{"entity": "light.kitchen_ceiling", "size": "2x1"}, "light.nope"]}]}' } } } };
+        if (m.type === "lumilang/draft/ask") return { response: { speech: { plain: { speech: 'Here: {"pages": [{"title": "Kitchen", "tiles": [{"entity": "light.kitchen_ceiling", "size": "2x1"}, "light.nope"]}]}' } } } };
         throw { code: "unknown_command", message: "Unknown command." };
       },
     });
@@ -221,13 +221,13 @@ describe("start from (HA-58)", () => {
     fireEvent.click(group("Start from").getByRole("radio", { name: "Create your own with AI" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
-    expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
+    expect(asked.some((m) => m.type === "lumilang/draft/ask")).toBe(false);
     fireEvent.input(within(sheet).getByLabelText("What should it show?"), { target: { value: "the kitchen lights" } });
     // The key is off until the assistants are listed.
     await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
-    const process = asked.find((m) => m.type === "conversation/process");
+    const process = asked.find((m) => m.type === "lumilang/draft/ask");
     expect(process.agent_id).toBe("conversation.claude");
     expect(process.text).toContain("the kitchen lights");
     // The draft is an unsaved edit: Ceiling is on page 1, the unknown entity is not.
