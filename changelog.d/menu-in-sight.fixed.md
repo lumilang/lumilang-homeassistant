@@ -1,1 +1,1 @@
-- **Three-dot menu:** it now opens upwards when there is no room below. For a design low on a phone's screen, no entry could be reached before.
+- **Three-dot menu:** all of it is now on the screen. On a phone, the menu of a design low on the page opened below the edge, so no entry could be reached.
