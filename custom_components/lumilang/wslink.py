@@ -28,7 +28,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import relay
-from .const import CONF_LOGIN, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA, TRANSPORT_WS
+from .const import CONF_LOGIN, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, INSTALLS_KEY, TRANSPORT_HA, TRANSPORT_WS
 
 _LOGGER = logging.getLogger(__name__)
 PATH = "/api/lumilang/mqtt"
@@ -120,11 +120,20 @@ class Secrets:
     def bind(self, account: str, client_id: str) -> bool:
         """Whether this account may use this topic id: its bound one, or at its first login one nobody holds."""
         bound = self._bound.get(account)
+        if bound is None:
+            self._release(account, client_id)
         if bound is None and account in self._hashes and client_id and not self._taken(account, client_id):
             self._bound[account] = client_id
             self._store.async_delay_save(self._rows, 0)
             return True
         return bound == client_id
+
+    def _release(self, account: str, client_id: str) -> None:
+        """An install link's board that never finished, now here with a later link: the first link lets go of its id."""
+        installs = self._hass.data.get(INSTALLS_KEY)
+        holder = next((one for one, bound in self._bound.items() if bound == client_id), None)
+        if installs is not None and holder is not None and installs.outdates(account, holder):
+            del self._bound[holder]
 
     def _taken(self, account: str, client_id: str) -> bool:
         """Another login's topic id, or a configured panel's that this account did not sign in as."""
