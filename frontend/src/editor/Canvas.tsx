@@ -219,7 +219,7 @@ export function Canvas(p: CanvasProps) {
     for (const [i, b] of px.tiles) {
       const c = cut(b);
       if (!c) continue;
-      if (!within(b, view ?? b)) clipped.add(i);
+      if (!within(b, view ?? b, p.board.dpi / 25.4)) clipped.add(i); // a millimetre out is in view: a relaid scroller rests a pixel or two off
       boxes.set(i, mm(c));
     }
     const cells = new Map([...px.cells].filter(([, b]) => within(b, view ?? px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));
@@ -237,6 +237,14 @@ export function Canvas(p: CanvasProps) {
   const pageLen = p.design.pages[p.page]?.tiles.length ?? 0;
   // Only a tile of the design page shown is offered: its boxes can be the last page's while the compile of this one is on its way.
   const placed = pageTiles.flatMap((lt) => { const b = boxes.get(lt.index); return b && lt.index >= p.firstIndex && lt.index < p.firstIndex + pageLen ? [{ lt, b }] : []; });
+  // The targets stand in the order the tiles are read. While a grip is held they keep the order they had: an element moved
+  // in the page loses the pointer it holds, and a finger's drag would end there.
+  const order = useRef<number[]>([]);
+  if (!p.sizing) order.current = placed.map(({ lt }) => lt.index);
+  else {
+    const at = (i: number) => { const k = order.current.indexOf(i); return k < 0 ? order.current.length : k; };
+    placed.sort((x, y) => at(x.lt.index) - at(y.lt.index));
+  }
   const fromLocal = p.slots?.from != null ? p.slots.from - p.firstIndex : null;
   const moves = (i: number) => free || fromLocal == null || fromLocal < 0 || fromLocal >= pageLen || (i !== fromLocal && i !== fromLocal + 1);
   // The trailing new page (HA-3) offers its first cell on every glass, drawn by the renderer from the browser's compile;
@@ -459,6 +467,7 @@ export function Canvas(p: CanvasProps) {
               title={live?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
               clipped={live?.clipped.has(lt.index)}
               fixed={isDrawing(tile)}
+              sizing={p.sizing?.index === lt.index ? { ...p.sizing, left: b.x + b.w / 2 <= g.wMm / 2 } : undefined}
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}
               onPointerDown={(e) => p.onTileDown(lt.index, e)}
               // Selects on a click that wasn't the end of a drag.
@@ -481,7 +490,7 @@ export function Canvas(p: CanvasProps) {
             />
           );
         })}
-        {p.mode === "edit" && p.selected != null && !editing && (() => {
+        {p.mode === "edit" && p.selected != null && !editing && !p.sizing && (() => {
           // The selected tile's name is marked as one that can be changed: a dotted line under it, a click edits there.
           const nb = live?.names.get(p.selected), tile = flat[p.selected];
           const on = placed.find(({ lt }) => lt.index === p.selected);

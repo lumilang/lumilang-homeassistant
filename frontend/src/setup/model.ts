@@ -1,6 +1,6 @@
 /* A new design's setup (docs/ux/journey.md §2, display-fleet HA-48): what it chooses, the defaults it starts from, and the
  * design those choices make. Nothing here is sent anywhere before Finish. */
-import type { Board, Compiled, Design, Layout, Page, Size, Tile } from "../api/types";
+import type { Board, Compiled, Design, Layout, Page, Shown, Size, Tile } from "../api/types";
 import { SCROLLING } from "../api/types";
 import type { Hass } from "../hass";
 import { areaOf, friendlyName } from "../hass";
@@ -13,7 +13,11 @@ import { STANDARD } from "../compile/styles";
 /** The board step's answers; `panel_id`, the user's own panel the display goes on at Finish (none: a model only). */
 export interface Start { name: string; board: string; area_id: string | null; panel_id?: string | null; auto?: boolean;
   /** "Design with AI" was pressed at the board step (HA-172). */
-  ai?: boolean }
+  ai?: boolean;
+  /** What the panel shows now, which the design starts from (HA-299): its tiles stay as they are until removed. */
+  from?: Shown;
+  /** The name of that panel, which the devices step is then all there is to. */
+  panel_name?: string }
 
 /** What the setup has chosen: the board step's answers, a layout, a style (a look: spec.py's or `custom:<id>`), the
  * devices in the order they were added, and the style's colours remixed into a theme (made on Finish, worn instead). */
@@ -42,7 +46,30 @@ export const naturalLayout = (_board: Board): Layout => "grid";
 export const styleFor = (hass: Pick<Hass, "themes">): string =>
   hass.themes?.darkMode === true ? "ha_dark" : hass.themes?.darkMode === false ? "ha_light" : DEFAULT_STYLE;
 
-export const initialChoice = (s: Start, board: Board, theme: string = DEFAULT_STYLE): Choice => ({ ...s, layout: naturalLayout(board), theme, picked: [] });
+export const initialChoice = (s: Start, board: Board, theme: string = DEFAULT_STYLE): Choice => ({
+  ...s, layout: s.from?.layout ?? naturalLayout(board), theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
+  ...(s.from?.look ? { look: s.from.look } : {}),
+});
+
+/** What the devices step knows a tile by: its device, or a proposed widget; null for any other, which it leaves alone. */
+const pickOf = (x: Tile): string | null => x.entity ?? ((PROPOSED as readonly string[]).includes(x.tile ?? "") ? `${TILE}${x.tile}` : null);
+
+/** The pages a design started from, without what was removed; what was added goes on its room's page, else a new one. */
+function pagesKept(from: Page[], c: Pick<Choice, "name" | "area_id" | "picked">, hass: Hass): Page[] {
+  const had = new Set(from.flatMap((p) => p.tiles.map(pickOf)));
+  const pages = from.map((p) => ({ ...p, tiles: p.tiles.filter((x) => { const id = pickOf(x); return !id || c.picked.includes(id); }) }));
+  const roomsOf = from.map((p) => new Set(p.tiles.map((x) => x.entity && areaOf(hass, x.entity))));
+  for (const page of pagesFrom({ ...c, picked: c.picked.filter((id) => !had.has(id)) }, hass)) {
+    if (!page.tiles.length) continue;
+    const room = page.tiles.find((x) => x.entity)?.entity;
+    const at = room ? roomsOf.findIndex((r) => r.has(areaOf(hass, room))) : 0;
+    if (pages[at]) pages[at].tiles.push(...page.tiles);
+    else pages.push(page);
+  }
+  // A tile that opens a page names it by its place: an emptied page stays then, or the tile would open another.
+  const full = pages.some((p) => p.tiles.some((x) => x.tile === "page")) ? pages : pages.filter((p) => p.tiles.length);
+  return full.length ? full : [{ ...(pages[0] ?? {}), tiles: [] }];
+}
 
 /** Section groups (spec.py `SECTIONS`) in the order a sections page shows them, for the catalogue's kinds. */
 export const KINDS = ["lights", "switches", "climate", "covers", "security", "media", "scenes", "sensors", "other"] as const;
@@ -135,8 +162,10 @@ export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, l
 /** The design the choices stand for (`base`: the one designs/create made, or a stand-in for drawing). A layout the board
  * shows anyway is left unset, as a design that chooses nothing; HA's look is the default and is left as created. */
 export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devices: string[] = c.picked): Design {
-  const rooms = (d: Design) => arrange(pagesFrom({ ...c, picked: devices }, hass), d, hass, board, c.layout);
-  const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, pages: devices.length ? rooms(base) : base.pages };
+  const rooms = (d: Design) => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), d, hass, board, c.layout));
+  const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, pages: devices.length || c.from ? rooms(base) : base.pages };
+  if (c.from?.header) d.header = c.from.header;
+  if (c.from?.pictures) d.pictures = c.from.pictures; // none allowed ([]) goes along too (HA-287)
   // A promoted design: its pages first, each in its own layout, then the devices added on pages of their own.
   const f = ALL_FEATURED.find((x) => x.id === c.start && readyFor(x, hass));
   if (f?.pages) {
@@ -144,7 +173,7 @@ export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devi
     d.pages = [...own, ...(devices.length ? rooms(base) : [])];
   }
   // A Clock tile shows the time: the line over the grid shows the page's title instead, so the time is not there twice.
-  if (!base.header && d.pages.some((p) => p.tiles.some((x) => x.tile === "clock"))) d.header = "title";
+  if (!base.header && !c.from && d.pages.some((p) => p.tiles.some((x) => x.tile === "clock"))) d.header = "title";
   if (c.layout !== naturalLayout(board)) d.layout = c.layout;
   else delete d.layout;
   if (c.theme !== DEFAULT_STYLE || base.theme) d.theme = c.theme;

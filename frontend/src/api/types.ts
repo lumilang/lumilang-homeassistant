@@ -299,7 +299,11 @@ export interface PanelLook extends Omit<PanelLookInput, "glass"> {
   /** `label` null: a built-in look, named by the integration's translations. */
   themes: { value: string; label: string | null }[];
   glass: PanelGlass;
+  /** What is on the panel, its room written out as tiles, and the colours it wears; absent from an earlier release. */
+  shows?: Shown;
 }
+/** A design's content, as a new one starts from it. */
+export type Shown = Pick<Design, "pages" | "theme" | "look" | "layout" | "header" | "pictures">;
 
 export interface PanelWake { supported: boolean; sensors: string[]; delay: number }
 
@@ -781,6 +785,8 @@ export interface ShareWords { title?: string; summary?: string; description?: st
 /** What was said of a design when it was shared before, and the photos it has; `share_url` while its link is open. */
 export interface SharedBefore { title: string; summary: string; description: string; tags: string[]; license: string | null; works_with: WorksWithEntry[]; photos: { id: string; alt: string }[]; share_url: string | null }
 export type PublishTarget = "private" | "unlisted" | "public";
+export type Sharing = "open" | "closed" | "unknown";
+
 export interface PublishInput { source: ShareSource; title: string; summary: string; description: string; works_with?: WorksWithEntry[]; photos: { id: string; alt?: string }[]; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget;
   /** The number of the page on lumilang.ai that waits for this design. */
   handoff?: string;
@@ -856,6 +862,10 @@ export interface Api {
   /** Rejects `no_account`, `leak` (message: the path), `store_older`, `store-limit`; a refused link answers `gate`. */
   sharedBefore?(source: ShareSource): Promise<SharedBefore | null>;
   shareWords?(words: ShareWords): Promise<WordsLeak[]>;
+  /** Whether the service takes shared designs now; "unknown" when it did not answer, null when it was not asked: no
+   * account is linked and nobody `pressed` Share. */
+  sharing?(pressed: boolean): Promise<Sharing | null>;
+  /** Rejects `sharing_closed` and `sharing_unknown` too: nothing is sent then. */
   sharePublish?(input: PublishInput): Promise<PublishResult>;
   /** Whether it was confirmed on the store's page: "pending", "approved" with its link, or how it ended. */
   shareResult?(submission: string): Promise<{ status: string; share_url: string | null }>;
