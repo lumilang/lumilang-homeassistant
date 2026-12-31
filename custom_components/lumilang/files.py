@@ -85,6 +85,7 @@ CLAIM_PIN = vol.Schema(
         vol.Required("source"): vol.In(["entry", "link", "token"]),
         vol.Required("at"): str,
         vol.Optional("origin"): vol.All(str, vol.Length(max=200)),
+        vol.Optional("board"): vol.Any(str, dict),  # the glass it was drawn for (drawn_for.py)
         # Its actions and templates were held against the design it started from; without it, whose they are is unknown.
         vol.Optional("actions"): "design",
         # What the person was shown it operates, and agreed to: each control's name with its device (controls.judged).

@@ -4,7 +4,7 @@
  * until "Allow and show", beside the count of buttons it allows: exactly the listed ones; which device fills what stays in
  * Home Assistant. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
+import type { Board, ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { boardById, onGlass } from "../model/boards";
@@ -34,7 +34,7 @@ export function fitText(spec: ConnectValue | ConnectControl | undefined): string
   return s && s.length === 4 ? `${s[0]}–${s[1]} → ${s[2]}–${s[3]}` : "";
 }
 
-export function ConnectSheet({ source, panels, onClose, onDone }: { source: ConnectSource | null; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
+export function ConnectSheet({ source, board, panels, onClose, onDone }: { source: ConnectSource | null; /** The glass a screen file is for, until a panel is picked. */ board?: Board; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
   const { t, api, boards, toast, hass } = useApp();
   const [text, setText] = useState("");
   const pasted = source === null;
@@ -98,7 +98,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
   // The chosen panel's own glass, as it announced it: a panel whose board the catalogue lacks is never drawn as another.
-  const known = boardById(boards, target?.board);
+  const known = target || !source?.file ? boardById(boards, target?.board) : board;
   const glass = known && target?.display?.w ? onGlass(known, target.display) : known;
   useHeld(glass);
   // What nothing fills shows a made-up value here, said as one; a panel is never sent it (HA-166).

@@ -5,7 +5,7 @@ import type { Hass } from "../hass";
 import type { Key } from "../i18n";
 import { Card } from "../settings/Settings";
 import { ShareSheet } from "../store/ShareSheet";
-import { boardById } from "../model/boards";
+import { boardById, onGlass } from "../model/boards";
 import { Icon } from "../ui/Icon";
 import { useSubscription } from "../util";
 import { ChangeDesign, screenName, shownLine, statusLine, useIssueTitle } from "./PanelRow";
@@ -60,7 +60,7 @@ export function PanelPage({ panelId }: { panelId: string }) {
       {p.device_id && <Place panel={p} />}
       {p.device_id && <p><a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a></p>}
       {change && <ChangeDesign panel={p} designs={designs} onClose={() => setChange(false)} />}
-      {sharing && <ShareSheet source={{ kind: "panel", id: p.panel_id }} board={boardById(boards, p.board)} onClose={() => setSharing(false)} />}
+      {sharing && <ShareSheet source={{ kind: "panel", id: p.panel_id }} board={p.display?.w && p.display.h ? onGlass(boardById(boards, p.board), p.display) : boardById(boards, p.board)} onClose={() => setSharing(false)} />}
     </div>
   );
 }
