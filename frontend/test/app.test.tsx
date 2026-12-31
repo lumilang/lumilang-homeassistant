@@ -1119,7 +1119,7 @@ describe("the editor", () => {
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "This page"]); // the header shows the time (HA-143)
+    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Layout of this page"]); // the header shows the time (HA-143)
     expect(labels(more)).toEqual(["Tile style"]);
   });
 

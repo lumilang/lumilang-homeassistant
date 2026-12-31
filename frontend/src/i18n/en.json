@@ -382,7 +382,7 @@
   "layout.unsuited": "{layout} (not on this panel)",
   "layout.unsuited_touch": "{layout} (no touch here: shown as pages)",
   "layout.as_design": "As the screen: {layout}",
-  "layout.page": "This page",
+  "layout.page": "Layout of this page",
   "inspector.room": "Room for new devices",
   "inspector.header_clock": "The time at the top is the screen's header, not a tile. It stays until the header shows something else.",
   "inspector.header_hide": "Hide the time",
