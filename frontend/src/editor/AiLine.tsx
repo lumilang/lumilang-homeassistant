@@ -52,7 +52,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
     </div>
   ) : said ? (
-    <div class="alert warn" role="alert" title={said}>
+    <div class={`alert warn${cut ? " cut" : ""}`} role="alert" title={said}>
       <Icon name="alert-circle-outline" />
       <span class="grow">{said}</span>
       {cut && <LimitSteps limit={limit} />}
