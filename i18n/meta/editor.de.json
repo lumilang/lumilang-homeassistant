@@ -2944,6 +2944,18 @@
     "review": "machine",
     "by": "legacy"
   },
+  "common.updated": {
+    "sha": "0ffdf8fd2f23",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "common.reload": {
+    "sha": "bdc090ec61e3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
   "common.error": {
     "sha": "c1d2ee29c47f",
     "review": "machine",
