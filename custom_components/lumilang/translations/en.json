@@ -79,8 +79,8 @@
         "description": "The account service no longer accepts this link to {name}. Link it again with a new code; panels keep working meanwhile."
       },
       "join_again": {
-        "title": "{name} wants to pair again",
-        "description": "This panel is added already but lost its login. Enter the six-digit code it shows; its room, its name and its screen stay as they are.",
+        "title": "Connect “{name}” again",
+        "description": "The panel “{name}” was disconnected from Home Assistant. Enter the code it shows, and it carries on. Its design, name and room stay.",
         "data": {
           "code": "Code",
           "connection": "Connection"
@@ -119,7 +119,7 @@
       "join_gone": "The panel stopped waiting. Open its setup screen again.",
       "unavailable": "Home Assistant cannot take panel connections yet. Settings → Repairs says why.",
       "join_tries": "Too many codes did not match, so this attempt is over. Start the search again on the panel and use the new code.",
-      "join_renewed": "The panel is paired again. Its room, its name and its screen are unchanged.",
+      "join_renewed": "The panel is connected again. Its design, name and room are unchanged.",
       "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again."
     },
     "create_entry": {
@@ -1089,7 +1089,7 @@
     },
     "panels_waiting": {
       "title": "Panels waiting for you: {count}",
-      "description": "**Why:** a new panel runs only once it is added, and one that lost its login only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
+      "description": "**Why:** a new panel runs only once it is added, and one that was disconnected only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
     },
     "panel_away": {
       "title": "{panel} has not been heard from since {since}",
