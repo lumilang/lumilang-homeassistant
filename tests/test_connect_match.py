@@ -198,6 +198,16 @@ async def test_a_time_is_never_filled_with_a_percentage_or_a_bare_number(hass, w
     assert ids["Print Progress"] not in got and ids["Working Layer"] not in got and ids["Nozzle Temperature"] not in got
 
 
+async def test_the_whole_is_never_filled_with_the_part(hass):
+    text = screen(label("Schicht {layer} von {layers}"), label("Düse {nozzle}°C"), label("{progress}%"))
+    _, ids = device(hass, "K2", PRINTS)
+    values = sheet(hass, text)["mapping"]["values"]
+    assert values["layer"] == ids["Working Layer"] and "layers" not in values
+    _, more = device(hass, "K3", [*PRINTS, ("Total Layers", "190", None)])
+    values = sheet(hass, text)["mapping"]["values"]
+    assert values.get("layers") in (None, more["Total Layers"])
+
+
 async def test_the_only_sensor_of_the_home_is_not_guessed_into_a_target(hass):
     device(hass, "Room", [("Temperature", "21", "°C")])
     assert sheet(hass, screen(label("Soll {t_set}°C")))["mapping"]["values"] == {}

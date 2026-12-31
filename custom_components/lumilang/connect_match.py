@@ -202,6 +202,8 @@ def need_words(port: dict[str, Any]) -> Need:
         named |= near
     if "target" in near and not port.get("name_hint"):
         named |= {"target"}  # "Soll {nozzle}": the measured one would look right and be wrong
+    if "total" in near and not port.get("name_hint"):
+        named |= {"total"}  # "Layer {layer} of {layers}": the present layer would read "118 of 118"
     return Need(frozenset(named - _FILLER), frozenset((near | tokens(port.get("description"))) - named - _FILLER))
 
 
