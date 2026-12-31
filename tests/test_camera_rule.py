@@ -571,10 +571,11 @@ async def test_a_camera_with_a_long_id_is_live_under_its_short_name(
 
 
 async def test_a_short_name_is_no_way_round_the_picture_rule(ws, hass, cloud):  # @req HA-82
-    """Only an entity's own picture passes under it: its state is what the entity reports, sample or not."""
+    """Only an entity's own picture passes under it: the name alone is read as that picture, never as the state."""
     home(hass)
     link = (await make(ws, consent={"domains": ["camera"]}))["link_id"]
-    for key in (short_name(CAMERA), f"{short_name(CAMERA)}.brand"):
+    hass.states.async_set("sensor.word", "https://evil.example/a")
+    for key in (short_name("sensor.word"), f"{short_name(CAMERA)}.brand"):
         sample = {key: "mdi:cctv"}
         got = await cloud.ask(
             proto.HISTORY_ADD, link_id=link, document=page(picture(f"{{{key}}}")), renderings=SHOT, state=sample
