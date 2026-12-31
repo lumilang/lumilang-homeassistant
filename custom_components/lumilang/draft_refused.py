@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-# Characters of the provider's words: an error may repeat a whole picture, and the patterns would hold up Home Assistant.
+# Characters of the provider's words. An error may repeat a whole picture: the patterns would hold up Home Assistant.
 READ = 2000
 
 KINDS = {
