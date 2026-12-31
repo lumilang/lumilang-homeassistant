@@ -1070,6 +1070,13 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
     expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
+    // The keys go over the pages the glass has: from the first to the third, and there is none after it.
+    expect(screen.queryByRole("button", { name: "Previous screen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next screen" }));
+    await waitFor(() => expect(pageAt()).toBe("Page 3 of 3: Hall"));
+    expect(screen.queryByRole("button", { name: "Next screen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Previous screen" }));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed

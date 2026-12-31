@@ -325,11 +325,13 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .checks.bad svg { color: var(--warning-color); }
 .checks.err svg { color: var(--error-color); }
 /* A design with its page keys (ui/Pager.tsx, which names these sizes too): a key is its whole box, the circle drawn may be smaller. */
-.pager { width: 100%; }
+.pager { width: 100%; min-width: max-content; } /* a design wider than its room (real size) scrolls with its keys beside it */
 .pager.auto { container-type: inline-size; }
-.pager-in { display: grid; justify-content: safe center; align-items: center; justify-items: center; column-gap: 8px; row-gap: 8px; grid-template: "back of on" auto "at at at" 24px / 48px minmax(0, auto) 48px; }
+.pager-in { display: grid; justify-content: center; align-items: center; justify-items: center; column-gap: 8px; grid-template: "back of on" auto / 48px auto 48px; }
 .pager-of { grid-area: of; }
-.pager-at { grid-area: at; position: relative; min-width: 0; max-width: 100%; }
+.pager-at { width: 0; min-width: 100%; height: 24px; margin-top: 8px; display: flex; justify-content: center; }
+.pager-line { position: relative; min-width: 0; max-width: 100%; }
+.pager.adds:not(.small, .auto) .pager-line { max-width: calc(100% - 320px); } /* the key to add a page hangs at its right */
 .pg-at { display: block; text-align: center; max-width: 100%; font-size: 15px; font-weight: 500; line-height: 24px; color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pager-note { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 320px; text-align: center; font-size: 13px; color: var(--secondary-text-color); }
 .page-add { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: var(--primary-color); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
@@ -341,21 +343,21 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .page-key svg { box-sizing: border-box; width: 48px; height: 48px; border: 2px solid var(--primary-text-color); border-radius: 50%; background: var(--card-background-color); fill: currentColor; box-shadow: var(--df-shadow); }
 .page-key:hover svg, .edge-l .page-key.back svg, .edge-r .page-key.on svg { background: var(--primary-text-color); color: var(--card-background-color); }
 .page-key:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 1px; }
-.pager.small > .pager-in { column-gap: 2px; grid-template-columns: 44px minmax(0, auto) 44px; }
+.pager.small > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
 .pager.small .page-key { width: 44px; height: 44px; }
 .pager.small .page-key svg { width: 36px; height: 36px; }
-.pager.small.adds > .pager-in { row-gap: 2px; grid-template-rows: auto 46px; }
+.pager.small.adds > .pager-at { height: 46px; margin-top: 2px; }
 .pager.small .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.small .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
 .pager.small .pg-at { font-size: 14px; line-height: 20px; }
 @container (max-width: 559px) {
-  .pager.auto > .pager-in { column-gap: 2px; grid-template-columns: 44px minmax(0, auto) 44px; }
+  .pager.auto > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
   .pager.auto .page-key { width: 44px; height: 44px; }
   .pager.auto .page-key svg { width: 36px; height: 36px; }
-  .pager.auto.adds > .pager-in { row-gap: 2px; grid-template-rows: auto 46px; }
+  .pager.auto.adds > .pager-at { height: 46px; margin-top: 2px; }
   .pager.auto .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.auto .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
   .pager.auto .pg-at { font-size: 14px; line-height: 20px; }
 }
-.pager.lone > .pager-in { grid-template-columns: 0 minmax(0, auto) 0; column-gap: 0; }
+.pager.lone > .pager-in { grid-template-columns: 0 auto 0; column-gap: 0; }
 .icb.sm { width: 32px; height: 32px; }
 .banner { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
   padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; text-align: left; max-width: 100%; }

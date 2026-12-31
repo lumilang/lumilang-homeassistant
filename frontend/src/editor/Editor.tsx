@@ -115,6 +115,12 @@ const FINDING: Record<string, Key> = {
 /** The largest drag picture, CSS px: a tile on a big glass still leaves the screen and its note in view. */
 const GHOST_MAX: [number, number] = [280, 160];
 
+/** The compiled pages Try it's glass has, by their numbers in the whole design: a page with no tiles is left out there (HA-60). */
+const triedPages = (c: Compiled, d: Design): number[] => {
+  const out = new Set(ops.dropEmptyPages(d).removed);
+  return d.pages.flatMap((_, i) => (out.has(i) ? [] : pagesOf(c, d, i).map((laid) => laid.page)));
+};
+
 export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => void }) {
   const app = useApp();
   const { api, t, hass, boards, navigate, toast, narrow: windowNarrow } = app;
@@ -199,7 +205,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
   // The edge of the glass a drag is held at (HA-60): after a moment there, the page turns under the tile.
   const [edgeLit, setEdgeLit] = useState<-1 | 0 | 1>(0);
-  const tryTurn = useRef<((step: 1 | -1) => void) | null>(null);
+  const tryTurn = useRef<((step: 1 | -1) => boolean) | null>(null);
   const turnRef = useRef<(step: 1 | -1) => boolean>(() => false);
   const freeRef = useRef(false);
   const [live, setLive] = useState("");
@@ -445,12 +451,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   compiledRef.current = compiled;
   // The page the glass shows is the panel's: a page it turned to (an edge swipe, a step, a dot) is where the editor goes,
   // and Try it's session goes on from there; only a page the editor turns to itself starts the session there (no echo: PR 132).
+  const tried = design && compiled ? triedPages(compiled, design) : [];
   const [tryPage, setTryPage] = useState(0);
   const followed = useRef<number | null>(null);
   useEffect(() => {
     const glass = followed.current === want;
     followed.current = null;
-    if (!glass) setTryPage(Math.max(0, want));
+    if (!glass) setTryPage(Math.max(0, tried.indexOf(want)));
   }, [want, mode]);
   const followGlass = useCallback((turned: PageTurn) => {
     // Edit layout: a step on the glass (its edge swipe) is the editor's turn, which goes on to the new page, never round.
@@ -458,10 +465,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const turn = turned;
     const d = cur.current, c = compiledRef.current;
     if (!d || !c || c.pages < 2) return;
-    const at = Math.max(0, shownOf(c, d, pageRef.current, subRef.current).page);
-    const to = turn.verb === "page.next" ? (at + 1) % c.pages : turn.verb === "page.prev" ? (at - 1 + c.pages) % c.pages
-      : turn.value !== undefined ? Math.max(0, Math.min(c.pages - 1, Math.floor(turn.value))) : null;
-    const where = to === null || to === at ? null : designPageOf(c, d, to);
+    const on = modeRef.current === "try" ? triedPages(c, d) : Array.from({ length: c.pages }, (_, k) => k), n = on.length;
+    const at = Math.max(0, on.indexOf(shownOf(c, d, pageRef.current, subRef.current).page));
+    const to = on[turn.verb === "page.next" ? (at + 1) % n : turn.verb === "page.prev" ? (at - 1 + n) % n
+      : turn.value !== undefined ? Math.max(0, Math.min(n - 1, Math.floor(turn.value))) : at] ?? null;
+    const where = to === null || to === on[at] ? null : designPageOf(c, d, to);
     if (!where) return;
     followed.current = to;
     setPage(where.page);
@@ -600,6 +608,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setPage(at);
     setSub(0);
     say(whereOf(at, 0));
+    root.current?.querySelector<HTMLElement>("section.center")?.focus({ preventScroll: true }); // the key that led here is gone
   };
   /** A new empty page after the last, shown at once, so a user sees where its tiles will go. */
   const addPageHere = () => {
@@ -1155,9 +1164,17 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
 
   /** Try it: the display as a panel shows it, so a page with nothing on it is not shown there; the design keeps it (HA-60, HA-240). */
   const startTry = () => {
-    if (pageRef.current >= cur.current!.pages.length) { setPage(cur.current!.pages.length - 1); setSub(0); }
+    // From a page left out there: the one before it, else the next.
+    const { pages } = cur.current!, kept = pages.map((x, i) => (x.tiles.length ? i : -1)).filter((i) => i >= 0), at = pageRef.current;
+    if (!pages[at]?.tiles.length) { setPage(kept.filter((i) => i < at).pop() ?? kept[0] ?? 0); setSub(0); }
     setModeState("try");
     setSel(null);
+  };
+  /** Try it's page keys: the glass turns by its own swipe; a panel without touch has none, and starts at the page instead. */
+  const tryStep = (step: 1 | -1) => {
+    if (tryTurn.current?.(step)) return;
+    const to = tried[tried.indexOf(want) + step], at = to !== undefined && compiled ? designPageOf(compiled, design, to) : null;
+    if (at) { setPage(at.page); setSub(at.sub); }
   };
   const skipped = useMemo(() => (design ? ops.dropEmptyPages(design) : null), [design]);
   const checks = (
@@ -1274,7 +1291,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onPage={followGlass}
             pager={mode === "edit"
               ? { at: atScreen, count: screens.length - 1, label: where, why: t("editor.where.why"), onTurn: (step) => void turn(step), add: { label: t("editor.add_page"), onPress: addPageHere } }
-              : { at: Math.max(0, want), count: compiled?.pages ?? 1, label: where, onTurn: (step) => tryTurn.current?.(step) }}
+              : { at: Math.max(0, tried.indexOf(want)), count: tried.length, label: where, onTurn: tryStep }}
             tryTurn={tryTurn}
             pageLabel={(n) => { const at = compiled && designPageOf(compiled, design, n); return at ? whereOf(at.page, at.sub) : t("editor.page_n", { n: n + 1 }); }}
             mode={mode}

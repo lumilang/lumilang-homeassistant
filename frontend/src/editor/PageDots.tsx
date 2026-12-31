@@ -52,9 +52,9 @@ export function PageDots(p: PageDotsProps) {
       {Array.from({ length: p.pages }, (_, k) => {
         const d = all ? p.dots[k] : p.dots[0];
         return <button key={k} type="button" tabIndex={k === p.at ? 0 : -1} aria-label={p.label(k)} aria-current={k === p.at ? "page" : undefined}
-          style={{ left: d.x, top: FINGER / 2 - d.h / 2, width: d.w, height: d.h }}
-          // The keyboard's press is this page; a pointer's is read by where it is, above.
-          onClick={(e) => { if (e.detail === 0) { e.stopPropagation(); go(k); } }} />;
+          style={{ left: d.x, top: FINGER / 2 - d.h / 2, width: d.w, height: d.h, pointerEvents: all ? undefined : "none" }}
+          // The keyboard's press is this page; a pointer's is read by where it is, above. A count has one place for all: no pointer.
+          onClick={(e) => { if (!all || e.detail === 0) { e.stopPropagation(); go(k); } }} />;
       })}
     </div>
   );

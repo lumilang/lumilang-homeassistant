@@ -144,7 +144,7 @@ export interface CanvasProps {
   /** A page of the screen in words ("Page 2 of 3: Lights"), for its dot. */
   pageLabel?: (page: number) => string;
   /** The page keys beside the glass. */
-  pager: Omit<PagerProps, "children" | "small" | "note">;
+  pager: Omit<PagerProps, "children" | "small" | "room" | "tall" | "note">;
   /** Try it's page keys: the session's own turn, as a swipe on the glass. */
   tryTurn?: PreviewProps["turner"];
   /** The edge a drag is held at, lit until the page turns. */
@@ -196,8 +196,8 @@ export function Canvas(p: CanvasProps) {
   const g = gridOfRows(gridFor(p.board, p.design.header, kind, p.titled), filled);
   const free = placesFreely(kind, g.focus); // a grid page: any free cell is a place, its tiles keep their order
   const paper = isPaper(p.board);
-  // The page keys and the row under the glass keep their room, so the glass is one size on every page.
-  const small = room.w < PAGER_SMALL, keys = pagerRoom(small, p.pager.count > 1 || !!p.pager.add, !!p.pager.add);
+  // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
+  const small = room.w < PAGER_SMALL, turns = p.pages > 1 || p.pager.at > 0, keys = pagerRoom(small, turns, true);
   const fit = Math.min(fitScale(p.board, room.w - keys.w, room.h - keys.h), 14);
   const px = paper && !p.oneToOne ? wholePixels(p.board, g.wMm, fit) : null; // CSS px per panel pixel; never below one device pixel (the stage scrolls)
   const s = p.oneToOne ? 96 / 25.4 : px ? (px * p.board.w) / g.wMm : fit;
@@ -455,7 +455,7 @@ export function Canvas(p: CanvasProps) {
 
   return (
     <>
-    <div class={`stage${g.wMm * s < 420 ? " small" : ""}${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={live?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
+    <div class={`stage${g.wMm * s < 420 ? " small" : ""}${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={live?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as Element).matches?.(".pager, .pager-in, .pager-of, .pager-at, .pager-line, .pg-at")) p.onSelect(null); }}
       onPointerDownCapture={blankDown} onPointerMove={blankMove} onPointerUp={blankUp} onPointerCancel={() => (blankStroke.current = null)}>
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
@@ -465,7 +465,7 @@ export function Canvas(p: CanvasProps) {
         {!!p.held?.length && <div class="held">{t("picture.held", { address: p.held.map(asRead).join(", ") })} <button type="button" class="btn text" onClick={() => p.onLoadPictures?.(p.held!)}>{t("picture.load")}</button> <button type="button" class="btn text" onClick={() => p.onLeavePictures?.(p.held!)}>{t("picture.leave")}</button></div>}
       </div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
-      <Pager {...p.pager} small={small} note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
+      <Pager {...p.pager} small={small} room={turns} tall note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         over={dots && <PageDotsBelow {...dots} height={g.hMm * s} />}>
         {!p.blank && (p.mode === "try"

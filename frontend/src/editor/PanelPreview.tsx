@@ -180,8 +180,8 @@ export interface PreviewProps {
   /** Edit layout's marks (marks.ts), drawn over the screen by the renderer; `level` says how many of them it took. */
   marks?: MarkSpec | null;
   control?: (c: PreviewControl | null) => void;
-  /** Try it: turns the page as the document's own swipe does, for the keys beside the glass. */
-  turner?: MutableRef<((step: 1 | -1) => void) | null>;
+  /** Try it: turns the page as the document's own swipe does, for the keys beside the glass; false where it has none (no touch). */
+  turner?: MutableRef<((step: 1 | -1) => boolean) | null>;
   /** The glass turned a page: the document's swipe (the panel's system edge swipe, recognised here), or a page verb the
    * renderer emitted (a header step, a dot). The page shown is the panel's; the editor follows it and sends nothing back. */
   onPage?: (turn: PageTurn) => void;
@@ -613,9 +613,10 @@ export function PanelPreview(p: PreviewProps) {
     return { prev: !!sw?.right, next: !!sw?.left };
   };
   /** A committed page drag: the editor's turn, or in Try it the document's swipe, as the panel's system layer delivers it. */
-  const turnTo = (step: 1 | -1) => {
-    if (latest.current.session) swiped(step > 0 ? "left" : "right");
-    else latest.current.pan?.turn(step);
+  const turnTo = (step: 1 | -1): boolean => {
+    if (latest.current.session) return swiped(step > 0 ? "left" : "right");
+    latest.current.pan?.turn(step);
+    return true;
   };
   /** A finger on every renderer (the shown one and the one that measures), in panel pixels. */
   const finger = (x: number, y: number, down: boolean) => {
@@ -635,10 +636,10 @@ export function PanelPreview(p: PreviewProps) {
     latest.current.onPage?.({ verb: e.v, ...(value !== undefined ? { value } : {}) });
   };
   /** The document's own swipe for a committed edge stroke, as the panel's system layer delivers it: its verb, emitted. */
-  const swiped = (dir: string) => {
+  const swiped = (dir: string): boolean => {
     const doc = onGlass.current, act = doc?.on?.swipe?.[dir];
     const verb = typeof act === "string" ? act : act?.emit;
-    if (typeof verb !== "string") return; // not claimed: the system's own back, nothing the editor shows
+    if (typeof verb !== "string") return false; // not claimed: the system's own back, nothing the editor shows
     // Try it: the swipe's `set` is the panel's own write, and its emit reports it, as on the panel (no round trip).
     const to = p.session ? turnedTo(act, pageNow.current) : null;
     if (to !== null) { pageNow.current = to; live.current?.send("lumilang/patch", JSON.stringify({ page: to })); }
@@ -646,6 +647,7 @@ export function PanelPreview(p: PreviewProps) {
     sessionRef.current?.emit("up/lumilang/emit", JSON.stringify({ doc: doc?.id ?? "", v: verb, ...said })).catch(() => {});
     // A swipe that sets the page itself reports it as page.show: a step, by its direction.
     latest.current.onPage?.({ verb: act?.set ? (dir === "left" ? "page.next" : "page.prev") : verb });
+    return true;
   };
   useEffect(() => {
     p.control?.({ show, mark, scroll });

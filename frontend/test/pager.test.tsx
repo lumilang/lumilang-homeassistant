@@ -36,6 +36,12 @@ describe("the page keys", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it("take no room where there is one page: the row under the design adds the next", () => {
+    render(pager({ count: 1, label: "Page 1", add: { label: "Add page", onPress() {} } }));
+    expect(screen.getByRole("button", { name: "Add page" }).className).toBe("page-add");
+    expect(document.querySelector(".pager.lone")).toBeTruthy();
+  });
+
   it("hand the focus to the other key when the one pressed goes at an end", () => {
     const turns: number[] = [];
     const view = render(pager({ at: 1, onTurn: (s) => turns.push(s) }));

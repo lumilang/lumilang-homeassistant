@@ -139,6 +139,23 @@ try {
     }
     assert.match(await screen(), /Page 1 of 4/);
   });
+  await check("a design of one page keeps the glass's size from Edit layout to Try it, and a press beside the glass selects nothing", async () => {
+    const one = await open("kitchen");
+    const frame = () => one.page.locator(S(".frame")).boundingBox(), sel = () => one.page.locator(S(".glass .tile.hit.sel")).count();
+    const a = await frame();
+    await one.page.locator(S(".glass .tile.hit")).first().click();
+    await settle(one.page, 500);
+    assert.equal(await sel(), 1);
+    const b = await frame();
+    await one.page.mouse.click(b.x - 5 > 9 ? b.x - 12 : b.x + b.width / 2, b.x - 5 > 9 ? b.y + 20 : b.y + b.height + 3);
+    await settle(one.page, 500);
+    assert.equal(await sel(), 0, "nothing selected");
+    await one.page.locator(S('button:has-text("Try it")')).click();
+    await settle(one.page, 1200);
+    const c = await frame();
+    assert.ok(Math.abs(a.width - c.width) < 1, `${a.width} px in Edit layout, ${c.width} in Try it`);
+    await one.page.context().close();
+  });
   await check("the page keys stand beside the glass, a finger's size, and turn the page in Edit layout and in Try it (HA-60)", async () => {
     const at = () => paged.page.evaluate(() => { const r = document.querySelector("lumilang-displays").shadowRoot, b = (q) => { const x = r.querySelector(q)?.getBoundingClientRect(); return x && { l: x.left, r: x.right, t: x.top, b: x.bottom }; }; return { say: r.querySelector(".pg-at").textContent, f: b(".frame"), back: b(".page-key.back"), on: b(".page-key.on"), wide: innerWidth }; });
     const beside = (s) => { for (const k of [s.back, s.on]) if (k) { assert.ok(k.r - k.l >= 44 && k.b - k.t >= 44, "44 px"); assert.ok(k.r <= s.f.l + 0.5 || k.l >= s.f.r - 0.5, "not over the glass"); assert.ok(k.l >= 0 && k.r <= s.wide, "in the window"); assert.ok(Math.abs((k.t + k.b - s.f.t - s.f.b) / 2) < 2, "in the middle of its height"); } };
