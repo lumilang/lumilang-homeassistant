@@ -337,7 +337,9 @@ for (const board of process.argv.includes("--merge") ? [] : boards) {
       // A drop is aimed by the dragged tile's first cell, not the finger (HA-61: it lands where it is drawn): a bigger tile
       // is picked up by its first cell's middle, or the finger and what it aims at are half a tile apart.
       const [, cols = 1, rows = 1] = /(\d)×(\d) tile/.exec(src.label)?.map(Number) ?? [];
-      await t.dragVia([src.x + src.w / cols / 2, src.y + src.h / rows / 2], [g.x + g.width - 4, y], [g.x + g.width * 0.75, y], { pause: 700 });
+      await t.dragVia([src.x + src.w / cols / 2, src.y + src.h / rows / 2], [g.x + g.width - 4, y], [g.x + g.width * 0.75, y], {
+        pause: 700, started: () => page.locator(S(".ghost, .ghost-tile")).count(), turned: async () => (await state(page)).screen !== 0,
+      });
       s = await still(page);
       // It left the first place: on the screen the glass turned to, or wherever that place reflows to (a hero's first
       // tile gone, the rest may fit one screen), and the glass shows it.
