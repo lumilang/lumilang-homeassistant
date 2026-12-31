@@ -27,8 +27,8 @@ const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [3
 // The least glass width (px, at rest) each screen may give: main's own width less what the AI strip may cost, so that the glass cannot shrink unnoticed again.
 // Measured 2026-12-29 on this harness (the kitchen design, 480x320): 577.1 at 1280x860 and 1280x720, 478.4 at 1280x640, 331.1 at 390x844 and 390x640, 303.4 at 360x640.
 const MIN_GLASS = { "1280x860": 570, "1280x720": 570, "1280x640": 470, "390x844": 325, "390x640": 325, "360x640": 295 };
-// A second page puts its keys beside the glass: where the width decides, the glass gives them their room (HA-60).
-const PAGE_KEYS = 92;
+// This design has two screens: their keys stand beside the glass, which on a phone gives them their room (HA-60).
+const PAGE_KEYS = 80;
 const STATES = ["line", "draft", "working", "error", "none", "try", "tryempty", "page", "tile"];
 const SAY = { en: { send: "Send", try: "Try it", page: "Add page", wish: "the coffee machine" }, de: { send: "Senden", try: "Ausprobieren", page: "Seite hinzufügen", wish: "die Kaffeemaschine" } };
 const fails = [];
@@ -74,7 +74,7 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       const names = Object.keys(R);
       for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (hit(R[names[i]], R[names[j]])) fail(`${names[i]} overlaps ${names[j]} (${JSON.stringify(R[names[i]])} ${JSON.stringify(R[names[j]])})`);
       for (const [k, v] of Object.entries(R)) if (v.x < -0.5 || v.x + v.width > w + 0.5) fail(`${k} is past the page's width`);
-      if (state !== "none" && R.glass.width < MIN_GLASS[`${w}x${h}`] - (state === "page" && w < 700 ? PAGE_KEYS : 0)) fail(`the glass is ${R.glass.width.toFixed(1)} px wide, at least ${MIN_GLASS[`${w}x${h}`]} px are due at this size`);
+      if (state !== "none" && R.glass.width < MIN_GLASS[`${w}x${h}`] - (w < 700 ? PAGE_KEYS : 0)) fail(`the glass is ${R.glass.width.toFixed(1)} px wide, at least ${MIN_GLASS[`${w}x${h}`]} px are due at this size`);
       if (R.glass.height < 80) fail(`the glass is only ${Math.round(R.glass.height)} px high`);
       // what is shown in the slot: its buttons or its message, each whole inside it, none over another
       const shown = [];

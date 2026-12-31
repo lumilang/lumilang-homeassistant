@@ -549,7 +549,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more svg { width: 20px; }
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
 .unseen { visibility: hidden; }
-@media (max-width: 700px) { .stage { --pb: 8px; padding: 10px 8px var(--pb); } }
+@media (max-width: 700px) { .stage { --pb: 8px; padding: 10px 2px var(--pb); } } /* the page keys take the sides */
 .own-mini { display: none; }
 /* A low window (the design is what a person came for): the rows under the glass join, so the glass keeps its width. Nothing goes: what loses its words keeps its name and its title. */
 @media (max-height: 780px) {
