@@ -15,9 +15,9 @@ const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/pub
     mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend", size: "lumilang/virtual/size" };
 const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no frame by then says why it may be
 const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
-/* What went wrong, in words: Home Assistant's HTTP API rejects with { error, status_code, body }.  @req HA-302 */
+/* What went wrong, in words: Home Assistant's HTTP API rejects with { error, status_code, body }.  @req HA-306 */
 const reasonOf = (e) => e?.body?.message || e?.message || (typeof e?.error === "string" ? e.error : e instanceof Object ? JSON.stringify(e) : String(e));
-const NODES = 200;       // how many widgets a page here may hold, said in the announce: what the larger boards take  @req HA-302
+const NODES = 200;       // how many widgets a page here may hold, said in the announce: what the larger boards take  @req HA-306
 const LOST_MS = 30000;   // without Home Assistant this long, the glass is taken away
 const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
 const beside = (name) => Object.assign(new URL(name, import.meta.url), { search: new URL(import.meta.url).search }).href;
@@ -590,7 +590,7 @@ class Screen extends HTMLElement {
         this._stop(!document.hidden);
     }
 
-    /* A panel in full screen keeps the device's screen on, where the browser can (over https). @req HA-302 */
+    /* A panel in full screen keeps the device's screen on, where the browser can (over https). @req HA-306 */
     async _awake() {
         const want = this.isConnected && this.view === "panel" && !document.hidden && this.matches(":fullscreen");
         if (want === Boolean(this._wantAwake)) return;
@@ -1053,7 +1053,7 @@ class LumiLangPanel extends Screen {
             cancel.addEventListener("click", () => this._back());
             acts.append(cancel);
         }
-        if (!this._admin) {   // only an administrator can add a panel: say so instead of a button that fails  @req HA-302
+        if (!this._admin) {   // only an administrator can add a panel: say so instead of a button that fails  @req HA-306
             this._say.textContent = "";
             this._intro.replaceChildren(el("h2", this._str("intro_title")), el("p", this._str("intro_admin")));
             this._intro.hidden = false;
@@ -1075,7 +1075,7 @@ class LumiLangPanel extends Screen {
             ...(this._admin && id ? [{ key: "open_device", run: () => this._leaveTo(`/config/devices/device/${id}`) }] : []),
             ...(this._admin ? [{ key: "open_displays", run: () => this._leaveTo("/lumilang/panels") }] : []),
             ...(this._info ? [{ key: "size_menu", run: () => this._askSize(true) }] : []),
-            // Always here, while the note's button beside the glass goes after a moment.  @req HA-302
+            // Always here, while the note's button beside the glass goes after a moment.  @req HA-306
             ...(document.fullscreenEnabled ? [document.fullscreenElement ? { key: "size_full_end", run: () => document.exitFullscreen().catch(() => {}) }
                 : { key: "size_full", run: () => this.requestFullscreen().catch(() => {}) }] : []),
             { key: "exit_panel", run: () => this._leaveTo(null) },
@@ -1155,7 +1155,7 @@ class LumiLangCard extends Screen {
     set layout(v) { this._layout = v; this._view?.least(); }
 
     setConfig(config) {
-        const shows = Boolean(config?.screen || config?.ready);
+        const shows = Boolean(config?.screen || config?.file || config?.ready);
         if (this._config && shows !== this._shows) {   // a panel and a screen are two elements: Home Assistant makes this one anew
             queueMicrotask(() => this.dispatchEvent(new CustomEvent("ll-rebuild", { bubbles: true, composed: true })));
             return;
@@ -1167,7 +1167,7 @@ class LumiLangCard extends Screen {
     }
 
     /* Whether this card shows a screen of its own, rather than being or mirroring a panel. */
-    get _shows() { return Boolean(this._config?.screen || this._config?.ready); }
+    get _shows() { return Boolean(this._config?.screen || this._config?.file || this._config?.ready); }
 
     async _mount() {
         if (this._mounting) return;

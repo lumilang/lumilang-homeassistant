@@ -245,14 +245,14 @@ describe("this browser as a panel", () => {
     ]);
   });
 
-  it("says how much a page may hold: Home Assistant took it for the smallest board (HA-302)", () => {
+  it("says how much a page may hold: Home Assistant took it for the smallest board (HA-306)", () => {
     const sent: any[] = [];
     relay({ sendMessagePromise: async (m: any) => { sent.push(m); } }, "v12345678", "lumilang/virtual/connect", {})
       .publish("announce", JSON.stringify({ v: 1, display: { w: 1280, h: 800 } }), { retain: true });
     expect(JSON.parse(sent[0].payload)).toEqual({ v: 1, display: { w: 1280, h: 800, nodes: 200 } });
   });
 
-  it("says what failed in words, and offers a user who may not add a panel no button that fails (HA-302)", async () => {
+  it("says what failed in words, and offers a user who may not add a panel no button that fails (HA-306)", async () => {
     const m = page(null, { is_admin: true }, BUNDLE, false, async () => { throw { error: "Response error: 401", status_code: 401, body: "401: Unauthorized" }; });
     await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));
     ([...m.root.querySelectorAll(".intro button")].at(-1) as HTMLElement).click();
@@ -266,7 +266,7 @@ describe("this browser as a panel", () => {
     expect(kiosk.root.querySelectorAll(".intro button")).toHaveLength(0);
   });
 
-  describe("in full screen (HA-302)", () => {
+  describe("in full screen (HA-306)", () => {
     const on = (key: string, value: unknown) => Object.defineProperty(document, key, { configurable: true, value });
     afterEach(() => { for (const k of ["fullscreenEnabled", "fullscreenElement"]) delete (document as any)[k]; delete (navigator as any).wakeLock; });
 

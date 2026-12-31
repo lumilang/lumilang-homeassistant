@@ -77,7 +77,7 @@ export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const caps = [...new Set([...(board.caps ?? []), ...(d.caps ?? [])])].sort();
   const shape = d.shape === "round" ? "round" : "rect";
   // The panel's own glass wins over the catalogue's (a 329 dpi panel of a 326 dpi model): the editor draws what it draws.
-  const nodes = Math.max(d.nodes ?? 0, board.nodes); // a browser panel takes more widgets than a size alone says (HA-302)
+  const nodes = Math.max(d.nodes ?? 0, board.nodes); // a browser panel takes more widgets than a size alone says (HA-306)
   if (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && shape === board.shape && nodes === board.nodes) return caps.length ? { ...board, caps } : board;
   const glass: Glass = { w: d.w, h: d.h, dpi: d.dpi ?? board.dpi, shape, touch: board.touch, color: board.color, nodes, ...(caps.length ? { caps } : {}) };
   return { ...customBoard(customId(glass), glass), name: board.name };

@@ -157,7 +157,7 @@ def resolve(announce: dict[str, Any], override: str | dict[str, Any] | None = No
     caps = announce.get("caps")
     caps = frozenset(c for c in caps if isinstance(c, str)) if isinstance(caps, list) else frozenset()
     glass = _glass(announce, override)
-    # A size stored without a budget is drawn with the one the panel names (a browser panel, HA-302).
+    # A size stored without a budget is drawn with the one the panel names (a browser panel, HA-306).
     if isinstance(override, dict) and not override.get("nodes") and (shown := from_dict(announce.get("display"))):
         glass = replace(glass, nodes=shown.nodes)
     return replace(glass, caps=caps)

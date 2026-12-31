@@ -2409,7 +2409,7 @@ def lock(b: Build, span: int) -> Tile:
     if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py)
         return t
     # Home Assistant asks before a lock moves (asking.py), so the tile does not ask too. Only a door whose latch opens
-    # as well has a sheet: it chooses between the two, and its tap while locked only opened it.  @req HA-302
+    # as well has a sheet: it chooses between the two, and its tap while locked only opened it.  @req HA-306
     latched = _supports(b.entity, LOCK_OPEN)
     unlocked = {"condition": "template", "value_template": f"{{{{ not is_state('{e}', 'locked') }}}}"}
     step = {"if": [unlocked], "then": _call(b, "lock.lock")}

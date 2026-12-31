@@ -577,7 +577,7 @@ async def test_a_language_change_reaches_the_glass_at_once(hass, mqtt_mock, pane
     assert panel_entry.runtime_data._state["t0.txt"] == "Ein"
 
 
-async def test_a_locked_lock_is_asked_about_once(hass, mqtt_mock, panel_entry):  # @req HA-302
+async def test_a_locked_lock_is_asked_about_once(hass, mqtt_mock, panel_entry):  # @req HA-306
     """One question, Home Assistant's: the tile put a sheet of its own before it."""
     hass.states.async_set("lock.front", "locked")
     unlock = async_mock_service(hass, "lock", "unlock")

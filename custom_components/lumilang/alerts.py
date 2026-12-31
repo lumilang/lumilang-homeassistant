@@ -177,7 +177,7 @@ def _fit(glass: Display, data: dict[str, Any]) -> tuple[tuple[int, int] | None, 
     # A character is about half its font's height wide.
     more = sum(px for text, px in words if "\n" in text or len(text) * px // 2 > width)
     whole = round(width * 9 / 16)
-    # On a glass taller than wide the width ends the picture, not the room.  @req HA-302
+    # On a glass taller than wide the width ends the picture, not the room.  @req HA-306
     least = min(glass.h // 4, whole)
     for spare, short in ((room - more, False), (room, bool(more))):
         if (height := min(whole, spare)) >= least:

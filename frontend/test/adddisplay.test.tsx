@@ -269,11 +269,11 @@ describe("a browser panel among one's own (HA-154)", () => {
     expect(own.textContent).toContain("Browser, 1280 × 800 px");
     expect(own.textContent).not.toContain("Never opened");
     expect((within(own).getByRole("radio") as HTMLInputElement).checked).toBe(true);
-    // Its design is proposed under its name: it said 3.6″, the recommended board's inches, of a computer's screen (HA-302).
+    // Its design is proposed under its name: it said 3.6″, the recommended board's inches, of a computer's screen (HA-306).
     expect((screen.getByLabelText("Name") as HTMLInputElement).placeholder).toBe("Hall tablet");
   });
 
-  it("is named in the note that this browser is one, not by its id (HA-302)", async () => {
+  it("is named in the note that this browser is one, not by its id (HA-306)", async () => {
     localStorage.setItem("lumilang_panel_id", "v1");
     try {
       const api = mockApi({ panels: [{ panel_id: "v1", name: "Hall tablet", status: "online", board: "wasm32", design_id: null, virtual: true, sized: true }] });

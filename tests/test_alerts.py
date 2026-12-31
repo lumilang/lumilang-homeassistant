@@ -425,7 +425,7 @@ def test_readable_on_every_board(board):
 
 
 @pytest.mark.parametrize(("w", "h", "dpi"), [(390, 844, 96), (480, 800, 133), (320, 480, 165), (800, 1280, 96)])
-def test_an_upright_glass_shows_the_doors_picture(w, h, dpi):  # @req HA-302
+def test_an_upright_glass_shows_the_doors_picture(w, h, dpi):  # @req HA-306
     """16:9 across a phone held upright is less than a quarter of its height, and was left out without a word."""
     glass = displays.Display(w, h, dpi)
     data = {**DOOR, "buttons": [{"title": "Open", "action": "open"}], "camera": "camera.door"}

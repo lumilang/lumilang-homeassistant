@@ -606,7 +606,7 @@ def test_display_from_the_dev18_announce():
     assert displays.resolve({"model": "esp32c3", "board": "dlc35010r", "display": glass}).nodes == 200
 
 
-def test_a_larger_budget_leaves_a_page_that_fitted_as_it_was():  # @req HA-302
+def test_a_larger_budget_leaves_a_page_that_fitted_as_it_was():  # @req HA-306
     """A browser panel's new figure joins what was split; a page arranged by hand keeps its tiles, places and order."""
     pages = [
         {"title": "A", "tiles": [{"entity": "light.kitchen", "size": "2x1"}, {"entity": "switch.fan"}]},

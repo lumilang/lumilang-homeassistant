@@ -521,7 +521,7 @@ async def test_a_browser_panel_keeps_its_stored_size_whatever_its_window(hass, v
     assert refused["error"]["code"] == "invalid_format"
 
 
-async def test_a_browser_panel_names_how_much_a_page_may_hold(hass, virtual_entry, ws):  # @req HA-302
+async def test_a_browser_panel_names_how_much_a_page_may_hold(hass, virtual_entry, ws):  # @req HA-306
     """Its own figure counts, with its window's size and with a stored one: it was taken for the smallest board."""
     client = await ws()
     await connect(client)
