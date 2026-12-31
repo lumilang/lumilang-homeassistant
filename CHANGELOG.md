@@ -2,6 +2,68 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## 0.4.9 — 2026-12-31
+
+### Changed
+- Asking the AI for a screen no longer ends in a refusal when a device is not exposed to Assist: the rest is drawn, a
+  placeholder stands where something is missing, and an administrator can expose the devices that fit from a list. Nothing
+  that tells where somebody is, such as a phone's address, is in that list.
+- A tap on a camera's full-screen picture closes it; the X stays. A doorbell alert without buttons of its own closes the
+  same way. A camera tile opens full screen only where that shows more: the picture is at least 1.3 times as large, or the
+  tile cuts off more than a fifth of it. A tile that already fills the page no longer reacts to a tap (HA-170).
+- The card *Edit with your own AI* on the page *Design with AI (MCP)* folds to one line that says its state, with *Open* and *Close* in words, and stays as you left it. It shows one step at a time, says how many minutes are left and which LumiLang account your AI needs, and every prompt to copy now names the LumiLang MCP server.
+- About names, more exactly than the notes of 0.4.8 said it: a tile whose name would be cut shows the short one ("Nozzle temperature") only where the page's title names the device. Elsewhere the whole name stays, a sensor's takes two lines where there is room, and a very long one is still cut off (HA-211).
+- The package that draws clock hands, scales and library parts (`quickjs-ng`) is installed with LumiLang when Home Assistant starts, not later when a design first needs it. The first start after this update, and the first after an update of Home Assistant, needs an internet connection (HA-101).
+- The sidebar entry and its page are now called *Displays* (before: *Designs*), in English and German. A saved design is still a design; addresses and entity ids did not change.
+
+### Added
+- Displays → Panels has a button *Add a panel*. It leads from the installation to the code on the panel, finds the panel while the dialog is open, and names the address to type on a panel that does not find Home Assistant.
+- Design with AI warns where your AI's output limit is too small for the answer, says so when an answer was cut off or stopped in the middle, and links the steps to raise the limit for each AI integration.
+- Choose how a camera or media picture sits: fill the tile and cut the edges (as before), show the whole picture, or
+  stretch it, and which part stays visible. In the editor on each camera or media tile, and in the doorbell alert
+  (`camera_fit`, `camera_position`). Import the blueprint again to get its two new fields.
+- Sharing by link, photos, *On N panels* and the pick of the week need an update of lumilang.ai that is not out yet. Until then *Share* says so when you send, nothing is shared, and the rest of these stays away. Installing a design from the store works as before.
+- *Share* stands on every design: in the editor, on a panel's page, in the assistant's screen view and in the cards' menus. The dialog is filled in already (title, a description, the licence, the picture), makes a link you confirm on lumilang.ai, and takes three taps (HA-281).
+- A design made of tiles can be shared. Its entities stay at home: whoever opens it picks their own, and sees what its buttons do first (HA-281, HA-76).
+- A shared design says which integrations it works with, with a quick link to add one that is missing (HA-282).
+- The description of a shared design may be formatted (Markdown, with a preview) and hold up to six photos; the licence is CC BY 4.0 or CC0 1.0 (HA-281).
+- *Paste link* opens a shared design straight from the clipboard, and a link its author took back says so (HA-77).
+- *Make it yours* on every design in Community Designs: your own copy on your panel in two taps, ready to change, and the author stays credited (HA-284).
+- Community Designs says on how many panels a design shows. With a linked account your panels are counted, without a name or your home; a checkbox there switches it off (HA-285).
+- Community Designs opens with our pick of the week and starter designs, and leads you to add a photo of a design on your wall (HA-286).
+- Opening a shared design asks you to pick every device it shows or uses; one that names a device, a room, a script or a command of its own is refused. Scripts, automations and switches are chosen for you only where one clearly fits (HA-76, HA-30).
+- *Continue with AI* for a screen you kept from your AI: in its menu, in its editor and on the panel's page. It gives you the prompt that opens exactly this screen and says whether your AI is connected. When you keep the new version, the window says which panel will show it, and a new design asks you for a name.
+- Choose which web addresses a design from the store, or one you paste or import, may use for its pictures.
+- A screen you send to a dimmed or dark panel now lights it: from the editor, `lumilang.show` or a select. Value updates do not. A new *Presence wakes a panel* blueprint lights and darkens a panel from a presence sensor. Both need a panel with the *Screen on* switch; the released firmware of 2026-12-28 has none.
+
+### Fixed
+- A camera's picture keeps its proportions. The picture of a camera with a video stream was squeezed or stretched to the shape it was shown in, most of all full screen on a square panel. After you turn a camera it can take up to ten minutes until its picture is right again (HA-170).
+- Keeping a new version of a screen your AI made replaces that screen. Before, it could overwrite another one called "assistant", and the screen you meant stayed as it was. The version before is now under *Earlier versions* in the screen's editor. A name with ä, ö, ü or ß is written ae, oe, ue or ss in the file name instead of a dash.
+- The previews on the Designs page no longer stay black when your designs are for panels of different sizes, and a kept
+  or imported screen is drawn with its own colours and library parts. One that cannot be drawn says "No
+  preview".
+- A large design kept from an assistant opens for editing: its size is counted without the indents it is saved with,
+  so one under 256 KB is no longer refused as too large.
+- A design kept from an assistant is previewed at the size of the panel that shows it, or the size it was made for, and
+  no longer squeezed onto a smaller screen. Where neither is known, the card says so and the editor asks which panel
+  it is for.
+- On a phone, a kept design's picture fits its card and no longer runs out of it on the right.
+- A connected assistant can put a camera with a long entity id on a screen. The picture's key is `<entity>.entity_picture`
+  and a key has 32 characters, so an id over 17 left no room and the assistant had to leave the picture out. Such a
+  camera, and a media player or a weather entity whose values had no room, is now offered under the short name Home
+  Assistant already gives other long ids. Existing screens stay as they are.
+- A panel that lost its login, for example after *Forget server*, now says on its own row under Displays → Panels that it wants to pair again, and *Enter code* there takes its code. Before, only its card under Settings → Devices & services did. Name, room and screen stay.
+- If keeping a new version overwrote the wrong screen before this was fixed, the last saved copy of that screen now appears under *Earlier versions* in its editor, where you can bring it back.
+- A connected assistant gets the same answer for a device that is not shared with it as for one that does not exist, also
+  under the short name of a long entity id.
+- A camera's picture is no longer shown as current when no new one arrives: after about 30 s (longer for a slow camera) the tile, the full screen and the doorbell alert say since when there is none. That includes a camera that keeps giving Home Assistant the same picture (HA-170).
+- A screen sent, *Identify* or an answered alert no longer cuts short the time a panel stays lit after your presence sensors stop seeing someone.
+- An alert raised while a panel is away, or one the panel restarts under, lights the screen when the panel is back.
+- When an automation turns *Screen on* off during an alert, the screen now goes dark once the alert ends.
+- The *Presence wakes a panel* blueprint turns the screen on again every 15 seconds, so a panel with short timers no longer dims with someone there. Import the blueprint again to get this.
+- Letting your own AI open designs no longer disconnects it. An AI that so far read only the devices you chose keeps its connection when you press *Extend access*; before, a new connection had to be taken within ten minutes, and without that none was left.
+- A design your AI made has the same colours on the panel as in its preview. Before, the panel kept the colours of the design it showed before, so tiles could turn white and a clock could not be read. This also holds for screens from the store, screen files you wrote yourself and previews on the panel.
+
 ## 0.4.8 — 2026-12-30
 
 ### Changed

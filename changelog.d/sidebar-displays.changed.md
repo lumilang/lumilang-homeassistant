@@ -1,1 +1,0 @@
-- The sidebar entry and its page are now called *Displays* (before: *Designs*), in English and German. A saved design is still a design; addresses and entity ids did not change.

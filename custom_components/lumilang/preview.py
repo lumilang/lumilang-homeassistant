@@ -71,6 +71,8 @@ class PreviewSession(TrySession):
         look = self.spec.get("theme") or ""
         if looks.custom_id(look) is not None:
             self._send_theme(self.panel.theme_payload(look))
+        elif (worn := self._worn()) is not None:
+            self._send_theme(worn)
         elif self._theme is not None:  # a built-in look after a custom one: the panel's saved theme again
             self._send_theme(self.panel.theme_sent or "")
             self._theme = None
@@ -89,6 +91,10 @@ class PreviewSession(TrySession):
         else:
             self._publish(DN_PATCH, json.dumps(self.state))
         self._moved = False
+
+    def _worn(self) -> str | None:
+        """The theme payload of a document that carries no colours itself (assist.py); None: they are in it."""
+        return None
 
     def _send_theme(self, payload: str) -> None:
         if payload != self._theme:

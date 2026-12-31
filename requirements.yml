@@ -1369,6 +1369,14 @@ requirements:
     depends_on: [HA-18, HA-281]
     text: requirements/HA-297.md
 
+  - id: HA-298
+    title: "A design is on the panel in the colours its preview was drawn in, never in those of the design before it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-82, HA-164]
+    text: requirements/HA-298.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
