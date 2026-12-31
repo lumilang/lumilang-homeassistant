@@ -163,8 +163,9 @@ at the bottom.
     a faint "+" in empty grid cells, and the drop bar. Taps select.
   - **Try it**: the canvas is a live virtual panel. Taps and slides reach the
     real HA entities (the virtual transport, `virtual.py`), states update live,
-    and animations and press feedback play as on glass. A banner says: "Try it:
-    taps control your real devices."
+    and animations and press feedback play as on glass. The first tap asks
+    whether taps may control real devices; the strip under the glass shows the
+    choice (*Look only* or *Control*) and changes it.
 - **Checks** line under the canvas: "✓ No issues" or "2 issues" (clickable,
   opens the findings list; see below).
 
@@ -390,7 +391,7 @@ look plus timing.
   `t<index>`), and the outlines and handles sit on those boxes; until the new
   glass is drawn they stay on the last one, so they always match what is shown.
   A compile that fails leaves the last good glass up, with the finding.
-- Try it runs a `designs/try` session: taps reach HA as a panel's would.
+- Try it runs a `designs/try` session: once the person allowed it (`acts`), taps reach HA as a dashboard card's do.
 - The glass is drawn at 2x on every screen, where the bundle has a
   `render-2x.wasm`, except an e-paper board's and Try it's, which are always 1x. Every figure
   (where the tiles are, a refused document) and every emit to a Try it session comes from a renderer at
@@ -531,7 +532,7 @@ All strings go through the integration's translations (`strings.json` /
 | editor.scrolled_edge | Scroll it into view to resize | Zum Ändern in die Ansicht scrollen |
 | editor.mode.edit | Edit layout | Layout bearbeiten |
 | editor.mode.try | Try it | Ausprobieren |
-| editor.try.banner | Try it: taps control your real devices. | Ausprobieren: Tippen steuert deine echten Geräte. |
+| editor.try.banner · editor.try.banner_on | Look only: taps switch nothing. · Taps control your real devices. | Nur ansehen: Tippen schaltet nichts. · Tippen steuert deine echten Geräte. |
 | editor.hint.empty | Drag devices here, or click a cell. | Ziehe Geräte hierher oder klicke auf ein Feld. |
 | editor.search | Search devices, scripts, scenes | Geräte, Skripte, Szenen suchen |
 | editor.filter.controllable | Controllable | Steuerbar |
@@ -609,7 +610,7 @@ Editor
 - The keyboard alone can add, select, move, resize, remove and save.
 - At 375 px wide (a phone), all three panes are reachable and a tile can be
   added and resized by touch.
-- In Try it, toggling a light tile changes `light.*`'s state in HA within
+- In Try it, once taps may control devices, toggling a light tile changes `light.*`'s state in HA within
   500 ms, and a state change in HA shows on the preview within 500 ms.
 - Nothing in the editor needs a conversation agent, an account or a panel.
 

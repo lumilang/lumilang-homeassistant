@@ -4,7 +4,7 @@
 
 The sidebar's **Displays** page (admins) lists designs and panels. A design is a screen made for a board, before any
 panel exists: drag devices, scripts and scenes onto the panel, click a tile to set its size, what it shows, what a tap
-or hold does and how it looks, and *Try it* to use it as on a panel (what a tap would run on Home Assistant is named, not run). *Compare boards* shows it on every board; saving updates
+or hold does and how it looks, and *Try it* to use it as on a panel (it asks once whether taps may control your real devices; until then a tap is only named). *Compare boards* shows it on every board; saving updates
 the panels that show it. The page's design is `docs/ux/`.
 
 A design is a name, the board it is laid out for (or none yet), its room, and pages of tiles; a tile may also carry

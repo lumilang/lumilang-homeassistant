@@ -1,0 +1,1 @@
+- **The AI looks at every page of the screen it drew.** With *Change with AI* and the box for a look at the picture ticked, a drawing with several pages was judged by its first page alone. The one picture the AI is sent now shows up to four pages, each under its number.
