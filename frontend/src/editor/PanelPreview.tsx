@@ -180,6 +180,9 @@ export interface PreviewProps {
   /** Edit layout's marks (marks.ts), drawn over the screen by the renderer; `level` says how many of them it took. */
   marks?: MarkSpec | null;
   control?: (c: PreviewControl | null) => void;
+  /** Where every node is, whenever the glass has drawn something else (a scroll, a page, a value): at most every 120 ms,
+   * and once more when it rests. In panel pixels, not clipped. */
+  onTree?: (nodes: any[]) => void;
   /** Try it: turns the page as the document's own swipe does, for the keys beside the glass; false where it has none (no touch). */
   turner?: MutableRef<((step: 1 | -1) => boolean) | null>;
   /** The glass turned a page: the document's swipe (the panel's system edge swipe, recognised here), or a page verb the
@@ -288,6 +291,7 @@ export function PanelPreview(p: PreviewProps) {
   // The document on the glass (its `on.swipe`), the glass's geometry, and the stroke the system layer is watching.
   const onGlass = useRef<Record<string, any> | null>(null);
   const geometry = useRef({ w: p.board.w, h: p.board.h, dpi: p.board.dpi, round: p.board.shape === "round" });
+  const onSent = useRef<unknown>(null);
   const press = useRef<Press | null>(null); // Try it: the press being read
   const stroke = useRef<(Press & { id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean }) | null>(null);
   const sessionRef = useRef<TrySession | null>(null);
@@ -298,6 +302,8 @@ export function PanelPreview(p: PreviewProps) {
   const [at1x, setAt1x] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    onSent.current = null; // a new renderer holds no document yet
+    let treeAt = 0, treeDue = false;
     let on = true, raf = 0, beat = 0, panel: any = null, meter: any = null, next: any = null, wait = 0, refusal = "";
     // When something last changed: a frame the renderer drew, or anything sent to it. Until IDLE_MS after that the
     // glass draws on every animation frame; after it, every IDLE_MS on a timer and on no animation frame at all, so a
@@ -416,6 +422,7 @@ export function PanelPreview(p: PreviewProps) {
             if (leaf === "lumilang/report" && payload.includes('"refused"')) {
               pending.current = null;
               refused.current = true;
+              onSent.current = null; // it does not hold this one: it goes again with the next state
               try { refusal = JSON.parse(payload).why ?? ""; } catch { refusal = ""; }
             }
             return true;
@@ -488,6 +495,8 @@ export function PanelPreview(p: PreviewProps) {
               latest.current.onDrawn?.(w.s, w.laid, boxes, level.current);
               dfPerf()?.drawn?.(w.s, boxes); // perf/run.mjs
             } else if (f) put(f);
+            if (f) treeDue = true;
+            if (treeDue && latest.current.onTree && meter.tree && (now - treeAt > 120)) { treeDue = false; treeAt = now; latest.current.onTree(meter.tree()); }
             if (f && first) { first = false; clearTimeout(wait); say({ s: "ready" }); }
           } catch (e) {
             // A frame that fails is skipped and the next one draws; three in a row is a renderer that has crashed.
@@ -566,7 +575,10 @@ export function PanelPreview(p: PreviewProps) {
     r.send("lumilang/theme", s.theme ? JSON.stringify(s.theme) : "");
     const doc = m ? marked(s.document as Record<string, unknown>, laid, m, level.current) : s.document;
     onGlass.current = doc as Record<string, any>;
-    r.send("lumilang/doc", JSON.stringify(doc));
+    // The same document again with another state (a connected value moved): only the state goes, so its scroller stays.
+    const same = doc === s.document && onSent.current === doc;
+    onSent.current = doc; // before it goes: a refusal comes back at once
+    if (!same) r.send("lumilang/doc", JSON.stringify(doc));
     r.send("lumilang/state", JSON.stringify(doc !== s.document ? withMarks({ ...s.state, ...s.values }, hot.current) : { ...s.state, ...s.values }));
     r.kick();
   };
@@ -715,7 +727,7 @@ export function PanelPreview(p: PreviewProps) {
       const [x, y] = at(e);
       const rec = new EdgeStroke(geometry.current);
       rec.feed(x, y, true, e.timeStamp);
-      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle");
+      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle, .part");
       // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;

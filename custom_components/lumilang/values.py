@@ -196,16 +196,28 @@ def keys_in(value: str) -> list[str]:
     return [name for _, _, name in _read(value)[0]]
 
 
+_AFTER = re.compile(r"\s*(\S?)")
+_WITH_TEXT = re.compile(r"\s*[!=]=\s*'")
+
+
 def numeric_keys_in(value: str) -> set[str]:
     """The names a value string reads as numbers: those in an expression that does more than read them or compare them
     with a text (`{level > 5}`, `{fixed(sp, 1)}`), not a lone read (`{mode}`, `{mode == 'heat'}`)."""
     found, _ = _read(value)
     out = set()
     for start, end, name in found:
-        if value[:start].rstrip().endswith("{") and value[end:].lstrip().startswith("}"):
+        # Only what stands beside the name is looked at: a text may name thousands.
+        at = start - 1
+        while at >= 0 and value[at].isspace():
+            at -= 1
+        before = value[at] if at >= 0 else ""
+        after = _AFTER.match(value, end)[1]
+        if before == "{" and after == "}":
             continue  # a lone read: text or number, as the state is
-        if re.match(r"\s*[!=]=\s*'", value[end:]):
+        if _WITH_TEXT.match(value, end):
             continue
+        if before in ("?", ":") and after in (":", "}"):
+            continue  # one side of a choice, shown as it is: `{on == 0 ? 'Off' : phase}`
         out.add(name)
     return out
 

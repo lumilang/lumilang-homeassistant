@@ -5667,12 +5667,6 @@
     "by": "claude-sonnet-5-6",
     "date": "2026-12-28"
   },
-  "connect.unlinked": {
-    "sha": "a277c6744b0e",
-    "review": "machine",
-    "by": "claude-sonnet-5-6",
-    "date": "2026-12-28"
-  },
   "connect.use_suggested": {
     "sha": "bf9f686d2e53",
     "review": "machine",
@@ -7024,9 +7018,9 @@
     "by": "claude-sonnet-5-6"
   },
   "connect.preview_note": {
-    "sha": "2e3783fe3ee9",
+    "sha": "973e2edd038c",
     "review": "machine",
-    "by": "claude-sonnet-5-6"
+    "by": "claude-opus-5-6"
   },
   "connect.temperature": {
     "sha": "b958ce8b871a",
@@ -7053,35 +7047,15 @@
     "review": "machine",
     "by": "claude-sonnet-5-6"
   },
-  "connect.preview_samples": {
-    "sha": "96bcc648db9e",
-    "review": "machine",
-    "by": "claude-sonnet-5-6"
-  },
-  "connect.sample_chip": {
-    "sha": "fdceb2178ba0",
-    "review": "machine",
-    "by": "claude-sonnet-5-6"
-  },
   "connect.sample_note": {
-    "sha": "b40819d9a851",
+    "sha": "c5afe13777f7",
     "review": "machine",
-    "by": "claude-sonnet-5-6"
+    "by": "claude-opus-5-6"
   },
   "connect.sample_here": {
     "sha": "6a0683bdcb43",
     "review": "machine",
     "by": "claude-sonnet-5-6"
-  },
-  "connect.preview_taps": {
-    "sha": "58a67005adc2",
-    "review": "machine",
-    "by": "claude-sonnet-5-6"
-  },
-  "connect.legacy": {
-    "sha": "78a1461c8d2f",
-    "review": "machine",
-    "by": "claude-opus-5-6"
   },
   "connect.button_named": {
     "sha": "5fb58a07bff6",
