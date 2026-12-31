@@ -1,1 +1,0 @@
-- A camera's picture keeps its proportions. The picture of a camera with a video stream was squeezed or stretched to the shape it was shown in, most of all full screen on a square panel. After you turn a camera it can take up to ten minutes until its picture is right again (HA-170).

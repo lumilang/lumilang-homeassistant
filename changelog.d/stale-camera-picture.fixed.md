@@ -1,1 +1,0 @@
-- A camera's picture is no longer shown as current when no new one arrives: after about 30 s (longer for a slow camera) the tile, the full screen and the doorbell alert say since when there is none. That includes a camera that keeps giving Home Assistant the same picture (HA-170).
