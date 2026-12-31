@@ -16,8 +16,8 @@ Administratorrechte.
 
 ![Das Design als Karte auf einem Dashboard](images/dashboard/de-2-dashboard.png)
 
-Die *Übersicht*, die Home Assistant selbst erzeugt, lässt sich nicht ändern und steht deshalb nicht in der Liste. Hast du
-noch kein eigenes Dashboard, nimm **Neues Dashboard**: Es steht danach unter dem Namen des Designs in der Seitenleiste.
+Die *Übersicht*, die Home Assistant selbst erzeugt, nimmt keine Karten auf (ihr Stift stellt nur ein, was sie zeigt) und
+steht deshalb nicht in der Liste. Hast du noch kein eigenes Dashboard, nimm **Neues Dashboard**: Es steht danach unter dem Namen des Designs in der Seitenleiste.
 Ein in YAML geschriebenes Dashboard steht nie darin: Kopiere die Karte dafür im selben Dialog unter **Selbst einfügen**.
 
 ## Vom Dashboard aus

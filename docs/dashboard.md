@@ -14,8 +14,8 @@ A design works as a card on a Home Assistant dashboard too, with or without a pa
 
 ![The design as a card on a dashboard](images/dashboard/en-2-dashboard.png)
 
-The *Overview* Home Assistant makes itself cannot be changed, so it is not in the list. If you have no dashboard of your own
-yet, take **New dashboard**: it is then in the sidebar under the name of the design. A dashboard written in YAML is never in
+The *Overview* Home Assistant makes itself takes no cards (its pencil only sets what it shows), so it is not in the list. If
+you have no dashboard of your own yet, take **New dashboard**: it is then in the sidebar under the name of the design. A dashboard written in YAML is never in
 the list either: copy the card from **Add it yourself** in the same dialog.
 
 ## From the dashboard
