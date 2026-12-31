@@ -135,6 +135,7 @@ SLEEP_INTERVAL_MAX: Final = 86400  # s: a larger reported interval cannot hide a
 SLEEPER_QUIET: Final = 10.0  # s of no change before a sleeper's newest screen is published (HA-88)
 DOC_SETTLE_S: Final = 2.0  # s a restart waits for the broker's retained dn/lumilang/doc
 PATCH_DEBOUNCE: Final = 0.1
+PICTURE_STAND_SECONDS: Final = 30  # a panel shows a camera's picture this long without an answer for it  @req HA-170
 # A tap's wait (`<tile>.busy`): shown after BUSY_AFTER s, so an entity that answers at once never flickers; failed
 # (shown for FAILED_FOR s) when the script errs or the entity has not answered within its timeout.
 BUSY_AFTER: Final = 0.15

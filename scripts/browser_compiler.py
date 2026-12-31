@@ -132,6 +132,7 @@ def data() -> dict[str, Any]:
             "CAMERA": {
                 "PACE": tiles.CAMERA_PACE,
                 "FULL_PACE": tiles.CAMERA_FULL_PACE,
+                "STAND": tiles.PICTURE_STAND_SECONDS,
                 "LINE_PX": tiles.CAMERA_LINE_PX,
                 "WIDE_MM": tiles.CAMERA_WIDE_MM,
                 "TILE_PAD_MM": tiles.TILE_PAD_MM,

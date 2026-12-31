@@ -200,6 +200,19 @@ async def test_a_binding_pace_slows_the_picture(hass, mqtt_mock, panel_entry, ha
     assert snapshot.await_count == 1
 
 
+async def test_a_still_camera_answers_as_often_as_a_live_one(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot
+):  # @req HA-170
+    """Its picture may stand for days, but the design takes one off that nobody answered for in 30 s."""
+    with patch.object(camera_feed.CameraFeed, "_live", return_value=False):
+        url = await show_camera(hass, mqtt_mock, {"camera": "camera.door", "pace": 60})
+        client = await hass_client_no_auth()
+        etag = (await client.get(token_path(url))).headers["ETag"]
+        clock.now += 10
+        again = await client.get(token_path(url), headers={"If-None-Match": etag})
+    assert again.status == HTTPStatus.NOT_MODIFIED and again.headers["Retry-After"] == "15"
+
+
 async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
     await urls(hass, internal="https://ha.local:8123")
     url = await show_camera(hass, mqtt_mock, {"camera": "camera.door", "width": 240, "height": 135})

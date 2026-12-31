@@ -28,7 +28,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import camera_feed, icons, styles, wake
-from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_ENDED as EVENT_ENDED
+from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_ENDED as EVENT_ENDED, PICTURE_STAND_SECONDS
 from .display import Display
 from .lumilang import check_document
 from .panel import DisplayPanel
@@ -43,6 +43,7 @@ OK, BUTTON2, TIMEOUT, REPLACED = "ok", "button2", "timeout", "replaced"  # why a
 ALERTS: HassKey[dict[str, Alert]] = HassKey("lumilang_alerts")
 PICTURE = f"{LAYER}_cam"  # the state key of the camera picture's link
 SINCE = f"{PICTURE}_since"  # when its last new picture came, while there is none
+AGE = f"{PICTURE}_age"  # the seconds since the feed last answered for it, which the panel counts
 FLASH = f"{LAYER}_flash"  # the state key the flash turns; its class rings the sheet in the accent colour
 FLASH_CLASS = FLASH
 FLASH_EVERY = 0.5  # s between turns
@@ -222,7 +223,8 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
         fit, position = data.get("camera_fit", "cover"), data.get("camera_position", "center")
         picture = {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": fit, "width": w, "height": h}
         picture |= {"object-position": position} if position != "center" else {}
-        shown = [picture | {"hidden": f"{{{PICTURE} == ''}}"}]
+        old, fresh = f"{AGE} > {PICTURE_STAND_SECONDS}", f"{AGE} <= {PICTURE_STAND_SECONDS}"
+        shown = [picture | {"age": AGE, "hidden": f"{{{PICTURE} == '' || {old}}}"}]
         # Said in its place: when the last new picture came, or that the camera sends none (HA-170).
         said = {"type": "label", "style": {"font": "body", "color": "muted"}, "width": "fill", "text-align": "center"}
         lines = [
@@ -230,7 +232,7 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
             said | {"text": no_picture, "hidden": f"{{{SINCE} != ''}}"},
         ]
         gone = {"type": "col", "width": w, "height": h, "align": "center", "justify": "center", "children": lines}
-        shown.append(gone | {"hidden": f"{{{PICTURE} != ''}}"})
+        shown.append(gone | {"hidden": f"{{{PICTURE} != '' && {fresh}}}"})
         if dismissible:  # a tap on it closes the alert, as on a camera's full-screen picture  @req HA-170
             tap = {"tap": {**hide, "emit": DISMISSED}}
             shown = [{"type": "col", "id": f"{LAYER}_pic", "width": w, "height": h, "on": tap, "children": shown}]
@@ -351,7 +353,7 @@ class Alert:
                 self.hass, PICTURE, data["camera"], box, fit or "cover", 0.0, self._set, position=position, fault=True
             )
             self.state[PICTURE] = link or ""
-            self.state[SINCE] = ""
+            self.state |= {SINCE: "", AGE: -1}
         if self.panel.preview is not None:  # an alert is urgent: the editor's preview gives the glass back
             self.panel.preview.async_end("alert")
         self.panel.asks.end()  # as a question does: what it asked for is not run
