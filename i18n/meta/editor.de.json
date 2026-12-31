@@ -964,15 +964,190 @@
     "by": "legacy"
   },
   "editor.try.banner": {
-    "sha": "3efd5e29ecfb",
+    "sha": "d1e9e5927064",
     "review": "machine",
     "by": "claude-opus-5-6",
-    "date": "2026-12-29"
+    "date": "2026-12-31"
   },
-  "editor.try.would_run": {
-    "sha": "61032f90c13e",
+  "editor.try.banner_on": {
+    "sha": "0b320a8fb776",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.choice": {
+    "sha": "d6f544aa91d3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.look": {
+    "sha": "a0e22f863375",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.control": {
+    "sha": "32d7e8208247",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_title": {
+    "sha": "f06274539b14",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_body": {
+    "sha": "6b9d3bcf8421",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_yes": {
+    "sha": "f9dff7119cca",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.nothing": {
+    "sha": "66c6a4ecdc5b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.turn_on": {
+    "sha": "8769c585fa0e",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.now_on": {
+    "sha": "2aff1328fcea",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.away": {
+    "sha": "3c5150f7d292",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.lost": {
+    "sha": "57696355aff1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ran": {
+    "sha": "a35d6bf4744f",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ran_plain": {
+    "sha": "ed251864987c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.not_allowed": {
+    "sha": "d1e7ec79549b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.not_allowed_here": {
+    "sha": "9290e87a11d3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.press_failed": {
+    "sha": "0200dada214c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.too_late": {
+    "sha": "ee7e4246ea48",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.changed_meanwhile": {
+    "sha": "5db3d9c89db8",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.say.unavailable": {
+    "sha": "7a55d17026a3",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.ask_again": {
+    "sha": "ac72c233ce68",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.on": {
+    "sha": "b456b3634caa",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.off": {
+    "sha": "c7aad023d4e6",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.toggle": {
+    "sha": "ff22a89c98c1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.open": {
+    "sha": "7a3a7dbdde3a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.close": {
+    "sha": "a21a1262a8f5",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.lock": {
+    "sha": "e2d30805746d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.unlock": {
+    "sha": "7705e2c56b16",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.control": {
+    "sha": "06332423c7bd",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "editor.try.would.any": {
+    "sha": "5da6df95ccc6",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "editor.hint.empty": {
     "sha": "28a9b2b969f6",
@@ -8858,6 +9033,30 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "1a30492c716d"
+  },
+  "assist.ask_wide_title": {
+    "sha": "7f31c8f50446",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "assist.ask_wide_body": {
+    "sha": "c559cf0f4a76",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "assist.ask_wide_where": {
+    "sha": "373fb724be12",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "assist.wide_all": {
+    "sha": "1bcc44c64a2b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   },
   "assist.real.open": {
     "by": "claude-opus-5-6",

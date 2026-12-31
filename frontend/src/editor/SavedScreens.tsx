@@ -2,7 +2,7 @@
  * screen's tiles come from its own checked answer, and an answer's bindings and actions are written by the integration,
  * never taken from the AI; nothing is sent before the person asks. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { faultsIn, pictureOf } from "./looks";
+import { faultsIn, pictureOf, type Pages } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
@@ -17,7 +17,7 @@ const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
-type Asked = { page: Page } | { faults: string[] } | null;
+type Asked = { page: Page; pages?: Pages } | { faults: string[] } | null;
 
 /** The saved drawn screens the person can add: the designs a drawn screen was kept as. */
 export function SavedScreens({ current, onAdd, onClose }: { current: string; onAdd: (page: Page, name: string) => void; onClose: () => void }) {
@@ -118,10 +118,10 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     } catch { fail("ai_failed", { reason: "" }); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
-  const answerLook = async (asked: { draft: string; round: number; code: string }) => {
+  const answerLook = async (asked: { draft: string; round: number; code: string; pages?: Pages }) => {
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: asked.draft });
-      const png = got && "page" in got ? await pictureOf(api, board, got.page, asked.code, wears) : null;
+      const png = got && "page" in got ? await pictureOf(api, board, got.page, asked.code, wears, asked.pages) : null;
       if (png) await hass.callWS({ type: "lumilang/draft/look", draft: asked.draft, round: asked.round, png, findings: [] });
     } catch { /* the server waits a few seconds, then keeps the drawing as it is */ }
   };
@@ -164,7 +164,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         try {
           const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: ev.made.screen });
           // Measured on this glass before the person sees it, and mended once: not where it was mended already.
-          const faults = got && "page" in got && !mend && !ev.made.mended ? await faultsIn(api, board, got.page, wears) : [];
+          const faults = got && "page" in got && !mend && !ev.made.mended ? await faultsIn(api, board, got.page, wears, got.pages) : [];
           if (mine.done) return;
           stop();
           if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });
