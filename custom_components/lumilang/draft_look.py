@@ -38,7 +38,6 @@ ROUNDS = 2
 DRAW_S, PNG_S, CALL_S, TOTAL_S = 120, 8, 25, 45  # a draw longer than DRAW_S is not looked at again; waits and calls
 PAGES_MOST, NAME_PX, PAGE_S = 4, 28, 2  # pages in one picture, px for the name above each, seconds more to draw each
 PAGE = re.compile(r"\{\s*([A-Za-z_][\w.]*)\s*!=\s*(\d+)\s*\}")  # what hides a page: `{page != 1}`
-PAGES_PNG_MOST = 800_000  # a picture of several pages holds more to draw than one page at twice its size
 PNG_MOST, STRIP_PX, OPS_MOST, WHY_MOST, FINDINGS_MOST = 400_000, 40, 24, 120, 12
 CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 PATHS = re.compile(r"/(root(/[^/]*)*|title|note)")
@@ -136,8 +135,7 @@ def picture_size(glass: dict[str, Any], pages: int = 1) -> tuple[int, int]:
 
 def png_checked(data: bytes, glass: dict[str, Any], pages: int = 1) -> bool:
     """A PNG of the size asked for and no larger than the limit; nothing else is read from it."""
-    most = PNG_MOST if pages == 1 else PAGES_PNG_MOST
-    if not (isinstance(data, bytes) and 33 <= len(data) <= most and data.startswith(PNG_SIGNATURE)):
+    if not (isinstance(data, bytes) and 33 <= len(data) <= PNG_MOST and data.startswith(PNG_SIGNATURE)):
         return False
     return data[12:16] == b"IHDR" and (
         int.from_bytes(data[16:20], "big"),
@@ -188,7 +186,7 @@ async def _picture(
         vol.Required("type"): f"{DOMAIN}/draft/look",
         vol.Required("draft"): vol.Match(r"^d[0-9a-f]{16}$"),
         vol.Required("round"): vol.All(int, vol.Range(min=1, max=ROUNDS)),
-        vol.Required("png"): vol.All(str, vol.Length(max=PAGES_PNG_MOST * 4 // 3 + 8)),
+        vol.Required("png"): vol.All(str, vol.Length(max=PNG_MOST * 4 // 3 + 8)),
         vol.Optional("findings", default=list): vol.All(
             [
                 {
