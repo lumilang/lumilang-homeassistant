@@ -182,12 +182,25 @@ class Secrets:
         await self._async_save()
         return secret
 
+    async def async_give(self, account: str, client_id: str) -> bool:
+        """Bind a login that has not signed in yet to an added panel's id, and end the panel's older ones."""
+        if account not in self._hashes or self._bound.get(account) is not None:
+            return False
+        self._bound[account] = client_id
+        self._drop_others(account, client_id)
+        await self._async_save()
+        return True
+
     async def async_only(self, account: str, client_id: str) -> None:
         """The panel paired again: this login is its one from now on, any older one bound to it ends."""
-        if older := [one for one, bound in self._bound.items() if bound == client_id and one != account]:
-            for other in older:
-                self._drop(other)
+        if self._drop_others(account, client_id):
             await self._async_save()
+
+    def _drop_others(self, account: str, client_id: str) -> bool:
+        older = [one for one, bound in self._bound.items() if bound == client_id and one != account]
+        for other in older:
+            self._drop(other)
+        return bool(older)
 
     async def async_prune(self) -> None:
         """End the login of a panel that joined with its code but has no entry: Home Assistant stopped in between."""

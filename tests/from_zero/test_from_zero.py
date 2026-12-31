@@ -19,8 +19,6 @@ import sys
 from ha import HA, wait_for
 import pytest
 
-from .person import known_fault
-
 ROOT = Path(__file__).resolve().parents[2]
 BY_HAND = re.compile(r"### Without the Marketplace\n.*?```sh\n(.*?)```", re.DOTALL)
 RELEASE = "https://github.com/lumilang/lumilang-homeassistant/releases/latest/download/lumilang.zip"
@@ -110,9 +108,8 @@ def test_an_abandoned_install_dialog_leaves_nothing_behind(home, person, running
         person.presses("Next")
         person.page.locator('a.btn[href*="#t="]').wait_for()  # the link is made: board id and broker login exist
     person.page.keyboard.press("Escape")
-    with known_fault("#35"):
-        left = ask(home, type="lumilang/install/pending")["pending"]
-        assert not left, f"{len(left)} reservation left behind by a closed dialog"
+    left = ask(home, type="lumilang/install/pending")["pending"]
+    assert not left, f"{len(left)} reservation left behind by a closed dialog"
 
 
 def test_a_new_panel_shows_on_the_panels_page(person, panels, running):
@@ -168,6 +165,23 @@ def test_a_second_link_installs_the_board_whose_first_failed(home, person, panel
     assert "Success" in panel.said("connected")[-1], f"the board is refused: {panel.said('connected')[-1]}"
     person.open(PANELS)
     person.sees("Linked panel", 30)
+
+
+def test_an_added_board_installed_again_is_let_back_in(home, person, panels):
+    login, claim = link_login(home)
+    panel = panels(LINKED, "--client-id", LINKED, f"--claim={claim}", name="Another name", login=login)
+    wait_for(lambda: panel.said("connected"), "the board reaching the broker", 20)
+    assert "Not authorized" in panel.said("connected")[-1], "it is let in without a word"
+    person.open("/config/repairs")
+    repair = person.page.get_by_text("Linked panel was installed again").locator("visible=true").first
+    repair.wait_for(timeout=30_000)
+    repair.click(force=True)
+    person.sees("Allow this board as Linked panel again?")
+    person.presses("Submit")
+    wait_for(lambda: "Success" in panel.said("connected")[-1], "the board signing in after the confirmation", 40)
+    person.open(PANELS)
+    person.sees("Linked panel")
+    assert "Another name" not in person.reads()
 
 
 # --- this browser as a panel ---------------------------------------------------------------------------------------

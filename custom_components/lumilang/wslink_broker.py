@@ -355,6 +355,7 @@ class Link:
         self.bad: dict[str, list[float]] = {}  # address to the times of its recent refused or silent CONNECTs
         self.shut: dict[str, float] = {}  # address to the time it may connect again
         self.over_retained: set[str] = set()  # panels already warned of their retained limit
+        self.asking: dict[str, str] = {}  # an added panel's id a person is asked about, to where its board came from
         self.refused: set[tuple[str, str]] = set()  # logins already warned of why they were refused
         self.now: Callable[[], float] = time.monotonic
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.wslink_retained", private=True)
@@ -483,7 +484,22 @@ class Link:
         if len(self.shut) > MAX_ADDRESSES:  # an address stays shut until its time is up: others cannot free it
             self.shut = {shut: until for shut, until in self.shut.items() if until > now}
 
-    def _admit(self, login: codec.Connect) -> bool:
+    def _ask_a_person(self, account: str, panel_id: str, address: str) -> None:
+        """A right password refused is said in Repairs. While the added panel itself is online the board is another one
+        that names its id: that is only logged."""
+        if self.secrets.bound(account):
+            async_board_refused(self.hass, panel_id)
+        elif self.secrets.may_pair_again(panel_id) and panel_id not in self.live:
+            self.asking[panel_id] = address
+            async_board_refused(self.hass, panel_id, account, self.secrets.added_as(panel_id))
+
+    def reopen(self, panel_id: str) -> None:
+        """A person let this board in: its address is not shut for the times it was refused before."""
+        if address := self.asking.pop(panel_id, None):
+            self.shut.pop(address, None)
+            self.bad.pop(address, None)
+
+    def _admit(self, login: codec.Connect, address: str) -> bool:
         """The login, its topic id, and a will that stays in the panel's own up/; a right secret refused is logged."""
         panel_id, account = topic_id(login), login.username or ""
         if not self.secrets.verify(account, login.password):
@@ -499,9 +515,9 @@ class Link:
             reason = f"its will is not under {TOPIC_ROOT}/<client id>/up/"
         elif not self.secrets.bind(account, panel_id):
             reason = f"this login signed in as {self.secrets.bound(account) or 'another panel'} before"
-            if self.secrets.bound(account) or self.secrets.added_as(panel_id):
-                async_board_refused(self.hass, panel_id, self.secrets.added_as(panel_id))
+            self._ask_a_person(account, panel_id, address)
         else:
+            self.reopen(panel_id)
             async_board_admitted(self.hass, panel_id)
             return True
         if (account, reason) not in self.refused:  # once per login, reason and start
@@ -559,7 +575,7 @@ class Link:
             login = await self._login(connection)
             as_guest = not isinstance(login, int) and login.username == GUEST and not login.password
             guest = self._admit_guest(login) if as_guest else None
-            admitted = not isinstance(login, int) and (guest if as_guest else self._admit(login))
+            admitted = not isinstance(login, int) and (guest if as_guest else self._admit(login, address))
             if admitted and connection.tcp and not self._still_moving(login, guest):
                 admitted = None  # the old port carries the panels that were on it and nothing else (HA-108)
             if not admitted:

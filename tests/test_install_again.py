@@ -11,7 +11,9 @@ import pytest
 
 from custom_components.lumilang import wslink
 from custom_components.lumilang.const import CONF_LOGIN, DOMAIN
-from custom_components.lumilang.install import INSTALLS
+from custom_components.lumilang.install import ADOPT_S, INSTALLS
+from custom_components.lumilang.repairs import async_create_fix_flow
+from custom_components.lumilang.wslink_broker import BAD_LOGINS
 
 from .conftest import ANNOUNCE, wired
 from .test_install import addon, link, token, ws  # noqa: F401
@@ -59,18 +61,75 @@ async def test_a_later_link_installs_the_board_whose_first_never_finished(hass, 
     assert entry.title == "Second try" and entry.data[CONF_LOGIN] == second["id"]
 
 
-async def test_a_later_link_does_not_take_an_added_panels_place(hass, ws, state):  # noqa: F811
-    """@req HA-63"""
+async def added(hass, ws, state) -> tuple[dict, dict]:  # noqa: F811
+    """The board, added with one link, and a second link."""
     first = token((await link(ws, name="Hall panel"))["url"])
     assert await signs_in(state, first) == CONNACK_OK and await claims(hass, state, first, first["claim"])
-    second = token((await link(ws))["url"])
-    assert await signs_in(state, second) == CONNACK_REFUSED
-    assert repairs(hass) == {"board_refused_added": "Hall panel"}
-    # What the repair says to do: once the panel is removed, the board gets in and the repair is gone.
-    await hass.config_entries.async_remove(hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, BOARD).entry_id)
+    return first, token((await link(ws, name="Another name"))["url"])
+
+
+async def gone(state) -> None:
+    """The board is flashed again: its connection ends."""
+    await state.link.async_close(BOARD)
+
+
+async def confirms(hass) -> dict:
+    """What a person gets who opens the repair and confirms."""
+    (issue,) = [i for i in ir.async_get(hass).issues.values() if i.issue_id == f"board_refused.{BOARD}"]
+    assert issue.is_fixable
+    flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
+    flow.hass = hass
+    form = await flow.async_step_init()
+    assert form["step_id"] == "confirm" and form["description_placeholders"] == {"panel": "Hall panel"}
+    done = await flow.async_step_confirm({})
     await hass.async_block_till_done()
+    return done
+
+
+async def test_an_added_panel_installed_again_is_let_in_by_a_person(hass, ws, state):  # noqa: F811
+    """Nothing happens by itself; confirmed, the panel keeps its entry and takes the new login.  @req HA-63"""
+    first, second = await added(hass, ws, state)
+    before = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, BOARD)
+    await gone(state)
+    for _ in range(BAD_LOGINS):
+        assert await signs_in(state, second) == CONNACK_REFUSED
+    assert repairs(hass) == {"board_refused_added": "Hall panel"} and state.link.shut
+    assert before.data[CONF_LOGIN] == first["id"], "asking changes nothing"
+    assert (await confirms(hass))["type"] == "create_entry"
+    assert not state.link.shut and not state.link.bad, "the board is not kept waiting"
+    entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, BOARD)
+    assert entry.entry_id == before.entry_id and entry.title == "Hall panel" and entry.data[CONF_LOGIN] == second["id"]
     assert await signs_in(state, second) == CONNACK_OK and repairs(hass) == {}
-    assert await claims(hass, state, second, second["claim"])
+    assert await claims(hass, state, second, second["claim"]), "its claim is answered, which ends the link's password"
+    assert not await claims(hass, state, second, "x" * 22)
+    assert not state.secrets.verify(first["id"], first["mqtt"]["pass"]), "the old login is over"
+    titles = [one.title for one in hass.config_entries.async_entries(DOMAIN)]
+    assert titles.count("Hall panel") == 1 and "Another name" not in titles
+    assert not hass.data[INSTALLS].reserved
+
+
+async def test_a_board_that_names_a_panel_that_is_online_is_not_offered(hass, ws, state):  # noqa: F811
+    """@req HA-63"""
+    first, second = await added(hass, ws, state)
+    assert await signs_in(state, second) == CONNACK_REFUSED and repairs(hass) == {}
+    await gone(state)
+    assert await signs_in(state, second) == CONNACK_REFUSED and repairs(hass) == {"board_refused_added": "Hall panel"}
+    assert not await hass.data[INSTALLS].async_readmit("dfp_unknown", BOARD)
+    state.link.live[BOARD] = object()  # the panel itself came back before the person confirmed
+    assert (await confirms(hass))["reason"] == "link_over"
+    del state.link.live[BOARD]
+    entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, BOARD)
+    assert entry.data[CONF_LOGIN] == first["id"]
+
+
+async def test_a_link_that_ran_out_lets_nobody_in(hass, ws, state):  # noqa: F811
+    """@req HA-63"""
+    first, second = await added(hass, ws, state)
+    await gone(state)
+    assert await signs_in(state, second) == CONNACK_REFUSED
+    hass.data[INSTALLS].reserved[second["id"]].made -= ADOPT_S + 1
+    assert (await confirms(hass))["reason"] == "link_over"
+    assert hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, BOARD).data[CONF_LOGIN] == first["id"]
 
 
 async def test_a_later_link_waits_while_the_first_ones_claim_is_answered(hass, ws, state):  # noqa: F811

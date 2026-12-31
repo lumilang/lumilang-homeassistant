@@ -2943,12 +2943,22 @@
     "by": "claude-opus-5-6"
   },
   "issues.board_refused_added.title": {
-    "sha": "02b4bf06eb1e",
+    "sha": "4663edc1a652",
     "review": "machine",
     "by": "claude-opus-5-6"
   },
-  "issues.board_refused_added.description": {
-    "sha": "427c299651e4",
+  "issues.board_refused_added.fix_flow.step.confirm.title": {
+    "sha": "27e2aedcea2f",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.board_refused_added.fix_flow.step.confirm.description": {
+    "sha": "89574a147bc9",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.board_refused_added.fix_flow.abort.link_over": {
+    "sha": "faea9eb73bfa",
     "review": "machine",
     "by": "claude-opus-5-6"
   }

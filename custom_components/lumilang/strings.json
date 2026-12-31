@@ -1176,8 +1176,18 @@
       "description": "**Why:** each install link is for one board, and another board has already used this one. The board ({panel}) shows only its waiting screen.\n\n**Fix:** open [Displays → Panels](/lumilang/panels), make a new link with *Add a panel* and install the board again."
     },
     "board_refused_added": {
-      "title": "{panel} was installed again but can't sign in",
-      "description": "**Why:** this board is already added as {panel}, so a new install link can't add it a second time. The board shows only its waiting screen.\n\n**Fix:** remove {panel} under [Displays → Panels](/lumilang/panels). The board then adds itself with the new link, within a few minutes."
+      "title": "{panel} was installed again and is waiting for you",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Allow this board as {panel} again?",
+            "description": "**Why:** a board that says it is {panel} signed in with a new install link. Its design, name and entities stay as they are.\n\nConfirm only if you have just installed {panel} again. Its old password then ends."
+          }
+        },
+        "abort": {
+          "link_over": "This can't be done any more: the install link has run out, or the panel is online or was removed. If the board still shows its waiting screen, install it again with a new link."
+        }
+      }
     }
   },
   "device_automation": {

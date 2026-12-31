@@ -1,1 +1,1 @@
-- A board whose first installation did not finish now signs in with a new install link. If a board can't sign in with its link, Settings → Repairs says why and what to do.
+- A board whose first installation did not finish now signs in with a new install link. Install a panel again that is already added, and Settings → Repairs asks whether to let it back in: its design, name and entities stay.

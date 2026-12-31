@@ -11,7 +11,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import issue_registry as ir, selector
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, INSTALLS_KEY
 from .designs import DESIGNS
 from .health import HEALTH, REPAIRED, UNFIT, candidates, kept, tile_at, with_tile
 from .tiles import Entity
@@ -71,16 +71,18 @@ def refusal_key(report: dict[str, Any]) -> str:
     return f"{SCREEN_REFUSED}_{kind}" if kind else SCREEN_REFUSED
 
 
-def async_board_refused(hass: HomeAssistant, panel_id: str, added: str | None) -> None:
-    """A board brought an install link's login it cannot use: it is an added panel already, or another board has it."""
+def async_board_refused(hass: HomeAssistant, panel_id: str, account: str = "", added: str | None = None) -> None:
+    """A board brought an install link's login it cannot use: another board has it, or it is the panel `added` installed
+    again, which a person can let back in."""
     ir.async_create_issue(
         hass,
         DOMAIN,
         f"{BOARD_REFUSED}.{panel_id}",
-        is_fixable=False,
+        is_fixable=added is not None,
         severity=ir.IssueSeverity.WARNING,
-        translation_key=BOARD_REFUSED_ADDED if added else BOARD_REFUSED,
+        translation_key=BOARD_REFUSED if added is None else BOARD_REFUSED_ADDED,
         translation_placeholders={"panel": added or panel_id},
+        data={"panel_id": panel_id, "account": account, "panel": added},
     )
 
 
@@ -245,6 +247,28 @@ class EntityMissingFlow(RepairsFlow):
         )
 
 
+class BoardAgainFlow(RepairsFlow):
+    """Let a board that was installed again back in as the panel it already is.  @req HA-63"""
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.asked = data
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is None:
+            return self.async_show_form(
+                step_id="confirm",
+                data_schema=vol.Schema({}),
+                description_placeholders={"panel": str(self.asked.get("panel"))},
+            )
+        account, panel_id = str(self.asked.get("account")), str(self.asked.get("panel_id"))
+        if not await self.hass.data[INSTALLS_KEY].async_readmit(account, panel_id):
+            return self.async_abort(reason="link_over")
+        return self.async_create_entry(data={})
+
+
 class BindingsFlow(RepairsFlow):
     """A design's broken binding fixed in one step: another entity that fits, the likeliest first, the tile kept as
     what the entity still offers (a feature lost), or the tile removed. Saved like an edit, so its panels follow.
@@ -372,6 +396,8 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict[s
     data = data or {}
     if issue_id.startswith("bindings_broken."):
         return BindingsFlow(str(data.get("design_id")))
+    if issue_id.startswith(f"{BOARD_REFUSED}."):
+        return BoardAgainFlow(data)
     return EntityMissingFlow(str(data.get("entry_id")), str(data.get("entity_id")))
 
 
