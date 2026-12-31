@@ -26,7 +26,7 @@ from homeassistant.components import websocket_api
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.core import Event, HomeAssistant, State, callback, split_entity_id
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_translate_state
@@ -34,8 +34,19 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import ai_limits, assistant_document, draft_icons, draft_look, draft_missing, draft_read, pictures, vector_icons
-from .const import DOMAIN
+from . import (
+    ai_limits,
+    assistant_document,
+    draft_camera,
+    draft_icons,
+    draft_look,
+    draft_missing,
+    draft_read,
+    pictures,
+    vector_icons,
+)
+from .ai import SETTINGS
+from .const import CONF_AI_ALL, DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
 from .instructions import request_of, without_stamp
@@ -254,14 +265,6 @@ def shared(hass: HomeAssistant) -> list[State]:
     return [s for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)]
 
 
-def _room(hass: HomeAssistant, entity_id: str) -> str | None:
-    entry = er.async_get(hass).async_get(entity_id)
-    device = dr.async_get(hass).async_get(entry.device_id) if entry and entry.device_id else None
-    area_id = (entry and entry.area_id) or (device and device.area_id)
-    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
-    return area.name if area else None
-
-
 def _short(value: Any, depth: int = 0) -> Any:
     """An attribute as an example of its shape: a list by its first two elements, a text cut short."""
     if isinstance(value, str):
@@ -279,7 +282,7 @@ def _nearest(hass: HomeAssistant, wish: str, used: set[str]) -> list[tuple[State
     words = {w.lower() for w in WORD.findall(wish)}
     rows = []
     for s in shared(hass):
-        room = _room(hass, s.entity_id)
+        room = draft_missing.room_of(hass, s.entity_id)
         named = " ".join((s.name, room or "", s.entity_id, str(s.attributes.get("device_class", "")))).lower()
         rows.append((s.entity_id not in used, -sum(w in named for w in words), s.entity_id, s, room))
     rows.sort(key=lambda r: r[:3])
@@ -372,6 +375,13 @@ def tightened(answer: dict[str, Any], over: int) -> dict[str, Any] | None:
     return None
 
 
+def less_high(answer: dict[str, Any], over: int, glass: dict[str, Any]) -> dict[str, Any] | None:
+    """`answer` with its highest picture less high by what the drawing is too tall, as long as most of it stays; no
+    second request is needed for that. None where that is not enough.  @req HA-257"""
+    root = draft_read.smaller_picture(answer.get("root"), over, glass_room(glass)["dpi"])
+    return None if root is None else {**answer, "root": root}
+
+
 def fit_fault(over: int, glass: dict[str, Any]) -> str:
     """What the AI is told of a drawing that is too tall, in the form of its other faults."""
     return (
@@ -414,6 +424,8 @@ def prompt(
         else f"The card is {width} px wide. Words on it are in the language `{language}`."
     )
     parts = [guide, draft_missing.RULE, f"# This request\n{size}"]
+    if any(s.domain == "camera" for s in shared(hass)):
+        parts.append(draft_camera.RULE)
     parts.append(_data("home", home(hass, wish, used)))
     if card:
         if devices(card):
@@ -630,13 +642,18 @@ def _moment(
     }
 
 
-def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs: Any = None) -> dict[str, Any]:
-    """The binding of one input, written here from what the answer names; `inputs` are those its drawing shows."""
+def _input(
+    hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs: Any = None, is_image: bool = False
+) -> dict[str, Any]:
+    """The binding of one input, written here from what the answer names; `inputs` are those its drawing shows,
+    `is_image`: an image shows this one."""
     if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
         raise Faults([f'inputs.{name}: write {{"entity": …}}'])
     e, attribute = spec["entity"], spec.get("attribute")
     if e not in allowed or (state := hass.states.get(e)) is None:
         raise Faults([f"inputs.{name}: there is no entity {str(e)[:80]} in the data"])
+    if camera := draft_camera.binding(state, attribute, is_image):
+        return camera
     if attribute is None or attribute == "state":
         timed = state.attributes.get("device_class") == "timestamp"
         moment = _moment(hass, f"states('{e}')", state.state, timed, _lasts(state, None))
@@ -898,8 +915,28 @@ async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any], allowed: s
     DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, names)))
 
 
-def _rows_there_are(node: Any, lists: set[str]) -> None:
-    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it."""
+def _hidden_too(rule: Any, when: str) -> Any:
+    """What hides a part, and `when` beside it: the answer's own rule stays, alone where both are more than a value of
+    the panel holds. The same again for a rule that has `when` already."""
+    kept = rule
+    if isinstance(rule, dict):
+        rule = rule.get("expr", rule.get("$"))
+    if rule is True or rule == "true":
+        return True
+    if not isinstance(rule, str) or rule in ("", "false"):
+        return f"{{{when}}}"
+    inner = rule.strip()
+    inner = inner[1:-1] if inner.startswith("{") and inner.endswith("}") else inner
+    if inner == when or inner.startswith(f"{when} || "):
+        return kept
+    both = f"{{{when} || ({inner})}}"
+    return kept if re.search(r"[{}]", re.sub(r"'[^']*'", "", inner)) or draft_read.too_long({"hidden": both}) else both
+
+
+def _rows_there_are(node: Any, lists: dict[str, tuple[str, Any]]) -> None:
+    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it; of several lists, where
+    none has one. A rule of the answer cannot do it: such an element is no text, not even UNKNOWN, so no comparison with
+    one is true. `lists`: how long each is, as the panel reads it, and what it is read from.  @req HA-112"""
     if isinstance(node, list):
         for v in node:
             _rows_there_are(v, lists)
@@ -915,9 +952,14 @@ def _rows_there_are(node: Any, lists: set[str]) -> None:
         )
         if node.get("type") == "repeat" and (mine := [n for n in read if n in lists]):
             index = node["as"] if isinstance(node.get("as"), str) else "i"
+            long = {}  # two fields of one list are as long as each other
+            for name in mine:
+                long.setdefault(lists[name][1], lists[name][0])
             for kid in node.get("children") or []:
                 if isinstance(kid, dict):
-                    kid.setdefault("hidden", f"{{{index} >= {mine[0]}_count}}")
+                    kid["hidden"] = _hidden_too(
+                        kid.get("hidden"), " && ".join(f"{index} >= {n}" for n in long.values())
+                    )
         _rows_there_are(node.get("children"), lists)
 
 
@@ -1289,9 +1331,13 @@ def build(
 
     shown = draft_read.reads(answer.get("root"))
     seen = {n: i for n, i in named.items() if n in shown} if isinstance(named := answer.get("inputs"), dict) else {}
-    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen)))
+    images = draft_camera.shown(answer.get("root"))
+    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen, n in images)))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
+    if shown_cameras := draft_camera.cameras(bindings):
+        answer = {**answer, "root": draft_camera.marked(answer.get("root"), shown_cameras)}
+        faults += draft_camera.astray(answer["root"], shown_cameras)
     root, named, unnamed = draft_icons.named(hass, answer, _symbol, allowed)
     bindings |= named
     if not isinstance(root, dict) or not isinstance(root.get("type"), str):
@@ -1313,14 +1359,20 @@ def build(
         for kid in root.get("children") or [] if root["type"] == "row" else []:
             if isinstance(kid, dict) and kid.get("type") == "col":
                 kid.setdefault("justify", "center")  # beside a symbol, not above it
+        if shown_cameras:
+            most = glass_room(glass) if glass else {"w": 460, "h": 460, "dpi": 160}
+            root, wrong = draft_camera.framed(hass, root, bindings, (most["w"], most["h"]), most["dpi"])
+            faults += wrong
         if root["type"] == "col":
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
         raise Faults([*faults, *err.faults]) from err
-    lists = {
-        n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
-    }
-    _rows_there_are(root, lists)
+    given = answer.get("inputs") or {}
+    lists = {n for n, b in bindings.items() if n in given and "| list }}" in b.get("template", "")}
+    drawn = answer.get("state") if isinstance(answer.get("state"), dict) else {}
+    long = {n: (f"{n}_count", (given[n]["entity"], given[n].get("attribute"), given[n].get("count", 8))) for n in lists}
+    long |= {n: (str(len(v)), n) for n, v in drawn.items() if isinstance(v, list) and n not in given}
+    _rows_there_are(root, long)
     for name in lists:
         bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}
     document = {"lumilang": 1, "id": "card", "root": root}
@@ -1841,10 +1893,14 @@ async def async_make(
             spec = build(hass, answer, allowed | set(mine), glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
-            if over and (closer := tightened(answer, over)):
+            for closer in (tightened(answer, over), less_high(answer, over, glass)) if over and glass else ():
+                if closer is None:
+                    continue
                 fits = build(hass, closer, allowed | set(mine), glass=glass)
                 if not spec_overflow(fits, glass):
                     answer, spec, over = closer, fits, 0
+                    rows = await async_rows(hass, spec)
+                    break
             if first is None and over and not faults:
                 # Valid but taller than the glass: sent back once. It is kept until the second answer is better.
                 first, faults, card = (answer, spec, rows, over), [fit_fault(over, glass)], answer
@@ -1874,7 +1930,8 @@ async def async_make(
         "unshared": sorted({*shown_as["unshared"], *(m["name"] for m in lacks["matches"])})[:5],
     }
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
-    # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
+    # nothing the person kept from the AI (a picture cannot hide a name as a text can), no camera (its picture is not
+    # for it), and a draw that left time.
     skipped = None
     if msg.get("look"):
         skipped = (
@@ -1882,6 +1939,8 @@ async def async_make(
             if not (glass and who)
             else "by_hand"
             if mine
+            else "camera"
+            if '"camera":' in json.dumps(spec["pages"])
             else "slow"
             if time.monotonic() - began >= draft_look.DRAW_S
             else "no_pictures"
@@ -1973,13 +2032,26 @@ def ws_limit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     {
         vol.Required("type"): f"{DOMAIN}/draft/devices",
         vol.Optional("wish", default=""): vol.All(str, vol.Length(max=1000)),
+        vol.Optional("used", default=list): vol.All([str], vol.Length(max=300)),
     }
 )
 @websocket_api.require_admin
 @callback
 def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The devices the person shares with the assistant (what an AI may be told of and a design may use)."""
-    connection.send_result(msg["id"], {"devices": offered(hass, msg["wish"])})
+    """What an AI may be told of for this wish and its answer may use: the devices the person shares with the assistant,
+    before them those the wish can mean (`more`: how many of these did not fit), with the entities on the screen in
+    `used`. `fits` is for the page alone. For an administrator: it names entities Assist may not see."""
+    wish, everything = msg["wish"], hass.data[SETTINGS].data.get(CONF_AI_ALL) is True
+    named, more = draft_missing.along(hass, wish, msg["used"], everything)
+    connection.send_result(
+        msg["id"],
+        {
+            "devices": [*named, *offered(hass, wish)],
+            "more": more,
+            "fits": draft_missing.fits(hass, wish, msg["used"]),
+            "everything": everything,
+        },
+    )
 
 
 @websocket_api.websocket_command(
@@ -2053,7 +2125,8 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 async def ws_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """A drawn screen as one page of a design: its tiles, each saying which drawn screen it came from, so the editor can
     go on from it with "Change with AI". `null` where there is no such screen, `{faults}` where a device it needs is
-    gone or no longer shared. The tiles are what `build` made: bindings and actions this module wrote.  @req HA-174"""
+    gone or no longer shared. The tiles are what `build` made: bindings and actions this module wrote. `pages` where the
+    drawing has several, for the editor to measure each.  @req HA-174 @req HA-270"""
     drafts = hass.data[DRAFTS]
     draft = await drafts.async_get(msg["draft"])
     if draft is None:
@@ -2067,7 +2140,11 @@ async def ws_page(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     made = {"draft": msg["draft"], "at": draft["at"]}
     step = draft["steps"][-1]
     out = {"title": title_of(step["answer"]), **{k: v for k, v in page.items() if k != "tiles"}}
-    connection.send_result(msg["id"], {"page": out | {"tiles": [{**t, "made": made} for t in page["tiles"]]}})
+    pages = draft_look.pages_of(step["answer"])
+    connection.send_result(
+        msg["id"],
+        {"page": out | {"tiles": [{**t, "made": made} for t in page["tiles"]]}} | ({"pages": pages} if pages else {}),
+    )
 
 
 @websocket_api.websocket_command(
@@ -2124,7 +2201,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
     draft_look.async_setup(hass)
-    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect, draft_missing.ws_missing):
+    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback

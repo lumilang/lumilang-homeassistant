@@ -785,6 +785,19 @@ describe("the editor", () => {
     await waitFor(async () => expect((await api.getDesign("k1")).pages).toHaveLength(kitchen.pages.length + 1));
   });
 
+  it("offers the way to the page a selected page key opens, and going there is no edit", async () => {
+    const two = { ...kitchen, pages: [{ title: "One", tiles: [{ tile: "page", page: 2 }] }, { title: "Two", tiles: [{ tile: "page", page: 1 }] }] } as typeof kitchen;
+    render(<Harness api={nativeApi({ designs: [two] })} hass={fakeHass()} start="/design/k1" />);
+    const shown = () => document.querySelector("section.center")!.getAttribute("data-page");
+    await waitFor(() => expect(document.querySelector(".glass .tile.hit")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: /^Go to page/ })).toBeNull(); // nothing is selected
+    fireEvent.click(document.querySelector(".glass .tile.hit")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Go to page 2" }));
+    await waitFor(() => expect(shown()).toBe("1"));
+    expect((screen.getByRole("button", { name: /Undo/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  });
+
   it("a conflict asks: keep mine overwrites, take theirs loads the other version", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -1059,6 +1072,13 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
     expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
+    // The keys go over the pages the glass has: from the first to the third, and there is none after it.
+    expect(screen.queryByRole("button", { name: "Previous screen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next screen" }));
+    await waitFor(() => expect(pageAt()).toBe("Page 3 of 3: Hall"));
+    expect(screen.queryByRole("button", { name: "Next screen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Previous screen" }));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
@@ -1611,17 +1631,17 @@ describe("the editor", () => {
     const api = mockApi({ designs: [kitchen], panels: [{ panel_id: "hall", name: "Hall", area_id: null, status: "offline", board: null }], found: [{ panel_id: "hall", name: "Hall", via: "ws", state: "waiting", ignored: false, again: true, heard: true, code: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
     render(<Harness api={api} hass={fakeHass()} />);
-    expect(await screen.findByText(/Wants to pair again/)).toBeTruthy();
+    expect(await screen.findByText(/Was disconnected and shows a code/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add Hall" })).toBeNull(); // one row for one panel
     fireEvent.click(screen.getByRole("button", { name: "Enter the code of Hall" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Pair Hall again" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Connect “Hall” again" }));
     expect(dialog.queryByLabelText("Name")).toBeNull();
     expect(dialog.queryByLabelText("Room")).toBeNull();
     fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Pair" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "hall", code: "123456" });
-    expect(screen.queryByText(/Wants to pair again/)).toBeNull();
+    expect(screen.queryByText(/Was disconnected and shows a code/)).toBeNull();
   });
 
   it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {

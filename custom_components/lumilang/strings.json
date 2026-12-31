@@ -79,8 +79,8 @@
         "description": "The account service no longer accepts this link to {name}. Link it again with a new code; panels keep working meanwhile."
       },
       "join_again": {
-        "title": "{name} wants to pair again",
-        "description": "This panel is added already but lost its login. Enter the six-digit code it shows; its room, its name and its screen stay as they are.",
+        "title": "Connect “{name}” again",
+        "description": "The panel “{name}” was disconnected from Home Assistant. Enter the code it shows, and it carries on. Its design, name and room stay.",
         "data": {
           "code": "Code",
           "connection": "Connection"
@@ -119,7 +119,7 @@
       "join_gone": "The panel stopped waiting. Open its setup screen again.",
       "unavailable": "Home Assistant cannot take panel connections yet. Settings → Repairs says why.",
       "join_tries": "Too many codes did not match, so this attempt is over. Start the search again on the panel and use the new code.",
-      "join_renewed": "The panel is paired again. Its room, its name and its screen are unchanged.",
+      "join_renewed": "The panel is connected again. Its design, name and room are unchanged.",
       "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again."
     },
     "create_entry": {
@@ -604,6 +604,15 @@
     "unknown_panel": {
       "message": "Device {device_id} is not a LumiLang panel."
     },
+    "picture_outside": {
+      "message": "The picture {part} would come from an address outside the house. Use a camera or another entity with a picture, or the name of an icon."
+    },
+    "picture_no_picture": {
+      "message": "{part} is not a picture, so it can't be shown as one. Use a camera, for example {example}, or the name of an icon."
+    },
+    "picture_unknown": {
+      "message": "Home Assistant can't tell where the picture {part} comes from. Use a camera, for example {example}, or the name of an icon."
+    },
     "bad_document": {
       "message": "The screen, its bindings or its actions are invalid: {error}"
     },
@@ -764,7 +773,7 @@
       "message": "This LumiLang server does not support connecting with an account yet. A trial link works."
     },
     "link_waiting": {
-      "message": "Another connection of your account is still waiting for its assistant. End it in the list where you made it, or wait until its ten minutes are over."
+      "message": "Another connection of your account is still waiting for its assistant. End it in the list where you made it, or wait until its time is over."
     },
     "link_trial_limit": {
       "message": "Two trial links are open, and no more can be. Revoke one first."
@@ -937,6 +946,9 @@
     "link_not_connected": {
       "message": "There is no such connected assistant."
     },
+    "link_taken": {
+      "message": "An assistant was faster and has that connection now. End it in the Home Assistant where it waited."
+    },
     "link_not_wanted": {
       "message": "The assistant no longer waits for this connection. Press Connect again, and ask the assistant again."
     },
@@ -990,6 +1002,18 @@
     },
     "timers_overlap": {
       "message": "Dim after ({dim} min) has to be shorter than Off after ({off} min): the panel turns the screen off first and would drop the dim. Set Off after to 0 (never) or to a later time."
+    },
+    "studio_not_waiting": {
+      "message": "This design no longer waits: a newer version took its place, or it was answered or ran out."
+    },
+    "studio_value_not_shared": {
+      "message": "The design reads a device you no longer share with the studio. Tick its type under Settings, LumiLang studio, or send it again."
+    },
+    "studio_panel_gone": {
+      "message": "This panel is no longer set up here."
+    },
+    "studio_design_refused": {
+      "message": "This Home Assistant cannot show the design. Open it in the studio, save it again and send it."
     }
   },
   "issues": {
@@ -1065,7 +1089,7 @@
     },
     "panels_waiting": {
       "title": "Panels waiting for you: {count}",
-      "description": "**Why:** a new panel runs only once it is added, and one that lost its login only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
+      "description": "**Why:** a new panel runs only once it is added, and one that was disconnected only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
     },
     "panel_away": {
       "title": "{panel} has not been heard from since {since}",
@@ -1129,7 +1153,15 @@
     },
     "screen_refused_memory": {
       "title": "{panel} has too little memory free for its screen",
-      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This notice goes away by itself once the panel shows a design again or restarts."
+    },
+    "screen_refused_settings": {
+      "title": "{panel} could not open Settings: too little memory free",
+      "description": "**Why:** {panel} had too little memory free to open Settings. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open Settings again. This notice goes away by itself once Settings opens or the panel restarts."
+    },
+    "screen_refused_app": {
+      "title": "{panel} could not open the app {what}: too little memory free",
+      "description": "**Why:** {panel} had too little memory free to open its app {what}. The design it shows now may be using that memory.\n\n**Fix:** choose a smaller design under [Displays → Panels](/lumilang/panels) → *Change design*, then open the app again. This notice goes away by itself once the app opens or the panel restarts."
     },
     "screen_refused_unreadable": {
       "title": "{panel} could not read its screen",
@@ -1170,6 +1202,10 @@
     "page_not_built": {
       "title": "The Displays page is missing from this LumiLang installation",
       "description": "**Why:** this copy of LumiLang came from git, which holds no built Displays page, so the sidebar has no Displays entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip]({releases_url})) and restart Home Assistant."
+    },
+    "board_refused": {
+      "title": "A new board can't sign in",
+      "description": "**Why:** another board already uses its login. This one ({panel}) shows only its waiting screen.\n\n**Fix:** install the board again: [Displays → Panels](/lumilang/panels) → *Add a panel*."
     }
   },
   "device_automation": {
@@ -1251,7 +1287,29 @@
       "alarm_code": "Needs a code: arm it in Home Assistant",
       "changed_by": "Changed by",
       "alert_ok": "OK",
-      "identify_hint": "Tap to close"
+      "identify_hint": "Tap to close",
+      "printer_run": "Printing",
+      "printer_paused": "Paused",
+      "printer_busy": "Preparing",
+      "printer_idle": "Ready",
+      "printer_done": "Finished",
+      "printer_stopped": "Stopped",
+      "printer_error": "Error",
+      "printer_offline": "Offline",
+      "printer_left": "{time} left",
+      "printer_nozzle": "Nozzle",
+      "printer_bed": "Bed",
+      "printer_chamber": "Chamber",
+      "printer_layer": "Layer",
+      "printer_light": "Light",
+      "printer_camera": "Camera",
+      "printer_pause": "Pause",
+      "printer_resume": "Resume",
+      "printer_stop": "Stop",
+      "printer_home": "Home axes",
+      "printer_stop_ask": "Stop this print?",
+      "printer_stop_yes": "Stop",
+      "printer_stop_no": "Keep printing"
     },
     "text": {
       "camera_https": "Camera pictures would travel unencrypted: HTTPS is recommended ({docs}).",
@@ -1290,8 +1348,13 @@
       "ask_reaches": "Includes: {names}",
       "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
       "ask_outside": "This works only while the panel is in the home network.",
+      "taken_title": "An assistant is connected",
+      "taken": "{name} is now connected to this Home Assistant through your LumiLang account. If you do not know it, end its access: [open LumiLang](/lumilang/ai).",
+      "taken_nameless": "An assistant that gave no name is now connected to this Home Assistant through your LumiLang account. If you do not know it, end its access: [open LumiLang](/lumilang/ai).",
       "save_asked_title": "Your assistant asks to save a screen",
-      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai)."
+      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai).",
+      "show_asked_title": "A design waits for your yes",
+      "show_asked": "The LumiLang studio sent a design for {panel}. The panel keeps what it shows until you say yes: [look at it](/lumilang)."
     }
   }
 }

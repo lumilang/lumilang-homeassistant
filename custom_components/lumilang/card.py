@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
+import copy
 import json
 import logging
 import re
@@ -18,6 +19,7 @@ from typing import Any
 
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
+from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, State, callback, split_entity_id
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
@@ -25,16 +27,32 @@ from homeassistant.helpers.template import Template
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import asking, energy_day, messages, setpoints, theme as looks
+from . import (
+    asking,
+    assistant_document,
+    controls,
+    drawn_for,
+    energy_day,
+    kept_screen,
+    legacy,
+    messages,
+    picture_sources,
+    printer,
+    setpoints,
+    theme as looks,
+)
 from .bindings import parse_bindings
 from .const import DOMAIN
-from .designs import DESIGNS
+from .designs import DESIGNS, board_display
 from .draft import DRAFTS, Faults
+from .files import DOC_SUFFIXES, FILES
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
-from .lumilang import LumiLangError
-from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
+from .lumilang import LumiLangError, check_document, declared_verbs
+from .spec import AREA_THIS, SPEC_SCHEMA, SpecError, async_texts
+from .tiles import states_as_while
 from .transport import read_message
 from .websocket import TrySession, async_compile
+from .write_out import async_write_out
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +72,7 @@ READY: dict[str, tuple[str, int]] = {
     "music": ("media_player", 1),
 }
 ROOM = "room"
+PRINTER = "printer"  # its one entity names the printer: printer.py  @req HA-307
 ROOM_DOMAINS = ("light", "cover", "climate", "media_player")
 ROOM_MOST = 6
 AIMS = (
@@ -103,6 +122,10 @@ def ready_spec(ready: str, entities: list[str]) -> dict[str, Any]:
         "theme": "ha",
         "pages": [{"fill": True, "tiles": [{"entity": e, "size": size} for e in mine]}],
     }
+
+
+class Gone(HomeAssistantError):
+    """What the card was made for is no longer in Home Assistant."""
 
 
 def _named(entity_id: str) -> str:
@@ -465,6 +488,9 @@ class CardSession(ActingSession):
             screen["document"] = _flat(screen["document"])
         screen["document"] = _dialogs(screen["document"])
         self._tiles = screen["tiles"]
+        return await self._async_visible(screen)
+
+    async def _async_visible(self, screen: dict[str, Any]) -> dict[str, Any]:
         if not self._reads_all and any("energy" in b for b in screen["bindings"].values() if isinstance(b, dict)):
             from homeassistant.components.energy.data import async_get_manager
 
@@ -543,7 +569,7 @@ class CardSession(ActingSession):
         if self.closed or self.stopped:  # the page or the screen went meanwhile: nothing would ever end the listener
             return
         ids = sorted(set(screen["tiles"].values()) | self._drawn(screen))
-        shapes = {e: _shape(self.hass.states.get(e)) for e in ids}
+        shapes = {e: self._shape(self.hass.states.get(e)) for e in ids}
         gone = [e for e in ids if shapes[e] is None]
         names = [_named(e) for e in gone if self.may_read(e)]
         order = [*dict.fromkeys(screen["tiles"].values()), *ids]
@@ -555,7 +581,7 @@ class CardSession(ActingSession):
         @callback
         def changed(event: Event[EventStateChangedData]) -> None:
             e = event.data["entity_id"]
-            if _shape(event.data["new_state"]) != shapes[e] and self._again is None:
+            if self._shape(event.data["new_state"]) != shapes[e] and self._again is None:
                 self._again = async_call_later(self.hass, SETTLE_S, again)
 
         @callback
@@ -564,6 +590,9 @@ class CardSession(ActingSession):
             self.show_again()
 
         self._watch = [async_track_state_change_event(self.hass, ids, changed)]
+
+    def _shape(self, state: State | None) -> Any:
+        return _shape(state)
 
     @callback
     def show_again(self) -> None:
@@ -574,7 +603,8 @@ class CardSession(ActingSession):
         try:
             await self.async_show(page)
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
-            self._event({"error": str(err)})
+            if not self.stopped:  # its screen went while it was compiled: that is said already
+                self._event({"error": str(err)})
 
     @callback
     def _unfollow(self) -> None:
@@ -608,6 +638,111 @@ class CardSession(ActingSession):
                 self._event({"more": self._tiles[tile]})
             return
         await super()._async_emit(payload)
+
+
+class KeptSession(CardSession):  # @req HA-305
+    """A card of a screen file with a document of its own: kept from an AI, from the store, or written by hand. It
+    keeps to what a panel showing the file keeps to (kept_screen.py), and to this person's rights as any card."""
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.file: str = args[2]["file"]
+        self._controls: dict[str, controls.Control] = {}
+        self._devices: dict[str, list[dict[str, str]]] = {}  # of the design's own actions, as they were agreed to
+        self._operated: set[str] = set()
+        self._glass: dict[str, int] | None = None
+
+    def _look(self) -> dict[str, Any] | None:
+        if self._drawn_colours:
+            kept = self.hass.data[FILES].screens.get(self.file)
+            return drawn_for.colours(self.hass, kept) if kept else None
+        return super()._look()
+
+    @property
+    def _drawn_colours(self) -> bool:
+        return self.own_colours or self.colours is None
+
+    async def _compiled(self, page: int, design_page: int | None, theme: dict[str, Any] | None) -> dict[str, Any]:
+        hass, kept = self.hass, self.hass.data[FILES].screens.get(self.file)
+        if kept is None:
+            raise vol.Invalid("the screen was deleted")  # meanwhile: the file's listener says so
+        side, marks = kept.sidecar or {}, kept_screen.marks(hass, kept)
+        bindings, state = side.get("bindings") or {}, kept_screen.state_of(kept)
+        self._say_glass(drawn_for.of_screen(hass, kept))
+        legacy.refuse(kept.document)
+        doc = await async_write_out(hass, kept.document)
+        if doc is not kept.document:
+            check_document(doc)
+        holds = {"bindings": bindings, "state": state}
+        if marks["assistant"] and (why := await hass.async_add_executor_job(assistant_document.refusal, doc, holds)):
+            raise assistant_document.Refused(why)
+        allowed = marks.get("pictures", [] if marks["store"] else None)
+        if allowed is not None:
+            doc = await hass.async_add_executor_job(picture_sources.held, doc, holds, allowed)
+        if "while" in self.caps:
+            doc = states_as_while(doc)
+        actions = side.get("actions") or {}
+        lines = kept_screen.gone(hass, marks, parse_bindings(hass, bindings), await async_texts(hass))
+        doc, _ = kept_screen.dimmed(hass, doc, marks, set(actions), lines)
+        verbs, agreed = declared_verbs(doc), marks["controls"]
+        actions = {v: a for v, a in actions.items() if verbs is None or v in verbs}
+        named: dict[str, tuple[str, dict[str, str], Any]] = {}
+        devices: dict[str, list[dict[str, str]]] = {}
+        if isinstance(agreed, dict):  # kept with its controls: no other runs, nor an action nobody was shown
+            devices = {v: its for v, its in (marks["runs"] or {}).items() if v in actions}
+            actions = {v: actions[v] for v in devices}
+            named = {v: (n, agreed[n], None) for v, n in controls.names_in(doc, state).items() if n in agreed}
+        named |= kept_screen.buttons(hass, marks["connect"])[0]
+        self._operated = controls.entities(hass, {v: n for v, (n, _, _) in named.items()})
+        self._operated |= {it["entity_id"] for its in devices.values() for it in its}
+        if theme is not None and "theme" not in self.caps:
+            doc = looks.apply(copy.deepcopy(doc), "panel" if self._drawn_colours else "ha", theme)
+        screen = {"document": doc, "bindings": bindings, "actions": actions, "state": state, "tiles": {}}
+        shown = await self._async_visible({**screen, "page": 0, "pages": 1, "local": True, "starts": [0]})
+        seen = shown["document"] is doc
+        self._devices = devices if seen else {}
+        self._controls = {v: controls.Control(self._acts_on, *it) for v, it in named.items()} if seen else {}
+        return shown
+
+    def _say_glass(self, board: str | dict[str, Any] | None) -> None:
+        """The glass it was drawn for: the page draws it on that one and scales the picture, so it looks as there."""
+        if board is None:
+            return
+        made = board_display(board)
+        glass = {"w": made.w, "h": made.h, "dpi": made.dpi}
+        if glass != self._glass:
+            self._glass = glass
+            self._event({"glass": glass})
+
+    @callback
+    def stop(self) -> None:
+        self._controls = {}
+        super().stop()
+
+    def _put(self, theme: dict[str, Any] | None, document: dict[str, Any]) -> None:
+        """The colours as a panel gets them: what the document leaves to the engine wears them too."""
+        super()._put(theme and {k: theme[k] for k in ("seed", "mode", "colors") if k in theme}, document)
+
+    def _drawn(self, screen: dict[str, Any]) -> set[str]:
+        return super()._drawn(screen) | self._operated
+
+    def _shape(self, state: State | None) -> Any:
+        """A connected part says when its device knows nothing, and stops saying so."""
+        return state and (_shape(state), state.state == STATE_UNKNOWN)
+
+    async def _async_emit(self, payload: str) -> None:
+        emit = read_message(payload) or {}
+        verb = emit.get("v")
+        if not isinstance(verb, str):
+            return
+        if control := self._controls.get(verb):
+            self._act(verb, control, {"verb": verb, "value": emit.get("value")})
+        elif verb not in self._actions:
+            self._dropped(verb)
+        elif any(controls.identity(self.hass, it["entity_id"]) != it for it in self._devices.get(verb, [])):
+            self.say("press_failed")  # not the device this screen was kept with
+        else:
+            await super()._async_emit(payload)
 
 
 def _reads(template: Template) -> bool:
@@ -726,7 +861,8 @@ async def ws_renderer(hass: HomeAssistant, connection: websocket_api.ActiveConne
         vol.Required("session"): SESSION,
         vol.Required("glass"): GLASS,
         vol.Exclusive("screen", "what"): vol.All(str, vol.Length(min=1, max=64)),
-        vol.Exclusive("ready", "what"): vol.In((*READY, ROOM)),
+        vol.Exclusive("file", "what"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Exclusive("ready", "what"): vol.In((*READY, ROOM, PRINTER)),
         vol.Optional("entities", default=list): vol.All([str], vol.Length(max=ROOM_MOST)),
         vol.Optional("theme"): THEME,
         vol.Optional("own_colours", default=False): bool,
@@ -736,14 +872,21 @@ async def ws_renderer(hass: HomeAssistant, connection: websocket_api.ActiveConne
 @websocket_api.async_response
 async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Show a screen on a card: events `{leaf, payload}` as a panel's `dn/` messages, until unsubscribed."""
-    design_id = msg.get("screen")
+    design_id, file = msg.get("screen"), msg.get("file")
     gone: list[bool] = []
     connection.subscriptions[msg["id"]] = lambda: gone.append(True)  # the page may go while a draft is read
     try:
         spec = await _async_spec(hass, connection, msg)
     except vol.Invalid:
+        if file is None:
+            connection.send_result(msg["id"])
+            connection.send_message(websocket_api.event_message(msg["id"], {"deleted": True}))
+            return
+        spec = None  # its folder may still be read, or the file come back: the card stays open for it
+    except Gone as err:
         connection.send_result(msg["id"])
-        connection.send_message(websocket_api.event_message(msg["id"], {"deleted": True}))
+        said = {"gone": [str(err)], "all": True, "shows": []}
+        connection.send_message(websocket_api.event_message(msg["id"], said))
         return
     if gone:
         return
@@ -752,27 +895,39 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     old = cards.pop(key, None)  # the card asks again at another size: the old picture ends here
     if old is not None and (over := connection.subscriptions.pop(old.msg_id, None)) is not None:
         over()
-    session = CardSession(hass, connection, msg, spec)
+    made = KeptSession if file is not None and file.endswith(DOC_SUFFIXES) else CardSession
+    session = made(hass, connection, msg, spec or {})
     cards[key] = session
     unsubs = []
 
+    async def refused() -> None:
+        session._event({"error": await messages.async_error_text(hass, "no_screen", file=file)})
+
     @callback
     def saved(ids: set[str] | None = None) -> None:
-        if ids is not None and design_id not in ids:
+        if ids is not None and (file or design_id) not in ids:
             return
         try:
             session.spec = _spec(hass, msg)
         except vol.Invalid:
-            if hass.data[DRAFTS].replaced(design_id):  # this page's dashboard still names it: it goes on as it is
+            if file is None and hass.data[DRAFTS].replaced(
+                design_id
+            ):  # this page's dashboard still names it: it goes on as it is
                 return
-            session._event({"deleted": True})
             session.stop()  # an undo brings the screen back: the card stays open for it
+            why = hass.data[FILES].missing(file) if file is not None else "gone"
+            if why == "refused":
+                hass.async_create_task(refused())
+            elif why == "gone":
+                session._event({"deleted": True})
             return
         session.stopped = False
         session.show_again()
 
     if design_id is not None:
         unsubs.append(hass.data[DESIGNS].async_listen(saved))
+    if file is not None:
+        unsubs.append(hass.data[FILES].async_listen(saved))
 
     @callback
     def release() -> None:
@@ -784,6 +939,9 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
     connection.subscriptions[msg["id"]] = release
     connection.send_result(msg["id"])
+    if spec is None:
+        saved()
+        return
     await session.async_show_safely(0)
 
 
@@ -799,6 +957,12 @@ async def _async_spec(
                 return drafts.spec(found)
             except Faults as err:
                 raise vol.Invalid(str(err)) from err
+    if msg.get("ready") == PRINTER:
+        first = msg["entities"][0] if msg["entities"] else ""
+        found = printer.spec(hass, first, await async_texts(hass), msg["glass"])
+        if found is None:
+            raise Gone(_named(first) if first else "")
+        return SPEC_SCHEMA(found)
     return _spec(hass, msg)
 
 
@@ -809,6 +973,10 @@ def _spec(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
             raise vol.Invalid("the screen was deleted")
         spec = design["spec"]
         return {**spec, "area": design["area_id"]} if spec.get("area") == AREA_THIS and design.get("area_id") else spec
+    if "file" in msg:
+        if (kept := hass.data[FILES].screens.get(msg["file"])) is None:
+            raise vol.Invalid("the screen was deleted")
+        return kept.spec or {}
     if "ready" not in msg:
         raise vol.Invalid("a card shows a screen or a ready screen")
     return SPEC_SCHEMA(ready_spec(msg["ready"], msg["entities"]))
@@ -845,7 +1013,15 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"])
 
 
-COMMANDS = (ws_renderer, ws_open, ws_press)
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/card/printers"})
+@websocket_api.require_admin
+@callback
+def ws_printers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The home's 3D printers, for the card's editor."""
+    connection.send_result(msg["id"], {"printers": printer.printers(hass)})
+
+
+COMMANDS = (ws_renderer, ws_open, ws_press, ws_printers)
 
 
 @callback

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState, type MutableRef } from "preact/hooks";
 import { TRY_NOTES, type Board, type Design, type LaidPage, type PreviewBundle, type Screen, type TryNote, type TrySession } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
@@ -180,6 +180,11 @@ export interface PreviewProps {
   /** Edit layout's marks (marks.ts), drawn over the screen by the renderer; `level` says how many of them it took. */
   marks?: MarkSpec | null;
   control?: (c: PreviewControl | null) => void;
+  /** Where every node is, whenever the glass has drawn something else (a scroll, a page, a value): at most every 120 ms,
+   * and once more when it rests. In panel pixels, not clipped. */
+  onTree?: (nodes: any[]) => void;
+  /** Try it: turns the page as the document's own swipe does, for the keys beside the glass; false where it has none (no touch). */
+  turner?: MutableRef<((step: 1 | -1) => boolean) | null>;
   /** The glass turned a page: the document's swipe (the panel's system edge swipe, recognised here), or a page verb the
    * renderer emitted (a header step, a dot). The page shown is the panel's; the editor follows it and sends nothing back. */
   onPage?: (turn: PageTurn) => void;
@@ -202,6 +207,12 @@ export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; ge
 
 /** Longer than the renderer's pointer read period (LVGL's 33 ms). */
 const READ_MS = 40;
+
+/** The page of a document that holds one page of several (spec.py: `<design>_<page + 1>`), or null: `state` names its own. */
+export function pageOfDoc(id: unknown, state: string): number | null {
+  const m = typeof id === "string" ? /_(\d+)$/.exec(id) : null;
+  try { return m && +m[1] > 0 && JSON.parse(state)?.page === undefined ? +m[1] - 1 : null; } catch { return null; }
+}
 
 /** A press in Try it, until it is known whether a control of the document's took it. */
 export interface Press { control?: boolean; read: number; then?: () => void }
@@ -280,6 +291,7 @@ export function PanelPreview(p: PreviewProps) {
   // The document on the glass (its `on.swipe`), the glass's geometry, and the stroke the system layer is watching.
   const onGlass = useRef<Record<string, any> | null>(null);
   const geometry = useRef({ w: p.board.w, h: p.board.h, dpi: p.board.dpi, round: p.board.shape === "round" });
+  const onSent = useRef<unknown>(null);
   const press = useRef<Press | null>(null); // Try it: the press being read
   const stroke = useRef<(Press & { id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean }) | null>(null);
   const sessionRef = useRef<TrySession | null>(null);
@@ -290,6 +302,8 @@ export function PanelPreview(p: PreviewProps) {
   const [at1x, setAt1x] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    onSent.current = null; // a new renderer holds no document yet
+    let treeAt = 0, treeDue = false;
     let on = true, raf = 0, beat = 0, panel: any = null, meter: any = null, next: any = null, wait = 0, refusal = "";
     // When something last changed: a frame the renderer drew, or anything sent to it. Until IDLE_MS after that the
     // glass draws on every animation frame; after it, every IDLE_MS on a timer and on no animation frame at all, so a
@@ -336,6 +350,7 @@ export function PanelPreview(p: PreviewProps) {
       session = sessionRef.current = null;
     };
     say(said);
+    if (latest.current.session) onGlass.current = null; // the session before's: nothing turns until this one's is here
     setAt1x(false);
     const two = (why: unknown) => { if (on) { console.warn(LOG, "the 2x renderer failed, so the glass is drawn at 1x:", why); setAt1x(true); } };
     // What every renderer is sent, kept so one that starts later (the 2x one) is given the same: the latest document,
@@ -358,11 +373,16 @@ export function PanelPreview(p: PreviewProps) {
       try {
         // Try it: the session starts while the renderer downloads; what it sends first is kept for the renderer.
         const onTry = (leaf: string, payload: string) => {
+          if (!on) return; // a session replaced while it still started
           if (leaf === "error") return fail("session", payload);
           if (leaf === "would_run") return latest.current.onWouldRun?.(JSON.parse(payload));
           if ((TRY_NOTES as readonly string[]).includes(leaf)) return latest.current.onNote?.(leaf as TryNote, JSON.parse(payload), sessionRef.current);
           if (leaf === "dn/lumilang/doc") try { onGlass.current = payload ? JSON.parse(payload) : null; } catch { /* the renderer reports it */ }
+          const was = pageNow.current;
           inbox(leaf.startsWith("dn/") ? leaf.slice(3) : leaf, payload);
+          // A design too large for one document comes a page a document: its state names no page, the document's id does.
+          if (leaf === "dn/lumilang/state") pageNow.current = pageOfDoc(onGlass.current?.id, payload) ?? pageNow.current;
+          if (pageNow.current !== was) latest.current.onPage?.({ verb: "page.show", value: pageNow.current }); // a tile that opens a page: the session turned it
         };
         const sess = latest.current.session;
         const started = sess && ("start" in sess ? sess.start(onTry) : "entry" in sess ? api.tryEntry!({ entry_id: sess.entry, board: p.board.id }, onTry) : api.tryIt({ design: sess.design, board: p.board.id, page: sess.page, ...(p.board.caps?.length ? { caps: p.board.caps } : {}) }, onTry));
@@ -402,6 +422,7 @@ export function PanelPreview(p: PreviewProps) {
             if (leaf === "lumilang/report" && payload.includes('"refused"')) {
               pending.current = null;
               refused.current = true;
+              onSent.current = null; // it does not hold this one: it goes again with the next state
               try { refusal = JSON.parse(payload).why ?? ""; } catch { refusal = ""; }
             }
             return true;
@@ -474,6 +495,8 @@ export function PanelPreview(p: PreviewProps) {
               latest.current.onDrawn?.(w.s, w.laid, boxes, level.current);
               dfPerf()?.drawn?.(w.s, boxes); // perf/run.mjs
             } else if (f) put(f);
+            if (f) treeDue = true;
+            if (treeDue && latest.current.onTree && meter.tree && (now - treeAt > 120)) { treeDue = false; treeAt = now; latest.current.onTree(meter.tree()); }
             if (f && first) { first = false; clearTimeout(wait); say({ s: "ready" }); }
           } catch (e) {
             // A frame that fails is skipped and the next one draws; three in a row is a renderer that has crashed.
@@ -552,7 +575,10 @@ export function PanelPreview(p: PreviewProps) {
     r.send("lumilang/theme", s.theme ? JSON.stringify(s.theme) : "");
     const doc = m ? marked(s.document as Record<string, unknown>, laid, m, level.current) : s.document;
     onGlass.current = doc as Record<string, any>;
-    r.send("lumilang/doc", JSON.stringify(doc));
+    // The same document again with another state (a connected value moved): only the state goes, so its scroller stays.
+    const same = doc === s.document && onSent.current === doc;
+    onSent.current = doc; // before it goes: a refusal comes back at once
+    if (!same) r.send("lumilang/doc", JSON.stringify(doc));
     r.send("lumilang/state", JSON.stringify(doc !== s.document ? withMarks({ ...s.state, ...s.values }, hot.current) : { ...s.state, ...s.values }));
     r.kick();
   };
@@ -611,9 +637,10 @@ export function PanelPreview(p: PreviewProps) {
     return { prev: !!sw?.right, next: !!sw?.left };
   };
   /** A committed page drag: the editor's turn, or in Try it the document's swipe, as the panel's system layer delivers it. */
-  const turnTo = (step: 1 | -1) => {
-    if (latest.current.session) swiped(step > 0 ? "left" : "right");
-    else latest.current.pan?.turn(step);
+  const turnTo = (step: 1 | -1): boolean => {
+    if (latest.current.session) return swiped(step > 0 ? "left" : "right");
+    latest.current.pan?.turn(step);
+    return true;
   };
   /** A finger on every renderer (the shown one and the one that measures), in panel pixels. */
   const finger = (x: number, y: number, down: boolean) => {
@@ -633,22 +660,30 @@ export function PanelPreview(p: PreviewProps) {
     latest.current.onPage?.({ verb: e.v, ...(value !== undefined ? { value } : {}) });
   };
   /** The document's own swipe for a committed edge stroke, as the panel's system layer delivers it: its verb, emitted. */
-  const swiped = (dir: string) => {
+  const swiped = (dir: string): boolean => {
     const doc = onGlass.current, act = doc?.on?.swipe?.[dir];
     const verb = typeof act === "string" ? act : act?.emit;
-    if (typeof verb !== "string") return; // not claimed: the system's own back, nothing the editor shows
+    if (typeof verb !== "string") return false; // not claimed: the system's own back, nothing the editor shows
     // Try it: the swipe's `set` is the panel's own write, and its emit reports it, as on the panel (no round trip).
     const to = p.session ? turnedTo(act, pageNow.current) : null;
     if (to !== null) { pageNow.current = to; live.current?.send("lumilang/patch", JSON.stringify({ page: to })); }
     const said = to !== null ? { from: "page", value: to } : {};
-    sessionRef.current?.emit("up/lumilang/emit", JSON.stringify({ doc: doc?.id ?? "", v: verb, ...said })).catch(() => {});
-    // A swipe that sets the page itself reports it as page.show: a step, by its direction.
+    // A swipe that sets the page itself reports it as page.show: a step, by its direction. Before the emit: the session's answer names
+    // the page, and a step counted after it would be one too many.
     latest.current.onPage?.({ verb: act?.set ? (dir === "left" ? "page.next" : "page.prev") : verb });
+    sessionRef.current?.emit("up/lumilang/emit", JSON.stringify({ doc: doc?.id ?? "", v: verb, ...said })).catch(() => {});
+    return true;
   };
   useEffect(() => {
     p.control?.({ show, mark, scroll });
     return () => p.control?.(null);
   }, [p.control]);
+  useEffect(() => {
+    const ref = p.turner;
+    if (!ref || !p.session) return;
+    ref.current = turnTo;
+    return () => { ref.current = null; };
+  });
   useEffect(() => { if (!p.session && p.screen && p.laid && p.screen !== shown.current?.s) show(p.screen, p.laid); }, [p.screen]);
   // The editor's marks changed: the document again, with them.
   const marksKey = JSON.stringify(p.marks ?? null);
@@ -692,7 +727,7 @@ export function PanelPreview(p: PreviewProps) {
       const [x, y] = at(e);
       const rec = new EdgeStroke(geometry.current);
       rec.feed(x, y, true, e.timeStamp);
-      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle");
+      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle, .part");
       // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;

@@ -58,6 +58,7 @@ from .library import (
 )
 from .lumilang import count_nodes, dead_parts
 from .outlines import async_outlines
+from .own_picture import bindings_of, rewritten
 from .stamps import STATE_STAMP_CAP
 from .tiles import (
     ALIASES,
@@ -92,6 +93,7 @@ from .tiles import (
     default_kind,
     default_size,
     library_tile,
+    marked,
     on_card,
     pictured,
     settle_camera,
@@ -298,6 +300,10 @@ def _tile_complete(tile: dict[str, Any]) -> dict[str, Any]:
     kind = tile.get("tile")
     if kind == "lumilang" and not isinstance(tile.get("node"), dict):
         raise vol.Invalid("a lumilang tile needs a node")
+    if kind == "lumilang":
+        node, named = rewritten(tile["node"], tile.get("bindings"))
+        if added := bindings_of(named):  # one named by its short name stays: nothing here can look it up
+            tile = {**tile, "node": node, "bindings": {**added, **(tile.get("bindings") or {})}}
     if kind == "page" and "page" not in tile:
         raise vol.Invalid("a page tile needs a page")
     if kind not in NO_ENTITY and "entity" not in tile:
@@ -1778,7 +1784,7 @@ def compile_spec(
     elif any(t.node.get("type") == "clock" for t in shown):  # a clock tile reads the panel's time
         document = {**document, "globals": dict(CLOCK_GLOBALS)}
     document = styles.apply(
-        document,
+        marked(document, ctx.texts["decimal"]),
         drawn,
         mode or (colours or {}).get("mode") or "dark",
         looks_while,
@@ -2099,7 +2105,9 @@ def _content(
                 "children": [n for head, t in zip(heads, tiles, strict=True) for n in (*head, t.node)],
             }
         ]
-    return [{"type": "label", "class": "state", "width": "fill", "text-align": "center", "max-lines": 6, "text": empty}]
+    # As tall as a page of tiles, so that the dots' band stays at the glass's foot.
+    note = {"type": "label", "class": "state", "width": "fill", "text-align": "center", "max-lines": 6, "text": empty}
+    return [{"type": "col", "class": "state", "width": "fill", "height": "fill", "children": [note]}]
 
 
 def _shell(

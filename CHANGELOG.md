@@ -2,6 +2,25 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## 0.4.11 — 2026-12-31
+
+### Changed
+- **Design with AI asks for several pages when a wish has several jobs.** For a panel's page such as a 3D printer or a kitchen, that is two to four pages with a key to each instead of everything on one. A wish with one job, and a dashboard card, stay one page.
+- **The AI looks at every page of the screen it drew.** With *Change with AI* and the box for a look at the picture ticked, a drawing with several pages was judged by its first page alone. The one picture the AI is sent now shows up to four pages, each under its number.
+- A design from Community Designs or a shared link that contains code is not installed, and Home Assistant says so. Screen files you put in yourself work as before; their card says when a file contains code.
+- *Try it* in the editor can now control your real devices. The first tap asks once whether it may; after a yes, taps act at once, as you. Locks, doors, gates, valves, sirens, alarms and whatever reaches a whole room or Home Assistant itself still ask every time. A design from somebody else, or one an AI changed, asks again before its first action. *Look only* and *Control* under the design change it at any time.
+
+### Added
+- A screen you kept from your AI can go on a Home Assistant dashboard as a card, from its menu on the Displays page or from
+  the card's own list. Only the controls you agreed to run, and locks and doors still ask.
+
+### Fixed
+- **A design with several pages is no longer called too tall.** Parts that one value shows one at a time, such as the pages of a drawing or the view of one room or another, are reckoned at the height of the tallest, not of all of them stacked. Such a drawing was sent back to the AI, or made to scroll, though it fitted.
+- **More pages of an AI drawing are checked before you see it.** Without a look at the picture, up to four pages are now measured for a text that is cut off or a key too small to press, not only the one the drawing opens on.
+- The repair for too little memory on a panel also closes by itself when the panel restarts. Once a panel's firmware reports that its Settings or an app could not open, the repair names it, says what to do and closes when it opens.
+- After an update, a LumiLang page that was open in the browser stayed the old one without a word. It now says so and offers to reload.
+- A board whose first installation did not finish now signs in with a new install link. A link that another board already uses is explained in Settings → Repairs.
+
 ## 0.4.10 — 2026-12-31
 
 ### Changed

@@ -30,12 +30,13 @@ from .calls import TARGETS, as_sequences
 from .designs import renamed
 from .lumilang import _instances, _scoped, _walk
 from .spec import PAGE_VERBS
+from .values import KEY_LEN
 from .wiring import NUMBER, OFFERS, OPTIONS, Attr, Row, _has, _resolve
 
 SAFETY = ("lock", "alarm_control_panel", "siren", "valve")
 SAFETY_COVERS = ("garage", "door", "gate")
 COVER = "cover"
-KEY_LEN, VERB_LEN = 32, 48  # characters of a state key and of a verb (the document language's)
+VERB_LEN = 48  # characters of a verb (the document language's)
 WORDS = 40  # choices listed of one entity
 UP, DOWN = "_up", "_down"
 # Choices that carry names people and their devices were given: told only where the person shares names.
@@ -356,7 +357,7 @@ def _ranged(found: Found, value: Any) -> tuple[str, dict[str, Any]]:
     return r.service, {r.field: int(number) if number == int(number) else number}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Control:
     """A kept screen's control as a panel runs it, a script's way: looked up at every tap. `hass` is the panel's
     `asks.hass`, so what opens the home asks first (HA-103). @req HA-82"""

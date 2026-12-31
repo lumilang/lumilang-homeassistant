@@ -3,21 +3,23 @@
  * edit of the design's pages, added after the person's own unless they say replace, and made only of entities Home
  * Assistant has.  @req HA-58 HA-80 HA-172 HA-185 HA-210 */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ActionSeq, Board, Page, Tile } from "../api/types";
+import type { ActionSeq, Board, Design, LaidPage, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { CutKey, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
+import { localCompile, pagesOf } from "../model/layout";
 import { kindOf, placeholder, waitsFor } from "../model/placeholder";
 import { newTile } from "../model/tiles";
-import { MissingSheet, expose, type Found } from "./MissingSheet";
 import type { Hass } from "../hass";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 interface Agent { id: string; name: string }
+/** What goes to the AI for a wish (`draft/devices`); `fits` stays on the page. */
+interface Sent { devices: Device[]; more?: number; fits?: Fits; everything?: boolean }
 /** The answer's shape, as ai.py's prompt describes a spec. */
 const EXAMPLE = '{"pages": [{"title": "Living room", "tiles": [{"entity": "light.living_room", "size": "1x1"}]}]}';
 /** What stands for a device that is not there, in an answer and in the pages sent along.  @req HA-292 */
@@ -50,8 +52,8 @@ export function opensHome(id: string, states: States): boolean {
 
 const OPENING = ["cover.open_cover", "cover.toggle", "cover.set_cover_position", "valve.open_valve", "valve.toggle", "valve.set_valve_position", "lock.unlock", "lock.open", "alarm_control_panel.alarm_disarm"];
 
-/** The devices these pages can open, unlock or disarm, by name: an ordinary tile of one, and an action aimed at one. */
-export function opensIn(pages: Page[], states: States): { opens: string[]; disarms: string[] } {
+/** The devices these pages can open, unlock or disarm: an ordinary tile of one, and an action aimed at one. */
+export function openIds(pages: Page[], states: States): string[] {
   const found = new Set<string>();
   const walk = (v: any): void => {
     if (Array.isArray(v)) return v.forEach(walk);
@@ -63,14 +65,14 @@ export function opensIn(pages: Page[], states: States): { opens: string[]; disar
     walk([t.tap, t.hold, t.actions]);
     if (t.entity && opensHome(t.entity, states) && !(t.tap === "none" && t.hold === "none" && t.size === "1x1")) found.add(t.entity);
   }
-  const names = (alarm: boolean) => [...found].filter((id) => id.startsWith("alarm_control_panel.") === alarm)
-    .map((id) => (states[id] as { attributes?: { friendly_name?: string } })?.attributes?.friendly_name ?? id).sort();
-  return { opens: names(false), disarms: names(true) };
+  return [...found];
 }
 
-/** The sentence a draft says of itself: which devices it can open, unlock or disarm; empty where none.  @req HA-174 */
-export function opensSaid(pages: Page[], states: States, t: T): string {
-  const { opens, disarms } = opensIn(pages, states);
+/** The sentence a draft says of itself: which of its devices it can open, unlock or disarm; empty where none.  @req HA-174 */
+export function opensSaid(ids: string[], states: States, t: T): string {
+  const names = (alarm: boolean) => ids.filter((id) => id.startsWith("alarm_control_panel.") === alarm)
+    .map((id) => (states[id] as { attributes?: { friendly_name?: string } })?.attributes?.friendly_name ?? id).sort();
+  const opens = names(false), disarms = names(true);
   return [opens.length && t("ai.can_open", { names: opens.join(", ") }), disarms.length && t("ai.can_disarm", { names: disarms.join(", ") })].filter(Boolean).join(" ");
 }
 
@@ -109,6 +111,24 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
   const { hold: _, ...rest } = t;
   const at = to(n);
   return at === undefined ? rest : { ...rest, hold: { page: at } };
+}
+
+/** A wish that asks for a page of its own: "a new page with ...", "auf einer zweiten Seite". */
+const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})/iu;
+
+/** The design's pages with a draft beside what page `at` shows, in its first free places: "a card for the camera too"
+ * means next to the others. What the page has already is not put there twice. Null where the draft needs pages of its own:
+ * it has several, it does not fit without one more screen, it brings nothing new, or the wish asks for one.  @req HA-294 */
+export function besides(d: Design, draft: Page[], at: number, board: Board, hass: Hass, wish: string): Page[] | null {
+  const here = d.pages[at];
+  if (draft.length !== 1 || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
+  const has = new Set(here.tiles.flatMap((x) => x.entity ?? []));
+  const fresh = draft[0].tiles.filter((x) => !x.entity || !has.has(x.entity)).map((x) => movedHold(x, (n) => n + at));
+  if (!fresh.length) return null;
+  const screens = (x: Design) => pagesOf(localCompile(x, board, hass), x, at);
+  const pages = d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...fresh] } : p));
+  const before = screens(d), after = screens({ ...d, pages }), cut = (l: LaidPage[]) => l.flatMap((p) => p.tiles).filter((x) => x.short).length;
+  return after.length <= before.length && cut(after) <= cut(before) ? pages : null;
 }
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a
@@ -152,25 +172,26 @@ export function withDraft(pages: Page[], draft: Page[], replace: boolean): Page[
   }) })), typed);
 }
 
-/** A new draft of one device (a design with no tile, no header chosen, every tile of the draft the one device's): the
- * header shows the title, and the page is titled with the device's name unless its title already says it, so the tiles
- * can drop the device's name from theirs (compile/spec.ts `ownNames`, HA-211). Never an existing design's. */
-export function headerForOneDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
+/** A new draft that is mostly one device's (a design with no tile, no header chosen, at least two tiles of the device and
+ * more than all others together): the header shows the title, and the page is titled with the device's name unless its
+ * title already says it, so the device's tiles can drop it from theirs (compile/spec.ts `ownNames`, HA-211), also with a
+ * lock or an empty tile beside them. Never an existing design's. */
+export function headerForDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
   if (design.header || design.pages.some((p) => p.tiles.length) || draft.length !== 1) return null;
-  const tiles = draft[0].tiles.filter((x) => !waitsFor(x)), ids = new Set<string | null>(), names = new Set<string | null>();
-  for (const t of tiles) {
-    if (!t.entity) return null;
-    const a = (hass.states[t.entity]?.attributes ?? {}) as { friendly_name?: string };
-    const p = nameParts(hass, t.entity, a.friendly_name ?? t.entity);
-    ids.add(p.deviceId); names.add(p.device);
+  const tiles = draft[0].tiles.filter((x) => !waitsFor(x)), of = new Map<string, { name: string; n: number }>();
+  for (const { entity } of tiles) {
+    if (!entity) continue;
+    const { deviceId, device } = nameParts(hass, entity, (hass.states[entity]?.attributes as { friendly_name?: string })?.friendly_name ?? entity);
+    if (deviceId && device) of.set(deviceId, { name: device, n: (of.get(deviceId)?.n ?? 0) + 1 });
   }
-  const device = [...names][0];
-  if (!tiles.length || ids.size !== 1 || ids.has(null) || !device) return null;
+  const main = [...of.values()].find((d) => d.n === tiles.length || (d.n > 1 && d.n * 2 > tiles.length));
+  if (!main) return null;
   const title = draft[0].title;
-  return { header: "title", pages: [{ ...draft[0], title: title && title.toLowerCase().includes(device.toLowerCase()) ? title : device }] };
+  return { header: "title", pages: [{ ...draft[0], title: title && title.toLowerCase().includes(main.name.toLowerCase()) ? title : main.name }] };
 }
 
-/** A device the person shares with the assistant (the backend's `draft/devices`): the only ones an answer may use. */
+/** A device the person shares with the assistant or names in this wish (the backend's `draft/devices`): the only ones an
+ * answer may use, beside those its design has already.  @req HA-294 */
 export interface Device { entity: string; name: string; room?: string; state?: string; unit?: string }
 
 /** What an answer's tile names, as an id of a shared device: the id itself, or the device's exact friendly name when
@@ -214,6 +235,10 @@ export function wasWords(answer: string): boolean {
   return !!a && !a.includes("{") && !/```|^\s*[[-]|"?(pages|tiles|entity|root)"?\s*:/m.test(a);
 }
 
+const CLOCK = '{"clock": true}';
+/** The time is no device and never missing: the panel has it. Some say so with a placeholder all the same. */
+const isClock = (x: any): boolean => x?.clock === true || (typeof x?.missing === "string" && /^(the )?(current )?(clock|time|uhr|uhrzeit|zeit)$/i.test(String(x.name ?? "").trim()));
+
 export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[], t?: T): { pages: Page[] | null; faults: string[]; empty?: boolean } {
   const faults: string[] = [];
   let empty = false;  // a spec that holds no tile at all: the assistant drew nothing
@@ -225,6 +250,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
       const made: Page[] = pages.map((p) => ({
         ...(typeof p?.title === "string" ? { title: p.title } : {}),
         tiles: (Array.isArray(p?.tiles) ? p.tiles : []).flatMap((x: any): Tile[] => {
+          if (isClock(x)) return [{ tile: "clock", ...(["1x1", "2x1", "2x2"].includes(x.size) ? { size: x.size } : {}) }];
           if (t && typeof x?.missing === "string") return [placeholder(kindOf(x.missing), typeof x.name === "string" ? x.name.trim().slice(0, 40) : "", t)];
           const { id, fault } = resolve(x, states, devices);
           if (fault && faults.length < 8 && !faults.includes(fault)) faults.push(fault);
@@ -281,9 +307,37 @@ export function useAgents() {
   return { agents, agent, setAgent, broken };
 }
 
+/** The entities on page `at`, or on every page where that one has none. */
+export const placedOn = (pages: Page[], at?: number): string[] => {
+  const of = (list: Page[]) => [...new Set(list.flatMap((p) => p.tiles.flatMap((x) => x.entity ?? [])))];
+  const here = at === undefined ? [] : of(pages.slice(at, at + 1));
+  return (here.length ? here : of(pages)).slice(0, 300);
+};
+
+/** For each kind of device the wish names, the entities that can be meant (draft_missing.py `fits`). */
+export type Fits = Record<string, string[]>;
+
+/** An answer made whole by what the home has, which the assistant may have missed: the one device there is stands where it
+ * left a gap, a camera left out is put on its last page, and an answer in words (null) becomes a page of the kinds the wish names.
+ * Where several fit, or none, a placeholder stands and the person chooses. Null: the wish names no kind.  @req HA-294 */
+export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Page[] | null {
+  const one = (kind: string) => (fits[kind]?.length === 1 && fits[kind][0] in states ? newTile(fits[kind][0], states[fits[kind][0]] as any) : null);
+  const tileOf = (kind: string): Tile => one(kind) ?? placeholder(kindOf(kind), "", t);
+  const kinds = Object.keys(fits);
+  if (!pages) return kinds.length ? [{ tiles: kinds.map(tileOf) }] : null;
+  const gaps = pages.flatMap((p) => p.tiles.flatMap((x) => waitsFor(x) ?? []));
+  const out = pages.map((p) => ({ ...p, tiles: p.tiles.map((x) => {
+    const kind = waitsFor(x), own = kind && gaps.filter((k) => k === kind).length === 1 ? one(kind) : null;
+    return own ? { ...own, ...(kind === "camera" ? {} : { size: x.size }), ...(x.name ? { name: x.name } : {}) } : x;
+  }) }));
+  const seen = out.some((p) => p.tiles.some((x) => waitsFor(x) === "camera" || x.entity?.startsWith("camera.")));
+  const last = out.at(-1);
+  return "camera" in fits && !seen && last ? [...out.slice(0, -1), { ...last, tiles: [...last.tiles, tileOf("camera")] }] : out;
+}
+
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
-export function useAsk(name: string, board: Board, agent: string) {
-  const { hass, t } = useApp();
+export function useAsk(name: string, board: Board, agent: string, placed: string[] = []) {
+  const { hass, t, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
@@ -295,11 +349,8 @@ export function useAsk(name: string, board: Board, agent: string) {
     const at = Date.now(), tick = setInterval(() => setWaited(Math.floor((Date.now() - at) / 1000)), 1000);
     return () => clearInterval(tick);
   }, [busy]);
-  const [gap, setGap] = useState<{ found: Found; drawn: boolean; done: (ids: string[] | null) => void } | null>(null);
   const run = useRef(0);  // each question has a number; Cancel moves on, and the answer of an earlier number is thrown away
-  const lacks = useRef(false);  // the last question ended without a design for want of a device, as far as can be told
-  const once = async (what: string, present?: Page[]): Promise<Page[] | null> => {
-    lacks.current = false;
+  const ask = async (what: string, present?: Page[], onto = false): Promise<Page[] | null> => {
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
     setCut(false);
@@ -309,22 +360,31 @@ export function useAsk(name: string, board: Board, agent: string) {
     setBusy(true);
     // "Replace": the design's own pages go along, so "make the thermostat bigger" changes what is there instead of drawing anew.
     const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(asSaid(present!)) })}` : "";
-    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING })}`;
+    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING, clock: CLOCK })}`;
+    const has = [...new Set((present ?? []).flatMap((p) => p.tiles.flatMap((x) => x.entity ?? [])))].map((entity) => ({ entity, name: entity }));  // stay allowed, shared or not
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
-      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
+      // What the page shows already, of the devices the AI is told of: a wish to add brings what is new alone.
+      const shown = onto ? devices.filter((d) => placed.includes(d.entity)).map((d) => d.entity) : [];
+      const only = shown.length ? ` ${t("ai.only_new", { shown: shown.join(", ") })}` : "";
+      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head + only, devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
       if (r?.response?.response_type === "error") return { answer, failed: true, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };
-      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, devices, t) };
+      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, [...devices, ...has], t) };
     };
     try {
-      const { devices } = await hass.callWS<{ devices: Device[] }>({ type: "lumilang/draft/devices", wish: what.trim() });
-      if (!devices.length) { lacks.current = true; setSaid(t("ai.nothing_shared")); return null; }
+      const { devices, more, fits = {} } = await hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: what.trim().slice(0, 1000), used: placed });
+      if (!devices.length) { setSaid(t("ai.nothing_shared")); return null; }
+      if (more) toast(t("ai.named_more", { n: more }));
       const first = await talk(devices);
       if (!alive()) return null;
       // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), never quoted;
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
-      if (!first.failed && wasWords(first.answer)) { lacks.current = true; setSaid(t("ai.declined")); return null; }
+      if (!first.failed && wasWords(first.answer)) {
+        const own = made(null, fits, hass.states, t);
+        if (!own) setSaid(t("ai.declined"));
+        return own;
+      }
       // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is no design.
       if (first.failed) {
         if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined"));
@@ -341,7 +401,7 @@ export function useAsk(name: string, board: Board, agent: string) {
         try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { if (cutOff(again.answer)) short("ai.cut_off"); else setSaid(t("ai.refused")); return null; } else if (!first.pages && unfinished(again.answer)) { short("ai.unfinished"); return null; } } catch (e) { if (!first.pages) throw e; }
       }
       if (!alive()) return null;
-      if (got.pages) return got.pages;
+      if (got.pages) return made(got.pages, fits, hass.states, t);
       setSaid(t("ai.no_draft"));
       return null;
     } catch (e) {
@@ -351,30 +411,45 @@ export function useAsk(name: string, board: Board, agent: string) {
       if (alive()) setBusy(false);
     }
   };
-  /** One wish to its pages. Where the home has more than the assistant may see, the person is asked first: what they tick
-   * is exposed by Home Assistant's own command and the wish asked once more. A design once drawn is never lost to it. */
-  const ask = async (what: string, present?: Page[]): Promise<Page[] | null> => {
-    const pages = await once(what, present), me = run.current, tiles = (pages ?? []).flatMap((p) => p.tiles);
-    const kinds = [...new Set(tiles.flatMap((x) => waitsFor(x) ?? []))];
-    if (!live.current || (!kinds.length && !lacks.current)) return pages;
-    const used = [...new Set(tiles.flatMap((x) => x.entity ?? []))];
-    const found = await hass.callWS<Found>({ type: "lumilang/draft/missing", wish: what.trim().slice(0, 1000), kinds, used: used.slice(0, 300) }).catch(() => null);
-    if (!live.current || run.current !== me) return null;
-    if (!found?.matches.length && !(pages && found?.absent.length)) return pages;
-    const choose = (f: Found) => new Promise<string[] | null>((done) => setGap({ found: f, drawn: !!pages, done: (ids) => { setGap(null); done(ids); } }));
-    setSaid(null);
-    for (let ids = await choose(found!); ids; ids = await choose(found!)) {
-      try { await expose(hass, ids); } catch { setSaid(t("missing.failed")); continue; }
-      const again = await once(what, present);
-      if (again || !pages || !live.current) return again;
-      await choose({ matches: [], absent: [] });  // why there is no second one is said there; the first stands
-      break;
-    }
-    return pages;
-  };
   /** Stop waiting: the answer that comes later is thrown away (the provider may still finish it). */
   const cancel = () => { run.current++; setBusy(false); };
-  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null), missing: gap && <MissingSheet key={String(gap.found.matches.length)} found={gap.found} drawn={gap.drawn} said={said} onDone={gap.done} /> };
+  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null) };
+}
+
+/** What goes to the AI, in one line, and the exact list behind it with the switch for the whole home.  @req HA-294 */
+export function AiSends({ wish, placed }: { wish: string; placed: string[] }) {
+  const { t, hass, api } = useApp();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = () => hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: wish.trim().slice(0, 1000), used: placed })
+    .then((r) => { setFailed(false); setSent(r); }, () => setFailed(true));
+  const all = async (on: boolean) => {
+    try { await api.setSettings?.({ ai_everything: on }); await load(); } catch { setFailed(true); }
+  };
+  const hidden = sent?.devices.filter((d) => d.state === undefined) ?? [], shared = sent?.devices.filter((d) => d.state !== undefined) ?? [];
+  const list = (title: string, of: Device[]) => !!of.length && (
+    <details open={of.length <= 12}>
+      <summary>{title} ({of.length})</summary>
+      <ul class="plain">{of.map((d) => <li>{d.name}<small class="muted"> {[d.room, d.state !== undefined ? [d.state, d.unit].filter(Boolean).join(" ") : d.unit].filter(Boolean).join(" · ")}</small></li>)}</ul>
+    </details>
+  );
+  return <>
+    <p class="muted own-ai named"><span>{t("ai.named")}</span> <button type="button" class="btn text" onClick={() => { setOpen(true); void load(); }}>{t("ai.sends_which")}</button></p>
+    {open && (
+      <Dialog title={t("ai.sends")} onClose={() => setOpen(false)} footer={<button type="button" class="btn" onClick={() => setOpen(false)}>{t("common.close")}</button>}>
+        <p style={{ marginTop: 0 }}>{t("ai.sends_what")}</p>
+        {failed && <div class="alert warn" role="alert"><Icon name="alert-circle-outline" /><span>{t("ai.sends_failed")}</span></div>}
+        {list(t("ai.sends_hidden"), hidden)}
+        {list(t("ai.sends_shared"), shared)}
+        {!!sent?.more && <p>{t("ai.sends_more", { n: sent.more })}</p>}
+        {api.setSettings && sent && (
+          <label class="chk"><input type="checkbox" checked={!!sent.everything} onChange={(e) => void all((e.target as HTMLInputElement).checked)} />
+            <span>{t("ai.everything")}<small>{t("ai.everything_hint")}</small></span></label>
+        )}
+      </Dialog>
+    )}
+  </>;
 }
 
 /** One quiet line: the person's own assistant (Claude Code, ChatGPT) through MCP, offered whether or not Home Assistant
@@ -389,15 +464,17 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const [replace, setReplace] = useState(false);
-  const { ask: wish, busy, said, cut, waited, missing } = useAsk(name, board, agent);
-  const limit = useLimit(agent);
+  const placed = placedOn(present ?? []);
+  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent, placed);
+  const [steps, setSteps] = useState(false);
+  const limit = useLimit(agent, cut || steps);
+  const field = useRef<HTMLTextAreaElement>(null);
   const ask = async () => {
     const pages = await wish(text, replace ? present : undefined);
     if (pages) { onDraft(pages, replace); onClose(); }
   };
   const none = agents !== null && agents.length === 0;
-  if (missing) return missing;
-  return (
+  return <>
     <Dialog title={t("ai.title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       <button class="btn" disabled={busy || none || !text.trim() || !agent} onClick={ask}>{busy ? t("ai.drafting") : t("ai.draft")}</button>
@@ -430,11 +507,12 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
               </select>
             </div>
           )}
-          <LimitWarning limit={limit} of="agent" />
+          {!cut && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <div class="fld">
             <label for="df-ai-text">{t("ai.what")}</label>
-            <textarea id="df-ai-text" rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+            <textarea id="df-ai-text" ref={field} rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           </div>
+          <AiSends wish={text} placed={placed} />
           <p class="fine">{t("ai.guarded")}</p>
           {filled && (
             <div class="fld" role="radiogroup" aria-label={t("ai.into")}>
@@ -448,8 +526,8 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
         </>
       )}
       {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
-      {cut && !limit && <p><LimitDocs /></p>}
+      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span>{cut && <CutKey key={agent} limit={limit} onOpen={() => setSteps(true)} />}</div>}
     </Dialog>
-  );
+    {steps && <LimitDialog limit={limit} field={() => field.current} onClose={() => setSteps(false)} />}
+  </>;
 }

@@ -18,7 +18,7 @@ export function liveValue(hass: { states: Record<string, { state: string; attrib
 
 const shown = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
-export function PortRow({ port, value, onChange, isNew, title, children }: { port: StorePort; value: string; onChange: (entityId: string) => void; isNew?: boolean; title?: string; children?: ComponentChildren }) {
+export function PortRow({ port, value, onChange, isNew, title, bare, children }: { port: StorePort; value: string; onChange: (entityId: string) => void; isNew?: boolean; title?: string; /** Its name and what it is stand on the row that opened it. */ bare?: boolean; children?: ComponentChildren }) {
   const { t, hass } = useApp();
   const [filter, setFilter] = useState("");
   const all = useMemo(() => Object.values(hass?.states ?? {}).filter((s) => port.domain === "*" || s.entity_id.split(".")[0] === port.domain)
@@ -36,7 +36,7 @@ export function PortRow({ port, value, onChange, isNew, title, children }: { por
   const empty = port.panel_only ? t("adopt.port.panel_only") : port.sample === undefined || port.sample === null ? t("adopt.port.stays_empty") : t("adopt.port.stays_empty_sample", { value: shown(port.sample) });
   return (
     <div class="port-row" role="group" aria-labelledby={id} data-port={port.key}>
-      <div class="row wrap">
+      <div class={bare ? "sr" : "row wrap"}>
         <b id={id}>{title || port.name_hint || port.key.replace(/_/g, " ")}</b>
         {!!(port.domain !== "*" || port.device_class || port.unit) && <span class="chip">{[port.domain !== "*" && port.domain, port.device_class, port.unit].filter(Boolean).join(" · ")}</span>}
         {port.required && <span class="chip warn">{t("adopt.port.required")}</span>}

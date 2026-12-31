@@ -4,13 +4,17 @@ account is linked and the panel showed it, and a newer version is offered, never
 
 from __future__ import annotations
 
+import copy
+import json
 from pathlib import Path
 
 from homeassistant.util.yaml import parse_yaml
+import pytest
 
-from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.assistant_document import scripted
+from custom_components.lumilang.files import FILES, SCREENS_DIR
 
-from .fake_store import ITEM, OLD_VERSION, VERSION
+from .fake_store import DOCUMENT, ITEM, OLD_VERSION, SAMPLE, SHARE_TOKEN, SHARED_ITEM, SHARED_VERSION, VERSION
 
 TEMP = {"device_class": "temperature", "unit_of_measurement": "°C"}
 
@@ -164,3 +168,54 @@ async def test_a_heat_and_cool_thermostat_reads_its_low_setpoint_and_has_no_butt
         side["bindings"]["sp"] == {"entity_id": "climate.ecobee", "attribute": "target_temp_low"}
         and "connect" not in side
     )
+
+
+@pytest.mark.parametrize("shared", [False, True], ids=["listed", "by a link"])
+@pytest.mark.parametrize("node", [False, True], ids=["at the top", "on a node"])
+async def test_a_design_with_code_is_refused_and_leaves_nothing(hass, store_env, node, shared):
+    """@req HA-76"""
+    document = copy.deepcopy(DOCUMENT)
+    (document["root"]["children"][1] if node else document)["script"] = "import lumilang"
+    item, version = (SHARED_ITEM, SHARED_VERSION) if shared else (ITEM, VERSION)
+    if shared:
+        await store_env.ws("store/open_share", url=SHARE_TOKEN)
+    store_env.fake.add_version(version, item, document, SAMPLE, None, seq=3)
+    if shared:
+        await store_env.ws("store/open_share", url=SHARE_TOKEN)
+    for ask in ("designs/store_install", "store/make"):
+        got = await store_env.ws(ask, item=item, version=version, panel_id="disp-b2", name="Weather", mapping={})
+        assert got["error"]["code"] == "script", got
+    assert (await store_env.ws("store/ports", version=version))["error"]["code"] == "script", "nor is it asked about"
+    assert not _screens(hass)
+
+
+async def test_an_update_that_brings_code_is_not_taken(hass, store_env):
+    """@req HA-76"""
+    assert (await _install(store_env, version=OLD_VERSION))["result"]["shown"] is True
+    before = {p.name: p.read_bytes() for p in _screens(hass)}
+    store_env.fake.add_version(VERSION, ITEM, {**DOCUMENT, "script": "import lumilang"}, SAMPLE, None, seq=3)
+    assert (await store_env.ws("store/updates"))["result"]["updates"] == []
+    assert (await _install(store_env))["error"]["code"] == "script"
+    assert {p.name: p.read_bytes() for p in _screens(hass)} == before
+
+
+async def test_a_file_put_in_by_hand_may_hold_code_and_says_so(hass, store_env):
+    """@req HA-76"""
+
+    def put() -> None:
+        folder = Path(hass.config.path(*SCREENS_DIR))
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "mine.lumi.json").write_text(json.dumps({**DOCUMENT, "script": "import lumilang"}))
+        (folder / "plain.lumi.json").write_text(json.dumps(DOCUMENT))
+
+    await hass.async_add_executor_job(put)
+    await hass.data[FILES].async_poll()
+    rows = (await store_env.ws("screens/list"))["result"]["screens"]
+    assert {r["file"]: r["code"] for r in rows} == {"mine.lumi.json": True, "plain.lumi.json": False}
+
+
+def test_only_a_document_or_a_node_carries_code():
+    """A word `script` among values or names is none.  @req HA-76"""
+    node = {**DOCUMENT["root"], "script": "x = 1"}
+    assert scripted({**DOCUMENT, "script": "x = 1"}) and scripted({**DOCUMENT, "root": node})
+    assert not scripted(DOCUMENT) and not scripted({**DOCUMENT, "state": {"script": "mdi:script"}})

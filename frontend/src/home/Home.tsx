@@ -21,7 +21,7 @@ import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
 import { ShareSheet } from "../store/ShareSheet";
 import { useSharing } from "../store/sharing";
-import { AddToDashboard } from "./AddToDashboard";
+import { AddToDashboard, designCard, fileCard, type DashCard } from "./AddToDashboard";
 import { AddPanel } from "./AddPanel";
 import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
@@ -78,7 +78,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const [sharing, setSharing] = useState<ShareSource | null>(null);
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
-  const [onDash, setOnDash] = useState<Design | null>(null);
+  const [onDash, setOnDash] = useState<DashCard | null>(null);
   const [importing, setImporting] = useState(false);
   const [connecting, setConnecting] = useState<ConnectSource | null | undefined>(undefined);
   const [copyInto, setCopyInto] = useState<Design | null>(null);
@@ -156,7 +156,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {remembered && (
         <div class="alert" style={{ marginBottom: 16, alignItems: "center" }}>
           <Icon name="tablet-dashboard" />
-          <span class="grow">{t("home.remembered", { id: remembered })}</span>
+          <span class="grow">{t("home.remembered", { name: panels.find((p) => p.panel_id === remembered)?.name ?? remembered })}</span>
           <a class="btn text" href={`?panel=${encodeURIComponent(remembered)}`}>{t("home.remembered_open")}</a>
         </div>
       )}
@@ -192,7 +192,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <div class="grid-d">
             {designs.map((d) => (
               <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
-                onDashboard={api.kind === "mock" ? undefined : () => setOnDash(d)}
+                onDashboard={api.kind === "mock" ? undefined : () => setOnDash(designCard(d))}
                 onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
                 onShare={api.sharePublish ? () => setSharing({ kind: "design", id: d.id }) : undefined}
                 onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
@@ -202,6 +202,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
               <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels} info={info}
                 onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
                 onAsk={editor.canAsk(f.file, files) ? () => editor.ask(f.file) : undefined}
+                onDashboard={api.kind === "mock" ? undefined : () => setOnDash(fileCard(f))}
                 onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
                 onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
             ))}
@@ -241,7 +242,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {change && <ChangeDesign panel={panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)}
         onPick={() => void startFrom(change)}
         onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
-      {onDash && <AddToDashboard design={onDash} onClose={() => setOnDash(null)} />}
+      {onDash && <AddToDashboard it={onDash} onClose={() => setOnDash(null)} />}
       {del && (
         <Dialog title={t("design.delete_title", { name: del.name })} onClose={() => setDel(null)} footer={<>
           <button class="btn text" onClick={() => setDel(null)}>{t("common.cancel")}</button>

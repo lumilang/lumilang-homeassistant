@@ -5,6 +5,7 @@ import base64
 import copy
 import json
 import os
+from pathlib import Path
 import stat
 from unittest.mock import patch
 
@@ -12,6 +13,7 @@ from homeassistant.components import media_source
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.setup import async_setup_component
 import pytest
+import voluptuous as vol
 
 from custom_components.lumilang import draft, draft_look
 from custom_components.lumilang.const import DOMAIN
@@ -191,6 +193,62 @@ async def test_one_misread_code_is_a_slip_and_two_in_a_row_say_the_ai_does_not_s
     assert "ai_task.one" in state.blind
     again = await looking(Looker(drawn()))
     assert not any(e.get("step") == "looking" for e in again)  # no picture goes to an AI that did not read two
+
+
+def paged(count=3, **more):
+    """A drawing of `count` pages that opens on page 1, with a key to each."""
+    pages = [
+        {"type": "col", "at": [50, 50], "hidden": f"{{page != {n}}}", "children": [{**LABEL, "text": f"Job {n}"}]}
+        for n in range(count)
+    ]
+    keys = [{**KEY, "id": f"to{n}", "on": {"tap": {"set": {"page": n}}}} for n in range(count)]
+    box = {"type": "box", "width": "fill", "height": 60, "children": pages}
+    return answer(children=[box, KEY, {"type": "row", "children": keys}], state={"page": 1}, **more)
+
+
+def test_the_picture_of_the_most_pages_on_the_largest_panel_has_a_limit():
+    side = max(m.max for m in draft.GLASS["w"].validators if isinstance(m, vol.Range))
+    pages = draft_look.pages_of(paged(30))
+    assert len(pages["values"]) == draft_look.PAGES_MOST == 4 and pages["total"] == 30
+    for w, h in ((side, side), (side, 120), (120, side), (480, 320)):
+        glass = {**GLASS, "w": w, "h": h}
+        wide, high = draft_look.picture_size(glass, 1)
+        for n in range(2, draft_look.PAGES_MOST + 1):  # as wide as of one page, and higher by the names alone
+            size = draft_look.picture_size(glass, n)
+            assert size[0] == wide and size[1] <= high + 2 * draft_look.NAME_PX
+        full = png(*size)
+        assert draft_look.png_checked(full + bytes(draft_look.PNG_MOST - len(full)), glass, 4)
+        assert not draft_look.png_checked(full + bytes(draft_look.PNG_MOST - len(full) + 1), glass, 4)
+
+
+async def test_every_page_is_looked_at_in_one_picture_about_as_large(looking, home):  # noqa: F811
+    size = draft_look.picture_size(GLASS, 3)
+    assert size == (960, 2 * (320 + draft_look.NAME_PX) + draft_look.STRIP_PX) and size[1] < 1.1 * (2 * 320 + 40)
+    ai = Looker(paged(), good)
+    said = await looking(ai, picture=lambda: png(*size))
+    asked = next(e["look"] for e in said if e.get("step") == "looking")
+    assert asked["pages"] == {"key": "page", "values": [1, 0, 2], "total": 3}  # the page it opens on first
+    assert len(ai.attachments) == 1 and "ended" not in said[-1]["looked"]
+    assert draft_look.EVERY_PAGE in ai.asked[1] and "twice its size" not in ai.asked[1]
+    ai = Looker(paged(), good)  # an editor from before an update sends the first page alone, and is told so
+    assert "ended" not in (await looking(ai))[-1]["looked"]
+    assert draft_look.ONE_PAGE in ai.asked[1] and "every page" not in ai.asked[1]
+    said = await looking(Looker(paged(), good), picture=lambda: png(10, 10))
+    assert said[-1]["looked"]["ended"] == "picture_bad"
+
+
+def test_what_counts_as_the_pages_of_a_drawing():
+    assert draft_look.pages_of(paged(6)) == {"key": "page", "values": [1, 0, 2, 3], "total": 6}
+    text = (Path(draft_look.__file__).parent / "draft_look_guide.md").read_text()
+    assert "shows 4 of the 6 pages of" in draft_look.guide(text, GLASS, "en", draft_look.pages_of(paged(6)))
+    assert draft_look.pages_of(drawn()) is None and draft_look.pages_of(paged(1)) is None
+    assert draft_look.pages_of({**paged(), "inputs": {"page": {"entity": "sensor.x"}}}) is None  # a device's value
+    assert draft_look.pages_of({**paged(), "state": {}}) is None
+    symbols = paged()  # a symbol for each state, which no press changes
+    del symbols["root"]["children"][2]
+    assert draft_look.pages_of(symbols) is None
+    for broken in ({}, {"root": None}, {"root": {"children": [None, {"hidden": 3}, []]}, "state": []}):
+        assert draft_look.pages_of(broken) is None
 
 
 async def test_the_letters_may_be_written_as_the_strip_shows_them(looking, home):  # noqa: F811

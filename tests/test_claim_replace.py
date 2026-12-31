@@ -19,9 +19,12 @@ from .test_relay import SHOT, call, cloud, ok, ws  # noqa: F401 - the fixtures
 from .test_screen_read import connect, files, read
 
 
-async def review_of(ws, cloud, link: str, text: str, **more) -> dict:
-    """The review of a version the assistant drew."""
-    got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=doc(text), renderings=SHOT, **more)
+async def review_of(ws, cloud, link: str, text: str, of: str | None = None, **more) -> dict:
+    """The review of a version the assistant drew; `of`: the screen it read and changed, whose id it kept."""
+    document = doc(text)
+    if of:
+        document["id"] = (await read(cloud, link, name=of))["documents"][0]["id"]
+    got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT, **more)
     return await ok(ws, type=f"{C}/review", entry_id=got["result"]["entry_id"])
 
 
@@ -32,11 +35,10 @@ async def keep(ws, cloud, link: str, text: str, **how) -> dict:
 
 @pytest.fixture
 async def link(ws, cloud) -> str:
-    """Two kept screens, `assistant` and `abend`; the assistant then read the second one, to edit it."""
+    """Two kept screens, `assistant` and `abend`."""
     link = await connect(ws)
     await keep(ws, cloud, link, "another screen", mode="new")
     await keep(ws, cloud, link, "abend old", mode="new", name="Abend")
-    await read(cloud, link, name="abend")
     return link
 
 
@@ -48,7 +50,7 @@ def text_of(hass, stem: str) -> str:
 async def test_the_screen_the_review_named_is_replaced_and_no_other(
     hass, ws, cloud, link, panel_entry, mqtt_mock, sent
 ):  # @req HA-82
-    review = await review_of(ws, cloud, link, "abend new")
+    review = await review_of(ws, cloud, link, "abend new", of="abend")
     assert review["existing"] == ["abend"] and review["named"] is True
     await panel_entry.runtime_data.async_show_file("abend.lumi.json")
     done = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", **sent)
@@ -65,7 +67,7 @@ async def test_the_screen_the_review_named_is_replaced_and_no_other(
 
 @pytest.mark.parametrize("what", ["changed", "devices", "removed", "another name"])
 async def test_a_screen_that_is_not_as_it_was_shown_is_not_replaced(hass, ws, cloud, link, what):  # @req HA-82
-    review = await review_of(ws, cloud, link, "abend new")
+    review = await review_of(ws, cloud, link, "abend new", of="abend")
     folder = hass.data[FILES].folder
     path, side = folder / "abend.lumi.json", folder / "abend.lumi.yaml"
     if what == "changed":
@@ -95,8 +97,7 @@ async def test_a_long_name_is_replaced_as_it_is(hass, ws, cloud, link):  # @req 
     for end in (".lumi.json", ".lumi.yaml"):
         (folder / f"abend{end}").rename(folder / f"{long}{end}")
     await hass.data[FILES].async_poll()
-    await read(cloud, link, name=long)
-    review = await review_of(ws, cloud, link, "new")
+    review = await review_of(ws, cloud, link, "new", of=long)
     assert review["name"] == long and review["existing"] == [long]
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", name=long)
     assert text_of(hass, long) == "new"
