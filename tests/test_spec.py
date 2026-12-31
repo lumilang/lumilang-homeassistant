@@ -1002,3 +1002,23 @@ def test_a_drawn_tile_asks_for_no_more_rows_than_the_glass_has(size):  # @req HA
     screen = compile_spec({"tiles": [raw, "switch.coffee"]}, glass, CTX)
     (node,) = [n for n in _walk(screen["document"]) if n.get("text") == "porch"]
     assert float(node["height"].removesuffix("mm")) <= Grid.for_display(glass).room_mm
+
+
+@pytest.mark.parametrize("card", ["one", "pages"])
+@pytest.mark.parametrize("header", ["status", "none"])
+def test_a_cards_rows_are_never_lower_than_a_tile(card: str, header: str) -> None:
+    """The icon and both lines of text stand whole at every height of a dashboard card.  @req HA-115"""
+    least = spec_mod.CHIP_MM + 2 * spec_mod.TILE_PAD
+    for rows in range(2, 13):
+        for frame in (0, 2, 8):  # px a theme's frame takes
+            glass = displays.Display(498, rows * 64 - 8 - frame, 119, nodes=200, card=card)
+            grid = Grid.for_display(glass, header)
+            assert grid.row_mm >= least or grid.rows == 1, (rows, frame, grid.rows, grid.row_mm)
+            assert grid.tall(grid.rows) + grid.top_mm + grid.bottom_mm <= glass.mm[1] + 1e-6
+
+
+def test_five_tiles_stay_on_one_card_of_five_rows() -> None:
+    """The five tiles of a 480x320 design, a thermostat among them, share one page of their card.  @req HA-115"""
+    tiles = [{"entity": e} for e in ("light.kitchen", "switch.coffee", "cover.blind", "scene.evening")]
+    screen = SPEC_SCHEMA({"pages": [{"title": "Home", "tiles": [*tiles, {"entity": "climate.living"}]}]})
+    assert compile_spec(screen, displays.Display(498, 310, 119, nodes=200, card="one"), CTX)["pages"] == 1
