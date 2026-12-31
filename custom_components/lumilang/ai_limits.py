@@ -19,8 +19,8 @@ DEFAULT_TOKENS = {
     "llama_cpp": 3000,
 }
 GOOGLE_AI_TASK = 19400  # Google's AI task has a higher default of its own
-# Below this a whole screen or several pages may be cut off, by an AI task or a conversation agent. Measured with small
-# models on whole screens: at 3,000 one of six answers was complete, at 30,000 all six, with up to 11,516 output tokens.
+# Below this a whole screen may be cut off, drawn by an AI task or asked of a conversation agent. Measured on whole
+# screens: at 3,000 four of ten answers were complete, at 30,000 all fifteen; the longest had 11,516 output tokens.
 NEEDS = 16_000
 
 UNKNOWN: dict[str, Any] = {"model": None, "limit": None, "small": False, "name": None, "settings": None}
