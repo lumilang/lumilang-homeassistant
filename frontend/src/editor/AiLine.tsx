@@ -38,13 +38,14 @@ export function AiLine({ name, board, placed = [], free, drafted, opens, unseen,
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent, placed, free);
-  const [steps, setSteps] = useState(false);
-  const limit = useLimit(agent, cut || steps);
+  const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
+  const limit = useLimit(agent, cut || !!steps);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim() || busy || none || !agent) return;
+    if (limit?.small) return setSteps("held");
     const pages = await ask(text, undefined, true);
     if (pages) { setText(""); onDraft(pages, text); }
   };
@@ -111,5 +112,5 @@ export function AiLine({ name, board, placed = [], free, drafted, opens, unseen,
       {!none && (text.trim() && !busy && !said ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
-  return <>{children({ line, aside })}{steps && <LimitDialog limit={limit} field={() => input.current} onClose={() => setSteps(false)} />}</>;
+  return <>{children({ line, aside })}{steps && <LimitDialog limit={limit} field={() => input.current} onSend={steps === "held" ? () => void send() : undefined} onClose={() => setSteps(false)} />}</>;
 }
