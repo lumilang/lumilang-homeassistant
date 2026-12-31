@@ -232,8 +232,8 @@ def is_text(sample: Any) -> bool:
 def wrong_kind(port: dict[str, Any], need: Need, entity: Entity) -> bool:
     """Whether an entity is another kind of thing than the value, however alike the names: a wrong value on a screen
     looks right, so an empty line is better. A target is never filled with what is measured, nor the other way round;
-    a time never with a percentage or a bare number; a device's battery only where a battery is meant; a name or a text never
-    with a number or a time, and nothing with a time that does not say so ("Job" is not "Job time")."""
+    a time never with a percentage or a bare number; a device's battery only where a battery is meant; a name or a text
+    never with a number or a time, and nothing with a time that does not say so ("Job" is not "Job time")."""
     aims = entity.state.domain in _THERMOSTATS and port.get("unit") in _DEGREES  # it knows both, and which is meant
     if not aims and ("target" in need.named) != ("target" in entity.words):
         return True
