@@ -132,7 +132,9 @@ def test_a_ref_with_no_release_and_no_built_page_is_refused_with_a_way_out(tmp_p
     run = subprocess.run([str(SCRIPT), "some-branch", str(config)], capture_output=True, text=True, env=env)
     assert run.returncode == 1
     assert (
-        "no built Displays page" in run.stderr and "no release zip for some-branch" in run.stderr and "404" in run.stderr
+        "no built Displays page" in run.stderr
+        and "no release zip for some-branch" in run.stderr
+        and "404" in run.stderr
     )
     assert "download lumilang.zip" in run.stderr and "build_frontend.sh" in run.stderr
     assert not (config / "custom_components").exists()
