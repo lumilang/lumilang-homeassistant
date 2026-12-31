@@ -16,6 +16,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import voluptuous as vol
 
 from . import asking
+from .catalog import secret_state
 from .const import DOMAIN
 from .controls import SAFETY
 
@@ -25,6 +26,9 @@ KINDS = ("camera", "button", "switch", "light", "sensor", "device")
 DOMAINS = {"button": ("button", "input_button"), "sensor": ("sensor", "binary_sensor")}
 # Where somebody is: a name in the wish ("a screen for Anna") is no request to share it, so it is never offered.
 WHEREABOUTS = ("person", "device_tracker")
+PRESENCE = frozenset({"motion", "moving", "occupancy", "presence"})
+PLACE = re.compile(r"geocod|[bs]ssid|wi_?fi_(name|network|connection)|gps|location|latitude|longitude")
+MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|^[0-9a-f]{12}$", re.IGNORECASE)  # a phone's own id is longer
 GUARDS = frozenset(
     {"carbon_monoxide", "door", "garage_door", "gas", "lock", "opening", "safety", "smoke", "tamper", "window"}
 )
@@ -80,6 +84,35 @@ def _guards(hass: HomeAssistant, state: State, siblings: list[er.RegistryEntry])
     )
 
 
+def _follows(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
+    """Whether this entity shows that its device goes where somebody goes: the companion app's, a tracker a person has,
+    or any tracker but a router's. A tracker that is disabled or away does not say what it is; then a router's is known
+    by the network address in its id."""
+    if entry.platform == "mobile_app":
+        return True
+    if entry.domain != "device_tracker":
+        return False
+    if any(entry.entity_id in (p.attributes.get("device_trackers") or ()) for p in hass.states.async_all("person")):
+        return True
+    state = hass.states.get(entry.entity_id)
+    if source := state and state.attributes.get("source_type"):
+        return source != "router"
+    return MAC.search(entry.unique_id) is None
+
+
+def _tells_where(hass: HomeAssistant, state: State, device_id: str | None) -> bool:
+    """Whether it says, or belongs to a device that says, where somebody is. The name and the state of whatever is
+    exposed go to the AI, so such an entity is not in the list at all."""
+    if state.domain in WHEREABOUTS or secret_state(state.entity_id, state.attributes):
+        return True
+    entities = er.async_get(hass)
+    entry = entities.async_get(state.entity_id)
+    if state.domain == "sensor" and PLACE.search(f"{state.entity_id} {entry.unique_id if entry else ''}".lower()):
+        return True
+    siblings = er.async_entries_for_device(entities, device_id, include_disabled_entities=True) if device_id else []
+    return any(_follows(hass, e) for e in (*siblings, *([entry] if entry else [])))
+
+
 def _in_room(entities: er.EntityRegistry, devices: dr.DeviceRegistry, room: str) -> list[er.RegistryEntry]:
     """The entities of an area: put there themselves, or by their device."""
     own = er.async_entries_for_area(entities, room)
@@ -90,8 +123,9 @@ def _in_room(entities: er.EntityRegistry, devices: dr.DeviceRegistry, room: str)
 def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> dict[str, Any]:
     """`matches`: entities Assist may not see that could be what is missing: any the wish names, and the missing
     kinds of the device it names, or, where it names none, on the devices the design uses and in the room it names. What
-    guards the home is there only if the wish names it or its device. `tick`: may stand ticked in the list; never what
-    guards the home, nor a device's own settings. `absent`: the missing kinds nothing was found of."""
+    guards the home is there only if the wish names it or its device; what tells where somebody is never is. `tick`: may
+    stand ticked in the list; never what guards the home or senses somebody, nor a device's own settings. `absent`: the
+    missing kinds nothing was found of."""
     entities, devices = er.async_get(hass), dr.async_get(hass)
     seen = {s.entity_id for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)}
     asked = set()
@@ -100,7 +134,7 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             asked.add(device_id)
     near = asked or {entry.device_id for e in used & seen if (entry := entities.async_get(e)) and entry.device_id}
     rooms = set() if asked else _rooms(hass, wish)
-    said = {s.entity_id for s in hidden_named(hass, wish) if s.domain not in WHEREABOUTS}
+    said = {s.entity_id for s in hidden_named(hass, wish)}
     found: dict[str, dict[str, Any]] = {}
 
     def add(entity_id: str) -> None:
@@ -108,6 +142,8 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             return
         entry = entities.async_get(entity_id)
         device = devices.async_get(entry.device_id) if entry and entry.device_id else None
+        if _tells_where(hass, state, device.id if device else None):
+            return
         siblings = er.async_entries_for_device(entities, device.id) if device else []
         guards = _guards(hass, state, siblings)
         if guards and entity_id not in said and not (device and device.id in asked):
@@ -117,7 +153,9 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
             "name": state.name,
             "device": (device.name_by_user or device.name) if device else None,
             "guards": guards,
-            "tick": not guards and not (entry and entry.entity_category),
+            "tick": not (
+                guards or state.attributes.get("device_class") in PRESENCE or (entry and entry.entity_category)
+            ),
         }
 
     absent = []
