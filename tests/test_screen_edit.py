@@ -16,6 +16,7 @@ from custom_components.lumilang import screen_edit, screen_text
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.files import FILES, SCREENS_DIR
 from custom_components.lumilang.lumilang import parse_document
+from custom_components.lumilang.write_out import async_write_out
 
 # Written by hand: a key the editor does not know, a note, uneven spacing and a clock.
 TEXT = """{
@@ -267,3 +268,28 @@ def test_the_versions_kept_are_bounded(tmp_path):
     for _ in range(screen_edit.KEPT + 3):
         screen_edit.keep(tmp_path, "a.lumi.json")
     assert len(screen_edit.versions(tmp_path, "a.lumi.json")) == screen_edit.KEPT
+
+
+async def test_a_large_design_opens_though_keeping_it_indents_it(hass, house, client):
+    rows = [{"type": "label", "text": f"Row {n}", "style": {"color": "#ffffff"}} for n in range(2500)]
+    document = {"lumilang": 1, "id": "hall", "root": {"type": "col", "children": [{"type": "col", "children": rows}]}}
+    text = json.dumps(document, indent=2)
+    assert len(json.dumps(document)) < screen_edit.MAX_TEXT < len(text)
+    await screen(hass, text)
+    opened = (await ws(client, "edit", file="hall.lumi.json"))["result"]
+    assert opened["problem"] is None and opened["document"] and len(opened["parts"]) == 2502
+    draft = await op(client, opened, op="text", path="r/0/0", text="First")
+    saved = await save(client, draft, opened["base"])
+    assert saved["success"] and saved["result"]["parts"][2]["text"] == "First"
+    more = json.dumps({**document, "x_note": "x" * screen_edit.MAX_TEXT})
+    assert "256 KB" in (await ws(client, "edit", file="hall.lumi.json", text=more))["result"]["problem"]
+
+
+async def test_the_preview_is_of_the_document_a_panel_is_sent(hass, house, client):
+    root = {"type": "col", "color": "#ffffff", "children": [{"type": "scale"}]}
+    document = {"lumilang": 1, "id": "hall", "root": root}
+    await screen(hass, json.dumps(document))
+    sent = await async_write_out(hass, parse_document(json.dumps(document)))
+    assert sent != document
+    assert (await ws(client, "edit", file="hall.lumi.json"))["result"]["document"] == sent
+    assert (await ws(client, "connect_check", file="hall.lumi.json"))["result"]["document"] == sent

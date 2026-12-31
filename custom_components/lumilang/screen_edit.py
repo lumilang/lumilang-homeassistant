@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 import copy
+from datetime import UTC, datetime
 import hashlib
 import json
 from pathlib import Path
@@ -33,9 +34,10 @@ from .files import FILES, SIDECAR, SIDECAR_SCHEMA
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .store_install import NAME
 from .store_ports import unmapped_state
-from .write_out import WriteOutError, async_write_out, needs_writing
+from .write_out import WriteOutError, async_readable, async_write_out, needs_writing
 
-MAX_TEXT = 256 * 1024
+MAX_TEXT = 256 * 1024  # a design, counted without its white space: keeping one indents it
+MAX_SENT = 2 * 1024 * 1024  # the same with it
 KEPT = 20  # earlier pairs of one screen
 HISTORY = ".history"  # in the screens folder; the folder's watcher reads files only
 # What a new button does with a device, the first it offers. A lock has no toggle: the button unlocks, says so, and the
@@ -99,6 +101,18 @@ def keep(folder: Path, file: str) -> None:
         old.unlink()
 
 
+def keep_saved(folder: Path, file: str, at: str, document: str, sidecar: str | None) -> None:
+    """A pair replaced at `at`, among the earlier ones, once; none of those is dropped for it."""
+    into = folder / HISTORY / file
+    for old in into.glob("*.json"):
+        have = json.loads(old.read_text("utf-8"))
+        if (have["document"], have["sidecar"]) == (document, sidecar):
+            return
+    stamp = datetime.fromisoformat(at).astimezone(UTC).strftime("%Y%m%dT%H%M%S%f")
+    into.mkdir(parents=True, exist_ok=True)
+    _put(into / f"{stamp}.json", json.dumps({"at": at, "document": document, "sidecar": sidecar}))
+
+
 def _editable(hass: HomeAssistant, file: str) -> Path:
     """The screens folder, for a screen file that may be edited."""
     folder = hass.data[FILES].folder
@@ -124,9 +138,19 @@ async def _open(hass: HomeAssistant, file: str) -> tuple[Path, str, str | None, 
     return folder, text, side_text, side
 
 
+def _size(text: str) -> int:
+    """Its length as JSON without the white space between its parts; as it is where it is no JSON or far too long."""
+    if MAX_TEXT < len(text) <= MAX_SENT:
+        try:
+            return len(json.dumps(json.loads(text), separators=(",", ":"), ensure_ascii=False))
+        except (ValueError, RecursionError):
+            pass
+    return len(text)
+
+
 def _parse(text: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """(the document a panel would take, the document as written)."""
-    if len(text) > MAX_TEXT:
+    if _size(text) > MAX_TEXT:
         raise EditError("bad_document", f"more than {MAX_TEXT // 1024} KB")
     try:
         return parse_document(text), screen_text.raw(text)
@@ -302,7 +326,7 @@ async def _view(hass: HomeAssistant, text: str, side: dict[str, Any], added: dic
     except EditError as err:
         return out | {"problem": err.detail}
     out["parts"] = _parts(written, side, added)
-    out["document"] = document
+    out["document"] = await async_readable(hass, document)
     bindings = {**(side.get("bindings") or {}), **added["values"]}
     state = {**(side.get("state") or {}), **unmapped_state({**side, "bindings": bindings}, document)}
     try:
@@ -397,7 +421,7 @@ async def _async_opened(hass: HomeAssistant, file: str) -> dict[str, Any]:
 
 
 _FILE = vol.All(str, vol.Length(max=80))
-_TEXT = vol.All(str, vol.Length(max=MAX_TEXT))
+_TEXT = vol.All(str, vol.Length(max=MAX_SENT))
 _ADDED = vol.Schema(
     {vol.Optional("values", default=dict): {str: str}, vol.Optional("controls", default=dict): {str: str}}
 )
