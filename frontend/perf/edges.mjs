@@ -467,7 +467,7 @@ for (const board of process.argv.includes("--merge") ? [] : boards) {
       const tile = s.hits[0] ?? null;
       const at = tile ? [tile.x + tile.w / 2, tile.y + tile.h / 2] : await nodeAt(p.page, `t${s.tiles[0]}`);
       if (at) await p.t.tap(at);
-      const said = await p.page.locator(S(".would-run")).textContent({ timeout: 3000 }).catch(() => null);
+      const said = await p.page.locator(S('.try-say, [role="dialog"] h2')).first().textContent({ timeout: 3000 }).catch(() => null);
       await p.page.screenshot({ path: join(OUT, `edges-${board}-${layout}-try.png`) });
       await p.context.close();
       ok(board, layout, "try_it", `${r.how} sent ${emits.join(", ")}; the editor follows to screen ${s.screen + 1} with no new session${said ? `; a tap: "${said}"` : ""}`);
