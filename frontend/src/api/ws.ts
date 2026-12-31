@@ -236,9 +236,13 @@ export function wsApi(hass: () => Hass): Api {
     tryIt: async (input, onMessage) => {
       // try_emit finds the session by this name: the websocket library doesn't expose a subscription's id.
       const session = `ed-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
-      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[]; true?: string; with?: Record<string, string> } & Partial<Record<TryNote, unknown>>>(
         (m) => {
-          if (m.error) onMessage("error", m.error);
+          const note = TRY_NOTES.find((k) => m[k] !== undefined);
+          if (m.say) onMessage("say", JSON.stringify({ key: m.say, with: m.with ?? {} }));
+          else if (m.true) onMessage("true", m.true);
+          else if (note) onMessage(note, JSON.stringify(m[note]));
+          else if (m.error) onMessage("error", m.error);
           else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
           else if (m.leaf != null && m.payload != null) onMessage(m.leaf, m.payload);
         },
@@ -247,6 +251,9 @@ export function wsApi(hass: () => Hass): Api {
       );
       return {
         emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        act: (on) => call<void>("designs/try_act", { session, on }),
+        confirm: (token) => call<void>("designs/try_act", { session, confirm: token }),
+        decline: (token) => call<void>("designs/try_act", { session, decline: token }),
         stop: () => void unsub().catch(() => {}),
       };
     },

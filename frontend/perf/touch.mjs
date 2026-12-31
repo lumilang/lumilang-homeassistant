@@ -1,6 +1,6 @@
 /* The editor by touch, in headless Chromium on the pinned renderer (CDP touch, perf/touchkit.mjs): Edit layout's tap
  * selects, a long-press drag moves, the grip resizes; Try it's swipe in from the edge pages and a tap's action is only named
- * ("This tap would run …"), with no service called. Screenshots go to perf/out/touch-*.png.
+ * ("This tap would …"), with no service called. Screenshots go to perf/out/touch-*.png.
  *
  *   node perf/touch.mjs [--bundle <dir>]      (after `vite build --config perf/vite.config.ts`)  @req HA-34 */
 import { createServer } from "node:http";
@@ -90,9 +90,14 @@ try {
     await page.waitForFunction(() => document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render")?._panel?.tree?.().some((n) => n.name === "t0"), null, { timeout: 30000 });
     await settle(page, 600);
     await touch.tap(await nodeAt(page, "t0"));
-    const said = page.locator(S(".would-run"));
+    await page.locator(S('[role="dialog"]')).waitFor({ timeout: 5000 }); // the first tap asks
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: join(OUT, "touch-ask-devices.png") });
+    await page.locator(S('[role="dialog"] button:has-text("Look only")')).click();
+    await touch.tap(await nodeAt(page, "t0"));
+    const said = page.locator(S(".try-say"));
     await said.waitFor({ timeout: 5000 });
-    assert.match(await said.textContent(), /^This tap would run /);
+    assert.match(await said.textContent(), /This tap would /);
     assert.equal(await page.evaluate(() => window.__calls), 0, "no service was called");
     await page.screenshot({ path: join(OUT, "touch-would-run.png") });
   });
@@ -202,7 +207,7 @@ try {
     await settle(big.page, 900);
     assert.equal(await big.page.evaluate(() => window.__emits.filter((v) => v.startsWith("page.")).length), 1, "one page turn");
     assert.notEqual(await pixels(big.page), before, "the glass shows the next screen");
-    assert.equal(await big.page.locator(S(".would-run")).count(), 0, "a page turn is no action");
+    assert.equal(await big.page.locator(S(".try-say, [role=dialog]")).count(), 0, "a page turn is no action");
     await big.page.screenshot({ path: join(OUT, "touch-paged.png") });
   });
   await check("Try it: a sideways drag inside the glass follows the finger and turns the page, and runs nothing (UI-98)", async () => {
@@ -215,7 +220,7 @@ try {
     await settle(big.page, 900);
     assert.equal(await turns(), was + 1, "one page turn");
     assert.notEqual(await pixels(big.page), before, "the glass shows another screen");
-    assert.equal(await big.page.locator(S(".would-run")).count(), 0, "a page turn is no action");
+    assert.equal(await big.page.locator(S(".try-say, [role=dialog]")).count(), 0, "a page turn is no action");
   });
   await big.page.context().close();
 

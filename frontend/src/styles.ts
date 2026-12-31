@@ -437,6 +437,19 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .glass canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; }
 .would-run { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 16px;
   background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); z-index: 5; pointer-events: none; }
+/* What became of a tap in Try it, beside the finger: a tile's answer is read where the tile was pressed. */
+.try-say { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35;
+  background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
+.try-say b { display: block; font-weight: 500; }
+.try-say.say-err { border: 2px solid var(--error-color); }
+.try-say .btn { margin-top: 8px; }
+.trybar { justify-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; height: 40px; }
+.trybar .said { display: flex; align-items: center; gap: 8px; min-width: 0; max-height: 40px; overflow: auto; font-size: 14px; line-height: 1.2; }
+.trybar .said svg { flex: none; width: 20px; height: 20px; color: var(--secondary-text-color); }
+.trybar.on .said svg { color: var(--primary-color); }
+.trybar .seg { flex: none; }
+.trybar .seg button { height: 38px; }
+@media (max-width: 700px) { .trybar { gap: 8px; } .trybar .said { font-size: 13px; } .trybar .said.long { font-size: 12px; line-height: 1.1; } .trybar .said svg { display: none; } .trybar .seg button { padding: 0 10px; } }
 .picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
 .picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
@@ -549,7 +562,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more svg { width: 20px; }
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
 .unseen { visibility: hidden; }
-@media (max-width: 700px) { .stage { --pb: 8px; padding: 10px 2px var(--pb); } } /* the page keys take the sides */
+@media (max-width: 700px) { .stage { --pb: 12px; padding: 12px 2px var(--pb); } } /* the page keys take the sides */
 .own-mini { display: none; }
 /* A low window (the design is what a person came for): the rows under the glass join, so the glass keeps its width. Nothing goes: what loses its words keeps its name and its title. */
 @media (max-height: 780px) {
@@ -563,7 +576,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .under .seg button { padding: 0 10px; }
   .checks .lbl, .under .chk .lbl { display: none; }
 }
-@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 8px var(--pb); } }
+@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
@@ -572,8 +585,6 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .selkeys { justify-self: center; display: flex; gap: 8px; max-width: 100%; }
 .addslot .editkey { justify-self: center; height: 40px; min-height: 40px; max-width: 100%; }
 .addslot .editkey span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.addslot .banner { margin: 0; height: 40px; box-sizing: border-box; padding: 0 14px; overflow: auto; font-size: 13px; line-height: 1.25; box-shadow: none; max-width: none; }
-.addslot .banner span { min-width: 0; }
 .addslot .alert { margin: 0; height: 40px; box-sizing: border-box; padding: 0 8px; align-items: center; overflow: auto; font-size: 13px; line-height: 1.25; }
 .addslot .alert .grow { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .addslot .alert .btn { min-height: 32px; padding: 0 12px; flex: none; }
@@ -890,7 +901,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 [data-tabs] .mtabs button { flex: 1; border: 0; background: none; height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 12px; color: var(--secondary-text-color); cursor: pointer; min-width: 44px; }
 [data-tabs] .mtabs button svg { width: 22px; height: 22px; }
 [data-tabs] .mtabs button[aria-selected="true"] { color: var(--primary-color); }
-[data-tabs] .stage { padding: 12px; }
+[data-tabs] .stage { padding: 12px 2px; }
 [data-tabs] .hide-narrow { display: none !important; }
 [data-tabs] .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
 [data-tabs] .top .nm-wrap { min-width: 0; }
@@ -906,7 +917,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .mtabs button svg { width: 22px; height: 22px; }
   .mtabs button[aria-selected="true"] { color: var(--primary-color); }
   .hero { grid-template-columns: 1fr; padding: 24px; }
-  .stage { padding: 12px; }
+  .stage { padding: 12px 2px; }
   .hide-narrow { display: none !important; }
   .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
   .top .nm-wrap { min-width: 0; }

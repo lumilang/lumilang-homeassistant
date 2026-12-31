@@ -1,6 +1,8 @@
 /* The AI is present in the design editor (@req HA-185): its line under the design, "Add with AI" beside "Add a device"
  * and first on an empty design, a way to get an AI where none is set up, the answer as a draft to keep or undo that never
  * replaces and says what it can open, the Inspector's size said once, cameras found as cameras. */
+import { vouchEdit } from "../src/editor/tryControl";
+import { known, vouch } from "../src/editor/tryKnown";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -87,6 +89,34 @@ describe("the AI line", () => {
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
+  });
+
+  it.each(["line", "dialog"])("is not covered by the person's yes to control devices, saved or not; what they add by hand is (HA-34): %s", async (from) => {
+    const api = nativeApi({ designs: [kitchen] }), h = home(claude, () => '{"tiles": ["switch.coffee"]}');
+    h.user = { id: "u1", is_admin: true };
+    const before = await api.getDesign("k1");
+    localStorage.setItem(`df-try-devices:${h.user.id}`, "on");
+    vouch(h, before);
+    vouchEdit(h, before, { ...before, pages: [...before.pages, { tiles: [{ entity: "light.own" }] }] });
+    expect(known(h, { ...before, pages: [{ tiles: [{ entity: "light.own" }] }] })).toBe(true);
+    render(<Harness api={api} hass={h} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    if (from === "line") {
+      fireEvent.input(line(), { target: { value: "the coffee machine" } });
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
+    } else {
+      fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+      const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+      fireEvent.input(within(sheet).getByLabelText("What should it show?"), { target: { value: "the coffee machine" } });
+      await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await entities(api, "k1")).flat()).toContain("switch.coffee"));
+    expect(known(h, await api.getDesign("k1"))).toBe(false);
   });
 
   it("shows why the second wish brought nothing, over the first draft that still waits, and keeps the wish", async () => {

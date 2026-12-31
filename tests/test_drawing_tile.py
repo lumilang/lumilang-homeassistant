@@ -2,6 +2,8 @@
 never cut. @req HA-171"""
 
 import contextlib
+import json
+from pathlib import Path
 import time
 
 import pytest
@@ -120,6 +122,11 @@ async def test_the_editor_is_told_of_a_drawing_too_tall(hass, ws, mqtt_mock):  #
     assert finding["index"] == 0
 
 
+# Hidden for each of 32 values of four keys: the most moments a part can ask to be reckoned for.
+ASKS = " || ".join(" && ".join(f"{k}!={n}" for n in range(32)) for k in "abcd")
+HIDES = {"type": "label", "hidden": f"{{{ASKS}}}"}
+
+
 def _repeats(deep, count, inner):
     for _ in range(deep):
         inner = {"type": "repeat", "count": count, "children": [inner]}
@@ -134,6 +141,7 @@ def _repeats(deep, count, inner):
         [_repeats(6, 64, {"type": "col", "children": [_repeats(6, 64, {"type": "label"})]})],
         [_repeats(6, 64, {"type": "label", "hidden": True})] * 2000,
         [_repeats(2000, 2, {"type": "label"})],
+        [{"type": "col", "children": [HIDES, _repeats(1, 15, {"type": "label"})]} for _ in range(150)],
     ],
 )
 def test_repeats_in_repeats_are_not_written_out(kids):
@@ -149,6 +157,15 @@ def test_repeats_in_repeats_are_not_written_out(kids):
 
 def test_a_repeat_still_counts_what_it_shows():
     assert drawn_size({"type": "col", "children": [_repeats(1, 3, {"type": "label"})]}, 165) == (0, 3 * 20 + 2 * 11)
+
+
+CASES = json.loads((Path(__file__).parent / "fixtures" / "shown_together.json").read_text())
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["what"] for c in CASES])
+def test_parts_that_never_show_together_take_the_room_of_the_tallest(case):  # frontend/test/drawnsize.test.ts too
+    parts = [{"type": "box", "height": h, "width": 10} | ({"hidden": c} if c else {}) for h, c in case["parts"]]
+    assert drawn_size({"type": "col", "gap": 5, "children": parts}, 165)[1] == case["high"]
 
 
 def _bound(entity):

@@ -47,6 +47,7 @@ import { useLivePreview } from "./LivePreview";
 import type { PageTurn, PreviewControl } from "./PanelPreview";
 import { Picker } from "./Picker";
 import { ThemeStudio } from "./ThemeStudio";
+import { vouchEdit } from "./tryControl";
 import { byMode, idOf, lookOf, paired } from "../theme/custom";
 
 type SaveState = { s: "idle" } | { s: "saving" } | { s: "saved" } | { s: "error"; reason: string };
@@ -735,7 +736,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setPage(place.page);
     setSub(Math.max(0, subs.findIndex((lp) => lp.tiles.some((t) => t.index === at))));
   };
-  const edit = (fn: (d: Design) => Design, announce?: string, show?: (next: Design) => number) => {
+  /** `own` false: the content is not from this person's hand (an AI's answer, a saved or restored screen): their yes to
+   * control devices in Try it does not cover it (HA-34). */
+  const edit = (fn: (d: Design) => Design, announce?: string, show?: (next: Design) => number, own = true) => {
     endName.current?.();
     const prev = cur.current!;
     const next = fn(prev);
@@ -745,6 +748,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     // Before this handler's own state changes queue the editor's render: the compile goes out first, once the handler
     // has also moved to the page it lands on.
     queueMicrotask(request);
+    if (own) vouchEdit(hass, prev, next);
     setD(next);
     setSave({ s: "idle" });
     if (announce) say(announce);
@@ -809,7 +813,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       run: () => (setOffer(null), edit((d) => {
         const pg = Math.min(at.page, d.pages.length - 1);
         return ops.addTile(d, pg, pg === at.page ? at.i : d.pages[pg].tiles.length, tile);
-      }, t("editor.added", { name }))),
+      }, t("editor.added", { name }), undefined, false)),
     });
   };
   const moveTo = (index: number, to: { page: number; i: number; cell?: Cell }) => {
@@ -1114,6 +1118,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       const r = await api.updateDesign(sent.id, base ?? sent.rev, sent);
       const now = cur.current!;
       // Edits made while it saved stay unsaved: take the server's fields, keep the newer content.
+      vouchEdit(hass, sent, r.design); // the server adds to a tile what it is bound to
       if (ops.serialize(now) === ops.serialize(sent)) setD(r.design);
       else setD({ ...now, rev: r.design.rev, panels: r.design.panels, updated: r.design.updated });
       markSaved(r.design);
@@ -1239,7 +1244,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <Icon name="information-outline" />
           <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}{" "}{draftSummary(design, restore.content)}</span>
           <button class="btn text" onClick={() => { setRestore(null); writeDraft(design.id, null); }}>{t("save.discard")}</button>
-          <button class="btn" onClick={() => { const c = restore.content; setRestore(null); edit((d) => ops.withContent(d, c)); }}>{t("editor.restore_do")}</button>
+          <button class="btn" onClick={() => { const c = restore.content; setRestore(null); edit((d) => ops.withContent(d, c), undefined, undefined, false); }}>{t("editor.restore_do")}</button>
         </div>
       )}
       <div class="ed" data-m={mtab}>
@@ -1260,7 +1265,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
                 const added = now.pages.some((p) => p.tiles.length);
                 beforeDraft.current = { page, pages: now.pages.length };
-                edit(fn, t(added ? "ai.added" : "ai.drafted"));
+                edit(fn, t(added ? "ai.added" : "ai.drafted"), undefined, false);
                 setDrafted(ops.serialize(fn(now))); setDraftedOpens(opensSaid(pages, hass.states, t));
                 setPage(added ? now.pages.length : 0); setSub(0); setSel(null);
               }}
@@ -1524,20 +1529,20 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = [t(added ? "ai.added" : "ai.drafted"), opensSaid(drafted, hass.states, t)].filter(Boolean).join(" ");
-        edit((d) => ({ ...d, ...(headerForOneDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace) }) }), said);
+        edit((d) => ({ ...d, ...(headerForOneDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace) }) }), said, undefined, false);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
       }} />}
       {screensOpen && <SavedScreens current={designId} onClose={() => setScreensOpen(false)} onAdd={(drawn, name) => {
         const at = design.pages.some((p) => p.tiles.length) ? design.pages.length : 0;
         const said = t("screens.added", { name });
-        edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said);
+        edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said, undefined, false);
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
       {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, looked, limited) => {
         const told = [opensSaid([drawn], hass.states, t), t("change.drafted"), looked].filter(Boolean).join(" ");  // what it opens first: a phone's strip shows three lines
         endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
-        edit(() => next, told);
+        edit(() => next, told, undefined, false);
         setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told); setDraftedLimit(!!limited);
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
