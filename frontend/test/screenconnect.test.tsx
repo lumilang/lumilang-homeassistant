@@ -450,7 +450,7 @@ describe("The list by page (HA-145)", () => {
     const st = (id: string, state: string) => ({ entity_id: id, state, attributes: { friendly_name: id, unit_of_measurement: "°C" } });
     const hass: any = { language: "de", states: { "sensor.a": st("sensor.a", "unavailable"), "sensor.b": st("sensor.b", "21.3") } };
     const need: any = { key: "t", direction: "in", domain: "*", unit: "°C", candidates: [] };
-    expect(valueChoices(translator("de"), hass, need).map((c) => c.now)).toEqual(["nicht erreichbar", "21,3 °C"]);
+    expect(valueChoices(translator("de"), hass, need).map((c) => c.now!())).toEqual(["nicht erreichbar", "21,3 °C"]);
   });
 
   it("a value with a source of its own counts as filled, says so, and gives way only to a device that is picked", async () => {

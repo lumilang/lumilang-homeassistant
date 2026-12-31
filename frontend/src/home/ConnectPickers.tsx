@@ -21,7 +21,7 @@ export function controlLabel(t: T, control: string): string {
 }
 
 /** One thing a line can be connected to: `id` is what is kept, `text` what is said and searched. */
-export interface Choice { id: string; text: string; now?: string; likely?: boolean; safety?: boolean; /** Of another kind than what is asked: found by its name alone. */ unlike?: boolean }
+export interface Choice { id: string; text: string; /** What it says now; worked out only for a row that is listed. */ now?: () => string; likely?: boolean; safety?: boolean; /** Of another kind than what is asked: found by its name alone. */ unlike?: boolean }
 
 /** The pressed one goes with the choice made: the line it belongs to has the focus then, not the top of the page. */
 export const toLine = (e: Event) => (e.currentTarget as HTMLElement).closest(".crow")?.querySelector<HTMLElement>(".crow-head")?.focus();
@@ -38,18 +38,18 @@ export function Pick({ choices, value, label, onChange }: { choices: Choice[]; v
   const others = choices.filter((c) => c.id !== value);
   const found = terms.length ? others.filter((c) => terms.every((w) => `${c.text} ${c.id}`.toLowerCase().includes(w))) : others.filter((c) => c.likely).slice(0, 4);
   const rest = terms.length ? [] : others.filter((c) => !found.includes(c) && !c.unlike).sort((a, b) => a.text.localeCompare(b.text));
-  const line = (c: Choice) => <button type="button" key={c.id} class="cpick-row" data-choice={c.id} onClick={(e) => { toLine(e); setFilter(""); onChange(c.id); }}>
-    <span>{c.text}{c.safety && <small> · {t("connect.asks")}</small>}</span>{c.now && <b>{c.now}</b>}</button>;
+  const line = (c: Choice, now = c.now?.()) => <button type="button" key={c.id} class="cpick-row" data-choice={c.id} onClick={(e) => { toLine(e); setFilter(""); onChange(c.id); }}>
+    <span>{c.text}{c.safety && <small> · {t("connect.asks")}</small>}</span>{now && <b>{now}</b>}</button>;
   return (
     <div class="cpick">
       <input class="inp" type="search" aria-label={t("connect.search_for", { what: label })} placeholder={t(value ? "connect.search_other" : "connect.search")} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
       {!!found.length && <div class="cpick-list" role="group" aria-label={t(terms.length ? "connect.found" : "adopt.suggested", { n: found.length })}>
-        {found.slice(0, 30).map(line)}
+        {found.slice(0, 30).map((c) => line(c))}
       </div>}
       {!!rest.length && <>
         <span class="muted cpick-more">{t(found.length ? "connect.other_devices" : "connect.all_devices")}</span>
         <div class="cpick-list all" role="group" aria-label={t(found.length ? "connect.other_devices" : "connect.all_devices")}>
-          {rest.slice(0, LISTED).map(line)}
+          {rest.slice(0, LISTED).map((c) => line(c))}
           {rest.length > LISTED && <span class="muted">{t("connect.type_for_more", { n: rest.length - LISTED })}</span>}
         </div>
       </>}
@@ -90,7 +90,7 @@ export function valueChoices(t: T, hass: Hass | undefined, need: ConnectNeed): C
   const gives = (s: (typeof all)[number]) => !need.unit || kind(s.attributes.unit_of_measurement) === kind(need.unit) || attributesOf(s).length > 0;
   return all.map((s) => {
     const name = friendlyName(hass!, s.entity_id), room = roomOf(hass!, s.entity_id);
-    return { id: s.entity_id, likely: best.has(s.entity_id), unlike: !best.has(s.entity_id) && (unlike.has(s.entity_id) || !gives(s)), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: nowOf(t, hass!, s) };
+    return { id: s.entity_id, likely: best.has(s.entity_id), unlike: !best.has(s.entity_id) && (unlike.has(s.entity_id) || !gives(s)), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: () => nowOf(t, hass!, s) };
   }).sort((a, b) => (best.get(a.id) ?? 99) - (best.get(b.id) ?? 99) || a.text.localeCompare(b.text));
 }
 
