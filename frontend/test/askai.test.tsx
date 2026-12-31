@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { opensIn, cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { openIds, cutOff, draftOf, headerForDevice, wasWords, readDraft, requestOf, withDraft, besides, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -64,10 +64,32 @@ describe("an answer may open the home where the person asks for it (HA-172)", ()
 
   it("names what a draft can open, unlock or disarm: its tiles, its keys and a drawing's nested steps, and no blind", () => {
     const drawn = { tile: "lumilang", node: {}, bindings: {}, actions: { go: [{ sequence: [{ action: "cover.open_cover", target: { entity_id: ["cover.garage", "cover.blind"] } }] }], shut: step("cover.close_cover", "cover.plain") } } as any;
-    expect(opensIn([{ tiles: [drawn] }], home)).toEqual({ opens: ["garage"], disarms: [] });
-    expect(opensIn([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual({ opens: ["lock.door"], disarms: ["alarm_control_panel.a"] });
-    expect(opensIn([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home).opens).toEqual(["lock.door"]);
-    expect(opensIn([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual({ opens: [], disarms: [] });
+    expect(openIds([{ tiles: [drawn] }], home)).toEqual(["cover.garage"]);
+    expect(openIds([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual(["lock.door", "alarm_control_panel.a"]);
+    expect(openIds([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home)).toEqual(["lock.door"]);
+    expect(openIds([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual([]);
+  });
+});
+
+describe("a draft beside what the page has", () => {
+  const board = { w: 800, h: 480, dpi: 133, touch: true, shape: "rect" } as any;
+  const states: any = Object.fromEntries(["sensor.a", "sensor.b", "camera.c"].map((id) => [id, { entity_id: id, state: "1", attributes: { friendly_name: id } }]));
+  const hass = { states, entities: {}, devices: {}, areas: {} } as any;
+  const d = (tiles: any[]) => ({ id: "d", name: "D", board: "b", layout: "grid", pages: [{ title: "Mine", tiles }] }) as any;
+  const camera = [{ tiles: [{ entity: "sensor.a" }, { entity: "camera.c", size: "2x2" }] }] as Page[];
+  const at = (x: any, wish = "I also want a card for the camera", draft = camera) => besides(x, draft, 0, board, hass, wish);
+
+  it("takes the free places of the page shown, and does not repeat what it has", () => {
+    expect(at(d([{ entity: "sensor.a" }, { entity: "sensor.b" }]))!.map((p) => p.tiles.map((x) => x.entity))).toEqual([["sensor.a", "sensor.b", "camera.c"]]);
+  });
+
+  it("needs a page of its own where it does not fit, brings nothing new, or the wish asks for one", () => {
+    const one = [{ entity: "sensor.a" }];
+    expect(at(d(Array.from({ length: 24 }, () => ({ entity: "sensor.b" }))))).toBeNull();
+    expect(at(d(one), "bigger", [{ tiles: [{ entity: "sensor.a", size: "2x1" }] }] as Page[])).toBeNull();
+    expect(at(d(one), "a new page with the camera")).toBeNull();
+    expect(at(d(one), "Die Kamera auf einer zweiten Seite")).toBeNull();
+    expect(at(d(one), "camera", [...camera, ...camera])).toBeNull();
   });
 });
 
@@ -248,18 +270,21 @@ describe("a new draft of one device shows its name once as the title (HA-211)", 
   const draft = () => readDraft(recorded.answer, hass.states, recorded.devices).pages!;
 
   it("takes the title header and the device's name as the page title, over the wish the answer echoed", () => {
-    const got = headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), hass);
+    const got = headerForDevice({ pages: [{ tiles: [] }] as any }, draft(), hass);
     expect(got!.header).toBe("title");
     expect(got!.pages[0].title).toBe("Workshop printer");
     expect(got!.pages[0].tiles).toHaveLength(5);
   });
 
-  it("leaves an existing design, a chosen header, a draft of several devices and one that is not a device's alone as they are", () => {
-    expect(headerForOneDevice({ pages: [{ tiles: [{ entity: ids[0] }] }] as any }, draft(), hass)).toBeNull();
-    expect(headerForOneDevice({ header: "status", pages: [{ tiles: [] }] as any }, draft(), hass)).toBeNull();
-    const two = { ...hass, entities: { ...hass.entities, [ids[1]]: { entity_id: ids[1], device_id: "q" } }, devices: { ...hass.devices, q: { id: "q", name: "Oven" } } };
-    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), two)).toBeNull();
-    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, [{ tiles: [{ tile: "clock" }] }] as any, hass)).toBeNull();
+  it("leaves an existing design, a chosen header, a draft without a main device and one that is not a device's alone as they are", () => {
+    expect(headerForDevice({ pages: [{ tiles: [{ entity: ids[0] }] }] as any }, draft(), hass)).toBeNull();
+    expect(headerForDevice({ header: "status", pages: [{ tiles: [] }] as any }, draft(), hass)).toBeNull();
+    const oven = (n: number) => ({ ...hass, entities: { ...hass.entities, ...Object.fromEntries(draft()[0].tiles.slice(0, n).map(({ entity }) => [entity, { entity_id: entity, device_id: "q" }])) }, devices: { ...hass.devices, q: { id: "q", name: "Oven" } } }) as any;
+    const halves = [{ ...draft()[0], tiles: draft()[0].tiles.slice(0, 4) }];
+    expect(headerForDevice({ pages: [{ tiles: [] }] as any }, halves, oven(2))).toBeNull();
+    // One tile of another device, as a lock beside a printer, does not cut the others' names.
+    expect(headerForDevice({ pages: [{ tiles: [] }] as any }, draft(), oven(1))!.pages[0].title).toBe("Workshop printer");
+    expect(headerForDevice({ pages: [{ tiles: [] }] as any }, [{ tiles: [{ tile: "clock" }] }] as any, hass)).toBeNull();
   });
 });
 
@@ -318,10 +343,10 @@ describe("Ask AI with the recorded answer, in the app", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("sends nothing when the person shares no device, and says where to share them", async () => {
+  it("sends nothing when no device is shared or named, and says to name them", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => agent(m, [], [], asked));
-    expect(await within(sheet).findByText(/Voice assistants → Expose/)).toBeTruthy();
+    expect(await within(sheet).findByText(/Name in your wish the devices/)).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
 

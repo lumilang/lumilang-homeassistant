@@ -106,4 +106,29 @@ async def test_a_drawing_with_a_camera_is_never_sent_back_as_a_picture(camera):
     look.assert_not_called()
 
 
+async def test_a_kept_screen_with_a_camera_takes_a_second_wish(camera):
+    asked, made = [], []
+    lamp = {"level": {"entity": "light.sofa", "attribute": "brightness"}}
+
+    async def ai(_hass, _agent, text, *_):
+        asked.append(text)
+        return drawn(IMAGE) if len(asked) == 1 else drawn(IMAGE, LABEL, inputs=CAM | lamp)
+
+    known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
+    msg = {"width": 400, "language": "en", "glass": GLASS}
+    with patch.object(draft, "_ask", ai), patch.object(draft, "agents", return_value=known):
+        for wish in ("the printer with its camera", "add how bright the lamp is"):
+            said = []
+            before = {"draft": made[-1]["screen"]} if made else {}
+            await draft.async_make(camera, msg | {"wish": wish} | before, None, said.append, who=(1, None))
+            made.append(next(s["made"] for s in said if "made" in s))
+    first, second = asked  # each wish asked once: nothing was sent back
+    assert '"{cam}"' in second and '"{cam}"' not in first.split("# A camera")[0]  # the screen as the AI wrote it goes on
+    assert not [w for w in ("s3cret", "camera_proxy", draft.draft_camera.NODE) if w in second]
+    built = json.dumps(made[-1]["config"] if "config" in made[-1] else made[-1])
+    assert "s3cret" not in built
+    spec = draft.build(camera, camera.data[draft.DRAFTS].as_it_is(made[-1]["screen"]), allowed(camera), glass=GLASS)
+    assert tile_of(spec)["bindings"]["cam"]["camera"] == "camera.printer" and "level" in tile_of(spec)["bindings"]
+
+
 LABEL = {"type": "label", "text": "{level}", "font": "body"}

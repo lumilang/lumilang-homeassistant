@@ -37,8 +37,8 @@ export function FileThumb({ file, board, size }: { file: string; board: Board | 
   );
 }
 
-export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShare, onAsk }: {
-  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void; onAsk?: () => void;
+export function ScreenCard({ screen, panels, onShowOn, onDashboard, onConnect, onEdit, onShare, onAsk }: {
+  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onDashboard?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void; onAsk?: () => void;
 }) {
   const { t, boards } = useApp();
   const { off: shareOff } = useSharing();
@@ -49,6 +49,7 @@ export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit, onShar
     ...(onEdit ? [{ label: t("screen.edit"), icon: "pencil", run: onEdit }] : []),
     ...(onAsk ? [{ label: t("ask_ai.open"), icon: "robot-outline", run: onAsk }] : []),
     ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
+    ...(onDashboard ? [{ label: t("dash.menu"), icon: "view-dashboard", run: onDashboard }] : []),
     ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", off: shareOff, run: onShare }] : []),
     ...(onConnect ? [{ label: t("connect.open"), icon: "link-variant", run: onConnect }] : []),
   ];

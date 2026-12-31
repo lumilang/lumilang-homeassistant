@@ -278,6 +278,8 @@ export type PanelStatus = "online" | "offline" | "attention" | "unknown";
 export interface HomeSettings {
   ask: string[];
   ai_url: string;
+  /** The AI reads the names and rooms of the whole home, not only of what a wish can mean (HA-294). */
+  ai_everything?: boolean;
   /** Conversation agents that have LumiLang turned on. */
   agents: string[];
   /** Assistants (Settings → Voice assistants) whose agent has LumiLang turned on; null where Home Assistant does not let it be read. */
@@ -288,7 +290,7 @@ export interface HomeSettings {
   assistant_links: number;
   records: { sent: number; undeleted: number };
 }
-export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "ai_everything" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
 
 export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
 export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }
@@ -359,7 +361,7 @@ export interface ScreenDraft {
 }
 
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
-export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** It carries a `script`. */ code?: boolean }
+export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** Its size in px. */ glass?: { w: number; h: number }; /** It carries a `script`. */ code?: boolean }
 
 /** Why a panel the broker shows can't be added by hand (seen.py). */
 export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";

@@ -2166,7 +2166,27 @@
     "by": "legacy"
   },
   "issues.screen_refused_memory.description": {
-    "sha": "6c8a8d8bda4b",
+    "sha": "27756ca2559f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_settings.title": {
+    "sha": "50448f688219",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_settings.description": {
+    "sha": "5ddeefb1e84c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_app.title": {
+    "sha": "9240c884d4e3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_app.description": {
+    "sha": "8060f75aeee7",
     "review": "machine",
     "by": "claude"
   },
@@ -2931,5 +2951,15 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "issues.board_refused.title": {
+    "sha": "e3b48b0d8551",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.board_refused.description": {
+    "sha": "4020432a2c8c",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   }
 }

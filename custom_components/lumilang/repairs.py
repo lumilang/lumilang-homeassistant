@@ -19,6 +19,7 @@ from .tiles import Entity
 ENTITY_MISSING = "entity_missing"
 ENTITY_DISABLED = "entity_disabled"  # the same repair and fix, its own words
 SCREEN_REFUSED = "screen_refused"
+BOARD_REFUSED = "board_refused"
 DESIGN_TOO_LARGE = "design_too_large"
 THEME_WALKED = "theme_walked"
 ROTATION_REVERTED = "rotation_reverted"
@@ -62,11 +63,41 @@ REFUSAL_KIND = {
 }
 
 
+# The parts of what Home Assistant sends a panel, as its refusals name them; any other `what` is a screen of its own.
+SENT = ("doc", "document", "state", "patch", "theme", "image", "time")
+
+
+def own_screen(report: dict[str, Any]) -> bool:
+    """Whether the panel refused Settings or one of its apps for memory, rather than something it was sent."""
+    what = str(report.get("what") or "document")
+    return report.get("why") == "no_memory" and what not in SENT and not what.startswith("state/")
+
+
 def refusal_key(report: dict[str, Any]) -> str:
-    """The translation key for a refusal: a camera picture first, then the code's kind."""
+    """The translation key for a refusal: a camera picture first, then a screen of the panel's own, then the code's
+    kind."""
     what, why = report.get("what"), report.get("why")
     kind = "image" if what == "image" else REFUSAL_KIND.get(str(why))
+    if own_screen(report):
+        kind = "settings" if what == "settings" else "app"
     return f"{SCREEN_REFUSED}_{kind}" if kind else SCREEN_REFUSED
+
+
+def async_board_refused(hass: HomeAssistant, account: str, panel_id: str) -> None:
+    """A board brought an install link's login that another board already uses: one repair for each login."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"{BOARD_REFUSED}.{account}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=BOARD_REFUSED,
+        translation_placeholders={"panel": panel_id},
+    )
+
+
+def async_board_admitted(hass: HomeAssistant, account: str) -> None:
+    ir.async_delete_issue(hass, DOMAIN, f"{BOARD_REFUSED}.{account}")
 
 
 def async_design_too_large(hass: HomeAssistant, entry_id: str, panel: str, size: int, limit: int) -> None:

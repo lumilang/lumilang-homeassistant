@@ -785,6 +785,19 @@ describe("the editor", () => {
     await waitFor(async () => expect((await api.getDesign("k1")).pages).toHaveLength(kitchen.pages.length + 1));
   });
 
+  it("offers the way to the page a selected page key opens, and going there is no edit", async () => {
+    const two = { ...kitchen, pages: [{ title: "One", tiles: [{ tile: "page", page: 2 }] }, { title: "Two", tiles: [{ tile: "page", page: 1 }] }] } as typeof kitchen;
+    render(<Harness api={nativeApi({ designs: [two] })} hass={fakeHass()} start="/design/k1" />);
+    const shown = () => document.querySelector("section.center")!.getAttribute("data-page");
+    await waitFor(() => expect(document.querySelector(".glass .tile.hit")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: /^Go to page/ })).toBeNull(); // nothing is selected
+    fireEvent.click(document.querySelector(".glass .tile.hit")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Go to page 2" }));
+    await waitFor(() => expect(shown()).toBe("1"));
+    expect((screen.getByRole("button", { name: /Undo/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  });
+
   it("a conflict asks: keep mine overwrites, take theirs loads the other version", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -1059,6 +1072,13 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
     expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
+    // The keys go over the pages the glass has: from the first to the third, and there is none after it.
+    expect(screen.queryByRole("button", { name: "Previous screen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next screen" }));
+    await waitFor(() => expect(pageAt()).toBe("Page 3 of 3: Hall"));
+    expect(screen.queryByRole("button", { name: "Next screen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Previous screen" }));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
