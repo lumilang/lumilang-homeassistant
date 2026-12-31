@@ -41,8 +41,8 @@ OLD_PORT_OPEN = "local_broker_old_port"  # the port an older version listened on
 REASON_MAX = 300
 
 
-async def async_lan_addresses(hass: HomeAssistant) -> list[str]:
-    """The private IPv4 addresses of the adapters HA's network settings enable, the one HA routes by first.
+async def async_lan_addresses(hass: HomeAssistant, all_adapters: bool = False) -> list[str]:
+    """The private IPv4 addresses of the adapters HA's network settings enable (or of all), the one HA routes by first.
 
     Never a public, loopback, link-local or tailnet address: a panel on the home Wi-Fi reaches none of those.
     """
@@ -50,9 +50,9 @@ async def async_lan_addresses(hass: HomeAssistant) -> list[str]:
     found = {
         entry["address"]
         for adapter in adapters
-        if adapter["enabled"]
+        if adapter["enabled"] or all_adapters
         for entry in adapter["ipv4"]
-        if _home(entry["address"])
+        if home_address(entry["address"])
     }
     try:
         source = await network.async_get_source_ip(hass)
@@ -61,7 +61,7 @@ async def async_lan_addresses(hass: HomeAssistant) -> list[str]:
     return sorted(found, key=lambda address: (address != source, address))
 
 
-def _home(address: str) -> bool:
+def home_address(address: str) -> bool:
     ip = ipaddress.ip_address(address)
     away = ip.is_loopback or ip.is_link_local or any(ip in net for net in relay.TAILNET_NETS)
     return ip.is_private and not away

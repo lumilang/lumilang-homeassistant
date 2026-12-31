@@ -21,14 +21,17 @@ from enum import Enum
 from functools import partial
 import hashlib
 import hmac
+import ipaddress
 import logging
 import re
 import secrets
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
+from homeassistant.components.http import current_request
 from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
-from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STOP, SERVER_PORT
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import discovery_flow, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -70,6 +73,7 @@ REFRESH = timedelta(minutes=5)  # how soon a changed address or certificate is a
 MAX_PENDING = 8  # panels waiting for their code; a newcomer takes the place of one that left, never of one still here
 MAX_PENDING_PER_ADDRESS = 2
 NO_ADDRESS = "no_panel_address"  # nothing on the home network a panel could dial
+OTHERS_WITHIN = 2.0  # s other Home Assistants have to answer
 LAN: HassKey[LanJoin] = HassKey(f"{DOMAIN}_lan")
 SIGNAL_WAITING = f"{DOMAIN}_lan_waiting"  # a panel began or stopped waiting for its code
 SIGNAL_CARD_ENDED = f"{DOMAIN}_lan_card_ended"  # with the id of a panel whose code is over: another server may offer it
@@ -210,6 +214,36 @@ class LanJoin:
             self._info = info
             if where is not None:
                 _LOGGER.debug("announced the endpoint on %s port %s", ", ".join(where[0]), where[1])
+
+    @property
+    def announced(self) -> bool:
+        return self._info is not None
+
+    async def async_others(self) -> list[str]:
+        """The names of the other Home Assistants that announce themselves to panels here."""
+        from homeassistant.components import zeroconf
+        from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo
+
+        found: dict[str, str] = {}
+
+        async def read(zc: Any, name: str) -> None:
+            info = AsyncServiceInfo(SERVICE, name)
+            if await info.async_request(zc, OTHERS_WITHIN * 1000):
+                text = info.decoded_properties
+                if (one := text.get("id")) and one != self.server_id:
+                    found[one] = text.get("name") or "Home Assistant"
+
+        names: set[str] = set()
+        zc = (await zeroconf.async_get_async_instance(self.hass)).zeroconf
+        browser = AsyncServiceBrowser(
+            zc, SERVICE, handlers=[lambda zeroconf, service_type, name, state_change: names.add(name)]
+        )
+        try:
+            await asyncio.sleep(OTHERS_WITHIN)
+        finally:
+            await browser.async_cancel()
+        await asyncio.gather(*(read(zc, name) for name in names))
+        return sorted(found.values())
 
     async def async_withdraw(self, _event: Any = None) -> None:
         from homeassistant.components import zeroconf
@@ -477,6 +511,47 @@ async def async_join(hass: HomeAssistant, panel_id: str, code: str, connection: 
     """LanJoin.async_join; the panel counts as gone when the LAN join is off."""
     join = hass.data.get(LAN)
     return JoinEnd.GONE if join is None else await join.async_join(panel_id, code, connection)
+
+
+async def async_reach(hass: HomeAssistant, opened: str = "") -> dict[str, Any]:
+    """What a person types on a panel that finds nothing, and what keeps it from finding this Home Assistant.
+
+    `opened` is the origin the page was opened at. An address there that Home Assistant does not have itself leads to it
+    through a forwarded port, as into a container's own network: panels reach it at that one alone, and no announcement
+    leaves. `others` are the Home Assistants of the network that would be offered the same code."""
+    join = hass.data.get(LAN)
+    if join is None:
+        return {"address": None, "problem": "off", "others": []}
+    if forwarded := await _forwarded(hass, opened):
+        return {"address": forwarded, "problem": "forwarded", "others": []}
+    if join.own is None:
+        return {"address": None, "problem": "no_address", "others": []}
+    problem = None if join.announced else "silent"
+    return {"address": _typed(join.own), "problem": problem, "others": await join.async_others()}
+
+
+async def _forwarded(hass: HomeAssistant, opened: str) -> str | None:
+    """The home address the page was opened at when it is none of Home Assistant's own and no proxy says it is one's."""
+    request, api = current_request.get(), hass.config.api
+    try:
+        parts = urlsplit(opened)
+        host, port = str(ipaddress.IPv4Address(parts.hostname or "")), parts.port
+    except ValueError:  # a name: whose it is cannot be told
+        return None
+    if request is None or api is None or "X-Forwarded-For" in request.headers:
+        return None
+    if (parts.scheme == "https") is not api.use_ssl or not wslink.home_address(host):
+        return None
+    if host in await wslink.async_lan_addresses(hass, all_adapters=True):
+        return None
+    return _typed(endpoints.Endpoint(host, port or (443 if api.use_ssl else 80), "tls" if api.use_ssl else ""))
+
+
+def _typed(where: endpoints.Endpoint) -> str:
+    """The shortest address that means this one on the panel, which takes a bare one as http on port 8123."""
+    if where.tls:
+        return f"https://{where.host}" + ("" if where.port == endpoints.PORT_HTTPS else f":{where.port}")
+    return where.host if where.port == SERVER_PORT else where.address
 
 
 def reached_over_both(hass: HomeAssistant, panel_id: str) -> bool:

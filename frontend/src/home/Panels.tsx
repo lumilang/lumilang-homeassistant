@@ -123,7 +123,12 @@ function FoundRow({ f, children }: { f: FoundPanel; children?: ComponentChildren
   );
 }
 
-export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
+/** An id made of a panel's key names it to nobody. */
+const KEY_ID = /^[0-9a-f]{32}$/;
+
+/** The code form of a waiting panel. "Add a panel" (AddPanel.tsx) shows it as a step: Back in place of Cancel, `onDone`
+ * in place of the toast. */
+export function AddDialog({ f, onClose, onBack, onDone, note }: { f: FoundPanel; onClose: () => void; onBack?: () => void; onDone?: (name: string) => void; note?: ComponentChildren }) {
   const { t, api, hass, toast } = useApp();
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const [name, setName] = useState(f.name ?? "");
@@ -143,6 +148,7 @@ export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }
     setErr(null);
     try {
       await api.addPanel({ panel_id: f.panel_id, ...(f.again ? {} : { name: name.trim() || null, area_id: area }), ...(f.code ? { code: digits } : {}), ...(f.both ? { connection } : {}) });
+      if (onDone) return onDone(name.trim() || label);
       toast(f.again ? t("panels.again_toast", { name: label }) : t("panels.added_toast", { name: name.trim() || label }));
       onClose();
     } catch (e: any) {
@@ -152,8 +158,8 @@ export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }
     }
   };
   return (
-    <Dialog title={t(f.again ? "panels.again_title" : "panels.add_title", { name: label })} onClose={onClose} footer={<>
-      <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
+    <Dialog title={f.name || !KEY_ID.test(f.panel_id) ? t(f.again ? "panels.again_title" : "panels.add_title", { name: label }) : t("guide.open")} onClose={onClose} footer={<>
+      <button class="btn text" onClick={onBack ?? onClose}>{t(onBack ? "guide.back" : "common.cancel")}</button>
       <button class="btn" disabled={busy || !ready} onClick={add}>{t(f.again ? "panels.again_pair" : "panels.add")}</button>
     </>}>
       {f.code && (
@@ -163,6 +169,7 @@ export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }
           <span id="df-a-code-hint" class="fine">{t("panels.code_hint")}</span>
         </div>
       )}
+      {note && <p class="fine" style={{ margin: "0 0 12px" }}>{note}</p>}
       {f.both && (
         <div class="fld">
           <label for="df-a-connection">{t("panels.connection")}</label>

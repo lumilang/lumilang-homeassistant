@@ -60,8 +60,8 @@ vorausgewählt.
 
 ## 3. Ein Panel installieren
 
-1. Öffne **Displays** in der Seitenleiste → **Panel installieren** → **lumilang.ai öffnen**, auf einem Computer mit
-   Chrome oder Edge.
+1. Öffne **Displays** in der Seitenleiste → **Panel hinzufügen** → **Nein, installieren** → **lumilang.ai öffnen**,
+   auf einem Computer mit Chrome oder Edge.
 2. Schließe das Panel mit einem USB-Datenkabel an. Die Seite installiert es und bringt es in dein WLAN.
 3. In deinem WLAN sucht das Panel jedes Home Assistant und zeigt sechs Ziffern.
 4. Öffne in dem Home Assistant, dem es gehören soll, die Karte des Panels unter Einstellungen → Geräte & Dienste (oder
@@ -70,7 +70,7 @@ vorausgewählt.
    dort als **Online**; dort wählst du sein Design.
 
 Ein Panel, das schon geflasht ist, beginnt bei Schritt 3. Nach drei falschen Codes zeigt das Panel einen neuen. Findet es
-kein Home Assistant, gib die Adresse in seinen Einstellungen ein.
+kein Home Assistant, tippe dort auf *Adresse eingeben* und gib die ein, die **Panel hinzufügen** nennt.
 
 Ein Panel an deinem eigenen MQTT-Server: Lege dort eine Anmeldung für das Panel an, gib Server und Anmeldung am Panel ein
 und drücke auf seiner Karte in Home Assistant *Hinzufügen*. Dafür muss die MQTT-Integration von Home Assistant

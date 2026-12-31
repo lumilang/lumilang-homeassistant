@@ -419,6 +419,15 @@ async def ws_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.send_result(msg["id"], {"entry_id": entry_id})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/panels/reach", vol.Optional("opened", default=""): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_reach(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    connection.send_result(msg["id"], await discovery_lan.async_reach(hass, msg["opened"]))
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/panels/forget", vol.Required("panel_ids"): [str]})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -432,7 +441,7 @@ async def ws_forget(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 
 
 async def async_setup(hass: HomeAssistant) -> Sightings:
-    for command in (ws_add, ws_forget, ws_remove):
+    for command in (ws_add, ws_forget, ws_reach, ws_remove):
         websocket_api.async_register_command(hass, command)
     hass.data[SEEN] = sightings = Sightings(hass)
     async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, callback(lambda *_: sightings._changed()))

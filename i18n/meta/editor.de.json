@@ -2808,20 +2808,10 @@
     "review": "machine",
     "by": "legacy"
   },
-  "panels.waiting": {
-    "sha": "ad4aec4171e6",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "panels.waiting_none": {
-    "sha": "c39b136115ca",
-    "review": "machine",
-    "by": "legacy"
-  },
   "panels.none": {
-    "sha": "0123e563a78e",
+    "sha": "06b5c7ab1869",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude"
   },
   "panels.blocked": {
     "sha": "9ab2895c67a1",
@@ -8849,6 +8839,146 @@
   },
   "change.failed.ai_unfinished": {
     "sha": "a463ab7e2147",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.open": {
+    "sha": "a0aafced687e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.have": {
+    "sha": "4355808796fb",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.have_hint": {
+    "sha": "76b57ac953c4",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.have_yes": {
+    "sha": "85a39ab345d6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.have_no": {
+    "sha": "2453d8771fc6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.installed": {
+    "sha": "744363b7e4e5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.look": {
+    "sha": "549c4f9bfc10",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.which": {
+    "sha": "1d5fb2739fbf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.do_power": {
+    "sha": "a582a94d21d0",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.do_wait": {
+    "sha": "b481e6ccc309",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.do_join": {
+    "sha": "e2b1389fb603",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.looking": {
+    "sha": "15656bee8a01",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.not_found": {
+    "sha": "9748baf32e95",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.type": {
+    "sha": "13b6d3a4a673",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.same_network": {
+    "sha": "7cc3be0e8b2e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.others": {
+    "sha": "9b28f7b23533",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.problem.off": {
+    "sha": "46da02cbe7cb",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.problem.no_address": {
+    "sha": "c6f9bff6edae",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.problem.forwarded": {
+    "sha": "e8f063728852",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.problem.silent": {
+    "sha": "3d9f8a37be13",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.done": {
+    "sha": "3dd3c5855de3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.again": {
+    "sha": "f2ab49251aa6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.online": {
+    "sha": "220509967faf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.connecting": {
+    "sha": "7954ac7447ae",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.back": {
+    "sha": "76900f1bfd16",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.finish": {
+    "sha": "11a6767d5674",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.design": {
+    "sha": "9049e1bdbaed",
+    "review": "machine",
+    "by": "claude"
+  },
+  "guide.copy_manual": {
+    "sha": "719c03df649b",
     "review": "machine",
     "by": "claude"
   }

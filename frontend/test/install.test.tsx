@@ -19,7 +19,8 @@ function Harness({ designs }: { designs: Design[] }) {
 
 async function open(designs: Design[] = []) {
   render(<Harness designs={designs} />);
-  fireEvent.click((await screen.findAllByRole("button", { name: /I already have a panel|Install a panel/ }))[0]);
+  fireEvent.click((await screen.findAllByRole("button", { name: /I already have a panel|Add a panel/ }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "No, install it" }));
   return within(await screen.findByRole("dialog", { name: "Panels are installed on lumilang.ai" }));
 }
 
