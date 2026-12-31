@@ -68,6 +68,8 @@ export class CardView {
             /* No easing: the engine draws in the colour the card has now, not in one on the way to it. */
             ha-card { transition: none; display: block; position: relative; height: 100%; min-height: var(--least, 0); overflow: hidden; box-sizing: border-box; }
             canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; outline: none; }
+            .whole canvas { object-fit: contain; }
+            .whole::before { content: ""; position: absolute; inset: 0; background: var(--ground, none); }
             canvas[hidden] { display: none; }
             canvas:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
             .off canvas { opacity: .4; }
@@ -105,14 +107,20 @@ export class CardView {
     // --- the card's life ------------------------------------------------------------------
 
     configure(config) {
-        const was = JSON.stringify(this.config);
+        const was = this.config, same = JSON.stringify(was) === JSON.stringify(config);
+        if (was.file !== config.file) this.madeFor(null);
         this.config = config;
         this.least();
-        if (this.live && was !== JSON.stringify(config)) this.open();
+        if (this.live && !same) this.open();
     }
 
     /* Outside a grid the card is as tall as its screen; in one, as its place. Home Assistant says which after setConfig. */
-    least() { this.card.style.setProperty("--least", this.host.layout === "grid" ? "0" : `${heightOf(this.host.getGridOptions().rows)}px`); }
+    least() {
+        const grid = this.host.layout === "grid", auto = this.config.grid_options?.rows === "auto", own = this.made && (auto || !grid);
+        this.card.style.setProperty("--least", own || (grid && !auto) ? "0" : auto ? "120px" : `${heightOf(this.host.getGridOptions().rows)}px`);
+        // A kept screen whose place sets no height is as high as its proportions make it (HA-305).
+        Object.assign(this.card.style, own ? { height: "auto", aspectRatio: `${this.made.w} / ${this.made.h}` } : { height: "", aspectRatio: "" });
+    }
 
     hass(hass) {
         const first = !this.h;
@@ -174,8 +182,16 @@ export class CardView {
 
     // --- the screen -----------------------------------------------------------------------
 
+    madeFor(glass) {
+        this.made = glass;
+        this.card.classList.toggle("whole", !!glass);
+        this.least();
+        this.card.style.removeProperty("--ground");
+    }
+
+    /* The glass the engine draws on; a kept screen's is the one it was made for (HA-305), shown whole at the card's size. */
     get size() {
-        return { w: Math.max(120, Math.min(2400, this.card.clientWidth)), h: Math.max(48, Math.min(2400, this.card.clientHeight)) };
+        return this.made ?? { w: Math.max(120, Math.min(2400, this.card.clientWidth)), h: Math.max(48, Math.min(2400, this.card.clientHeight)), dpi: 119 };
     }
 
     resized() {
@@ -219,7 +235,7 @@ export class CardView {
         const gen = ++this.gen, c = this.config, h = this.h;
         if (!this.live || !h) return;
         this.listen(h.connection);
-        if (!c.screen && !(c.ready && c.entities?.length)) { this.close(); this.canvas.hidden = true; this.ended = true; return this.text("card_empty"); }
+        if (!c.screen && !c.file && !(c.ready && c.entities?.length)) { this.close(); this.canvas.hidden = true; this.ended = true; return this.text("card_empty"); }
         if (this.canvas.hidden) this.text("card_loading");
         if (!this.card.clientWidth) { this.glass = this.opening = null; return; }   // not laid out yet: resized() opens it
         let glass = this.opening = this.size;   // what is being opened, until `glass` holds it
@@ -245,8 +261,8 @@ export class CardView {
             this.shownCard = theme.vars["ha-card-background"];
             this.close();
             const unsub = await h.connection.subscribeMessage((ev) => { if (gen === this.gen) this.event(ev); }, {
-                type: WS.open, session: this.session, glass, theme, caps: this.caps, own_colours: c.colours === "own",
-                ...(c.screen ? { screen: c.screen } : { ready: c.ready, entities: c.entities }),
+                type: WS.open, session: this.session, glass: { w: glass.w, h: glass.h }, theme, caps: this.caps, own_colours: c.colours === "own",
+                ...(c.screen ? { screen: c.screen } : c.file ? { file: c.file } : { ready: c.ready, entities: c.entities }),
             }, { resubscribe: false });
             if (gen !== this.gen) return unsub().catch(() => {});
             this.unsub = unsub;
@@ -258,7 +274,7 @@ export class CardView {
     }
 
     /* One engine for this card. The page's shared engine (WEB-23) takes this place behind the same calls once released. */
-    async start({ startPanel, module, fw }, { w, h }) {
+    async start({ startPanel, module, fw }, { w, h, dpi }) {
         let told = null;
         const transport = {
             connect: async ({ onConnect }) => { onConnect(); },
@@ -270,7 +286,7 @@ export class CardView {
             },
             close() {},
         };
-        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" }, fetcher: this.gate.fetch });
+        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi, shape: "rect" }, fetcher: this.gate.fetch });
         told = panel;
         return panel;
     }
@@ -283,10 +299,14 @@ export class CardView {
 
     event(ev) {
         if (ev.leaf) {
-            if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
+            if (ev.leaf === "dn/lumilang/theme" && !(this.config.file && this.caps.includes("theme"))) return;   // its colours are in the document
             if (ev.leaf === "dn/lumilang/doc") { this.ended = false; this.gate.of(ev.payload); }
             this.panel?.receive(ev.leaf.slice(3), ev.payload);
             this.wake();
+        } else if (ev.glass) {
+            const was = this.size;
+            this.madeFor(ev.glass);
+            if (this.size.w !== was.w || this.size.h !== was.h) this.open();
         } else if (ev.deleted) {
             this.canvas.hidden = this.ended = true;   // until another document comes
             this.text("card_deleted");
@@ -438,6 +458,8 @@ export class CardView {
         const c = this.canvas;
         if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
         const [x, y, dw, dh] = c.hidden ? [0, 0, w, h] : dirty;
+        // Beside a drawing in its own proportions the card goes on in the drawing's ground.
+        if (this.made && this.config.colours === "own") this.card.style.setProperty("--ground", `rgb(${image.data.slice(0, 3).join(" ")})`);
         c.getContext("2d").putImageData(this.clear(image, x, y, dw, dh), x, y);
         if (c.hidden && !this.none && !this.refused && !this.ended) { c.hidden = false; this.text(""); }
     }
@@ -466,7 +488,10 @@ export class CardView {
 
     pointers() {
         const c = this.canvas;
-        const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+        const at = (e) => {
+            const r = c.getBoundingClientRect(), x = c.width / r.width, y = c.height / r.height, by = this.made ? Math.max(x, y) : 0;   // `contain`: as large as fits, in the middle
+            return [(e.clientX - r.left - r.width / 2) * (by || x) + c.width / 2, (e.clientY - r.top - r.height / 2) * (by || y) + c.height / 2];
+        };
         const touch = (xy, down) => { if (this.panel) { this.touched = performance.now(); this.panel.touch(...xy, down); this.wake(); } };
         let held = null;   // {id, from, now, down, timer}
         this.held = null;
@@ -577,6 +602,12 @@ export function faultsOf(all, w, h, least = 42) {
 
 const OPENS = ["garage", "gate", "door", "window"];
 const READY_OF = { light: "lights", cover: "blinds", climate: "heating", media_player: "music" };
+const WIDE = 800;   // px: made for a panel this wide, a screen is too small to read in one column of a dashboard
+
+/* A kept screen's file as a card (HA-305): in the colours it was drawn in, in the shape of the glass it was drawn for. */
+export const fileName = (file) => file.replace(/\.(lumi\.json|lumi\.xml|yaml)$/, "");
+export const fileCard = ({ file, glass }) => ({ file, colours: "own", ...(glass && { grid_options: glass.w >= WIDE ? { columns: "full", rows: "auto" } : { columns: 12, rows: Math.max(2, Math.min(12, Math.round((500 * glass.h / glass.w + 8) / 64))) } }) });
+
 export const READY = { lights: ["light", 3], blinds: ["cover", 3], heating: ["climate", 1], music: ["media_player", 1] };
 
 const areaOf = (hass, id) => { const e = hass.entities?.[id]; return e?.area_id || hass.devices?.[e?.device_id]?.area_id || null; };

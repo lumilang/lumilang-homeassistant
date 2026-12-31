@@ -5,6 +5,7 @@ import type { Api } from "./api/types";
 import { hasDesignApi, wsApi } from "./api/ws";
 import { leave } from "./context";
 import type { Hass } from "./hass";
+import { translator } from "./i18n";
 import { screenFor } from "./route";
 import { css } from "./styles";
 
@@ -149,5 +150,9 @@ export class DisplaysPanel extends HTMLElement {
   // A page that is gone (a test's environment torn down while this still polls) has no registry to ask.
   if (typeof customElements === "undefined") return;
   if (!customElements.get("home-assistant")) return void setTimeout(define, 50);
-  if (!customElements.get("lumilang-displays")) customElements.define("lumilang-displays", DisplaysPanel);
+  if (!customElements.get("lumilang-displays")) return customElements.define("lumilang-displays", DisplaysPanel);
+  // Home Assistant loads this file again under a new address once the integration is updated. A tab that was open all along
+  // keeps the page it had: only a reload changes that, so the person is told, in Home Assistant's own message.  @req HA-305
+  const home = document.querySelector("home-assistant") as (HTMLElement & { hass?: Hass }) | null, t = translator(home?.hass?.language);
+  home?.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: t("common.updated"), duration: -1, action: { text: t("common.reload"), action: () => location.reload() } } }));
 })();
