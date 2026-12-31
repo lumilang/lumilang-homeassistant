@@ -20,8 +20,8 @@ DEFAULT_TOKENS = {
 }
 GOOGLE_AI_TASK = 19400  # Google's AI task has a higher default of its own
 # Below this a whole screen may be cut off, drawn by an AI task or asked of a conversation agent: the longest measured
-# answer had 11,516 output tokens. The model's thinking counts as well.
-NEEDS = 16_000
+# answer had 11,516 output tokens. The model's thinking counts as well. The editor warns below it and sends no wish.
+NEEDS = 15_000
 
 UNKNOWN: dict[str, Any] = {"model": None, "limit": None, "small": False, "name": None, "settings": None}
 
