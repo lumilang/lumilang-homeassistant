@@ -102,7 +102,7 @@ async def test_a_router_says_only_that_a_device_is_there(home, phone):  # noqa: 
     tracker = phone("device_tracker", "lan", "Anna Phone Lan", **lan)
     phone("device_tracker", "old", "Anna Phone Old", unique="aa:bb:cc:dd:ee:00", disabled_by=OFF)
     assert goes(home, PHONE) == {"sensor.phone_town"}
-    home.states.async_set("person.anna", "home", {"friendly_name": "Anna", "device_trackers": [tracker]})
+    home.states.async_set("person.anna", "home", {"friendly_name": "Somebody", "device_trackers": [tracker]})
     assert goes(home, PHONE) == set()
 
 

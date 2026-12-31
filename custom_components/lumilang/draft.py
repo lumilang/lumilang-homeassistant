@@ -2134,7 +2134,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         for p in _listed(x)
     )
     unnamed = was if drawn and answer["root"] == before["root"] and was != name else None
-    shown = made(hass, draft_id, answer, step["wish"], rows) | {"back": True, "words_for": unnamed}
+    shown = made(hass, draft_id, answer, rows) | {"back": True, "words_for": unnamed}
     connection.send_result(msg["id"], shown)
 
 
