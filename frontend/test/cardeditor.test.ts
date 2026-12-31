@@ -40,7 +40,8 @@ async function editor(config: object, answer?: any) {
   document.body.append(el);
   const page = within(el.shadowRoot as unknown as HTMLElement);
   const wish = async () => {
-    fireEvent.input(await page.findByRole("textbox"), { target: { value: "the lock" } });
+    await waitFor(() => expect(el.shadowRoot.querySelector("textarea")).not.toBeNull());
+    fireEvent.input(el.shadowRoot.querySelector("textarea"), { target: { value: "the lock" } });
     fireEvent.click(page.getByRole("button", { name: "Make it" }));
   };
   return { el, sent, page, wish };
