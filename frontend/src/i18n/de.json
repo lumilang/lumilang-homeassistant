@@ -1541,6 +1541,7 @@
   "screen.discard_title": "Änderungen verwerfen?",
   "screen.discard_body": "Der Bildschirm bleibt wie zuletzt gespeichert.",
   "screen.discard": "Verwerfen",
+  "screen.no_preview": "Vorschau nicht möglich",
   "settings.title": "Einstellungen",
   "settings.every": "Diese Einstellungen gelten für alle Panels dieses Zuhauses.",
   "settings.save": "Speichern",

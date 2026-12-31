@@ -9,6 +9,7 @@ import json
 import pytest
 
 from custom_components.lumilang import relay_protocol as proto, screen_edit
+from custom_components.lumilang.claim import CLAIMS
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.files import FILES
 
@@ -111,3 +112,22 @@ async def test_umlauts_are_written_out_and_a_screen_kept_before_stays_its_own(ha
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="K che")  # as it was named before
     review = await review_of(ws, cloud, link, "second", screen="K\u00fcche")
     assert design["id"] and review["name"] == "k-che" and review["existing"] == ["k-che"] and review["same"] is True
+
+
+async def test_a_copy_saved_before_is_an_earlier_version_after_a_start(hass, ws, cloud, link):  # @req HA-82
+    file, folder = "assistant.lumi.json", hass.data[FILES].folder
+    side = (folder / "assistant.lumi.yaml").read_text()
+    lost = {"doc": json.dumps(doc("overwritten")), "sidecar": side, "at": "2026-12-30T17:42:00+00:00"}
+    claims = hass.data[CLAIMS]
+    broken = {"doc": "{}", "at": "never"}  # one that cannot be read does not stop the others, nor the start
+    await claims._undo.async_save({"items": {"abend": broken, "assistant": lost}})
+    before = written(hass, "assistant")
+    for _ in range(2):  # each start: once
+        await claims.async_load()
+        opened = await ok(ws, type="lumilang/screens/edit", file=file)
+        assert [v["at"] for v in opened["versions"]] == [lost["at"]]
+    assert written(hass, "assistant") == before  # nothing replaced
+    assert claims._items["assistant"] == lost  # nothing deleted
+    await ok(ws, type="lumilang/screens/edit_restore", file=file, version=opened["versions"][0]["id"])
+    assert text_of(hass, "assistant") == "overwritten"
+    assert len(screen_edit.versions(folder, file)) == 2  # the one it was put back over is kept as well
