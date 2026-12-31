@@ -7,9 +7,9 @@ import { useApp } from "../context";
 
 const asked = new WeakMap<Api, Promise<Sharing | null>>();
 
-async function ask(api: Api, pressed: boolean): Promise<Sharing | null> {
-  const before = await asked.get(api);
-  if (before) return before;
+function ask(api: Api, pressed: boolean): Promise<Sharing | null> {
+  const before = asked.get(api); // no await up to the set below: every card on a page asks in the same moment
+  if (before) return pressed ? before.then((s) => s ?? ask(api, true)) : before;
   const now = (api.sharing?.(pressed) ?? Promise.resolve<Sharing>("unknown")).catch((): Sharing => "unknown");
   asked.set(api, now);
   void now.then((s) => { if ((s === "unknown" || s === null) && asked.get(api) === now) asked.delete(api); });

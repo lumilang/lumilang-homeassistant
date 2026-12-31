@@ -78,6 +78,19 @@ describe("the share sheet", () => {
     expect(sharing.mock.calls).toEqual([[false], [true]]);
   });
 
+  it("asks once for all the cards of a page, and once more for a press that met no answer", async () => {
+    const Card = ({ pressed }: { pressed?: boolean }) => <p>{useSharing(pressed).off ?? "-"}</p>;
+    const linked = vi.fn(async () => "closed" as const);
+    mountWith(<>{Array.from({ length: 20 }, (_, i) => <Card key={i} />)}</>, { api: { sharePublish: vi.fn(), sharing: linked } });
+    expect(await screen.findAllByText(en["sharing.closed"])).toHaveLength(20);
+    expect(linked).toHaveBeenCalledOnce();
+    cleanup();
+    const unlinked = vi.fn(async (pressed: boolean) => (pressed ? ("closed" as const) : null));
+    mountWith(<><Card /><Card /><Card pressed /></>, { api: { sharePublish: vi.fn(), sharing: unlinked } });
+    await screen.findByText(en["sharing.closed"]);
+    expect(unlinked.mock.calls).toEqual([[false], [true]]);
+  });
+
   it("greys Share in a menu with the reason, and its press still says it", async () => {
     const run = vi.fn();
     render(<Menu label="More" items={[{ label: "Share", off: en["sharing.closed"], run }]} />);
