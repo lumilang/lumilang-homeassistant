@@ -1,0 +1,1 @@
+- HACS and the Marketplace no longer offer the development branch as a version of LumiLang: it has no download, so choosing it only gave an error.

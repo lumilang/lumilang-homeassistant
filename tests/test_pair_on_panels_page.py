@@ -215,6 +215,7 @@ async def test_a_reconnected_panel_is_listed_once_it_announces_its_code(hass, br
     await until(lambda: _row(hass))
 
 
+# @req HA-295
 async def test_an_added_panel_that_forgot_its_server_pairs_again_on_the_page(hass, broker, guest, hass_ws_client):  # noqa: F811
     """Its row says it shows a code, and the code gives the same entry a new login; name and room stay."""
     body = await _joined(hass, broker, guest)

@@ -142,6 +142,16 @@ rm lumilang.zip
 
 **Displays** is now in the sidebar. *Displays → Panels* names the version you have at the bottom.
 
+### Try new versions early
+Every new version comes out as a pre-release first. You are only offered it if you ask for it, and it may still have
+faults. It works in the Marketplace and in HACS, once LumiLang is installed there:
+1. *Settings → Devices & services → Devices*: open the *LumiLang* that belongs to the Marketplace or HACS, not a panel.
+2. Show its disabled entities, open *Pre-release* and enable it. It appears as a switch about half a minute later.
+3. Turn the switch on. A pre-release is then offered like any other update.
+
+When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, turn the
+switch off: you keep the version you have until a newer stable one comes out.
+
 ### Add a panel
 Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
 
@@ -186,6 +196,8 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
   list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
+- The *Share* sheet lists the integrations a design works with. For each one that did not come with Home Assistant it asks
+  github.com whether its repository is public, and sends nothing but that address.
 - Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser.
 
 ## Read more
