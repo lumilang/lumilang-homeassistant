@@ -75,3 +75,21 @@ card or on its panel changes that file (`screen_edit.py`). A change is spliced i
 gets its value and its allowed button in the sidecar, as *Connect a screen* keeps them. Each save, and each connect
 over an existing file, first keeps the pair in `lumilang/screens/.history/<file>/` (the newest 20). Store designs are
 pinned to their version and are not edited.
+
+### What a design file says about itself
+A design made elsewhere names no device of yours; *Connect a design* asks which of them fill it. Two members at the top
+of the file, both optional, make that easier. They are notes for the person who connects the design: a panel is never sent
+them, and a LumiLang version that does not know them ignores them.
+```json
+{"lumilang": 1, "id": "printer", "root": {},
+ "_start": {"nozzle": 219, "job": "Gear case", "page": 0},
+ "_parts": [
+   {"key": "nozzle", "name": "Nozzle", "description": "Temperature now", "group": "Heating"},
+   {"key": "print.pause", "name": "Pause"}]}
+```
+- `_start`: the value each key starts with: a number, true or false, or a text of up to 200 characters. The preview shows
+  it until a device is connected; a panel gets only what the design keeps itself (such as its page) from it.
+- `_parts`: what a value or a button is. `key` is the name in the design (a button's with its dot); `name` holds up to 80
+  characters, `description` 160, `group` 40. A lock, an alarm or a door is never connected by a name alone.
+
+A wrong entry is skipped, and the design still opens. Files with `_needs` work as before.

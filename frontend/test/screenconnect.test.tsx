@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
-import { inOrder, pageShown, pagesOf, placesOf, stateShowing, tagged, wayTo } from "../src/home/connectPlaces";
+import { groupOf, inOrder, pageNames, pageShown, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo } from "../src/home/connectPlaces";
 import { controlLabel } from "../src/home/ConnectPickers";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
 import { ChangeDesign } from "../src/home/PanelRow";
@@ -282,5 +282,42 @@ describe("What the preview does not show now (HA-145)", () => {
     expect(stateShowing(uses, "c1", { a: 9 }, pages)).toEqual({ a: 5, on: 1 });
     const odd = tagged({ root: { type: "label", id: "x", text: "{v}", hidden: "{a > 1 && b < 2}" } } as any);
     expect(stateShowing(odd.uses, "x", {}, null)).toBeNull();
+  });
+});
+
+describe("The list by page (HA-145)", () => {
+  const label = (text: string, more: object = {}) => ({ type: "label", text, ...more });
+  const row = (title: string, key: string) => ({ type: "row", children: [label(title), label(`{${key}}`), { type: "button", id: `${key}_up`, text: "+", on: { tap: { emit: `${key}.up` } } }, label("Target"), label(`{${key}_set} °C`)] });
+  const doc: any = { lumilang: 1, root: { type: "box", children: [
+    { type: "row", children: ["Print", "Heat"].map((text, page) => ({ type: "button", id: `tab${page}`, text, on: { tap: { set: { page } } } })) },
+    { type: "column", id: "p0", hidden: "{page != 0}", children: [label("Layer {layer} of {layers}"), label("{file}")] },
+    { type: "column", id: "p1", hidden: "{page != 1}", children: [row("Nozzle", "noz"), row("Bed", "bed")] },
+  ] }, layers: [{ id: "ask", hidden: "{sure == 0}", root: { type: "button", id: "yes", text: "Yes", on: { tap: { emit: "print.stop" } } } }] };
+  const { uses } = tagged(doc), pages = pagesOf(uses)!;
+
+  it("puts each line on its page, a window's apart, and calls a page as its tab does", () => {
+    expect(["layer", "noz", "bed.up", "print.stop", "nowhere"].map((k) => groupOf(uses, k, pages))).toEqual([0, 1, 1, "popup", "none"]);
+    expect([...pageNames(uses, doc, pages)]).toEqual([[0, "Print"], [1, "Heat"]]);
+  });
+  it("tells lines alike apart by what stands before them, never by an invented name", () => {
+    const words = { head: (title: string, head: string) => `${title} · ${head}`, row: (title: string, n: number) => `${title}, ${n}`, nth: (title: string, n: number, of: number) => `${title} (${n} of ${of})` };
+    const told = toldApart(uses, new Map([["noz.up", "+"], ["bed.up", "+"], ["layer", "Layer"]]), words);
+    expect([...told.values()]).toEqual(["+ · Nozzle", "+ · Bed", "Layer"]);
+    expect(uses.said.get("layers")).toMatchObject({ word: "Layer total" });
+  });
+  it("opens the page shown and folds the others with their count; a camera has no choice of what is read", async () => {
+    const need = (key: string, domain = "*") => ({ key, direction: "in" as const, domain, required: false, safety: false, picked: false, candidates: [] });
+    const api: any = { connectCheck: vi.fn(async () => ({ ...answer({ values: { file: { entity_id: "camera.k2", attribute: "entity_picture" } }, controls: {} }), document: doc, buttons: [], values: {}, needs: [need("layer"), need("layers"), need("file", "camera"), need("noz"), need("bed")] })), connectPictures: vi.fn(async () => () => {}) };
+    const ctx: any = { api, t: translator("en"), toast, hass: HASS, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    const first = await screen.findByRole("button", { name: /Page 1: Print/ }), second = screen.getByRole("button", { name: /Page 2: Heat/ });
+    expect(first.textContent).toContain("2 open"); expect(second.textContent).toContain("2 open");
+    expect([first, second].map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "false"]);
+    expect(document.querySelector('[data-row="noz"]')).toBeNull();
+    fireEvent.click(second);
+    await waitFor(() => expect(document.querySelector('[data-row="noz"]')).toBeTruthy());
+    expect(document.querySelector('[data-row="noz"]')!.textContent).not.toContain("page 2");
+    await line("file");
+    expect(screen.queryByText("Reads")).toBeNull();
   });
 });
