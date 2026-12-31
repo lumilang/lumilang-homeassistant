@@ -478,6 +478,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .glass .pstate .ring { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--g-line); border-top-color: var(--primary-color); animation: spin 1s linear infinite; }
 .glass .pstate.failed { pointer-events: auto; }
 .glass .pstate.failed > svg { width: 24px; height: 24px; fill: var(--error-color); }
+.pg-sect { margin-bottom: 14px; } .pg-sect > h3 { scroll-margin-top: 14px; outline-offset: 4px; }
 details.more { margin-top: 16px; border-top: 1px solid var(--divider-color); padding-top: 8px; }
 details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-height: 32px; color: var(--primary-color); }
 .glass .pnote { position: absolute; right: 6px; bottom: 6px; z-index: 4; padding: 2px 8px; border-radius: 10px; font-size: 11px; pointer-events: none;
