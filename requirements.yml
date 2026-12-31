@@ -1422,7 +1422,7 @@ requirements:
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-154, HA-155]
+    depends_on: [HA-103, HA-154, HA-155]
     text: requirements/HA-306.md
 
   - id: PLG-97

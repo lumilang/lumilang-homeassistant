@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.lumilang import relay_protocol as proto
 from custom_components.lumilang.assist_history import HISTORY
@@ -42,6 +43,7 @@ def files(hass) -> dict[str, str]:
 
 @pytest.fixture
 async def design(hass, home):
+    async_mock_service(hass, "lock", "lock")  # a lock's tile locks and unlocks with one tap
     spec = {"pages": [{"tiles": [{"entity": "light.sofa"}, {"entity": "lock.front_1"}]}]}
     return await hass.data[DESIGNS].async_create({"name": "Living Room", "board": "dlc35010r", "spec": spec})
 
