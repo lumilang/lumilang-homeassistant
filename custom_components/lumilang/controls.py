@@ -210,12 +210,29 @@ def called(state: State) -> str:
     return state.entity_id if len(state.entity_id) <= room else short_name(state.entity_id)
 
 
+# What a screen shows of an entity beside what its controls set. By kind and not by what it has now: a player's title
+# comes and goes, and its key must not.
+SHOWN: dict[str, tuple[str, ...]] = {
+    "camera": ("entity_picture",),
+    "media_player": ("entity_picture", "media_title", "media_artist", "media_album_name"),
+    "climate": ("hvac_action",),
+    "weather": ("temperature", "apparent_temperature", "humidity", "wind_speed", "pressure"),
+}
+
+
+def keyed(state: State) -> str:
+    """What an entity's state keys are written as: `called`, or its short name where the id leaves no room for an
+    attribute a screen shows (a camera's picture is the key `<entity>.entity_picture`)."""
+    room = KEY_LEN - max((len(a) + 1 for a in SHOWN.get(state.domain, ())), default=0)
+    return called(state) if len(state.entity_id) <= room else short_name(state.entity_id)
+
+
 def described(state: State, names: bool = True) -> dict[str, Any]:
     """What an assistant is told of one entity beside its domain's table: `key`, the short name its state keys need;
     `verb`, what its controls' names start with; `lacks` and `choices`. No `verb`: it can only be shown. Without
     `names` a control of NAMED is one it lacks."""
-    name = called(state)
-    out: dict[str, Any] = {} if name == state.entity_id else {"key": name}
+    name, key = called(state), keyed(state)
+    out: dict[str, Any] = {} if key == state.entity_id else {"key": key}
     if not (has := [name for name in offered(state) if names or name not in NAMED]):
         return out
     every = [*PLAIN.get(state.domain, {}), *_ranges(state.domain), *_choices(state.domain)]
@@ -745,7 +762,7 @@ def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str, pi
     of `new` its keys and verbs have room for. The bindings aim at the entity itself. `picked`: a person chose `new`
     in the repair, so what it offers now is agreed to; a rename leaves the device agreed to the one it was."""
     state = hass.states.get(new)  # none yet while it is being renamed
-    name, short = called(state) if state else short_name(new), short_name(old)
+    name, short = keyed(state) if state else short_name(new), short_name(old)
 
     def names(value: Any) -> Any:
         if isinstance(value, dict):
