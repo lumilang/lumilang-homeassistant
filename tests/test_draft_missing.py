@@ -225,13 +225,102 @@ async def test_a_device_that_has_no_such_entity_is_said(home, printer):  # noqa:
     assert look(home, ["light"])["absent"][0]["disabled"] is True
 
 
-async def test_only_an_administrator_gets_the_list_or_exposes(home, printer, ws, hass_read_only_access_token):  # noqa: F811
-    asked = {
-        "type": f"{DOMAIN}/draft/missing",
-        "wish": "printer",
-        "kinds": ["camera"],
-        "used": ["sensor.printer_state"],
+def goes(hass, wish):
+    return {row["entity"] for row in draft_missing.along(hass, wish)[0]}
+
+
+async def test_what_the_wish_names_goes_along_without_a_value(home, printer):  # noqa: F811
+    """@req HA-294"""
+    room = ar.async_get(home).async_create("Workshop")
+    dr.async_get(home).async_update_device(
+        er.async_get(home).async_get("camera.printer_camera").device_id, area_id=room.id
+    )
+    home.states.async_set(
+        "sensor.nozzle", "214", {"friendly_name": "Nozzle heat", "unit_of_measurement": "°C", "x": "s3cret"}
+    )
+    async_expose_entity(home, "conversation", "sensor.nozzle", False)
+    rows, more = draft_missing.along(home, "the Workshop printer with camera and nozzle heat")
+    by = {r["entity"]: r for r in rows}
+    # Not the shared state, which goes as before, nor the device's own setting.
+    assert set(by) == {"camera.printer_camera", "button.printer_up", "switch.printer_power", "sensor.nozzle"}
+    assert by["camera.printer_camera"] == {
+        "entity": "camera.printer_camera",
+        "name": "Printer camera",
+        "room": "Workshop",
     }
+    assert by["sensor.nozzle"] == {"entity": "sensor.nozzle", "name": "Nozzle heat", "unit": "°C"} and more == 0
+    assert goes(home, "a nice screen with a camera") == set()  # nothing is named
+
+
+async def test_what_guards_the_home_goes_along_only_by_its_own_name(home, printer):  # noqa: F811
+    """@req HA-294"""
+    printer("binary_sensor", "seen", "Printer seen")
+    home.states.async_set(
+        "binary_sensor.printer_seen", "off", {"friendly_name": "Printer seen", "device_class": "motion"}
+    )
+    assert "binary_sensor.printer_seen" not in goes(home, "the Workshop printer")
+    printer("lock", "door", "Printer door")
+    assert goes(home, "the Workshop printer") == set()  # the device has a lock now
+    assert goes(home, "the Printer door") == {"lock.printer_door"}
+
+
+async def test_what_tells_where_somebody_is_goes_along_only_by_its_own_name(home, phone):  # noqa: F811
+    """@req HA-294"""
+    phone("sensor", "town", "Anna Phone Town")
+    assert goes(home, "a screen for the Anna Phone") == {"sensor.phone_town"}  # nothing says yet that it is a phone
+    phone("device_tracker", "place", "Anna Phone Place", disabled_by=OFF)
+    phone("camera", "eye", "Anna Phone Eye", platform="mobile_app")
+    room = ar.async_get(home).async_create("Study")
+    er.async_get(home).async_update_entity("camera.phone_eye", area_id=room.id)
+    assert goes(home, "a screen for the Anna Phone") == set()
+    assert goes(home, "a camera in the Study") == set()
+    assert goes(home, "the Anna Phone Town") == {"sensor.phone_town"}
+    home.states.async_set("person.anna", "home", {"friendly_name": "Anna Example"})
+    async_expose_entity(home, "conversation", "person.anna", False)
+    assert goes(home, "a screen for Anna") == set()
+    assert goes(home, "where is Anna Example") == {"person.anna"}
+
+
+async def test_a_kind_goes_along_only_in_the_room_the_wish_names(home, printer):  # noqa: F811
+    """@req HA-294"""
+    room = ar.async_get(home).async_create("Flur")
+    for entity in (
+        printer("light", "bench", "Bench lamp", device_id=None),
+        printer("switch", "fan", "Fan", device_id=None),
+        printer("lock", "gate", "Gate", device_id=None),
+    ):
+        er.async_get(home).async_update_entity(entity, area_id=room.id)
+    assert goes(home, "Das Licht im Flur") == {"light.printer_bench"}
+    assert goes(home, "Das Licht") == goes(home, "Der Flur") == set()
+
+
+async def test_a_home_of_hundreds_sends_at_most_thirty_and_says_the_rest(home, printer):  # noqa: F811
+    """@req HA-294"""
+    for n in range(400):
+        printer("sensor", f"n{n}", f"Layer {n}")
+        printer("sensor", f"o{n}", f"Other {n}", device_id=None)
+    rows, more = draft_missing.along(home, "the Workshop printer and Other 399")
+    assert len(rows) == draft_missing.ALONG and more == 400 + 3 + 1 - draft_missing.ALONG
+    assert rows[0]["entity"] == "sensor.printer_o399"  # what is named itself comes first
+
+
+async def test_only_an_administrator_is_told_and_nothing_is_exposed(home, printer, ws, hass_read_only_access_token):  # noqa: F811
+    """@req HA-294"""
+    asked = {"type": f"{DOMAIN}/draft/devices", "wish": "the Workshop printer"}
+    client = await ws(access_token=hass_read_only_access_token)
+    await client.send_json_auto_id(asked)
+    got = await client.receive_json()
+    assert got["error"]["code"] == "unauthorized" and "printer_camera" not in str(got)
+    client = await ws()
+    await client.send_json_auto_id(asked)
+    devices = (await client.receive_json())["result"]["devices"]
+    assert "camera.printer_camera" in {d["entity"] for d in devices}
+    assert not async_should_expose(home, "conversation", "camera.printer_camera")
+    await client.send_json_auto_id({"type": f"{DOMAIN}/draft/devices", "wish": "another screen"})
+    assert "printer_camera" not in str(await client.receive_json())  # for that one request only
+
+
+async def test_only_an_administrator_exposes(home, printer, ws, hass_read_only_access_token):  # noqa: F811
     client = await ws(access_token=hass_read_only_access_token)
     share = {
         "type": "homeassistant/expose_entity",
@@ -239,15 +328,9 @@ async def test_only_an_administrator_gets_the_list_or_exposes(home, printer, ws,
         "entity_ids": ["camera.printer_camera"],
         "should_expose": True,
     }
-    for msg in (asked, share):
-        await client.send_json_auto_id(msg)
-        got = await client.receive_json()
-        assert got["error"]["code"] == "unauthorized" and "printer_camera" not in str(got)
+    await client.send_json_auto_id(share)
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
     assert not async_should_expose(home, "conversation", "camera.printer_camera")
-    client = await ws()
-    await client.send_json_auto_id(asked)
-    assert by_id((await client.receive_json())["result"])["camera.printer_camera"]["tick"]
-    assert not async_should_expose(home, "conversation", "camera.printer_camera")  # to list is not to expose
 
 
 async def test_a_drawn_screen_says_what_it_lacks_and_the_ai_is_not_told(home, printer, asking):  # noqa: F811

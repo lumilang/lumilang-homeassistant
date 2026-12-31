@@ -33,7 +33,7 @@ const markMine = (id: string) => {
  * own screen back. "That is me" on the in-use question is remembered, so switching among one's own panels does not
  * ask again. @req HA-35 @req PRO-7
  */
-export function useLivePreview(design: Design | null, page: number, panels: Panel[], glass?: Glass) {
+export function useLivePreview(design: Design | null, page: number, panels: Panel[], glass?: Glass, /** Why nothing may reach a panel now, in words; the last state shown stays there. */ held?: string) {
   const { api, t, toast, confirm, hass } = useApp();
   const lang = hass?.locale?.language ?? hass?.language;
   const [target, setTarget] = useState<string>("");
@@ -75,6 +75,7 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
   /** Preview on `to`; with `from`, the preview running there moves here and `to` continues where it was. */
   const start = async (force = false, to: Panel | undefined = choice, from = ""): Promise<void> => {
     if (!to || !latest.current.design) return;
+    if (held) { setRefused(held); return; }
     // An offline panel would take nothing: refused here, in words, never a "Stop the preview" that previews nothing.
     if (!reachable(to)) {
       setRefused(t("preview.offline", { panel: to.name, status: statusLine(to, t, lang) }));
@@ -103,10 +104,11 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
 
   // Each edit, 300 ms after the last one.
   useEffect(() => {
-    if (!on || !design) return;
+    if (!on || !design || held) return;
     const id = setTimeout(() => live.current?.update(design, page, glass).catch(() => {}), DEBOUNCE_MS);
     return () => clearTimeout(id);
-  }, [on, design, page, glass]);
+  }, [on, design, page, glass, held]);
+  useEffect(() => setRefused(null), [held]);
 
   /** After a save: the previewed panel shows the design for real, then the preview gives the glass back to it. */
   const saved = async (designId: string) => {

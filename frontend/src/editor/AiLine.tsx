@@ -22,7 +22,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   board: Board;
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
-  /** Which devices that answer can open, unlock or disarm, as a sentence; empty for none. */
+  /** Which devices an answer brought that can open, unlock or disarm, as a sentence: they wait for a yes. Empty for none. */
   opens?: string;
   onDraft: (pages: Page[]) => void;
   onKeep: () => void;
@@ -33,7 +33,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, cut, waited, cancel, clear, missing } = useAsk(name, board, agent);
+  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent);
   const limit = useLimit(agent);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
@@ -50,12 +50,12 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       <span class="grow" title={t("ai.waiting", { s: waited })}>{t("ai.waiting_line", { s: waited })}</span>
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
     </div>
-  ) : drafted ? (
+  ) : drafted || opens ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
       <Icon name="creation" />
-      <span class="grow">{[opens, t("ailine.draft")].filter(Boolean).join(" ")}</span>
-      <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
-      <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
+      <span class="grow">{[opens, t(opens ? "ailine.ask" : "ailine.draft")].filter(Boolean).join(" ")}</span>
+      {drafted && <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>}
+      <button type="button" class="btn" onClick={onKeep}>{t(opens ? "ailine.allow" : "ailine.keep")}</button>
     </div>
   ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span>{cut && <LimitDocs />}<button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
   const line = (
@@ -92,8 +92,8 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
         </div>
       )}
       <LimitWarning limit={limit} of="agent" />
-      {!none && onOwn && <OwnAi onOpen={onOwn} />}
+      {!none && (text.trim() && !busy ? <p class="muted own-ai named"><span>{t("ai.named")}</span></p> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
-  return <>{children({ line, aside })}{missing}</>;
+  return <>{children({ line, aside })}</>;
 }

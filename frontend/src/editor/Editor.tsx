@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { HistoryDialog } from "./HistoryDialog";
-import type { Compiled, CustomTheme, Design, Finding, LaidPage, Panel, Screen, Size, Tile } from "../api/types";
+import type { Compiled, CustomTheme, Design, Finding, LaidPage, Page, Panel, Screen, Size, Tile } from "../api/types";
 import { NoOutline, compileDesign, type CompilerInfo } from "../compile/index";
 import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
@@ -19,7 +19,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, headerForOneDevice, opensSaid, withDraft } from "./AiSheet";
+import { AiSheet, headerForOneDevice, openIds, opensSaid, withDraft } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
@@ -82,12 +82,12 @@ const EDGE_MS = 500;
  * sidebar loses none of them (lumilang-ha issue 247): `{rev, at, content}`, the version they were made on and when. */
 export const stashKey = (id: string) => `lumilang.unsaved.${id}`;
 /** A draft as kept: what it was made on and when (ms), and the edited content. */
-export interface Draft { rev: number; at: number; content: ops.Content }
+export interface Draft { rev: number; at: number; content: ops.Content; /** Devices it can open the home with that nobody has allowed yet. */ asks?: string[] }
 /** The draft kept for a design, if any and readable; storage that is blocked or a bad entry is none. */
 export function readDraft(id: string): Draft | null {
   try {
     const s = JSON.parse(localStorage.getItem(stashKey(id)) ?? "null");
-    return s && typeof s.rev === "number" && s.content ? { rev: s.rev, at: typeof s.at === "number" ? s.at : 0, content: s.content } : null;
+    return s && typeof s.rev === "number" && s.content ? { rev: s.rev, at: typeof s.at === "number" ? s.at : 0, content: s.content, ...(Array.isArray(s.asks) ? { asks: s.asks } : {}) } : null;
   } catch { return null; }
 }
 export function writeDraft(id: string, d: Draft | null): void {
@@ -189,7 +189,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [own, setOwn] = useState(false); // the sheet that hands the design to the person's own AI (HA-176)
   // What the AI line last answered, as the design reads once it is in: the line asks to keep or undo while it still does.
   const [drafted, setDrafted] = useState<string | null>(null);
-  const [draftedOpens, setDraftedOpens] = useState("");  // what the line's draft can open, said beside its Keep and Undo
+  /* What an AI brought into this design that opens, unlocks or disarms: nothing of the design goes to a panel or is saved
+   * until the person allows it once. It is read off the design as it is, so a tile taken out asks no more.  @req HA-294 */
+  const [asks, setAsks, asksRef] = useLive<string[]>([]);
+  const heldNow = () => (cur.current ? openIds(cur.current.pages, hass.states).filter((id) => asksRef.current.includes(id)) : []);
+  const askFor = (before: Design, pages: Page[]) => {
+    const had = openIds(before.pages, hass.states);
+    setAsks([...new Set([...asksRef.current, ...openIds(pages, hass.states).filter((id) => !had.includes(id))])]);
+  };
   const beforeDraft = useRef({ page: 0, pages: 1 });  // where the person was, and how many pages there were, before a draft was added
   const [assist, setAssist] = useState(false);
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
@@ -295,13 +302,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const keepDraft = () => {
     const d = cur.current;
     if (!d || restoreRef.current) return;
-    writeDraft(d.id, ops.serialize(d) !== savedRef.current ? { rev: d.rev, at: Date.now(), content: ops.content(d) } : null);
+    writeDraft(d.id, ops.serialize(d) !== savedRef.current ? { rev: d.rev, at: Date.now(), content: ops.content(d), ...(asksRef.current.length ? { asks: asksRef.current } : {}) } : null);
   };
   useEffect(() => {
     if (!design) return;
     const timer = setTimeout(keepDraft, 500);
     return () => clearTimeout(timer);
-  }, [design, saved, restore]);
+  }, [design, saved, restore, asks]);
   useEffect(() => {
     window.addEventListener("pagehide", keepDraft);
     return () => { window.removeEventListener("pagehide", keepDraft); endName.current?.(); gone.current = true; leave.guard = null; keepDraft(); };
@@ -548,7 +555,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       </>
     );
   }
-  const onPanel = useLivePreview(design, page, panels, (design && haLookOf(design) && glass) || undefined);
+  const held = design ? opensSaid(heldNow(), hass.states, t) : "";
+  const onPanel = useLivePreview(design, page, panels, (design && haLookOf(design) && glass) || undefined, held && t("save.held"));
   if (!design || !compiled) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
   const flat = design.pages.flatMap((p) => p.tiles);
@@ -1041,6 +1049,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
 
   const doSave = async (base?: number) => {
     endName.current?.();
+    if (heldNow().length) { toast(t("save.held")); return; }
     const sent = cur.current!;
     setSave({ s: "saving" });
     try {
@@ -1065,6 +1074,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const keepMine = () => { const server = conflict!; setConflict(null); setD({ ...cur.current!, rev: server.rev, panels: server.panels }); doSave(server.rev); };
   const takeTheirs = () => { const server = conflict!; setConflict(null); hist.current.push(cur.current!); setD(server); markSaved(server); };
   const discard = () => { endName.current?.(); const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); };
+  /** The search over all devices for the tile at `i`: another device, or the one its placeholder waits for. */
+  const choose = (i: number, anchor: DOMRect) => {
+    askWiring();
+    setPick({ anchor, replace: i, domainFirst: flat[i].entity ? domainOf(flat[i].entity!) : waitsFor(flat[i]) ?? undefined });
+  };
   const setPanelsFor = async (ids: string[]) => {
     const d = cur.current!;
     const add = ids.filter((x) => !d.panels.includes(x)), drop = d.panels.filter((x) => !ids.includes(x));
@@ -1161,7 +1175,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <Icon name="information-outline" />
           <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}{" "}{draftSummary(design, restore.content)}</span>
           <button class="btn text" onClick={() => { setRestore(null); writeDraft(design.id, null); }}>{t("save.discard")}</button>
-          <button class="btn" onClick={() => { const c = restore.content; setRestore(null); edit((d) => ops.withContent(d, c)); }}>{t("editor.restore_do")}</button>
+          <button class="btn" onClick={() => { const c = restore.content; setRestore(null); setAsks([...new Set([...asks, ...(restore.asks ?? [])])]); edit((d) => ops.withContent(d, c)); }}>{t("editor.restore_do")}</button>
         </div>
       )}
       <div class="ed" data-m={mtab}>
@@ -1175,7 +1189,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
-          <AiLine unseen={mode !== "edit"} name={design.name} board={board} opens={draftedOpens} drafted={drafted !== null && drafted === ops.serialize(design)}
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForOneDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false) }) });
                 endName.current?.();
@@ -1183,10 +1197,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
                 const added = now.pages.some((p) => p.tiles.length);
                 beforeDraft.current = { page, pages: now.pages.length };
                 edit(fn, t(added ? "ai.added" : "ai.drafted"));
-                setDrafted(ops.serialize(fn(now))); setDraftedOpens(opensSaid(pages, hass.states, t));
+                setDrafted(ops.serialize(fn(now))); askFor(now, pages);
                 setPage(added ? now.pages.length : 0); setSub(0); setSel(null);
               }}
-              onKeep={() => setDrafted(null)}
+              onKeep={() => { setDrafted(null); setAsks([]); }}
               onUndo={() => { setDrafted(null); undo(); setPage(Math.max(0, Math.min(beforeDraft.current.page, beforeDraft.current.pages - 1))); setSub(0); setSel(null); }}
               onOwn={api.linkStatus ? showOwnAi : undefined}>
             {(ai) => (<>
@@ -1227,7 +1241,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             drawn={drawn}
             canvasRef={(a) => (canvasApi.current = a)}
             previewRef={setPreview}
-            onSelect={(i) => { select(i); setKeyMove(null); }}
+            onSelect={(i) => { select(i); setKeyMove(null); if (i != null && waitsFor(flat[i])) choose(i, new DOMRect(innerWidth / 2 - 150, 120, 300, 0)); }}
             onTileDown={(i, e) => startDrag(e, { from: i })}
             onHandleDown={startResize}
             onRemove={removeAt}
@@ -1314,7 +1328,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
             onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}
-            onChangeEntity={(anchor) => { if (sel == null) return; askWiring(); setPick({ anchor, replace: sel, domainFirst: selTile?.entity ? domainOf(selTile.entity) : waitsFor(selTile) ?? undefined }); }}
+            onChangeEntity={(anchor) => sel != null && choose(sel, anchor)}
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
@@ -1343,12 +1357,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {(dirty || save.s !== "idle") && (
         <div class="savebar" role="region" aria-label={t("save.unsaved")}>
           <span class={`msg${save.s === "error" ? " err" : ""}`} role="status">
-            {save.s === "saving" ? t("save.saving") : save.s === "saved" ? t("save.saved") : save.s === "error" ? t("save.failed", { reason: save.reason }) : t("save.unsaved")}
+            {save.s === "saving" ? t("save.saving") : save.s === "saved" ? t("save.saved") : save.s === "error" ? t("save.failed", { reason: save.reason }) : held ? t("save.held") : t("save.unsaved")}
           </span>
           {dirty && <button class="btn text" onClick={discard} disabled={save.s === "saving"}>{t("save.discard")}</button>}
           {dirty && (
-            <button class="btn" onClick={() => doSave()} disabled={save.s === "saving"}
-              title={issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : undefined}>
+            <button class="btn" onClick={() => doSave()} disabled={save.s === "saving" || !!held}
+              title={held ? t("save.held") : issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : undefined}>
               {save.s === "saving" ? t("save.saving") : saveLabel}
               {issues.length > 0 && save.s !== "saving" && <span class="wcount" aria-hidden="true"><Icon name="alert-circle-outline" />{issues.length}</span>}
             </button>
@@ -1404,6 +1418,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <Picker
           anchor={pick.anchor}
           domainFirst={pick.domainFirst}
+          query={pick.replace != null && waitsFor(flat[pick.replace]) ? flat[pick.replace].name : undefined}
           fits={pick.replace != null && flat[pick.replace] ? (e) => mayReplace(wiring, flat[pick.replace!], e) : undefined}
           onClose={() => setPick(null)}
           widgets={pick.replace == null}
@@ -1426,6 +1441,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         onUse={(b) => { edit((d) => ops.patchDesign(d, { board: b })); setSub(0); setSizeOpen(false); }}
         onCopy={async (b) => {
           setSizeOpen(false);
+          if (heldNow().length) { toast(t("save.held")); return; }
           try {
             const made = await api.createDesign({ name: freeName(design.name, [design.name, ...others]), board: b, area_id: design.area_id });
             await api.updateDesign(made.id, made.rev, { ...design, id: made.id, rev: made.rev, name: made.name, board: b, panels: [] });
@@ -1446,7 +1462,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} present={design.pages} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
-        const said = [t(added ? "ai.added" : "ai.drafted"), opensSaid(drafted, hass.states, t)].filter(Boolean).join(" ");
+        const said = [t(added ? "ai.added" : "ai.drafted"), opensSaid(openIds(drafted, hass.states), hass.states, t)].filter(Boolean).join(" ");
+        askFor(cur.current ?? design, drafted);
         edit((d) => ({ ...d, ...(headerForOneDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace) }) }), said);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
       }} />}
@@ -1457,7 +1474,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
       {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, looked, limited) => {
-        const told = [opensSaid([drawn], hass.states, t), t("change.drafted"), looked].filter(Boolean).join(" ");  // what it opens first: a phone's strip shows three lines
+        const told = [opensSaid(openIds([drawn], hass.states), hass.states, t), t("change.drafted"), looked].filter(Boolean).join(" ");  // what it opens first: a phone's strip shows three lines
         endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, told);

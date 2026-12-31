@@ -13,11 +13,13 @@ import type { Key } from "../i18n";
  * The palette's search in a popover at a spot: an empty cell ("+"), or [Change] in the inspector.
  * `domainFirst` puts the tile's own domain first; `fits` narrows to what the cell can take.
  */
-export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widgets }: {
+export function Picker({ anchor, onPick, onClose, domainFirst, query, fits, move, widgets }: {
   anchor: DOMRect;
   onPick: (entityId: string) => void;
   onClose: () => void;
   domainFirst?: string;
+  /** What to look for as it opens (the word a placeholder has from the wish), where the home has something of that name. */
+  query?: string;
   fits?: (entityId: string) => boolean;
   /** A free cell of a grid page with a tile selected: tap to place that tile here, before the search (HA-50). */
   move?: { label: string; run: () => void };
@@ -25,18 +27,19 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
   widgets?: boolean;
 }) {
   const { hass, t } = useApp();
-  const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
   const pop = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const all = useMemo(() => paletteItems(hass, t), [hass.states, hass.entities, t]);
-  const list = all
-    .filter((i) => matches(i, q.trim(), (i.area && hass.areas?.[i.area]?.name) || null) && (!fits || fits(i.entityId)))
+  const found = (word: string) => all.filter((i) => matches(i, word.trim(), (i.area && hass.areas?.[i.area]?.name) || null) && (!fits || fits(i.entityId)));
+  const [q, setQ] = useState(() => (query && found(query).length ? query : ""));
+  const list = found(q)
     .sort((a, b) => (domainFirst ? Number(b.domain === domainFirst) - Number(a.domain === domainFirst) : 0))
     .slice(0, 60);
   const titles = useMemo(() => rowTitles(all.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [all]); // HA-211: from every row, so a name stays while the search narrows
   useEffect(() => {
     input.current?.focus();
+    input.current?.select();
     const away = (e: PointerEvent) => { if (!e.composedPath().includes(pop.current!)) onClose(); };
     window.addEventListener("pointerdown", away, true);
     return () => window.removeEventListener("pointerdown", away, true);

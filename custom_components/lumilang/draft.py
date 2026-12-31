@@ -26,7 +26,7 @@ from homeassistant.components import websocket_api
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.core import Event, HomeAssistant, State, callback, split_entity_id
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_translate_state
@@ -254,14 +254,6 @@ def shared(hass: HomeAssistant) -> list[State]:
     return [s for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)]
 
 
-def _room(hass: HomeAssistant, entity_id: str) -> str | None:
-    entry = er.async_get(hass).async_get(entity_id)
-    device = dr.async_get(hass).async_get(entry.device_id) if entry and entry.device_id else None
-    area_id = (entry and entry.area_id) or (device and device.area_id)
-    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
-    return area.name if area else None
-
-
 def _short(value: Any, depth: int = 0) -> Any:
     """An attribute as an example of its shape: a list by its first two elements, a text cut short."""
     if isinstance(value, str):
@@ -279,7 +271,7 @@ def _nearest(hass: HomeAssistant, wish: str, used: set[str]) -> list[tuple[State
     words = {w.lower() for w in WORD.findall(wish)}
     rows = []
     for s in shared(hass):
-        room = _room(hass, s.entity_id)
+        room = draft_missing.room_of(hass, s.entity_id)
         named = " ".join((s.name, room or "", s.entity_id, str(s.attributes.get("device_class", "")))).lower()
         rows.append((s.entity_id not in used, -sum(w in named for w in words), s.entity_id, s, room))
     rows.sort(key=lambda r: r[:3])
@@ -1978,8 +1970,11 @@ def ws_limit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 @websocket_api.require_admin
 @callback
 def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The devices the person shares with the assistant (what an AI may be told of and a design may use)."""
-    connection.send_result(msg["id"], {"devices": offered(hass, msg["wish"])})
+    """What an AI may be told of for this wish and its answer may use: the devices the person shares with the assistant,
+    before them those the wish names (`more`: how many of these did not fit). For an administrator: it names entities
+    Assist may not see."""
+    named, more = draft_missing.along(hass, msg["wish"])
+    connection.send_result(msg["id"], {"devices": [*named, *offered(hass, msg["wish"])], "more": more})
 
 
 @websocket_api.websocket_command(
@@ -2124,7 +2119,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
     draft_look.async_setup(hass)
-    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect, draft_missing.ws_missing):
+    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback

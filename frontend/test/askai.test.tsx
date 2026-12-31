@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { opensIn, cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { openIds, cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -64,10 +64,10 @@ describe("an answer may open the home where the person asks for it (HA-172)", ()
 
   it("names what a draft can open, unlock or disarm: its tiles, its keys and a drawing's nested steps, and no blind", () => {
     const drawn = { tile: "lumilang", node: {}, bindings: {}, actions: { go: [{ sequence: [{ action: "cover.open_cover", target: { entity_id: ["cover.garage", "cover.blind"] } }] }], shut: step("cover.close_cover", "cover.plain") } } as any;
-    expect(opensIn([{ tiles: [drawn] }], home)).toEqual({ opens: ["garage"], disarms: [] });
-    expect(opensIn([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual({ opens: ["lock.door"], disarms: ["alarm_control_panel.a"] });
-    expect(opensIn([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home).opens).toEqual(["lock.door"]);
-    expect(opensIn([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual({ opens: [], disarms: [] });
+    expect(openIds([{ tiles: [drawn] }], home)).toEqual(["cover.garage"]);
+    expect(openIds([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual(["lock.door", "alarm_control_panel.a"]);
+    expect(openIds([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home)).toEqual(["lock.door"]);
+    expect(openIds([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual([]);
   });
 });
 
@@ -318,10 +318,10 @@ describe("Ask AI with the recorded answer, in the app", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("sends nothing when the person shares no device, and says where to share them", async () => {
+  it("sends nothing when no device is shared or named, and says to name them", async () => {
     const asked: string[] = [];
     const sheet = await open(async (m) => agent(m, [], [], asked));
-    expect(await within(sheet).findByText(/Voice assistants → Expose/)).toBeTruthy();
+    expect(await within(sheet).findByText(/Name in your wish the devices/)).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
 
