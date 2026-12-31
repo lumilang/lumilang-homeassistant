@@ -708,7 +708,7 @@ async def test_a_design_of_many_values_is_matched_at_once(hass):
     connect_match.tokens.cache_clear()
     start = time.process_time()
     connect_match.suggest(hass, ports)
-    assert time.process_time() - start < LINEAR
+    assert time.process_time() - start < 2 * LINEAR  # up to 7 on a slow machine, slow code 15 and more
 
 
 FLIP = {"type": "button", "id": "b", "text": "Lamp", "on": {"tap": {"emit": "lamp", "set": {"on": "{1 - on}"}}}}
