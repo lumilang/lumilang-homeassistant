@@ -100,7 +100,11 @@ def test_displays_survives_a_restart_before_the_first_panel(home, person):
 
 def test_an_abandoned_install_dialog_leaves_nothing_behind(home, person, running):
     person.open("/lumilang")
-    person.presses("Install a panel")
+    if "Add a panel" in person.sees("Add a panel|Install a panel"):
+        person.presses("Add a panel")
+        person.presses("No, install it")
+    else:  # before the steps that add one
+        person.presses("Install a panel")
     if "Search boards" in person.sees("Open lumilang.ai|Search boards"):  # the dialog before #30
         person.page.locator("[role=radio][data-board]:not([data-board=detect])").first.click()
         person.presses("Next")
