@@ -8,7 +8,7 @@ import type { Api, Design } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 
 const kitchen: Design = { id: "k1", name: "Kitchen", board: "dlc35010r", rev: 1, pages: [{ tiles: [{ entity: "light.kitchen_ceiling" }] }], panels: [] };
-const HELD = "First allow what this design can open.";
+const HELD = "Allow it above first";
 const LOCK = '{"tiles": ["lock.front_door"]}';
 
 function Harness({ api, hass }: { api: Api; hass: any }) {

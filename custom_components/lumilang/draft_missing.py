@@ -71,6 +71,15 @@ def _rooms(hass: HomeAssistant, wish: str) -> set[str]:
     return {a.id for a in ar.async_get(hass).async_list_areas() if named(a.name, wish)}
 
 
+def _devices(hass: HomeAssistant, wish: str) -> set[str]:
+    """The devices the wish names, of those that have an entity."""
+    devices, out = dr.async_get(hass), set()
+    for device_id in {entry.device_id for entry in er.async_get(hass).entities.values() if entry.device_id}:
+        if (d := devices.async_get(device_id)) and (name := d.name_by_user or d.name) and named(name, wish):
+            out.add(device_id)
+    return out
+
+
 def hidden_named(hass: HomeAssistant, wish: str) -> list[State]:
     """The entities the wish names that Assist may not see. A room's name means the room: "a light in the Garage" does
     not ask for the opener called "Garage"."""
@@ -147,9 +156,8 @@ def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
     entities, devices = er.async_get(hass), dr.async_get(hass)
     found = {s.entity_id: s for s in sorted(hidden_named(hass, wish), key=lambda s: s.entity_id)}
     near: list[er.RegistryEntry] = []
-    for device in devices.devices.values():
-        if (name := device.name_by_user or device.name) and named(name, wish):
-            near += er.async_entries_for_device(entities, device.id)
+    for device_id in sorted(_devices(hass, wish)):
+        near += er.async_entries_for_device(entities, device_id)
     kinds = [k for k, words in WORDS.items() if re.search(rf"(?<!\w)(?:{words})(?!\w)", wish.lower())]
     domains = {d for k in kinds for d in DOMAINS.get(k, (k,))}
     if domains:
@@ -185,10 +193,7 @@ def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> di
     missing kinds nothing was found of."""
     entities, devices = er.async_get(hass), dr.async_get(hass)
     seen = {s.entity_id for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)}
-    asked = set()
-    for device_id in {entry.device_id for entry in entities.entities.values() if entry.device_id}:
-        if (d := devices.async_get(device_id)) and (name := d.name_by_user or d.name) and named(name, wish):
-            asked.add(device_id)
+    asked = _devices(hass, wish)
     near = asked or {entry.device_id for e in used & seen if (entry := entities.async_get(e)) and entry.device_id}
     rooms = set() if asked else _rooms(hass, wish)
     said = {s.entity_id for s in hidden_named(hass, wish)}

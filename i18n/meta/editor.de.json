@@ -9174,7 +9174,7 @@
   "ai.named": {
     "by": "claude-opus-5-6",
     "review": "machine",
-    "sha": "80d9bf38eb5f"
+    "sha": "d1f32208db57"
   },
   "ai.named_more": {
     "by": "claude-opus-5-6",
@@ -9194,6 +9194,6 @@
   "save.held": {
     "by": "claude-opus-5-6",
     "review": "machine",
-    "sha": "3335e7fce4cd"
+    "sha": "5d1832f9c0ca"
   }
 }
