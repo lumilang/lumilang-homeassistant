@@ -17,7 +17,7 @@ const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
-type Asked = { page: Page } | { faults: string[] } | null;
+type Asked = { page: Page; pages?: Pages } | { faults: string[] } | null;
 
 /** The saved drawn screens the person can add: the designs a drawn screen was kept as. */
 export function SavedScreens({ current, onAdd, onClose }: { current: string; onAdd: (page: Page, name: string) => void; onClose: () => void }) {
@@ -164,7 +164,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         try {
           const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: ev.made.screen });
           // Measured on this glass before the person sees it, and mended once: not where it was mended already.
-          const faults = got && "page" in got && !mend && !ev.made.mended ? await faultsIn(api, board, got.page, wears) : [];
+          const faults = got && "page" in got && !mend && !ev.made.mended ? await faultsIn(api, board, got.page, wears, got.pages) : [];
           if (mine.done) return;
           stop();
           if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });

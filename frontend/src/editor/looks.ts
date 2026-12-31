@@ -17,21 +17,30 @@ const drawn = (api: Api, board: Board, page: Page, wears: Wears, crop: "glass" |
   }, { gone: false }, crop);
 };
 
+/** The pages of a drawing, as the integration found them: the key that chooses, its number for each, and how many there are. */
+export interface Pages { key: string; values: number[]; total: number }
+
+export interface Fault { say: string; texts: string[] }
+
 /** What the drawn page does wrong on this glass (a text cut off or on another, a key past the edge or too small, nothing
  * to read), as the engine measured it: the sentences the AI is asked to mend, once. [] where it is good, or cannot be
- * drawn here.  @req HA-270 */
-export async function faultsIn(api: Api, board: Board, page: Page, wears: Wears = {}): Promise<{ say: string; texts: string[] }[]> {
-  const shot = await drawn(api, board, page, wears, "measured").catch(() => null);
-  if (!shot?.tree?.length) return [];
-  const d = shot.density, tree = d === 1 ? shot.tree : shot.tree.map((n) => ({ ...n, x: n.x / d, y: n.y / d, w: n.w / d, h: n.h / d }));
-  return faultsOf(tree, board.w, board.h, Math.ceil((6.5 * board.dpi) / 25.4));
+ * drawn here. Of a drawing with `pages` each is measured, and a fault not on all of them says where it is.  @req HA-270 */
+export async function faultsIn(api: Api, board: Board, page: Page, wears: Wears = {}, pages?: Pages): Promise<Fault[]> {
+  const found: Fault[][] = [];
+  for (const n of pages?.values ?? [null]) {
+    const shot = await drawn(api, board, page, wears, "measured", pages && n !== null ? { [pages.key]: n } : undefined).catch(() => null);
+    const d = shot?.density ?? 1, tree = (shot?.tree ?? []).map((n) => ({ ...n, x: n.x / d, y: n.y / d, w: n.w / d, h: n.h / d }));
+    found.push(tree.length ? faultsOf(tree, board.w, board.h, Math.ceil((6.5 * board.dpi) / 25.4)) : []);
+  }
+  if (!pages) return found[0];
+  const same = (f: Fault) => JSON.stringify([f.say, f.texts]), everywhere = found[0].filter((f) => found.every((on) => on.some((o) => same(o) === same(f))));
+  const own = found.map((on, i) => on.filter((f) => !everywhere.some((e) => same(e) === same(f))).map((f) => ({ ...f, say: `where ${pages.key} is ${pages.values[i]}: ${f.say}` })));
+  // The worst of each page before the rest of the first: the integration takes twelve in all.
+  return [...everywhere, ...own.flatMap((on) => on.slice(0, 1)), ...own.flatMap((on) => on.slice(1))].slice(0, 12);
 }
 
 /** px under the glass, and above each page of several, as `draft_look.STRIP_PX` and `NAME_PX`. */
 export const STRIP = 40, NAME = 28;
-/** The pages of a drawing, as the integration found them: the key that chooses, its number for each, and how many there are. */
-export interface Pages { key: string; values: number[]; total: number }
-
 /** The page drawn whole on `board`'s glass, the code under it, as base64 PNG: at twice its size, or, of a drawing with
  * `pages`, each of them at its real size, two beside each other, its name above it. Null where nothing can be drawn. */
 export async function pictureOf(api: Api, board: Board, page: Page, code: string, wears: Wears = {}, pages?: Pages): Promise<string | null> {
