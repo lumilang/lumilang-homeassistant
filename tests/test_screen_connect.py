@@ -14,7 +14,7 @@ from homeassistant.core import CoreState, State
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from homeassistant.util.yaml import parse_yaml
+from homeassistant.util.yaml import dump, parse_yaml
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
 import voluptuous as vol
@@ -22,7 +22,7 @@ import voluptuous as vol
 from custom_components.lumilang import connect_hints, controls, screen_connect, screen_samples, studio
 from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.files import FILES, SCREENS_DIR
 from custom_components.lumilang.lumilang import LumiLangError, check_document
 from custom_components.lumilang.relay import RelayError
 
@@ -774,3 +774,59 @@ async def test_a_refusal_is_sent_as_a_key_with_its_numbers_for_the_page_to_say(h
     gone = await ws(client, "connect_check", panel_id="nobody")
     assert gone["error"]["translation_key"] == "connect_no_panel"
     assert gone["error"]["translation_placeholders"] == {"panel": "nobody"}
+
+
+OWN = {
+    "door": {"template": "{{ 'Open' if is_state('lock.front', 'unlocked') else 'Shut' }}"},
+    "temp": {"entity_id": "climate.bedroom", "attribute": "temperature", "unit": "°F", "default": "none yet"},
+}
+
+
+async def _keep_own(hass, client) -> None:
+    """The screen connected once, then two of its values given a source of their own, as a kept design has them."""
+    mapping = {"values": VALUES, "controls": {}}
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+    path = Path(hass.config.path(*SCREENS_DIR, "night.lumi.yaml"))
+
+    def write() -> None:
+        side = parse_yaml(path.read_text("utf-8"))
+        side["bindings"] |= OWN
+        path.write_text(dump(side), "utf-8")
+
+    await hass.async_add_executor_job(write)
+    await hass.data[FILES].async_poll()
+
+
+def _bound(hass) -> dict:
+    return hass.data[FILES].screens["night.lumi.json"].sidecar["bindings"]
+
+
+async def test_a_value_with_a_source_of_its_own_keeps_it_when_connected_again(hass, house, client):  # @req HA-145
+    await _keep_own(hass, client)
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    needs = {n["key"]: n for n in sheet["needs"]}
+    assert needs["door"].get("own_source") and "door" not in sheet["mapping"]["values"]
+    assert not needs["lamp_level"].get("own_source") and "door" not in sheet["samples"]
+    assert sheet["values"]["door"] == "Shut"
+    mapping = sheet["mapping"] | {"controls": {"lamp": "light.bedroom.toggle"}}
+    done = await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=mapping, allow=["lamp"])
+    assert done["result"]["shown"] and "door" not in done["result"]["unmapped"]
+    assert _bound(hass)["door"] == OWN["door"] | {k: v for k, v in _bound(hass)["door"].items() if k in ("as", "fit")}
+    assert _bound(hass)["temp"]["default"] == "none yet", "a value left as it was keeps all it had"
+
+
+async def test_a_device_picked_for_a_value_takes_the_place_of_its_own_source(hass, house, client):
+    await _keep_own(hass, client)
+    hass.states.async_set("sensor.word", "Hello")
+    mapping = {"values": {**VALUES, "door": "sensor.word"}, "controls": {}}
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2", mapping=mapping))["result"]
+    assert not {n["key"]: n for n in sheet["needs"]}["door"].get("own_source")
+    await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=mapping, allow=[])
+    assert _bound(hass)["door"]["entity_id"] == "sensor.word" and "template" not in _bound(hass)["door"]
+
+
+async def test_a_link_to_an_unavailable_device_stays(hass, house, client):
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping={"values": VALUES}, allow=[])
+    hass.states.async_set("climate.bedroom", "unavailable", {})
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    assert screen_connect._entity_of(sheet["mapping"]["values"]["temp"]) == "climate.bedroom"
