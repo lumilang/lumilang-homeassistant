@@ -196,6 +196,8 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
   list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
+- The *Share* sheet lists the integrations a design works with. For each one that did not come with Home Assistant it asks
+  github.com whether its repository is public, and sends nothing but that address.
 - Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser.
 
 ## Read more
