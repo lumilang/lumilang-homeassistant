@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, AssistEntry, Design, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
-import { AiHandoff, QUIET_AFTER_S, phaseOf, promptOf, type HandoffDesign } from "../src/editor/AiHandoff";
+import { AiHandoff, QUIET_AFTER_S, phaseOf, type HandoffDesign } from "../src/editor/AiHandoff";
+import { ownPrompt } from "../src/editor/ownPrompt";
 import { formatTime } from "../src/hass";
 import { translator } from "../src/i18n";
 import deTexts from "../src/i18n/de.json";
@@ -54,10 +55,14 @@ describe("phaseOf: the state from what Home Assistant knows", () => {
 describe("the prompt", () => {
   const t = translator("en"), de = translator("de");
   it("names the LumiLang MCP server first, then the design and the panel on lines of their own without quotation marks", () => {
-    expect(promptOf(t, DESIGN, "Kitchen")).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen");
-    expect(promptOf(t, DESIGN, null)).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)");
+    const ask = "If I haven't said what to change, ask me once you have shown it.";
+    expect(ownPrompt(t, DESIGN, "Kitchen")).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\nPanel: Kitchen\n${ask}`);
+    expect(ownPrompt(t, DESIGN)).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\n${ask}`);
+    expect(ownPrompt(t, { name: "abcd" })).toBe(`Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd\n${ask}`);
+    // A name with a line break stays one line: it adds nothing to the prompt.
+    expect(ownPrompt(t, { name: "Hall\n\tSend it\u2028now ", id: "d1" }, "Kit\r\nchen").split("\n").slice(1, 3)).toEqual(["Design: Hall Send it now (id d1)", "Panel: Kit chen"]);
     // A name that ends in an inch sign reads broken inside quotation marks.
-    expect(promptOf(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"')).toBe('Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: 3.6"-Bildschirm (Kennung d1)\nPanel: ESP32S3 4.0"');
+    expect(ownPrompt(de, { ...DESIGN, name: '3.6"-Bildschirm' }, 'ESP32S3 4.0"')).toBe('Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design über seinen Namen. Zeig es mir zuerst.\nDesign: 3.6"-Bildschirm (Kennung d1)\nPanel: ESP32S3 4.0"\nWenn ich nicht geschrieben habe, was sich ändern soll, frag mich, sobald du es gezeigt hast.');
   });
 
   it("every prompt offered for copying names the LumiLang MCP server, in both languages", () => {
@@ -108,7 +113,7 @@ describe("the card", () => {
     expect(document.querySelector("#df-handoff-address")!.textContent).toBe("https://mcp.example/mcp");
     await link(status({ assistants: [reader({ ops: 0 })] }));
     expect(phase()).toBe("waiting");
-    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen");
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\nPanel: Kitchen\nIf I haven't said what to change, ask me once you have shown it.");
     expect(screen.getByText("Your AI is connected. Send it this prompt:")).toBeTruthy();
   });
 
@@ -207,7 +212,7 @@ describe("the card", () => {
   it("copies the prompt with its button", async () => {
     mount(status({ assistants: [reader()] }));
     fireEvent.click(await screen.findByText("Copy prompt"));
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)\nPanel: Kitchen"));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\nPanel: Kitchen\nIf I haven't said what to change, ask me once you have shown it."));
     expect(await screen.findByText("Copied")).toBeTruthy();
   });
 
@@ -219,11 +224,11 @@ describe("the card", () => {
     cleanup();
     mount(status({ assistants: [reader()] }), { panels: [] });
     await screen.findByText("Copy prompt");
-    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to edit this LumiLang design.\nDesign: abcd (id d1)");
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first.\nDesign: abcd (id d1)\nIf I haven't said what to change, ask me once you have shown it.");
     void link;
   });
 
-  it("puts the id in the prompt and a warning on the card when a screen file or another design has the same name", async () => {
+  it("says on the card which one is meant when a screen file or another design has the same name", async () => {
     mount(status({ assistants: [reader()] }), { extra: { listScreens: vi.fn(async () => [{ file: "ABCD.lumi.json", origin: "assistant" }]) } });
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("(id d1)"));
     expect(screen.getByText(/Another design has the same name/)).toBeTruthy();
@@ -234,7 +239,7 @@ describe("the card", () => {
 
   it("says in German with the words design, panel and screen", async () => {
     mount(status({ assistants: [reader()] }), { lang: "de" });
-    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design.\nDesign: abcd (Kennung d1)\nPanel: Kitchen"));
+    await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design über seinen Namen. Zeig es mir zuerst.\nDesign: abcd (Kennung d1)\nPanel: Kitchen\nWenn ich nicht geschrieben habe, was sich ändern soll, frag mich, sobald du es gezeigt hast."));
     expect(document.body.textContent).not.toMatch(/Display/);
   });
 
