@@ -38,6 +38,17 @@ async def test_a_drawn_screen_comes_as_a_page_whose_tiles_say_where_they_came_fr
     assert screens["pages"] == 2 and "made" not in json.dumps(screens["document"])  # the panel is told nothing of it
 
 
+# @req HA-270
+async def test_a_drawing_with_pages_says_which_there_are_and_one_without_says_nothing(home, asking, ws):  # noqa: F811
+    screen = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    client = await ws()
+    assert "pages" not in await _page(client, screen)
+    pages = {"key": "page", "values": [0, 1], "total": 2}
+    with patch("custom_components.lumilang.draft_look.pages_of", return_value=pages) as asked:
+        assert (await _page(client, screen))["pages"] == pages
+    assert asked.call_args[0][0]["root"]  # the drawing itself, as the AI answered it
+
+
 async def test_no_screen_and_a_gone_device_are_said(home, asking, ws):  # noqa: F811
     client = await ws()
     assert await _page(client, "d" + "0" * 16) is None
