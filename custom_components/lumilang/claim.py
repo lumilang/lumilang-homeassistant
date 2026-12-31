@@ -490,7 +490,8 @@ class Claims:
             pads = await fetch(hub)
         else:
             raise ClaimError("failed")
-        for pad in pads:
+        for pad in pads:  # a document from the cloud still says in its id which design it was made from
+            pad.docs = [(name, screen_read.unmarked(self.hass, d)[0]) for name, d in pad.docs]
             await self._keep_own(pad)
             pad.board = self._drawn(entry_id, pad, drawn_for.of_entry)
             pad.colours = self._drawn(entry_id, pad, lambda e: e.get("theme"))

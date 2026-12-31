@@ -228,6 +228,20 @@ async def test_a_version_is_of_the_design_it_was_made_from_not_of_the_one_read_l
     assert a["document"]["id"] == b["document"]["id"] and "__" not in a["document"]["id"]
 
 
+async def test_a_version_made_while_home_assistant_was_away_finds_its_design_and_is_held_once(ws, hass, cloud, home):
+    """@req HA-148 Planted: a pulled document kept with the mark in its id. Watched: a version caught up was of no
+    design, and one that had come by a push without the pad's hash was added a second time."""
+    link, one, two, first, second = await _two(ws, hass, cloud)
+    held = await _added(hass, cloud, link, first)
+    cloud.versions = [{"seq": 2, "document": first}, {"seq": 3, "document": second}]
+    grant = hass.data[ASSISTANTS].grants[link]
+    grant.missed = [{"pad_id": "p1", "seq": n, "sha": str(n) * 64, "at": None} for n in (2, 3)]
+    assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 1
+    entries = hass.data[HISTORY].entries
+    assert [e["screen"]["id"] for e in entries] == [one["id"], two["id"]] and entries[0] is held
+    assert entries[1]["caught_up"] and "__" not in entries[1]["document"]["id"]
+
+
 async def test_a_version_finds_its_design_after_a_restart(ws, hass, cloud, home):
     """@req HA-148 Planted: what was read held in memory only. Watched: after a restart of Home Assistant the versions
     of an assistant still at work belonged to no design."""

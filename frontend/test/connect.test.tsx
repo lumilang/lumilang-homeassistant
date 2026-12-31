@@ -226,13 +226,14 @@ describe("Connect your own AI", () => {
     await waitFor(() => expect(api.tryEntry).toHaveBeenCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function)));
     push([entry({ id: "b", warnings: 1, findings: [{ id: "x", path: "/", severity: "warning", message: "too small" }] }), entry({ id: "a" })]);
     await waitFor(() => expect(api.tryEntry).toHaveBeenCalledWith(expect.objectContaining({ entry_id: "b" }), expect.any(Function)));
-    expect(toast).toHaveBeenCalledWith("A new version from your assistant");
+    expect(toast).not.toHaveBeenCalledWith("A new version from your assistant");
     expect(screen.getByText("too small")).toBeTruthy();
     // An older version picked: a new one is announced but not jumped to.
     fireEvent.click(screen.getByText("Version 1"));
     await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function)));
     push([entry({ id: "c", link: "l2" }), entry({ id: "b" }), entry({ id: "a" })]);
     await screen.findByText("Version 3");
+    expect(toast).toHaveBeenCalledWith("A new version from your assistant");
     expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function));
     expect(screen.getByText("Earlier link")).toBeTruthy();
     fireEvent.click(screen.getByText("Go to newest"));

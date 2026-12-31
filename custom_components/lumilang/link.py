@@ -474,11 +474,18 @@ class Assistants:
             document = await self._pull_document(link_id, v["pad_id"], v["seq"])
             if document is None:
                 continue
+            document, ref = self._edited(link, document, None)  # as a push of it would have been
             if history.has(digest(document)):
                 await history.async_known(v["sha"])  # held already: not pulled again on the next reconnect
                 continue
-            own = (await self.own_sidecar(link.origin))["actions"]
-            found = await catalog.findings(self.hass, link.consent, document, handled=own)
+            source = await screen_read.source(self.hass, ref)
+            found = await catalog.findings(
+                self.hass,
+                link.consent,
+                document,
+                handled={**(await self.own_sidecar(link.origin))["actions"], **source["actions"]},
+                bound={*source["bindings"], *source["state"]},
+            )
             await history.async_add(
                 link_id,
                 document,
@@ -489,6 +496,8 @@ class Assistants:
                 caught_up=True,
                 theme=self.look(link),
                 when=v["at"] if isinstance(v.get("at"), str) else None,
+                screen=ref,
+                read=None if ref else link.read,
             )
             added += 1
         link.missed = []

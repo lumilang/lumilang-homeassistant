@@ -196,7 +196,8 @@ export function ConnectAi() {
     // A render landed (an id never seen before on top, not a delete that left an older one there).
     if (seen.current && top && !seen.current.has(top)) {
       setFresh(top);
-      toast(t(seen.current.size ? "cai.arrived" : "cai.first"));
+      // Followed, its number and picture say it, and a note would cover what stands under them.
+      if (!follow || !seen.current.size) toast(t(seen.current.size ? "cai.arrived" : "cai.first"));
       if (follow) {
         setSel(top);
         // A panel that shows a version follows to the newer one.
@@ -344,7 +345,7 @@ export function ConnectAi() {
           {entry && (
             <>
               <div class="cai-bar">
-                <h2 class="grow">{t("cai.version", { n: n - index })}<span class="muted"> · {formatTime(hass, entry.time)}</span></h2>
+                <h2 class="grow" role="status">{t("cai.version", { n: n - index })}<span class="muted"> · {formatTime(hass, entry.time)}</span></h2>
                 {!follow && <button class="btn text" onClick={() => pick(entries[0].id)}><Icon name="arrow-up" />{t("cai.to_newest")}</button>}
                 {more.length > 0 && <Menu class="more" label={t("cai.more")} items={more} />}
               </div>
