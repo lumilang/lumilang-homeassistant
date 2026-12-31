@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import parse_yaml
@@ -1073,12 +1073,33 @@ async def test_a_loop_that_waits_for_a_helper_and_a_group_in_a_group_are_heard(h
         ("cover.open_cover", ["cover.blind", "{{ door }}"], True),
         ("cover.open_cover", "{{ 'cover.blind' if is_state('sun.sun', 'x') else 'cover.shade' }}", False),
         ("cover.open_cover", "{{ 'cover.blind' if x else states('input_text.note') }}", True),
+        ("cover.open_cover", "{{ 'cover.blind' if x else door }}", True),
+        ("cover.open_cover", "{{ 'cover.blind' if x else trigger.to_state.state }}", True),
+        ("cover.open_cover", "{{ door if door else 'cover.blind' }}", True),
+        ("cover.open_cover", "{{ door or 'cover.blind' }}", True),
+        ("cover.open_cover", "{% set d = door %}{{ 'cover.blind' if x else d }}", True),
+        ("cover.open_cover", "{% if x %}cover.blind{% else %}{{ door }}{% endif %}", True),
+        ("cover.open_cover", "{% if x %}cover.blind{% elif y %}cover.shade{% endif %}", False),
+        ("cover.open_cover", "{{ ['cover.blind', 'cover.shade'] }}", False),
+        ("cover.open_cover", "{{ ['cover.blind', door] }}", True),
+        ("cover.open_cover", "cover.{{ 'blind' if x else 'shade' }}", True),  # put together: not found by its text
+        ("cover.open_cover", "{{ 'cover.blind' if x else 'cover.garage' }}", False),  # found, and asks by itself
+        ("cover.open_cover", "{{ trigger.event.data.door | default('cover.blind') }}", True),
+        ("cover.open_cover", "cover.garage_{{ trigger.to_state.state }}", True),
+        ("cover.open_cover", "{{ 'cover.garage_' ~ side }}", True),
+        ("cover.open_cover", "{{ 'cover.blind,all' if x else 'cover.shade' }}", True),
         ("switch.turn_on", "{{ door }}", True),  # a switch is marked
         ("siren.turn_on", "{{ door }}", False),
         ("nuki.unlatch", "{{ door }}", True),  # an integration's own service, with a lock of its own
         ("light.turn_on", "{{ door }}", False),
         ("{{ 'light.turn_on' if x else 'light.turn_off' }}", "light.lamp", False),
         ("{{ 'light.turn_on' if x else 'script.open' }}", "light.lamp", True),
+        ("{{ 'light.turn_on' if x else trigger.event.data.service }}", "light.lamp", True),
+        ("light.turn_{{ x }}", "light.lamp", False),
+        ("script.open_{{ side }}", "light.lamp", True),
+        ("{{ act or 'light.turn_on' }}", "light.lamp", True),
+        ("{{ act }}", "light.lamp", True),
+        ("{{ 'lock.unlock' if x else 'lock.lock' }}", "{{ door }}", True),
     ],
 )
 async def test_each_target_that_shows_only_when_it_runs_is_judged_by_itself(hass, monkeypatch, action, aim, held):
@@ -1090,9 +1111,31 @@ async def test_each_target_that_shows_only_when_it_runs_is_judged_by_itself(hass
     step = {"action": action, "target": {"entity_id": aim}}
     await helpers(hass, [{"triggers": on_state(), "actions": [step]}])
     assert ("input_button.ok" in asking.touched(hass, "input_button.ok")) is held
+    assert ("cover.garage" in asking.touched(hass, "input_button.ok")) is ("'cover.garage'" in aim)
     if action.startswith("siren"):  # where a design is only tried, a siren asks too
         with asking.beside(frozenset({"siren"})):
             assert asking.touched(hass, "input_button.ok") == {"input_button.ok"}
+
+
+@pytest.mark.parametrize("action", ["cover.{{ x }}_cover", "{{ 'cover.open_cover' if x else 'cover.close_cover' }}"])
+@pytest.mark.parametrize("aim", [{"area_id": "garage"}, {"entity_id": "all"}, {"entity_id": "cover.garage"}])
+async def test_a_templated_action_on_a_room_or_on_everything_is_followed(hass, action, aim):
+    """@accept 4"""
+    area = ar.async_get(hass).async_get_or_create("Garage")
+    assert area.id == "garage"
+    registry = er.async_get(hass)
+    hass.states.async_remove("cover.garage")  # made again, in the room
+    gate = registry.async_get_or_create("cover", "demo", "g", suggested_object_id="garage").entity_id
+    registry.async_update_entity(gate, area_id=area.id)
+    hass.states.async_set(gate, "closed", {"device_class": "garage"})
+    await helpers(hass, [{"triggers": on_state(), "actions": [{"action": action, "target": aim}]}])
+    assert asking.touched(hass, "input_button.ok") == {"cover.garage"}
+
+
+async def test_a_triggers_own_name_is_not_what_it_listens_to(hass):
+    named = {"trigger": "template", "alias": "Import from states", "value_template": "{{ is_state('sun.sun', 'x') }}"}
+    await helpers(hass, [{"triggers": [named], "actions": UNLOCK}])
+    assert not asking.touched(hass, "input_button.ok")
 
 
 async def test_a_helper_is_followed_through_scripts_and_other_helpers(hass):

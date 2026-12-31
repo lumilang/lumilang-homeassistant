@@ -49,6 +49,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
+from jinja2 import Environment, TemplateError, nodes
 
 from . import icons, messages, wake as screen_wake
 from .const import CONF_ASK, DN_DOC, DOMAIN
@@ -281,23 +282,71 @@ def _unread(hass: HomeAssistant, action: Any, target: Any, given: list[Any], dat
     aims = [part.get(key) for part in (target, data) if isinstance(part, dict) for key in (ATTR_ENTITY_ID, *_PLACES)]
     aims = [one for aim in aims for one in (aim if isinstance(aim, (list, tuple, set)) else [aim]) if one]
     written = [one for one in (target, *given, *aims) if isinstance(one, Template)]
-    if isinstance(action, Template):
-        kinds = {name.partition(".")[0] for name in _ENTITY.findall(action.template.lower())}
-        kinds = kinds or {action.template.partition("{")[0].strip().partition(".")[0].lower()}
-        plain = any(not isinstance(one, Template) for one in aims)
-        if any(_far(hass, kind) for kind in kinds) and ("script" in kinds or not plain):
-            return True  # a script of any name, or an action of any name with no device written out to judge it by
-    else:
-        kinds = {str(action).partition(".")[0].lower()}
-    return any(not _names_its_own(hass, one, kinds) for one in written) and any(_far(hass, kind) for kind in kinds)
-
-
-def _names_its_own(hass: HomeAssistant, value: Template, kinds: set[str]) -> bool:
-    """Whether a template writes out the devices it chooses from: some this action acts on, and none read elsewhere."""
-    left = _ASKED.sub(" ", value.template)  # `'light.a' if is_state('sun.sun', ...) else 'light.b'`
-    if _READS.search(left):
+    if (kinds := _kinds(action)) is None:
+        return True  # any action, a script's too
+    if not any(_far(hass, kind) for kind in kinds):
         return False
-    return any(serves(hass, kind, e) for e in _ENTITY.findall(left.lower()) for kind in kinds)
+    if isinstance(action, Template) and ("script" in kinds or all(isinstance(one, Template) for one in aims)):
+        return True  # a script by its own name, or an action with no device written out to judge it by
+    return not all(map(_names_its_own, written))
+
+
+def _kinds(action: Any) -> set[str] | None:
+    """The domains an action may be of; None where a template leaves that open."""
+    if not isinstance(action, Template):
+        return {str(action).partition(".")[0].lower()}
+    head = action.template.partition("{")[0].strip()  # "light.turn_{{ x }}" is a light's, whatever it comes to
+    names = _results(action.template) if "." not in head else {head}
+    return None if names is None else {n.strip().partition(".")[0].lower() for n in names if n.strip()}
+
+
+def _names_its_own(value: Template) -> bool:
+    """Whether every result a templated target can give is written out in it, where `named` finds each."""
+    results, said = _results(value.template), set(_ENTITY.findall(value.template))
+    return results is not None and all(
+        part.strip() in said for one in results if one.strip() for part in one.split(",")
+    )
+
+
+def _results(template: str) -> set[str] | None:
+    """Every text a template can come to, where each is written out in it and only chosen from; else None. What it is
+    chosen by does not count."""
+    try:
+        return _bodies(Environment(autoescape=False).parse(template).body)  # it is read, never rendered
+    except (TemplateError, RecursionError):
+        return None
+
+
+def _bodies(body: list[nodes.Node]) -> set[str] | None:
+    out = {""}
+    for node in body:
+        if isinstance(node, nodes.Output):
+            parts = [_choices(one) for one in node.nodes]
+        elif isinstance(node, nodes.If):
+            parts = [_either([_bodies(one) for one in (node.body, *(e.body for e in node.elif_), node.else_)])]
+        else:
+            return None
+        for part in parts:
+            if part is None or len(out) * len(part) > 64:
+                return None
+            out = {a + b for a in out for b in part}
+    return out
+
+
+def _choices(node: nodes.Node) -> set[str] | None:
+    if isinstance(node, nodes.TemplateData):
+        return {node.data}
+    if isinstance(node, nodes.Const):
+        return {str(node.value)}
+    if isinstance(node, nodes.CondExpr):
+        return _either([_choices(node.expr1), _choices(node.expr2) if node.expr2 else {""}])
+    if isinstance(node, (nodes.List, nodes.Tuple)):
+        return _either([_choices(one) for one in node.items])
+    return None
+
+
+def _either(ways: list[set[str] | None]) -> set[str] | None:
+    return None if any(way is None for way in ways) else set().union(*(way for way in ways if way))
 
 
 def _reached(hass: HomeAssistant, step: Any, seen: set[str]) -> set[str]:
@@ -312,9 +361,12 @@ def _reached(hass: HomeAssistant, step: Any, seen: set[str]) -> set[str]:
         data = {k: v for one in given if isinstance(one, dict) for k, v in one.items()}
         if ATTR_ENTITY_ID in step:
             data = {**data, ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]}
-        name, target = "" if isinstance(action, Template) else str(action), step.get("target") or {}
-        for reached in called(hass, name, target, data, seen).values():
-            found |= reached
+        target, kinds = step.get("target") or {}, _kinds(action)
+        # Of a templated action the kind is enough to find what it is aimed at, a room or everything included.
+        names = [f"{kind}.any" for kind in sorted(kinds or {""})] if isinstance(action, Template) else [str(action)]
+        for name in names:
+            for reached in called(hass, name, target, data, seen).values():
+                found |= reached
         if _unread(hass, action, target, given, data):
             found.add(UNREAD)
     elif "scene" in step:
@@ -344,10 +396,10 @@ _BY_KEY = re.compile(
 _TESTED = re.compile(r"(?:\||\bis(?:\s+not)?)\s*$")  # a filter or a test: it is about what stands before it
 # Whatever else reads states, or brings in text that may.
 _READS = re.compile(
-    rf"\b(?:{_FUNCTIONS}|expand|closest|distance|\w+_(?:entities|devices|areas)|import|include|extends|from)\b", re.I
+    rf"\b(?:{_FUNCTIONS}|expand|closest|distance|\w+_(?:entities|devices|areas))\b"
+    r"|\{%[-+]?\s*(?:from|import|include|extends)\b",
+    re.I,
 )
-# A condition about one entity: it chooses, and is not what is chosen.
-_ASKED = re.compile(rf"\b(?:is_state|is_state_attr|has_value)\s*\(\s*(['\"]){_ID}\1[^()]*\)", re.I)
 _ANY_STATE = frozenset({"state_changed", "state_reported", "call_service"})  # the events that any entity's use fires
 
 
@@ -444,8 +496,9 @@ def _listen(ears: _Ears, value: Any, template: bool = False) -> None:
         place = {k: _texts(value[k]) for k in _PLACES if value.get(k)}
         if place and kind != "device":
             ears.places.append(place)
-        for inner in value.values():
-            _listen(ears, inner, template or kind == "template")
+        for key, inner in value.items():
+            if not (kind and key in ("alias", "id")):  # a trigger's own name
+                _listen(ears, inner, template or kind == "template")
     elif isinstance(value, (str, Template)):
         text = value.template if isinstance(value, Template) else value
         ears.names.update(_ENTITY.findall(text.lower()))
