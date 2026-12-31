@@ -83,7 +83,10 @@ class _Document:
         follows = {**controls.shown_by(self.hass, document), **implied(self.hass, keys, numeric_keys(document))}
         follows |= {k: b for k, b in held.items() if k in keys}
         live = parse_bindings(self.hass, follows)
-        self._bindings = BindingSet(self.hass, live, self._bound_changed, (display.w, display.h), document=document)
+        size = (display.w, display.h)
+        self._bindings = BindingSet(
+            self.hass, live, self._bound_changed, size, document=document, slow=getattr(self, "slow", False)
+        )
         self.state = {**source["state"], **self.entry_state, **self._bindings.async_start()}
         self.written, self.live_keys = document, {b.key for b in live}
         self.own_state: set[str] = set(source["state"])  # the edited screen's own fixed values: linked, not missing
@@ -373,8 +376,8 @@ async def _shown(
     except (LumiLangError, AttributeError, TypeError) as err:  # what cannot be read cannot be judged either
         why = str(err)
     if why is None:
-        return entry
-    connection.send_error(msg["id"], "refused", why)
+        return {**entry, "document": document}
+    messages.send_reason(connection, msg["id"], "refused", why)
     return None
 
 
@@ -587,7 +590,8 @@ def _state_of(state: Any) -> tuple[dict[str, Any] | None, list[dict[str, str]]]:
 async def _everything(hass: HomeAssistant, document: dict[str, Any]) -> list[dict[str, str]]:
     domains, safety = catalog.counts(hass)
     seen = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
-    return await catalog.findings(hass, seen, document)
+    found = await catalog.findings(hass, seen, document)
+    return [{**f, "message": await messages.async_reason(hass, f["message"])} for f in found]
 
 
 @websocket_api.websocket_command(

@@ -46,12 +46,10 @@ A binding is one of
 from __future__ import annotations
 
 import asyncio
-import base64
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable
 from dataclasses import dataclass, field
 from datetime import timedelta
-from functools import lru_cache, partial
-import hashlib
+from functools import partial
 import logging
 import math
 import re
@@ -98,13 +96,15 @@ from . import (
     todo,
 )
 from .camera_feed import FITS, async_bind, picture_styles
+from .own_picture import DOMAINS as WITH_PICTURE, PICTURE, is_pictured
 from .sources import Source
-from .values import numeric_keys_in
+from .values import SHORT, numeric_keys_in, short_name
 
 _LOGGER = logging.getLogger(__name__)
 
 PICTURED = ("camera", "media_player")  # what camera_feed.py has a picture of
 AS_TYPES = ("auto", "bool", "number", "string", "state")
+SLOW_PACE = 5.0  # s between the pictures of an e-paper panel, or one short of memory, at the least
 FORECAST_EVERY = timedelta(minutes=30)  # a forecast changes slowly; this also turns "Today" over within the half hour
 FORECASTS = ("daily", "hourly")  # a forecast binding's `type`
 SOURCES: dict[str, Source] = {
@@ -322,16 +322,6 @@ def numeric_keys(document: Any) -> set[str]:
     return found
 
 
-SHORT = re.compile(r"e\.[a-z2-7]{6}")  # an entity's short name; no Home Assistant domain is `e`
-
-
-@lru_cache(maxsize=65536)  # each look-up goes through every entity of the home
-def short_name(entity_id: str) -> str:
-    """The name that stands for an entity where a state key or a verb has no room for its id: always the same one."""
-    digest = hashlib.sha256(entity_id.encode()).digest()
-    return f"e.{base64.b32encode(digest[:5]).decode().lower()[:6]}"
-
-
 def short_names(hass: HomeAssistant) -> dict[str, list[str]]:
     """The home's entities by short name: read once where many names are looked up."""
     out: dict[str, list[str]] = {}
@@ -349,6 +339,20 @@ def named_entity(hass: HomeAssistant, name: str, short: dict[str, list[str]] | N
     else:
         found = short.get(name, [])
     return hass.states.get(found[0]) if len(found) == 1 else None
+
+
+def pictures_named(hass: HomeAssistant, keys: Iterable[str], held: Container[str]) -> dict[str, str]:
+    """The bindings of the keys that are a camera's, an image's or a player's picture (`camera.door.entity_picture`)
+    and that nothing in `held` fills, there now or not. A short name no entity has stands for itself."""
+    out: dict[str, str] = {}
+    for key in keys:
+        name, dot, attribute = key.rpartition(".")
+        if key in held or f"{dot}{attribute}" != PICTURE or not is_pictured(name):
+            continue
+        meant = named_entity(hass, name) if SHORT.fullmatch(name) else None
+        if meant is None or meant.domain in WITH_PICTURE:
+            out[key] = f"{meant.entity_id if meant else name}{PICTURE}"
+    return out
 
 
 def implied(
@@ -585,7 +589,9 @@ class BindingSet:
         on_reason: Callable[[str, str | None], None]
         | None = None,  # why a camera's key has no picture (camera_feed.py)
         document: dict[str, Any] | None = None,  # its image elements say how each camera's picture sits
+        slow: bool = False,  # the panel bears few pictures: e-paper, which each wears, or short of memory
     ) -> None:
+        self.slow = slow
         self.pictures = picture_styles(document)
         self.hass = hass
         self.on_reason = on_reason
@@ -594,6 +600,7 @@ class BindingSet:
         self.on_change = on_change
         self.values: dict[str, Any] = {}
         self._unsubs: list[Callable[[], None]] = []
+        self._cameras: list[Callable[[], None]] = []
         self._fetched: dict[
             str, float
         ] = {}  # a forecast's or a history's entity: when its last read started (monotonic)
@@ -664,13 +671,35 @@ class BindingSet:
             b.camera,
             box,
             fit if fit in FITS else b.fit,
-            b.pace or 0.0,
+            max(b.pace or 0.0, SLOW_PACE if self.slow else 0.0),
             rotated,
             fault=faults,
             on_reason=self.on_reason if faults else None,
             position=position,
         )
-        self._unsubs.append(stop)
+        self._cameras.append(stop)
+
+    @callback
+    def async_slow(self, slow: bool) -> None:
+        """Give the cameras' pictures seldom, or as they come again: each gets a new link."""
+        if slow == self.slow:
+            return
+        self.slow = slow
+        if not self._cameras:
+            return
+        self._stop_cameras()
+        told: dict[str, Any] = {}
+        for b in self.bindings:
+            if b.camera:
+                self._start_camera(b)
+                told[b.key] = self.values[b.key]
+                if self.values.get(f"{b.key}_since"):  # it had no picture: with the new link it is tried afresh
+                    told[f"{b.key}_since"] = self.values[f"{b.key}_since"] = ""
+        self.on_change(told)
+
+    def _stop_cameras(self) -> None:
+        while self._cameras:
+            self._cameras.pop()()
 
     def _start_forecasts(self) -> None:
         hourly = any(b.forecast and b.kind == "hourly" for b in self.bindings)
@@ -806,6 +835,7 @@ class BindingSet:
 
     @callback
     def async_stop(self) -> None:
+        self._stop_cameras()
         while self._unsubs:
             self._unsubs.pop()()
         for task in self._tasks:

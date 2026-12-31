@@ -98,7 +98,10 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     grant = hub.arrive()
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    assert prompt == f"Use the LumiLang MCP server to edit this LumiLang design.\nDesign: Abcd\nPanel: {panel_name}"
+    lines = prompt.split("\n")
+    assert lines[0] == "Use the LumiLang MCP server to open this LumiLang design by its name. Show it to me first."
+    assert lines[1] == f"Design: Abcd (id {design_id})"
+    assert lines[2:] == [f"Panel: {panel_name}", "If I haven't said what to change, ask me once you have shown it."]
     assert "Your AI is connected. Send it this prompt:" in card.inner_text()
     card.get_by_role("button", name="Copy prompt").first.click()  # the second copies the example
     assert page.evaluate("navigator.clipboard.readText()") == prompt
@@ -115,6 +118,17 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     until_phase(page, "editing")
     assert "Your AI is editing this design." in card.inner_text()
     shot(page, "05-editing")
+
+    # 5a. a try with errors has no picture: the card says which errors, until a version comes (step 7)
+    problems = [
+        {"severity": "error", "code": "schema", "part": "Kitchen", "message": "`heigth`: not a property"},
+        {"severity": "error", "code": "binding", "part": "Coffee", "message": "'x' is not declared"},
+    ]
+    marked = read["result"]["documents"][0]["id"]
+    told = hub.ask(grant, "history.refused", document_id=marked, errors=2, findings=problems)
+    assert told["ok"] and told["result"]["shown"] is True, told
+    page.get_by_text("The last try has 2 problems").wait_for(timeout=10_000)
+    shot(page, "05a-refused")
 
     # 6. nothing heard for the quiet period: the card says so and offers the prompt again, and says nothing of a finish
     time.sleep(QUIET_WAIT)
@@ -133,6 +147,7 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     assert made["ok"], made
     until_phase(page, "version")
     assert "Version 1 from your AI" in card.inner_text()
+    page.locator(".handoff-refused").wait_for(state="detached", timeout=10_000)
     assert "Your design stays as it is." in card.inner_text()
     shot(page, "07-new-version")
     assert ha.ws(type="lumilang/designs/get", design_id=design_id)["rev"] == before["rev"]
@@ -171,6 +186,23 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
     shot(page, "10-page-design-with-ai", card_only=False)
     page.set_viewport_size(PHONE)
     shot(page, "11-page-phone", card_only=False)
+
+    # a version that does not say which design it is of is not guessed: the person chooses (HA-148)
+    grant = next(i for i, g in hub.grants.items() if g["claimed"])
+    document = hub.ask(grant, "screens.read", name="Zebra")["result"]["documents"][0]
+    shots = [{"board": "480x320", "png": PNG}]
+    made = hub.ask(grant, "history.add", document={**document, "id": "scene"}, renderings=shots)
+    assert made["ok"], made
+    choice = page.get_by_label("This version belongs to")
+    choice.wait_for(timeout=20_000)
+    choice.scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+    shot(page, "11a-belongs-phone", card_only=False)
+    page.set_viewport_size(DESK)
+    page.wait_for_timeout(500)
+    shot(page, "11b-belongs", card_only=False)
+    choice.select_option(label="Zebra")
+    choice.wait_for(state="detached", timeout=10_000)
     page.context.close()
 
 
@@ -185,8 +217,11 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     page.locator(".handoff").first.wait_for(timeout=60_000)
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    want = "Nutze den LumiLang-MCP-Server und bearbeite damit dieses LumiLang-Design."
-    assert prompt == f"{want}\nDesign: Abcd de\nPanel: {panel_name}"
+    lines = prompt.split("\n")
+    assert lines[0].startswith("Nutze den LumiLang-MCP-Server und öffne damit dieses LumiLang-Design")
+    assert lines[1] == f"Design: Abcd de (Kennung {design_id})"
+    assert lines[2] == f"Panel: {panel_name}"
+    assert lines[3].startswith("Wenn ich nicht geschrieben habe, was sich ändern soll")
     text = page.locator(".handoff").first.inner_text()
     assert "Deine KI ist verbunden. Schick ihr diesen Prompt:" in text and "Display" not in text
     shot(page, "12-german")

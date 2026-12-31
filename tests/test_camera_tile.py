@@ -63,7 +63,8 @@ def test_a_camera_is_its_own_kind_and_a_frame_wants_room():
 def test_a_camera_tile_binds_the_picture_at_the_size_it_draws(board, size):
     screen = _screen(board, size)
     pic = screen["bindings"]["t0.pic"]
-    assert pic["camera"] == "camera.door" and pic["fit"] == "cover" and pic["pace"] == 5
+    assert pic["camera"] == "camera.door" and pic["fit"] == "cover"
+    assert "pace" not in pic  # HA-303: the feed finds it
     assert pic["width"] > 0 and pic["height"] > 0
     node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
     root = screen["document"]["components"][node["type"]]["root"]
@@ -86,7 +87,7 @@ def test_a_tap_opens_the_camera_full_screen_with_no_round_trip():
     assert root["on"]["tap"] == {"set": {"sheet": 1}}
     assert screen["state"]["t0.sheet"] == 0
     big = screen["bindings"]["t0.big"]
-    assert big["camera"] == "camera.door" and big["fit"] == "contain" and big["pace"] == 1
+    assert big["camera"] == "camera.door" and big["fit"] == "contain" and "pace" not in big
     layer = next(n for n in screen["document"]["layers"] if n["id"] == "t0s")
     assert layer["hidden"] and any("t0.big" in str(n.get("src")) for n in _walk(layer))
 

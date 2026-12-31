@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -603,6 +604,17 @@ def test_display_from_the_dev18_announce():
     d = displays.resolve({"model": "esp32c3", "display": glass})
     assert (d.w, d.h, d.dpi, d.touch, d.color, d.nodes) == (320, 240, 167, False, "mono", 100)
     assert displays.resolve({"model": "esp32c3", "board": "dlc35010r", "display": glass}).nodes == 200
+
+
+def test_a_larger_budget_leaves_a_page_that_fitted_as_it_was():  # @req HA-306
+    """A browser panel's new figure joins what was split; a page arranged by hand keeps its tiles, places and order."""
+    pages = [
+        {"title": "A", "tiles": [{"entity": "light.kitchen", "size": "2x1"}, {"entity": "switch.fan"}]},
+        {"title": "B", "tiles": [{"entity": "climate.living"}, {"entity": "lock.front"}, {"entity": "cover.shade"}]},
+    ]
+    glass = displays.Display(1280, 800, 96)
+    small, large = (compile_spec({"pages": pages}, replace(glass, nodes=n), CTX) for n in (100, 200))
+    assert small["placed"] == large["placed"] and len(large["placed"]) == 2
 
 
 # Each control, as the component and the verbs it answers.

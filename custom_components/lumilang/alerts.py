@@ -28,6 +28,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import camera_feed, icons, styles, wake
+from .bindings import SLOW_PACE
 from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_ENDED as EVENT_ENDED
 from .display import Display
 from .lumilang import check_document
@@ -176,8 +177,11 @@ def _fit(glass: Display, data: dict[str, Any]) -> tuple[tuple[int, int] | None, 
     room = glass.h - used - (0 if full(glass) else round(glass.h * 0.1))
     # A character is about half its font's height wide.
     more = sum(px for text, px in words if "\n" in text or len(text) * px // 2 > width)
+    whole = round(width * 9 / 16)
+    # On a glass taller than wide the width ends the picture, not the room.  @req HA-306
+    least = min(glass.h // 4, whole)
     for spare, short in ((room - more, False), (room, bool(more))):
-        if (height := min(round(width * 9 / 16), spare)) >= glass.h // 4:
+        if (height := min(whole, spare)) >= least:
             return (width, height), short
     return None, False
 
@@ -344,8 +348,9 @@ class Alert:
             self.state[FLASH] = 1
         if box := picture_box(self.panel.display, data):
             fit, position = camera_feed.picture_styles(layer(data, self.panel.display, self._ok))[PICTURE]
+            pace = SLOW_PACE if self.panel.slow_pictures else 0.0  # of an alert up already it stays as it began
             link, self._camera = camera_feed.async_bind(
-                self.hass, PICTURE, data["camera"], box, fit or "cover", 0.0, self._set, position=position, fault=True
+                self.hass, PICTURE, data["camera"], box, fit or "cover", pace, self._set, position=position, fault=True
             )
             self.state[PICTURE] = link or ""
             self.state[SINCE] = ""

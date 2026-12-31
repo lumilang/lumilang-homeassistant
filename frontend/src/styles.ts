@@ -587,6 +587,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
   .ailine .own-ai:not(.named) { display: none !important; }
+  /* What goes to the AI stands in the add keys' place while a wish is typed, so that the glass stays. The keys of a picked tile are not given up for it. */
+  .ailine { position: relative; }
+  section.center:not(:has(.selkeys)) .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; z-index: 2; min-height: 40px; background: var(--df-canvas); }
+  section.center:has(.ailine:not(.waits) .own-ai.named) .addrow { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
@@ -623,6 +627,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
 .addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+.addslot .alert.warn:has(.own-ai) { flex-wrap: wrap; }
+.addslot .alert.warn:has(.own-ai) .grow { max-height: 110px; } /* a long error scrolls by itself: what goes to the AI stays in sight */
+.addslot .alert .own-ai { flex: 1 1 100%; margin: 0; display: flex; align-items: center; gap: 0 6px; }
+.addslot .alert .own-ai > span { flex: 1; min-width: 0; }
 .addslot .alert.draft { background: var(--df-sel); }
 .addslot .alert.draft.opens { align-self: end; height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; padding: 8px; background: color-mix(in srgb, var(--warning-color) 16%, var(--card-background-color)); color: var(--primary-text-color); z-index: 1; overflow: visible; }
 .addslot .alert.draft.opens .grow { flex: 1 1 260px; max-height: none; overflow: visible; }
@@ -793,7 +801,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-conn.handoff > summary .grow { min-width: 0; }
 .cai-conn.handoff > summary { position: sticky; top: 0; z-index: 2; min-height: 44px; margin: -12px -16px; padding: 8px 12px 8px 16px; background: var(--card-background-color); border-radius: var(--df-radius); }
 .cai-conn.handoff[open] > summary { margin-bottom: 0; border-bottom: 1px solid var(--divider-color); border-radius: var(--df-radius) var(--df-radius) 0 0; }
-.handoff-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.handoff-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.handoff-name .chip { height: auto; min-height: 24px; line-height: 16px; padding-block: 4px; box-sizing: border-box; white-space: normal; }
 .handoff-toggle { flex: none; gap: 4px; padding: 0 12px 0 16px; }
 .handoff-toggle .i { transition: transform .15s ease-out; }
 .handoff[open] > summary .handoff-toggle .i { transform: rotate(180deg); }
@@ -801,6 +810,14 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .handoff-body { display: grid; gap: 12px; max-width: 720px; }
 .cai-conn .handoff-body { padding: 14px 0 4px; }
 .handoff p { margin: 0; line-height: 1.45; }
+.lifetime { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); }
+.lifetime select { height: 40px; padding: 0 8px; font: inherit; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--df-radius); }
+.link-asks { display: grid; gap: 8px; justify-items: start; }
+.link-asks p { margin: 0; }
+.link-asks .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.handoff-access { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+.handoff-access:first-child { padding-top: 0; border-top: 0; }
+.handoff-access .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .handoff-prompt { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: var(--df-radius); background: var(--df-hover); }
 .handoff-prompt .text { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .handoff-which { display: flex; flex-wrap: wrap; gap: 8px 16px; }
@@ -814,7 +831,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-conn.handoff .handoff-details > summary, .handoff .handoff-details > summary { display: list-item; list-style: disclosure-closed inside; margin: 0; font-weight: 500; }
 .cai-conn.handoff .handoff-details[open] > summary, .handoff .handoff-details[open] > summary { list-style-type: disclosure-open; margin-bottom: 12px; }
 .handoff-done { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 24px; color: var(--secondary-text-color); }
-.handoff-done .btn { margin: -8px 0; }
+.handoff-done > .btn { margin: -8px 0; }
+.handoff-done > .link-asks { flex-basis: 100%; margin-bottom: 8px; color: var(--primary-text-color); }
 .handoff-state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .handoff-state .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--disabled-text-color); flex: none; }
 .handoff-state.editing .dot, .handoff-state.version .dot, .handoff-state.home .dot, .handoff-state.waiting .dot { background: var(--success-color); }
@@ -876,7 +894,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; width: 100%; }
 .cai-bar .btn.text { flex: none; }
 .cai-bar h2 { font-size: 18px; font-weight: 400; margin: 0; white-space: nowrap; flex: 1 0 auto; }
-.cai-bar select, .cai-acts select { height: 34px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; padding: 0 8px; }
+.cai-bar select, .cai-acts select, .cai-belongs select { height: 34px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; padding: 0 8px; }
+.cai-belongs { width: 100%; }
+.cai-belongs select { height: 40px; max-width: 100%; }
 .cai-findings { width: 100%; display: grid; gap: 6px; font-size: 13px; }
 .cai-findings li { display: flex; gap: 8px; align-items: baseline; }
 .cai-conn { width: 100%; padding: 12px 16px; margin-top: 8px; box-sizing: border-box; }

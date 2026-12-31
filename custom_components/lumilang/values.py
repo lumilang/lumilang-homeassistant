@@ -5,6 +5,9 @@ two names. `keys_in` is the reverse, the state keys a value string reads (the ke
 
 from __future__ import annotations
 
+import base64
+from functools import lru_cache
+import hashlib
 import re
 from typing import Any
 
@@ -67,6 +70,18 @@ def _shown(text: str, step: Any, digits: Any) -> str:
 def read(key: str, step: Any = None, digits: Any = None) -> str:
     """The value that reads a state key (`step` decimals as fixed, `digits` as pad)."""
     return "{" + _shown(_key(key), step, digits) + "}"
+
+
+def tenths(key: str, mark: str, step: Any = None) -> str:
+    """`read` of a number the panel itself changes, with the language's decimal mark: its whole part, `mark`, its
+    decimals. The panel writes a point, and no text from Home Assistant follows a tap at once.  @req HA-310"""
+    if mark == "." or not (n := _decimals(step)):
+        return read(key, step)
+    ten = 10**n
+    size = f"round(abs({_key(key)}) * {ten})"  # rounded before it is split: 20.9999 is 21,0
+    part = f"{size} % {ten}"
+    sign = f"{{{key} < 0 ? '-' : ''}}"
+    return f"{sign}{{floor({size} / {ten})}}{literal(mark)}{{{f'pad({part}, {n})' if n > 1 else part}}}"
 
 
 def calc(expression: str, step: Any = None, digits: Any = None) -> str:
@@ -163,6 +178,17 @@ def lone_key(value: Any) -> str | None:
     if isinstance(value, str) and value[:1] == "{" and value[-1:] == "}" and NAME.fullmatch(value[1:-1]):
         return None if value[1:-1] in _OWN else value[1:-1]
     return None
+
+
+KEY_LEN = 32  # characters of a state key (the document language's)
+SHORT = re.compile(r"e\.[a-z2-7]{6}")  # an entity's short name; no Home Assistant domain is `e`
+
+
+@lru_cache(maxsize=65536)  # each look-up goes through every entity of the home
+def short_name(entity_id: str) -> str:
+    """The name that stands for an entity where a state key or a verb has no room for its id: always the same one."""
+    digest = hashlib.sha256(entity_id.encode()).digest()
+    return f"e.{base64.b32encode(digest[:5]).decode().lower()[:6]}"
 
 
 def keys_in(value: str) -> list[str]:

@@ -3,7 +3,7 @@
 import { D } from "./data";
 import { face, glyph } from "./icons";
 import { dumps, format, get, has, repr, round, type Json, type Obj } from "./py";
-import { calc, check, read } from "./value";
+import { calc, check, read, tenths } from "./value";
 
 const T = D.tiles;
 export const PREFIX = D.library.PREFIX;
@@ -682,7 +682,7 @@ function climatePage(b: Build, t: Tile, modes: string[], labels: Record<string, 
   const label = { type: "label", class: "state" };
   const reading = row([{ type: "label", style: { font: "display", color: "fg" }, text: read(key(b, "now")) }, { type: "label", class: "big", text: b.temp_unit }],
     { id: `${b.tid}_now`, align: "start", width: "hug", on: { tap: { set: { [key(b, "sheet")]: 1 } } } });
-  const target = row([{ ...label, text: b.texts.target }, { ...label, text: read(key(b, "sp"), step) }, { ...label, text: b.temp_unit }], { width: "hug", gap: "1mm" });
+  const target = row([{ ...label, text: b.texts.target }, { ...label, text: tenths(key(b, "sp"), b.texts.decimal, step) }, { ...label, text: b.temp_unit }], { width: "hug", gap: "1mm" });
   const kids: Obj[] = [{ type: "label", class: "name", text: b.name }, reading, target];
   const shown = modes.slice(0, T.MAX_OPTIONS);
   if (shown.length > 1) {
@@ -703,7 +703,7 @@ function climatePage(b: Build, t: Tile, modes: string[], labels: Record<string, 
 function spKeys(b: Build, lo: number, hi: number, step: number): Obj {
   const sp = key(b, "sp");
   const k = (op: string) => keyNode(`${b.tid}s_${op === "-" ? "dn" : "up"}`, op === "-" ? "minus" : "plus", { set: { [sp]: calc(`clamp(${sp} ${op} ${step}, ${lo}, ${hi})`) }, emit: sp });
-  const value = { type: "label", class: "big", width: "fill", "text-align": "center", text: read(sp, step) };
+  const value = { type: "label", class: "big", width: "fill", "text-align": "center", text: tenths(sp, b.texts.decimal, step) };
   return row([k("-"), value, k("+")], { width: "fill" });
 }
 
@@ -739,6 +739,19 @@ const pictureBinding = (b: Build): Obj => (chosen(b) ? {} : { fit: "cover" });
 function artFitted(b: Build, t: Tile): Tile {
   if (chosen(b)) [t.node.art_fit, t.node.art_position] = pictureStyle(b);
   return t;
+}
+
+/** tiles.py `marked`: the components' setpoints with the language's decimal mark.  @req HA-310 */
+export function marked(document: Obj, mark: string): Obj {
+  if (mark === "." || !document.components) return document;
+  const said = (v: any): any => {
+    if (Array.isArray(v)) return v.map(said);
+    if (!v || typeof v !== "object") return v;
+    const out: Obj = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, said(x)]));
+    if (typeof out.text === "string" && has(T.MARKED, out.text)) out.text = T.MARKED[out.text].replace(T.MARK, () => mark);
+    return out;
+  };
+  return { ...document, components: Object.fromEntries(Object.entries(document.components as Obj).map(([k, c]) => [k, has(COMPONENTS, k) ? said(c) : c])) }; // a library's stay
 }
 
 /** tiles.py `pictured`: the components an instance chose a picture's sitting for, taking it as parameters. */
@@ -823,7 +836,7 @@ function camera(b: Build): Tile {
   const labels = stateLabels(b);
   const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
   const bindings: Obj = {
-    [key(b, "pic")]: { camera: e, width, height, ...pictureBinding(b), pace: C.PACE },
+    [key(b, "pic")]: { camera: e, width, height, ...pictureBinding(b) },
     [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
     [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
     [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
@@ -836,7 +849,7 @@ function camera(b: Build): Tile {
   };
   const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
   if (!b.touch) return t;
-  const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
+  const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain" } });
   const link = key(b, "big"), since = key(b, "big_since");
   const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
   const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
