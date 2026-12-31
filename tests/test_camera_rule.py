@@ -26,7 +26,7 @@ from pytest_homeassistant_custom_component.common import async_capture_events
 from custom_components.lumilang import camera_feed, catalog, controls, pictures, relay_protocol as proto
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
-from custom_components.lumilang.bindings import parse_bindings, short_name
+from custom_components.lumilang.bindings import named_entity, parse_bindings, short_name
 from custom_components.lumilang.camera_feed import PATH
 from custom_components.lumilang.const import CONF_LUMILANG_MCP
 from custom_components.lumilang.designs import DESIGNS
@@ -580,6 +580,28 @@ async def test_a_short_name_is_no_way_round_the_picture_rule(ws, hass, cloud):  
             proto.HISTORY_ADD, link_id=link, document=page(picture(f"{{{key}}}")), renderings=SHOT, state=sample
         )
         assert "picture" in [f["id"] for f in got["result"]["findings"]], key
+
+
+async def test_a_short_name_not_shared_answers_as_one_that_does_not_exist(ws, hass, cloud):  # @req HA-82
+    home(hass)
+    hass.states.async_set("light.hall", "on", {"brightness": 9})
+    link = (await make(ws, consent={"domains": ["sensor"]}))["link_id"]
+    unknown = "e.aaaaaa"
+    assert named_entity(hass, unknown) is None
+
+    async def answer(name: str) -> str:
+        document = page(
+            picture(f"{{{name}.entity_picture}}"),
+            {"type": "label", "text": f"{{{name}}} {{{name}.brightness}} {{{name}.brand}}"},
+            {"type": "button", "id": "b", "text": "x", "on": {"tap": f"{name}.toggle"}},
+        )
+        got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT)
+        found = {part: got["result"][part] for part in ("findings", "errors", "warnings")}
+        return json.dumps(found).replace(name, "<name>")
+
+    expected = await answer(unknown)
+    for entity_id in (CAMERA, "light.hall"):
+        assert await answer(short_name(entity_id)) == expected, entity_id
 
 
 async def test_the_own_ais_camera_is_live_on_the_panel(

@@ -199,10 +199,10 @@ async def findings(
     except LumiLangError as err:
         return [{"id": "document", "path": "", "severity": "error", "message": str(err)}]
     # Judged with what its keys will be bound to once it is kept (claim.py), so a short name's picture is known as one.
-    side = {"state": state, "bindings": implied(hass, device_keys(document)) | (bindings or {})}
+    visible = shared(hass, consent)
+    side = {"state": state, "bindings": _implied(hass, device_keys(document), visible) | (bindings or {})}
     if why := await assistant_document.async_refusal(hass, document, side):
         out.append({"id": "picture", "path": "", "severity": "error", "message": why})
-    visible = shared(hass, consent)
     domains = {s.domain for s in hass.states.async_all()}
     for path, text in _walk(document):
         for m in _ID.finditer(text):
@@ -222,7 +222,7 @@ async def findings(
     for message in [*await async_problems(hass, known, document), *(m for found in lacking.values() for m in found)]:
         out.append(_finding("action", "/actions", message))
     out += [_finding("dead_control", _path_of(document, verb), why) for verb, why in dead]
-    out += [_finding("unbound", "", why) for why in _unbound(hass, document, domains, bound)]
+    out += [_finding("unbound", "", why) for why in _unbound(hass, document, domains, visible, bound)]
     return out
 
 
@@ -235,13 +235,22 @@ def device_keys(document: dict[str, Any]) -> set[str]:
         return set()
 
 
+def _implied(hass: HomeAssistant, keys: set[str], visible: Container[str]) -> dict[str, Any]:
+    """`implied` among the entities that are shared: any other answers as one that does not exist."""
+    return {key: to for key, to in implied(hass, keys).items() if to["entity_id"] in visible}
+
+
 def _unbound(
-    hass: HomeAssistant, document: dict[str, Any], domains: Container[str], held: Container[str] = ()
+    hass: HomeAssistant,
+    document: dict[str, Any],
+    domains: Container[str],
+    visible: Container[str],
+    held: Container[str] = (),
 ) -> list[str]:
     """What to say of each value the screen shows that names no device of this house (R73): it would show only a
     sample, never the home's value. A key the panel writes itself, the page, and an entity id (judged above) are not."""
     keys = device_keys(document)
-    bound = implied(hass, keys)
+    bound = _implied(hass, keys, visible)
     out = []
     for key in sorted(k for k in keys - set(bound) if k not in held):
         parts = key.split(".")
