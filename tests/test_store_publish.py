@@ -8,7 +8,9 @@ import json
 
 from homeassistant.helpers import area_registry as ar
 
+from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.const import CONF_CLOUD
 from custom_components.lumilang.lumilang import MOST_ENDS
 
 from .fake_store import TOKEN, serve
@@ -103,12 +105,12 @@ async def test_nothing_is_sent_while_sharing_is_not_open(hass, store_env):
     assert (await _publish(store_env, entry))["result"]["seq"] == 1
 
 
-async def test_with_no_account_nothing_is_asked_before_the_press(store_env, monkeypatch):
+async def test_with_no_account_nothing_is_asked_before_the_press(hass, store_env):
     """Opening Designs, a panel page or the editor asks this without a press."""  # @req HA-163
     assert (await store_env.ws("store/sharing"))["result"] == {"sharing": None}
     assert store_env.fake.requests == []
     store_env.fake.sharing = 404
-    monkeypatch.setattr("custom_components.lumilang.store_client.DEFAULT_CLOUD_URL", store_env.base)
+    await hass.data[SETTINGS].async_set(**{CONF_CLOUD: store_env.base})  # where its sign-in goes too
     assert (await store_env.ws("store/sharing", pressed=True))["result"] == {"sharing": "closed"}
     assert [r["path"] for r in store_env.fake.requests] == ["/store/share/wait"]
 

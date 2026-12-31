@@ -14,7 +14,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .account import ACCOUNT, SIGNED_OUT, AccountError
-from .const import DEFAULT_CLOUD_URL
 from .store import TIMEOUT, StoreError, _body
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,10 +46,13 @@ def linked(hass: HomeAssistant) -> bool:
 async def async_sharing(hass: HomeAssistant) -> str:
     """Whether shared designs have their pages at the service: `open`, `closed`, or `unknown` when it does not say. The
     page Continue leads to is asked without its number, an account or a word about this home: a service that has it
-    refuses that (400), one that keeps sharing closed does not know the address (404)."""  # @req HA-281
+    refuses that (400), one that keeps sharing closed does not know the address (404). With no account linked it is the
+    service the sign-in that Share starts goes to."""  # @req HA-281
+    from .link import hub_address  # here: at load, link's imports reach this module
+
     try:
         async with async_get_clientsession(hass).get(
-            (account_base(hass) or DEFAULT_CLOUD_URL) + WAIT_PAGE, timeout=TIMEOUT, allow_redirects=False
+            (account_base(hass) or hub_address(hass)) + WAIT_PAGE, timeout=TIMEOUT, allow_redirects=False
         ) as resp:
             return {400: "open", 404: "closed"}.get(resp.status, "unknown")
     except (aiohttp.ClientError, TimeoutError) as err:
