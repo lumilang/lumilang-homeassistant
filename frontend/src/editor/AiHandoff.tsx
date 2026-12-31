@@ -305,6 +305,8 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
   // The newest try of any assistant at this design that was not drawn; Home Assistant drops it when a version arrives.
   const refused = (status?.assistants ?? []).map((a) => a.refused).filter((r) => r?.screen.kind === "design" && r.screen.id === design.id).sort((a, b) => b!.at - a!.at)[0];
   const problems = [...new Set((refused?.problems ?? []).map((p) => problemOf(t, p)))];
+  // Those said the same way are one; the server sends the first of many, so the rest count as they are.
+  const count = problems.length + Math.max(0, (refused?.errors ?? 0) - (refused?.problems.length ?? 0));
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
   const wish = hass ? wishDevice(hass, design.entities) : null;
@@ -400,9 +402,9 @@ export function AiHandoff({ design, panels, onVersions, sheet = false, alone = t
           <div class="alert warn handoff-refused" role="status">
             <Icon name="alert-circle-outline" />
             <div class="grow">
-              <b>{t(refused.errors === 1 ? "handoff.refused_one" : "handoff.refused", { n: refused.errors })}</b> <span class="muted">{formatTime(hass, refused.at * 1000)}</span>
+              <b>{t(count === 1 ? "handoff.refused_one" : "handoff.refused", { n: count })}</b> <span class="muted">{formatTime(hass, refused.at * 1000)}</span>
               <ul>{problems.slice(0, 5).map((p) => <li>{p}</li>)}</ul>
-              {problems.length > 5 && <p>{t("handoff.refused_more", { n: problems.length - 5 })}</p>}
+              {count > Math.min(5, problems.length) && <p>{t("handoff.refused_more", { n: count - Math.min(5, problems.length) })}</p>}
               <p>{t("handoff.refused_note")}</p>
             </div>
           </div>

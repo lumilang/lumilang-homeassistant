@@ -823,9 +823,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; width: 100%; }
 .cai-bar .btn.text { flex: none; }
 .cai-bar h2 { font-size: 18px; font-weight: 400; margin: 0; white-space: nowrap; flex: 1 0 auto; }
-.cai-bar select, .cai-acts select, .cai-belongs select { height: 34px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; padding: 0 8px; }
-.cai-belongs { width: 100%; }
-.cai-belongs select { height: 40px; max-width: 100%; }
+.cai-bar select, .cai-acts select { height: 34px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; padding: 0 8px; }
 .cai-findings { width: 100%; display: grid; gap: 6px; font-size: 13px; }
 .cai-findings li { display: flex; gap: 8px; align-items: baseline; }
 .cai-conn { width: 100%; padding: 12px 16px; margin-top: 8px; box-sizing: border-box; }

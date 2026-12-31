@@ -477,11 +477,18 @@ class Assistants:
             document = await self._pull_document(link_id, v["pad_id"], v["seq"])
             if document is None:
                 continue
+            document, ref = self._edited(link, document, None)  # as a push of it would have been
             if history.has(digest(document)):
                 await history.async_known(v["sha"])  # held already: not pulled again on the next reconnect
                 continue
-            own = (await self.own_sidecar(link.origin))["actions"]
-            found = await catalog.findings(self.hass, link.consent, document, handled=own)
+            source = await screen_read.source(self.hass, ref)
+            found = await catalog.findings(
+                self.hass,
+                link.consent,
+                document,
+                handled={**(await self.own_sidecar(link.origin))["actions"], **source["actions"]},
+                bound={*source["bindings"], *source["state"]},
+            )
             await history.async_add(
                 link_id,
                 document,
@@ -492,6 +499,7 @@ class Assistants:
                 caught_up=True,
                 theme=self.look(link),
                 when=v["at"] if isinstance(v.get("at"), str) else None,
+                screen=ref,
             )
             added += 1
         link.missed = []
@@ -891,30 +899,6 @@ class Assistants:
             ref = called[0] if len(called) == 1 else None
         return document, ref
 
-    async def assign(self, entry_id: str, kind: str, screen_id: str) -> dict[str, Any]:
-        """The person says which screen a version is of that did not say so itself; it is judged again as that one's."""
-        history = self.hass.data[HISTORY]
-        entry = history.get(entry_id)
-        ref = screen_read.named(self.hass, kind, screen_id)
-        if entry is None or ref is None or entry.get("screen"):
-            raise RelayError("bad_args")
-        read = next((r for r in entry.get("read") or [] if (r["kind"], r["id"]) == (kind, screen_id)), None)
-        if read and "rev" in read:
-            ref["rev"] = read["rev"]
-        source = await screen_read.source(self.hass, ref)
-        domains, safety = catalog.counts(self.hass)
-        seen = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
-        found = await catalog.findings(
-            self.hass,
-            seen,
-            entry["document"],
-            state=entry.get("state"),
-            handled=source["actions"],
-            bound={*source["bindings"], *source["state"]},
-        )
-        await history.async_assign(entry, ref, found)
-        return ref
-
     async def _ask_to_save(self, entry: dict[str, Any], wanted: dict[str, Any]) -> str:
         """Put the person's question up: the version waits, and Home Assistant says so. Nothing is saved (HA-149)."""
         said = wanted.get("name") or (entry.get("screen") or {}).get("name")
@@ -993,7 +977,6 @@ class Assistants:
             if isinstance(args.get("made_at"), str)
             else None,  # a push sent late, once HA was back
             screen=ref,
-            read=None if ref else link.read,
         )
         answer = {"entry_id": entry["id"], "findings": found, "errors": entry["errors"], "warnings": entry["warnings"]}
         if isinstance(wanted := args.get("save"), dict):
@@ -1220,26 +1203,6 @@ async def ws_move(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     connection.send_result(msg["id"], {"moved": True})
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/assist/assign",
-        vol.Required("entry_id"): str,
-        vol.Required("kind"): vol.In([screen_read.FILE, screen_read.DESIGN]),
-        vol.Required("screen_id"): str,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The person says which screen of this home a version is of: {screen}.  @req HA-148"""
-    try:
-        screen = await hass.data[ASSISTANTS].assign(msg["entry_id"], msg["kind"], msg["screen_id"])
-    except RelayError:
-        messages.send_error(connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_entry", entry_id=msg["entry_id"])
-        return
-    connection.send_result(msg["id"], {"screen": screen})
-
-
 async def async_setup(hass: HomeAssistant) -> None:
     hass.data[HISTORY] = AssistHistory(hass)
     await hass.data[HISTORY].async_load()
@@ -1257,7 +1220,6 @@ async def async_setup(hass: HomeAssistant) -> None:
         ws_revoke,
         ws_widen,
         ws_move,
-        ws_assign,
         ws_reset_identity,
     ):
         websocket_api.async_register_command(hass, command)

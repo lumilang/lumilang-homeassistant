@@ -231,7 +231,7 @@ describe("the card", () => {
     // Planted: the refusal left out of the card. Watched: the person saw nothing at all while their AI repaired a design.
     const refused = (id: string) => ({ screen: { kind: "design" as const, id }, at: Date.now() / 1000, errors: 7, problems: [{ message: "x", code: "schema", part: "TV" }, { message: "y", code: "schema", part: "TV" }, { message: "z", code: "binding" }, { message: "raw words", code: "novel", part: "Sofa" }, { message: "raw" }, { message: "b", code: "budget" }, { message: "t", code: "touch", part: "TV" }] });
     mount(status({ assistants: [reader({ refused: refused("d1") })] }));
-    expect(await screen.findByText("The last try has 7 problems")).toBeTruthy();
+    expect(await screen.findByText("The last try has 6 problems")).toBeTruthy();
     expect([...document.querySelectorAll(".handoff-refused li")].map((l) => l.textContent)).toEqual(["“TV” is not written correctly", "A part without a label shows a value that does not exist", "“Sofa”: raw words", "raw", "The design is too large for the panel"]);
     expect(screen.getByText("and 1 more")).toBeTruthy();
     cleanup();
