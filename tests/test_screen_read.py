@@ -236,7 +236,7 @@ async def test_a_version_made_while_home_assistant_was_away_finds_its_design_and
     second["root"] = {"type": "label", "text": "another drawing"}
     cloud.versions = [{"seq": 2, "document": first}, {"seq": 3, "document": second}]
     grant = hass.data[ASSISTANTS].grants[link]
-    grant.missed = [{"pad_id": "p1", "seq": n, "sha": str(n) * 64, "at": None} for n in (2, 3)]
+    grant.missed = [{"pad_id": "p1", "seq": n, "sha": str(n) * 64, "at": None, "again": False} for n in (2, 3)]
     assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 1
     entries = hass.data[HISTORY].entries
     assert [e["screen"]["id"] for e in entries] == [one["id"], two["id"]] and entries[0] is held
