@@ -333,7 +333,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("says the answer was cut off at the token limit, where to raise it, and asks once", async () => {
     const asked: string[] = [];
     const sheet = await open(refusing("Claude reached the output token limit before completing the response", asked));
-    const said = await within(sheet).findByText(/longer than your AI may give/);
+    await within(sheet).findByText(/longer than your AI may give/);
     expect(within(sheet).getByRole("button", { name: "How to set 30,000" })).toBeTruthy();
     expect(sheet.textContent).not.toContain("did not come back with a design");
     expect(asked).toHaveLength(1);
