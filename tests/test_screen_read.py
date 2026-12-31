@@ -233,6 +233,7 @@ async def test_a_version_made_while_home_assistant_was_away_finds_its_design_and
     design, and one that had come by a push without the pad's hash was added a second time."""
     link, one, two, first, second = await _two(ws, hass, cloud)
     held = await _added(hass, cloud, link, first)
+    second["root"] = {"type": "label", "text": "another drawing"}
     cloud.versions = [{"seq": 2, "document": first}, {"seq": 3, "document": second}]
     grant = hass.data[ASSISTANTS].grants[link]
     grant.missed = [{"pad_id": "p1", "seq": n, "sha": str(n) * 64, "at": None} for n in (2, 3)]
