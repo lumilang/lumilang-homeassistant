@@ -62,12 +62,12 @@ interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number
   of: Tried }
 
 /** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass, and
- * under the two keys where they stand there, if it fits. */
+ * under the row that says the page and the two keys where they stand there, if it fits. */
 function underGlass(el: HTMLElement | null, high: number): number | undefined {
   const g = el?.querySelector(".glass")?.getBoundingClientRect(), r = el?.getBoundingClientRect();
   if (!g || !r || !g.width || g.width >= 480) return undefined;
-  const below = Math.max(g.bottom, el!.querySelector(".trybar")?.getBoundingClientRect().bottom ?? 0) + 10;
-  return below + high > r.bottom ? undefined : below - r.top + el!.scrollTop;
+  const end = Math.max(g.bottom, ...[".pager", ".trybar"].map((q) => el!.querySelector(q)?.getBoundingClientRect().bottom ?? 0)) + 10;
+  return end + high > r.bottom ? undefined : end - r.top + el!.scrollTop;
 }
 
 export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, design: Tried) {
@@ -141,7 +141,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   useEffect(() => { const f = () => follow.current(); glasses.add(f); return () => void glasses.delete(f); }, []);
 
   /** The design's session on the glass. Only a finger's emit leaves it, but for the page turns the glass did itself. */
-  const session = (design: Tried, board: Board, page: number): LocalSession => ({
+  const session = (design: Tried, board: Board, page: number, at = page): LocalSession => ({ // `at`: the page shown now, where one opened anew goes on
     name: "entry" in design ? `${design.entry} ${again}` : JSON.stringify([again, (design as { area?: unknown }).area ?? null, design.pages, design.theme, design.look, page]),
     start: async (onMessage) => {
       finger.current.at = -Infinity; // the tap before was meant for the session before
@@ -159,7 +159,7 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
         else onMessage(leaf, payload);
       };
       const s = "entry" in design ? await api.tryEntry!({ entry_id: design.entry, board: board.id, ...(acts ? { acts } : {}) }, heard)
-        : await api.tryIt({ design, board: board.id, page, ...(board.caps?.length ? { caps: board.caps } : {}), ...(acts ? { acts } : {}) }, heard);
+        : await api.tryIt({ design, board: board.id, page: at, ...(board.caps?.length ? { caps: board.caps } : {}), ...(acts ? { acts } : {}) }, heard);
       const own: TrySession = {
         ...s,
         emit: async (leaf, payload) => {

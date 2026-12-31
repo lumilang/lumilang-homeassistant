@@ -311,7 +311,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .nm-wrap { position: relative; display: inline-flex; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
-.stage { --pb: 24px; flex: 1; display: grid; place-items: safe center; padding: 24px 24px var(--pb); min-height: 150px; overflow: auto; position: relative; }
+.stage { --pb: 24px; flex: 1; display: grid; place-items: safe center; padding: 24px 6px var(--pb); min-height: 150px; overflow: auto; position: relative; }
 .under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
@@ -324,9 +324,40 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .checks.ok svg { color: var(--success-color); }
 .checks.bad svg { color: var(--warning-color); }
 .checks.err svg { color: var(--error-color); }
-.pg-at { font-size: 13px; color: var(--secondary-text-color); }
-.pg-nav { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; order: 9; flex: 1 0 100%; } /* a row of its own: its label never changes how the rest wraps, so the glass stays put when a page is added */
-.pg-nav .pg-at { min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A design with its page keys (ui/Pager.tsx, which names these sizes too): a key is its whole box, the circle drawn may be smaller. */
+.pager { width: 100%; min-width: max-content; } /* a design wider than its room (real size) scrolls with its keys beside it */
+.pager.auto { container-type: inline-size; }
+.pager-in { display: grid; justify-content: center; align-items: center; justify-items: center; column-gap: 8px; grid-template: "back of on" auto / 48px auto 48px; }
+.pager-of { grid-area: of; }
+.pager-at { width: 0; min-width: 100%; height: 24px; margin-top: 8px; display: flex; justify-content: center; }
+.pager-line { position: relative; min-width: 0; max-width: 100%; }
+.pager.adds:not(.small, .auto) .pager-line { max-width: calc(100% - 320px); } /* the key to add a page hangs at its right */
+.pg-at { display: block; text-align: center; max-width: 100%; font-size: 15px; font-weight: 500; line-height: 24px; color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pager-note { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 320px; text-align: center; font-size: 13px; color: var(--secondary-text-color); }
+.page-add { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: var(--primary-color); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.page-add svg { width: 18px; height: 18px; fill: currentColor; }
+.page-add:hover { background: var(--df-hover); }
+.page-key { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--primary-text-color); cursor: pointer; display: grid; place-items: center; }
+.page-key.back { grid-area: back; }
+.page-key.on { grid-area: on; }
+.page-key svg { box-sizing: border-box; width: 48px; height: 48px; border: 2px solid var(--primary-text-color); border-radius: 50%; background: var(--card-background-color); fill: currentColor; box-shadow: var(--df-shadow); }
+.page-key:hover svg, .edge-l .page-key.back svg, .edge-r .page-key.on svg { background: var(--primary-text-color); color: var(--card-background-color); }
+.page-key:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 1px; }
+.pager.small > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
+.pager.small .page-key { width: 44px; height: 44px; }
+.pager.small .page-key svg { width: 36px; height: 36px; }
+.pager.small.adds > .pager-at { height: 46px; margin-top: 2px; }
+.pager.small .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.small .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
+.pager.small .pg-at { font-size: 14px; line-height: 20px; }
+@container (max-width: 559px) {
+  .pager.auto > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
+  .pager.auto .page-key { width: 44px; height: 44px; }
+  .pager.auto .page-key svg { width: 36px; height: 36px; }
+  .pager.auto.adds > .pager-at { height: 46px; margin-top: 2px; }
+  .pager.auto .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.auto .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
+  .pager.auto .pg-at { font-size: 14px; line-height: 20px; }
+}
+.pager.lone > .pager-in { grid-template-columns: 0 auto 0; column-gap: 0; }
 .icb.sm { width: 32px; height: 32px; }
 .banner { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
   padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; text-align: left; max-width: 100%; }
@@ -484,6 +515,12 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes pulse { from { opacity: 1 } to { opacity: .35 } }
 /* Edit layout's tiles and "+" cells: transparent targets over the renderer's own drawing (marks.ts), plain outlines only when it took no marks. */
+/* The page dots' targets (PageDots.tsx): a finger's height, under the tiles, but a dot itself above whatever lies there. */
+.over-glass { position: absolute; height: 0; }
+.page-dots { position: absolute; left: 0; right: 0; cursor: pointer; }
+.over-glass .page-dots { touch-action: manipulation; }
+.page-dots button { position: absolute; z-index: 3; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.page-dots button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
 .edit .tile.hit { background: none; border-color: transparent; cursor: grab; touch-action: none; }
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -526,11 +563,11 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more svg { width: 20px; }
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
 .unseen { visibility: hidden; }
-@media (max-width: 700px) { .stage { --pb: 12px; padding: 12px 8px var(--pb); } }
+@media (max-width: 700px) { .stage { --pb: 12px; padding: 12px 2px var(--pb); } } /* the page keys take the sides */
 .own-mini { display: none; }
 /* A low window (the design is what a person came for): the rows under the glass join, so the glass keeps its width. Nothing goes: what loses its words keeps its name and its title. */
 @media (max-height: 780px) {
-  .stage { --pb: 12px; padding: 12px 24px var(--pb); }
+  .stage { --pb: 12px; padding: 12px 6px var(--pb); }
   :host { --savebar: 48px; }
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
@@ -538,12 +575,9 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
-  .pg-nav { order: 0; flex: 0 1 auto; }
-  .pg-nav .pg-at { max-width: 110px; }
-  .pg-nav .btn .lbl, .checks .lbl, .under .chk .lbl { display: none; }
-  .pg-nav .btn.text { padding: 0 8px; min-width: 36px; }
+  .checks .lbl, .under .chk .lbl { display: none; }
 }
-@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .pg-nav { flex: 1 0 100%; order: 9; } .stage { padding: 8px 8px var(--pb); } }
+@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
@@ -582,7 +616,6 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ghost-tile img { display: block; width: 100%; height: 100%; }
 .ghost-tile.named { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px; background: var(--card-background-color); font-weight: 500; text-align: center; }
 .ghost-tile.named .gsz { font-size: 12px; color: var(--secondary-text-color); font-weight: 400; }
-.caption { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 360px); text-align: center; font-size: 13px; line-height: 18px; color: var(--secondary-text-color); pointer-events: none; }
 .pop { position: fixed; z-index: 40; width: 320px; max-height: 380px; overflow: auto; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 12px; box-shadow: var(--df-shadow); padding: 10px; animation: rise .15s ease-out; }
 .gl-empty { display: grid; place-items: center; align-content: center; gap: 4px; text-align: center; color: var(--g-muted); position: absolute; inset: 0; padding: 8%; }
 .gl-empty svg { width: 22%; max-width: 48px; aspect-ratio: 1; height: auto; fill: currentColor; }
@@ -870,7 +903,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 [data-tabs] .mtabs button { flex: 1; border: 0; background: none; height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 12px; color: var(--secondary-text-color); cursor: pointer; min-width: 44px; }
 [data-tabs] .mtabs button svg { width: 22px; height: 22px; }
 [data-tabs] .mtabs button[aria-selected="true"] { color: var(--primary-color); }
-[data-tabs] .stage { padding: 12px; }
+[data-tabs] .stage { padding: 12px 2px; }
 [data-tabs] .hide-narrow { display: none !important; }
 [data-tabs] .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
 [data-tabs] .top .nm-wrap { min-width: 0; }
@@ -886,7 +919,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .mtabs button svg { width: 22px; height: 22px; }
   .mtabs button[aria-selected="true"] { color: var(--primary-color); }
   .hero { grid-template-columns: 1fr; padding: 24px; }
-  .stage { padding: 12px; }
+  .stage { padding: 12px 2px; }
   .hide-narrow { display: none !important; }
   .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
   .top .nm-wrap { min-width: 0; }

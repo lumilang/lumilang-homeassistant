@@ -178,6 +178,13 @@ describe("Try it on real devices", () => {
     expect(m.c.session(design, board, 0).name).not.toBe(name);
   });
 
+  it("a session opened anew goes on at the page shown, and showing another page opens none", async () => {
+    const m = await mount(), at = (page: number, now?: number) => m.c.session(design, board, page, now);
+    expect(at(0, 2).name).toBe(at(0).name);
+    await at(0, 2).start(() => {});
+    expect(m.tryIt.mock.calls[1]![0].page).toBe(2);
+  });
+
   it("the tap before a session opened is not a tap on it", async () => {
     yes();
     const m = await mount();
