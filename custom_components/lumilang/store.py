@@ -26,6 +26,7 @@ import voluptuous as vol
 from . import works_with
 from .account import ACCOUNT, SIGNED_OUT
 from .ai import SETTINGS
+from .assistant_document import scripted
 from .const import CONF_STORE, DOMAIN
 from .files import FILES, pinned
 from .lumilang import MOST_ENDS, LumiLangError, ends_together, parse_outside
@@ -289,6 +290,8 @@ class Store:
             # The card can only name the code: the log is where the reason for an unreadable store design is.
             _LOGGER.warning("store design %s (%s) cannot be read: %s", item, sha[:12], err)
             raise StoreError("bad_document") from err
+        if scripted(doc):  # what others wrote draws a screen; it brings no code (HA-76)
+            raise StoreError("script")
         return Fetched(
             raw,
             sha,

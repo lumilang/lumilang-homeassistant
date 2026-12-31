@@ -1,0 +1,1 @@
+- A design from Community Designs or a shared link that contains code is not installed, and Home Assistant says so. Screen files you put in yourself work as before; their card says when a file contains code.
