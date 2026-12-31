@@ -39,7 +39,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.util import dt as dt_util
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
-from .const import CAMERA_PATH, DOMAIN, PATCH_DEBOUNCE
+from .const import CAMERA_PATH, DOMAIN, PATCH_DEBOUNCE, PICTURE_STAND_SECONDS
 from .pictures import blanked
 
 _LOGGER = logging.getLogger(__name__)
@@ -82,11 +82,12 @@ FAULT_AFTER = 2  # fetches failed in a row before a tile is told it has no pictu
 FAULT_SECONDS = 30.0  # a tile told so asks again after this long: a hidden picture asks for nothing
 NO_ADDRESS, TOO_MANY_LINKS = "no address", "too many links"  # why a tile gets no link at all
 NO_NEW_PICTURE = "no new picture"  # the source gives the same picture for too long
-STALE_SECONDS = 30.0  # a camera's picture unconfirmed this long is not shown; 3x a slower camera's own pace
+# A camera's picture unconfirmed this long is not shown; 3x a slower camera's own pace.
+STALE_SECONDS = float(PICTURE_STAND_SECONDS)
 STALE_MOST = 300.0  # ... at most this
 # A panel that sees neither a new frame nor a 304 for this long takes the picture off by itself, so one Home Assistant
 # cannot reach shows nothing old. Its next request is at most half of it away.
-STAND_SECONDS = int(STALE_SECONDS)
+STAND_SECONDS = PICTURE_STAND_SECONDS
 STILL_PLATFORMS = ("local_file",)  # cameras that show a file: the same picture for good
 LV_IMAGE_HEADER_MAGIC = 0x19
 LV_COLOR_FORMAT_RGB565 = 0x12
@@ -692,7 +693,8 @@ class CameraFeed:
     def _again(self, slot: Slot) -> int:
         """Seconds until the holder of the newest frame asks again."""
         wait = int(slot.wait(monotonic()))
-        return min(wait, STAND_SECONDS // 2) if self._live(slot.entity_id) else wait
+        # A still camera too: the design counts the seconds since an answer, whatever the camera shows.
+        return min(wait, STAND_SECONDS // 2) if slot.entity_id.startswith("camera.") else wait
 
     async def _next(self, slot: Slot) -> None:
         """Up to HOLD_SECONDS for a frame newer than the one the asker holds: started once the source can bear it."""

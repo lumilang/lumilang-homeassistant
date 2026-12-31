@@ -467,8 +467,8 @@ async def test_an_alerts_camera_that_stops_shows_no_old_picture(hass, mqtt_mock,
     kids = _doc(mqtt_mock)["layers"][0]["root"]["children"][0]["children"]
     kids = next(k for k in kids if k.get("id") == f"{LAYER}_pic")["children"]
     image = next(k for k in kids if k["type"] == "image")
-    assert image["hidden"] == "{df_alert_cam == ''}"
-    said = next(k for k in kids if k.get("hidden") == "{df_alert_cam != ''}")
+    assert image["hidden"] == "{df_alert_cam == '' || df_alert_cam_age > 30}" and image["age"] == "df_alert_cam_age"
+    said = next(k for k in kids if k.get("hidden") == "{df_alert_cam != '' && df_alert_cam_age <= 30}")
     assert [line["text"] for line in said["children"]] == ["{df_alert_cam_since}", "Camera sends no picture"]
 
 

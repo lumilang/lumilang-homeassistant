@@ -319,7 +319,7 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
 
 def written_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the panel writes itself (a `set` action's, a drag part's, the one a drag holds while a finger is
-    down), scoped by component instance."""
+    down, an image's `age`), scoped by component instance."""
     keys: set[str] = set()
     for prefix, tree, _ in _instances(doc):
 
@@ -327,6 +327,7 @@ def written_keys(doc: dict[str, Any]) -> set[str]:
             written = v.get("set")
             names = list(written) if isinstance(written, dict) else [written]
             names.append(drag.get("pressed") if isinstance(drag := v.get("drag"), dict) else None)
+            names.append(v.get("age") if v.get("type") == "image" else None)
             keys.update(_scoped(prefix, k) for k in names if isinstance(k, str))
 
         _walk(tree, visit)

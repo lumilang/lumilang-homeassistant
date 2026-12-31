@@ -185,12 +185,13 @@
       {
        "children": [
         {
+         "age": "pic_age",
          "alt": {
           "param": "name"
          },
          "fit": "cover",
          "height": "fill",
-         "hidden": "{pic_on == 0 || pic == ''}",
+         "hidden": "{pic_on == 0 || pic == '' || pic_age > 30}",
          "radius": "2.5mm",
          "src": "{pic}",
          "type": "image",
@@ -223,7 +224,7 @@
          ],
          "gap": "1mm",
          "height": "fill",
-         "hidden": "{pic_on == 1 && pic != ''}",
+         "hidden": "{pic_on == 1 && pic != '' && pic_age <= 30}",
          "justify": "center",
          "style": {
           "background-color": "surface-2",
@@ -361,6 +362,7 @@
   }
  },
  "state": {
+  "t0.pic_age": -1,
   "t0.pic_since": ""
  }
 }

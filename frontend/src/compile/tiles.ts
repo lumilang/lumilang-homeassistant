@@ -3,7 +3,7 @@
 import { D } from "./data";
 import { face, glyph } from "./icons";
 import { dumps, format, get, has, repr, round, type Json, type Obj } from "./py";
-import { calc, check, read, tenths } from "./value";
+import { calc, check, cmp, read, tenths } from "./value";
 
 const T = D.tiles;
 export const PREFIX = D.library.PREFIX;
@@ -820,7 +820,7 @@ export function settleCamera(t: Tile, width: number, height: number, glass: [num
   t.node = { ...t.node, type: t.node.type + T.CAMERA.STILL };
   t.layers = [];
   t.bindings = without(t.bindings, `${id}.big`);
-  t.state = without(t.state, `${id}.sheet`, `${id}.big_since`);
+  t.state = without(t.state, `${id}.sheet`, `${id}.big_since`, `${id}.big_age`);
 }
 
 /** tiles.py `camera`: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which
@@ -846,22 +846,23 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
+  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "", [key(b, "pic_age")]: -1 } }));
   if (!b.touch) return t;
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
-  const link = key(b, "big"), since = key(b, "big_since");
-  const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
+  const link = key(b, "big"), since = key(b, "big_since"), age = key(b, "big_age");
+  const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill",
+    age, hidden: `{${cmp(link, "==", "").text} || ${cmp(age, ">", C.STAND).text}}` };
   const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
   const said = [ // full screen never shows an old picture as if it were of now (tiles.py, HA-170)
     { ...line, text: read(since), hidden: check(since, "==", "") },
     { ...line, text: read(key(b, "why")), hidden: check(since, "!=", "") },
   ];
   const missing = { type: "col", width: "fill", height: "fill", align: "center", justify: "center", gap: "2mm",
-    children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: check(link, "!=", "") };
+    children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: `{${cmp(link, "!=", "").text} && ${cmp(age, "<=", C.STAND).text}}` };
   // A tap on it, or on why there is none, closes it as the X does (tiles.py).
   const shown = { type: "col", id: `${b.tid}s_pic`, width: "fill", height: "fill", class: "head", on: { tap: { set: { [key(b, "sheet")]: 0 } } }, children: [picture, missing] };
   const big = sheet(b, b.name, [shown], "fill");
-  Object.assign(big.state, { [since]: "" });
+  Object.assign(big.state, { [since]: "", [age]: -1 });
   return add(t, big, full);
 }
 
