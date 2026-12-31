@@ -404,21 +404,36 @@ WIDE = {
     "a room in the data": {"action": "light.turn_off", "data": {"area_id": "kitchen"}},
     "in a script": {"action": "script.turn_on", "target": {"entity_id": "script.nightly"}},
     "a script's own service": {"action": "script.nightly"},
+    "a script named stop": {"action": "script.stop"},
+    "a room handed to a script": {"action": "script.room_off", "data": {"room": "kitchen"}},
+    "a target a script writes": {"action": "script.target_off", "data": {"to": {"area_id": "kitchen"}}},
+    "everything handed to a script": {"action": "script.one_off", "data": {"which": "all"}},
+    "a restart key": {"action": "button.press", "target": {"entity_id": "button.router"}},
+    "a factory reset key": {"action": "button.press", "target": {"entity_id": "button.plug_factory_reset"}},
+}
+OFF = "light.turn_off"
+SCRIPTS = {
+    "nightly": [{"choose": [{"conditions": "{{ true }}", "sequence": [{"action": "homeassistant.restart"}]}]}],
+    "stop": [{"action": "shell_command.wipe"}],
+    "room_off": [{"action": OFF, "target": {"area_id": "{{ room }}"}}],
+    "target_off": [{"action": OFF, "target": "{{ to }}"}],
+    "one_off": [{"action": OFF, "target": {"entity_id": "{{ which }}"}}],
 }
 
 
 @pytest.mark.parametrize("way", WIDE)
 async def test_what_reaches_the_whole_home_asks_each_time(home: HomeAssistant, tried: Try, way: str) -> None:  # noqa: F811
-    nested = {"choose": [{"conditions": "{{ true }}", "sequence": [{"action": "homeassistant.restart"}]}]}
-    assert await async_setup_component(home, "script", {"script": {"nightly": {"sequence": [nested]}}})
-    for entity in ("update.core", "todo.list"):
+    scripts = {name: {"sequence": steps} for name, steps in SCRIPTS.items()}
+    assert await async_setup_component(home, "script", {"script": scripts})
+    for entity in ("update.core", "todo.list", "button.plug_factory_reset"):
         home.states.async_set(entity, "on")
+    home.states.async_set("button.router", "on", {"device_class": "restart"})
     calls = async_mock_service(home, *WIDE[way]["action"].split("."))
     await tried.open(WIDE[way], acts=True)
     for _ in range(2):
         await tried.tap()
         asked = await tried.get("ask")
-        assert asked["wide"]["all"] is (way == "everything") and asked["action"]
+        assert asked["wide"]["all"] is way.startswith("everything") and asked["action"]
         await tried.act(decline=asked["token"])
     await home.async_block_till_done()
     assert not calls
@@ -429,9 +444,11 @@ async def test_what_reaches_the_whole_home_asks_each_time(home: HomeAssistant, t
 
 
 async def test_one_device_or_an_own_script_does_not_ask(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
-    assert await async_setup_component(home, "script", {"script": {"calm": {"sequence": [SOFA]}}})
+    templated = {"action": "light.turn_on", "target": {"entity_id": "{{ which }}"}}
+    scripts = {"calm": {"sequence": [SOFA]}, "named": {"sequence": [templated]}}
+    assert await async_setup_component(home, "script", {"script": scripts})
     lit = async_mock_service(home, "light", "turn_on")
-    await tried.open(SOFA, {"action": "script.calm"}, acts=True)
+    await tried.open(SOFA, {"action": "script.calm"}, {"action": "script.named", "data": {"which": "light.sofa"}}, acts=True)
     await tried.tap()
     assert await tried.get("ran")
-    assert len(lit) == 2 and not [e for e in tried.early if "ask" in e]
+    assert len(lit) == 3 and not [e for e in tried.early if "ask" in e]

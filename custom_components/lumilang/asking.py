@@ -79,7 +79,8 @@ SYSTEM = frozenset(
     {"backup", "hassio", "homeassistant", "pyscript", "python_script", "recorder", "shell_command", "update"}
 )
 SYSTEM_BUT = frozenset(f"homeassistant.{name}" for name in ("turn_on", "turn_off", "toggle", "update_entity"))
-SYSTEM_WORDS = re.compile(r"(?:^|_)(?:delete|purge|reboot|reload|remove|restart|shutdown)(?:_|$)|^factory_reset$")
+SYSTEM_WORDS = re.compile(r"(?:^|_)(?:delete|purge|reboot|reload|remove|restart|shutdown|factory_reset)(?:_|$)")
+SYSTEM_KEYS = frozenset({"restart", "update"})  # the device classes of a button that does the same to a device
 
 # --- which devices ask -----------------------------------------------------------------------------------------------
 
@@ -310,21 +311,47 @@ def wide(
         return {}
     parts = [part for part in (target, data) if isinstance(part, dict)]
     where = [ENTITY_MATCH_ALL] if any(_is_all(part.get(ATTR_ENTITY_ID)) for part in parts) else []
+    if domain == "script" and _holds_all(data):  # handed to a script, which may use it as a target
+        where.append(ENTITY_MATCH_ALL)
     for key in _PLACES[1:]:
         for part in parts:
-            where += ["?"] if isinstance(part.get(key), Template) else _texts(part.get(key))
+            where += _texts(part.get(key)) + ["?"] * _written(part.get(key))
+    where += ["?"] * (_written(target) or _written(data))
     system = (domain in SYSTEM and service not in SYSTEM_BUT) or not domain or SYSTEM_WORDS.search(name)
     services = [service] if system or where else []
-    if name not in ("turn_off", "stop"):
+    if name != "turn_off" and (name != "stop" or domain == "script"):  # those run nothing, but for a script named so
         for entity_id in aimed(hass, service, target, data):
+            if domain in ("button", "input_button") and _system_key(hass, entity_id):
+                services.append(service)
             found = _wide_inside(hass, entity_id, name, seen)
             services += found.get("services", [])
             where += found.get("where", [])
     return {"services": list(dict.fromkeys(services)), "where": list(dict.fromkeys(where))} if services else {}
 
 
+def _written(value: Any) -> bool:
+    """Whether any of it is a template: what it comes to is known only once it runs."""
+    if isinstance(value, (list, tuple, set)):
+        return any(map(_written, value))
+    return isinstance(value, Template)
+
+
 def _is_all(value: Any) -> bool:
-    return ENTITY_MATCH_ALL in (part.strip().lower() for text in _texts(value) for part in text.split(","))
+    if isinstance(value, Template):
+        return re.search(r"\ball\b", value.template, re.IGNORECASE) is not None
+    if isinstance(value, (list, tuple, set)):
+        return any(map(_is_all, value))
+    return isinstance(value, str) and ENTITY_MATCH_ALL in (part.strip().lower() for part in value.split(","))
+
+
+def _holds_all(value: Any) -> bool:
+    return any(map(_holds_all, value.values())) if isinstance(value, dict) else _is_all(value)
+
+
+def _system_key(hass: HomeAssistant, entity_id: str) -> bool:
+    state = hass.states.get(entity_id)
+    kind = state.attributes.get("device_class") if state else None
+    return kind in SYSTEM_KEYS or SYSTEM_WORDS.search(entity_id.partition(".")[2]) is not None
 
 
 def _wide_inside(hass: HomeAssistant, entity_id: str, name: str, seen: frozenset[str]) -> dict[str, Any]:
@@ -354,8 +381,10 @@ def _wide_steps(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> list[di
         return []
     out = []
     if action := step.get("action") or step.get("service") or step.get("service_template"):
-        data = {**(step.get("data") or {}), **(step.get("data_template") or {})}
-        if ATTR_ENTITY_ID in step:
+        data = step.get("data") or {}
+        if isinstance(data, dict):
+            data = {**data, **(step.get("data_template") or {})}
+        if ATTR_ENTITY_ID in step and isinstance(data, dict):
             data = {**data, ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]}
         # A templated name is known up to its first brace: "light.{{ … }}" is a light's, "{{ … }}" may be any.
         name = action.template.partition("{")[0].strip() if isinstance(action, Template) else str(action)
@@ -510,10 +539,10 @@ async def async_wide_words(hass: HomeAssistant, found: dict[str, Any]) -> dict[s
     places = [*ar.async_get(hass).async_list_areas(), *fr.async_get(hass).async_list_floors()]
     called_ = {getattr(p, "id", None) or getattr(p, "floor_id", ""): p.name for p in places}
     called_ |= {label.label_id: label.name for label in lr.async_get(hass).async_list_labels()}
-    where = [w for w in found["where"] if w != ENTITY_MATCH_ALL]
+    where = [w for w in found["where"] if w not in (ENTITY_MATCH_ALL, "?")]
     return {
         "what": ", ".join(names),
-        "wide": {"all": len(where) < len(found["where"]), "where": [called_.get(w, w) for w in where]},
+        "wide": {"all": ENTITY_MATCH_ALL in found["where"], "where": [called_.get(w, w) for w in where]},
     }
 
 
