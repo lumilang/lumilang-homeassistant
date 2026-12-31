@@ -18,7 +18,6 @@ from .camera_feed import FITS, MAX_PIXELS
 ATTRIBUTE = "picture"
 AS_WRITTEN = (None, "state", ATTRIBUTE, "entity_picture")  # what an AI writes for the input an image shows
 PACE = 5.0  # s between two pictures at the least, as a camera tile's
-MOST = 4  # on one screen: each is a stream of pictures to the panel
 NODE = "lumilang-camera"  # what such an image is called while the drawing is built; no answer can write it
 SHOWS = re.compile(r"\{\s*([a-z][a-z0-9_]*)\s*\}")
 MM = re.compile(r"(\d+(?:\.\d+)?)mm")
@@ -120,8 +119,6 @@ def framed(
         }
 
     root = frame(root)
-    if len(drawn) > MOST:
-        faults.append(f"inputs: at most {MOST} cameras on one screen")
     for key, (wide, high) in drawn.items():
         less = min(1.0, (MAX_PIXELS / (wide * high)) ** 0.5)
         bindings[key] |= {"width": max(1, int(wide * less)), "height": max(1, int(high * less))}

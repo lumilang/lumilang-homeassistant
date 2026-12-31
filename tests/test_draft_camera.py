@@ -106,6 +106,29 @@ async def test_a_drawing_with_a_camera_is_never_sent_back_as_a_picture(camera):
     look.assert_not_called()
 
 
+async def test_a_design_with_twelve_cameras_is_kept_whole(hass, camera):
+    from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+
+    ids = [f"camera.yard_{n}" for n in range(12)]
+    for n, e in enumerate(ids):
+        hass.states.async_set(e, "idle", {"friendly_name": f"Yard {n}"})
+        async_expose_entity(hass, "conversation", e, True)
+    inputs = {f"cam{chr(97 + n)}": {"entity": e, "attribute": "picture"} for n, e in enumerate(ids)}
+    boxes = [
+        {"type": "image", "src": f"{{{key}}}", "alt": f"Yard {n}", "width": 190, "height": 100}
+        for n, key in enumerate(inputs)
+    ]
+    rows = [{"type": "row", "gap": 4, "children": boxes[at : at + 4]} for at in (0, 4, 8)]
+    built = tile_of(draft.build(camera, drawn(*rows, inputs=inputs), allowed(camera), glass=GLASS))
+    assert [built["bindings"][key]["camera"] for key in inputs] == ids
+    pictures = {p["src"]: p for p in images(built["node"])}
+    # Each has its picture, its name while that is loading, and the box with its name where there is none.
+    whole = json.dumps(built["node"])
+    for n, key in enumerate(inputs):
+        assert pictures[f"{{{key}}}"]["alt"] == f"Yard {n}"
+        assert json.dumps({"hidden": f"{{{key} != ''}}"})[1:-1] in whole
+
+
 async def test_a_kept_screen_with_a_camera_takes_a_second_wish(camera):
     asked, made = [], []
     lamp = {"level": {"entity": "light.sofa", "attribute": "brightness"}}
@@ -123,7 +146,7 @@ async def test_a_kept_screen_with_a_camera_takes_a_second_wish(camera):
             await draft.async_make(camera, msg | {"wish": wish} | before, None, said.append, who=(1, None))
             made.append(next(s["made"] for s in said if "made" in s))
     first, second = asked  # each wish asked once: nothing was sent back
-    assert '"{cam}"' in second and '"{cam}"' not in first.split("# A camera")[0]  # the screen as the AI wrote it goes on
+    assert '"{cam}"' in second and '"{cam}"' not in first.split("# A camera")[0]  # the screen it wrote goes on
     assert not [w for w in ("s3cret", "camera_proxy", draft.draft_camera.NODE) if w in second]
     built = json.dumps(made[-1]["config"] if "config" in made[-1] else made[-1])
     assert "s3cret" not in built
