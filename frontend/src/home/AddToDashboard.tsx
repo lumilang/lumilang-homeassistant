@@ -1,15 +1,27 @@
-/* A design as a card on one of the person's dashboards (HA-300), with the commands Home Assistant's own pages use. */
+/* A design or a kept screen as a card on one of the person's dashboards (HA-300), with the commands Home Assistant's own pages use. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Design } from "../api/types";
+import type { Design, ScreenFile } from "../api/types";
 import { useApp } from "../context";
 import type { Hass } from "../hass";
 import { Dialog } from "../ui/Dialog";
+import { screenName } from "./PanelRow";
 
 interface View { title?: string; path?: string; type?: string; strategy?: unknown; cards?: unknown[]; sections?: { type?: string; strategy?: unknown; cards?: unknown[] }[] }
 interface Config { strategy?: unknown; views?: View[] }
 interface Place { /** null: Home Assistant's own Overview, edited, until a restart lists it as the others. */ url: string | null; title: string; view: number; name: string }
 
-const cardOf = (d: Design) => ({ type: "custom:lumilang-card", screen: d.id });
+/** What goes on the dashboard: a card, and the name it is spoken of by. */
+export interface DashCard { name: string; card: Record<string, unknown>; /** Columns of a new dashboard it takes, about its real size. */ span?: number }
+const WIDE = 800; // px: made for a panel this wide, a screen is too small to read in one column
+export const designCard = (d: Design): DashCard => ({ name: d.name, card: { type: "custom:lumilang-card", screen: d.id } });
+/** A kept screen: in the colours it was drawn in, and in the shape of the glass it was drawn for (card.js `fileCard`). */
+export const fileCard = ({ file, glass }: ScreenFile): DashCard => ({
+  name: screenName(file),
+  card: { type: "custom:lumilang-card", file, colours: "own", ...(glass && { grid_options: glass.w >= WIDE ? { columns: "full", rows: "auto" } : { columns: 12, rows: Math.max(2, Math.min(12, Math.round((500 * glass.h / glass.w + 8) / 64))) } }) },
+  ...(glass && glass.w >= WIDE && { span: Math.max(2, Math.round(glass.w / 500)) }), // a column is at most 500 px
+});
+
+const written = (card: Record<string, unknown>, by = ""): string => Object.entries(card).map(([k, v]) => `${by}${k}: ${v && typeof v === "object" ? `\n${written(v as Record<string, unknown>, "  ")}` : /^[\w.:-]+$/.test(String(v)) ? v : JSON.stringify(v)}`.replace(": \n", ":\n")).join("\n");
 const read = (hass: Hass, url: string | null) => hass.callWS<Config>({ type: "lovelace/config", url_path: url, force: false });
 
 /** Whether a card can be added there: not to a view Home Assistant makes itself, nor to one a single card fills. */
@@ -39,7 +51,7 @@ async function places(hass: Hass, overview: string): Promise<{ taken: string[]; 
   return { taken: all.map((d) => d.url_path), found: found.flat() };
 }
 
-export function AddToDashboard({ design, onClose }: { design: Design; onClose: () => void }) {
+export function AddToDashboard({ it: { name, card, span }, onClose }: { it: DashCard; onClose: () => void }) {
   const { t, hass } = useApp();
   const [got, setGot] = useState<{ taken: string[]; found: Place[] } | null>(null);
   const [pick, setPick] = useState(0);
@@ -50,7 +62,7 @@ export function AddToDashboard({ design, onClose }: { design: Design; onClose: (
   const fail = (e: any) => setFailed(e?.message ?? String(e));
   useEffect(() => { places(hass, t("dash.overview")).then(setGot, (e) => { setGot({ taken: [], found: [] }); fail(e); }); }, []);
   const made = useRef<string | null>(null); // the dashboard made for this design: a second try saves into it
-  const yaml = `type: custom:lumilang-card\nscreen: ${design.id}`;
+  const yaml = written(card);
 
   const add = async () => {
     setBusy(true);
@@ -61,17 +73,17 @@ export function AddToDashboard({ design, onClose }: { design: Design; onClose: (
         // Read again right before it is written: someone may have changed the dashboard since the list was made.
         const config = await read(hass, at.url), v = config.views?.[at.view];
         if (!v || !takes(v) || (v.title ?? "") !== at.name) throw new Error(t("dash.changed"));
-        await hass.callWS({ type: "lovelace/config/save", url_path: at.url, config: withCard(config, at.view, cardOf(design)) });
+        await hass.callWS({ type: "lovelace/config/save", url_path: at.url, config: withCard(config, at.view, card) });
         setDone({ title: at.title, href: `/${at.url ?? "lovelace"}/${v.path ?? at.view}` });
       } else {
         let url = made.current ?? "dashboard-lumilang";
         if (!made.current) {
           for (let n = 2; got!.taken.includes(url); n++) url = `dashboard-lumilang-${n}`;
-          await hass.callWS({ type: "lovelace/dashboards/create", url_path: url, title: design.name, icon: "mdi:view-dashboard", mode: "storage", show_in_sidebar: true, require_admin: false });
+          await hass.callWS({ type: "lovelace/dashboards/create", url_path: url, title: name, icon: "mdi:view-dashboard", mode: "storage", show_in_sidebar: true, require_admin: false });
           made.current = url;
         }
-        await hass.callWS({ type: "lovelace/config/save", url_path: url, config: { views: [{ type: "sections", title: design.name, sections: [{ type: "grid", cards: [cardOf(design)] }] }] } });
-        setDone({ title: design.name, href: `/${url}/0` });
+        await hass.callWS({ type: "lovelace/config/save", url_path: url, config: { views: [{ type: "sections", title: name, sections: [{ type: "grid", ...(span && { column_span: span }), cards: [card] }] }] } });
+        setDone({ title: name, href: `/${url}/0` });
       }
     } catch (e) { fail(e); }
     setBusy(false);
@@ -79,7 +91,7 @@ export function AddToDashboard({ design, onClose }: { design: Design; onClose: (
   const copy = async () => { try { await navigator.clipboard.writeText(yaml); setCopied(true); } catch { /* the text is there to select */ } };
 
   if (done) return (
-    <Dialog title={t("dash.title", { name: design.name })} onClose={onClose} footer={<>
+    <Dialog title={t("dash.title", { name: name })} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t("common.close")}</button>
       <a class="btn" href={done.href}>{t("dash.open")}</a>
     </>}>
@@ -87,7 +99,7 @@ export function AddToDashboard({ design, onClose }: { design: Design; onClose: (
     </Dialog>
   );
   return (
-    <Dialog title={t("dash.title", { name: design.name })} onClose={onClose} footer={<>
+    <Dialog title={t("dash.title", { name: name })} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
       <button class="btn" disabled={!got || busy} onClick={add}>{t("dash.add")}</button>
     </>}>

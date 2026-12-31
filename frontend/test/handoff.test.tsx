@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, AssistEntry, Design, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
 import { AiHandoff, QUIET_AFTER_S, phaseOf, promptOf, type HandoffDesign } from "../src/editor/AiHandoff";
+import { formatTime } from "../src/hass";
 import { translator } from "../src/i18n";
 import deTexts from "../src/i18n/de.json";
 import en from "../src/i18n/en.json";
@@ -97,10 +98,10 @@ describe("the card", () => {
   beforeEach(() => { localStorage.clear(); Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => {}) }, configurable: true }); });
 
   it("while a connection waits: says what is true, what is left of the time and which account the AI needs; then the prompt by itself", async () => {
-    const waits = reader({ first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 475 });
+    const waits = reader({ first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 475, lifetime_s: 604800 });
     const { link } = mount(status({ signed_in: { ...SIGNED, email: "ada@example.com" }, assistants: [waits] }));
     await waitFor(() => expect(phase()).toBe("never"));
-    expect(screen.getByText("Access is open. 8 minutes left for your AI to connect.")).toBeTruthy();
+    expect(screen.getByText(/^Access is open\. Your AI can connect until .+; from then it has access for 7 days\.$/)).toBeTruthy();
     expect(document.querySelector(".handoff")!.textContent).not.toMatch(/connected here/i);
     expect(screen.getByText("Your AI must be signed in to the same LumiLang account: Ada (ada@example.com).")).toBeTruthy();
     expect(openStep()).toBe("Only the first time: add LumiLang to your AI"); // nothing shows that it has the address
@@ -116,12 +117,12 @@ describe("the card", () => {
     await waitFor(() => expect(openStep()).toBe("Send your AI this prompt"));
   });
 
-  it("says when the ten minutes ran out, names the account to check first, and opens the prompt after the next Connect", async () => {
+  it("says when the wait ran out, names the account to check first, and opens the prompt after the next Connect", async () => {
     const waits = (id: string) => reader({ id, first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 475 });
     const { link } = mount(status({ assistants: [waits("l1")] }));
     await waitFor(() => expect(phase()).toBe("never"));
     await link(status());
-    expect(screen.getByText(/^The ten minutes are over\. First check that your AI is signed in to the same LumiLang account: Ada\./)).toBeTruthy(); // no email from an older service: the name alone
+    expect(screen.getByText(/^The time is over and no AI has connected\. First check that your AI is signed in to the same LumiLang account: Ada\./)).toBeTruthy(); // no email from an older service: the name alone
     expect(screen.getByText("Time ran out")).toBeTruthy();
     expect(openStep()).toBe("Allow your AI in");
     await link(status({ assistants: [waits("l2")] }));
@@ -173,7 +174,11 @@ describe("the card", () => {
     await says(status({ assistants: [reader(edits)] }), "Editing");
     await says(status({ assistants: [reader({ all: false })] }), "Needs access");
     await says(status({ signed_in: null }), "Not connected");
-    await says(status({ assistants: [reader({ first_seen: null, expires_at: now + 475 })] }), "8 min left");
+    await says(status({ assistants: [reader({ first_seen: null, expires_at: now + 475 })] }), `Waiting until ${formatTime({ language: "en" } as never, (now + 475) * 1000, { date: true })}`);
+    await says(status({ assistants: [reader({ first_seen: null, elsewhere: { name: "Claude", revoked: true } })] }), "Waits for your yes");
+    await says(status({ assistants: [reader({ expires_at: now - 5, ended: true })] }), "Access ended");
+    await says(status({ assistants: [reader({ expires_at: now + 475 })] }), `Connected until ${formatTime({ language: "en" } as never, (now + 475) * 1000, { date: true })}`);
+    await says(status({ assistants: [reader({ first_seen: null, expires_at: now + 475 })] }), `Waiting until ${formatTime({ language: "en" } as never, (now + 475) * 1000, { date: true })}`);
     await says(status(), "Time ran out");
   });
   it("shows the way as three steps before anything is connected, one open at a time, and any of them opens on a press", async () => {
@@ -359,10 +364,26 @@ describe("the card", () => {
     expect(api.linkStatus).toHaveBeenCalledTimes(1);
   });
 
+  it("says which AI has access and until when, and extends or ends it, also after the end", async () => {
+    const linkExtend = vi.fn(async () => {}), linkRevoke = vi.fn(async () => {}), end = Date.now() / 1000 + 3 * 86400;
+    const { link } = mount(status({ assistants: [reader({ host: "claude.ai", expires_at: end })] }), { extra: { linkExtend, linkRevoke } });
+    expect(await screen.findByText(/^Claude \(claude\.ai\) has access until /)).toBeTruthy();
+    await link(status({ assistants: [reader({ host: "claude.ai", expires_at: end - 9 * 86400, ended: true })] }));
+    expect(phase()).toBe("ended");
+    expect(document.querySelector("#df-handoff-prompt")).toBeNull();
+    fireEvent.change(screen.getByLabelText("New time from now"), { target: { value: "86400" } });
+    fireEvent.click(screen.getByText("Extend"));
+    await waitFor(() => expect(linkExtend).toHaveBeenCalledWith("l1", 86400));
+    await link(status({ assistants: [reader({ expires_at: null })] }));
+    expect(screen.getByText("Claude has access until you end it.")).toBeTruthy();
+    expect(screen.queryByText("Extend")).toBeNull(); // made before there was a choice: it stays as it is
+    fireEvent.click(screen.getByText("End access"));
+    await waitFor(() => expect(linkRevoke).toHaveBeenCalledWith("l1"));
+  });
   it("asks nothing of the link service while Details is closed", async () => {
     const { api } = mount(status({ assistants: [reader()] }));
     await screen.findByText("Copy prompt");
     expect(api.linkPreview).not.toHaveBeenCalled();
-    expect(screen.getByText("Your AI reads your home and your designs. It never controls anything. Nothing is saved until you say so.")).toBeTruthy();
+    expect(screen.getByText("Your AI reads your home and your designs. It never controls anything. Nothing is saved until you say so. Nothing from this connection reaches a panel before you confirm it.")).toBeTruthy();
   });
 });

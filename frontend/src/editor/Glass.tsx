@@ -58,8 +58,8 @@ export interface GlassProps {
   light?: boolean;
   mode: "thumb" | "edit" | "try";
   children?: ComponentChildren;
-  /** A line hung below the bezel, out of flow: it never sits on the glass, so it cannot cover a hit target. */
-  caption?: ComponentChildren;
+  /** What stands over the glass's lower edge, not cut by it: placed from the glass's upper left corner. */
+  over?: ComponentChildren;
   glassRef?: (el: HTMLDivElement | null) => void;
   /** A scroller on the glass scrolls with the wheel (Edit layout has no touch). */
   onWheel?: (e: WheelEvent) => void;
@@ -85,7 +85,7 @@ export function Glass(p: GlassProps) {
         {/* What a page drag moves (UI-98): the glass's content, following the finger, the bezel staying put. */}
         <div class="slide">{p.children}</div>
       </div>
-      {p.caption && <div class="caption">{p.caption}</div>}
+      {p.over && <div class="over-glass" style={{ left: bezel, top: bezel, width: gw }}>{p.over}</div>}
     </div>
   );
 }

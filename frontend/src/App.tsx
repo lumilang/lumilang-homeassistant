@@ -3,6 +3,7 @@ import type { Api, Board } from "./api/types";
 import { App as Ctx, leave, type AppCtx, type Confirm } from "./context";
 import { useArrivals } from "./connect/arrivals";
 import { ConnectAi } from "./connect/ConnectAi";
+import { StudioWaiting } from "./connect/StudioWaiting";
 import { Editor } from "./editor/Editor";
 import { preloadRenderer } from "./editor/PanelPreview";
 import type { Hass } from "./hass";
@@ -120,7 +121,7 @@ export function DisplaysApp(p: AppProps) {
                 </span>
               )}
             </div>
-            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : <Home toPanels={toPanels} onAtPanels={() => setToPanels(false)} onUpdates={setUpdates} />}</div>
+            <div class="content">{!storePage && !diagPage && !settingsPage && <StudioWaiting />}{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : <Home toPanels={toPanels} onAtPanels={() => setToPanels(false)} onUpdates={setUpdates} />}</div>
           </>
         )}
       </div>

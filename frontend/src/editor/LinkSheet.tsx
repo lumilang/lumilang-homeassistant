@@ -1,6 +1,6 @@
 /* "Connect an assistant" (lumilang-ha HA-80, HA-105): one MCP server address, two ways to be allowed in, and one list.
- * Signing in with a LumiLang account is the way the panel leads with: Connect waits ten minutes for the assistant and
- * lasts until it is revoked. A trial link needs no account and always expires.
+ * Signing in with a LumiLang account is the way the panel leads with: Connect lasts for the time
+ * the person chooses, from the moment an assistant takes it. A trial link needs no account and always expires.
  * The person sees exactly what either would share and accepts it. The assistant only reads that list and asks for
  * checks; it never makes Home Assistant act.  @req HA-80 */
 import type { ComponentChildren } from "preact";
@@ -10,6 +10,7 @@ import { useApp } from "../context";
 import { formatTime, useDomainTitles } from "../hass";
 import { Claim } from "./Claim";
 import { Icon } from "../ui/Icon";
+import { Asks, called, Lifetime, LIFETIME } from "./Lifetime";
 import { SignInButton } from "./SignIn";
 
 /** How often the list is read again while a connection waits for its assistant or for its end. */
@@ -69,13 +70,8 @@ function AssistantRow({ it, onRevoke, onMove, onCatchUp, onClaim }: {
       <li class="link-row">
         <span class="grow">
           <b>{t("link.item.waiting")}</b>
-          {it.expires_at !== null && <p class="muted">{t("link.item.waiting_until", { time: formatTime(hass, it.expires_at * 1000) })}</p>}
-          {it.elsewhere && onMove && (
-            <div role="status">
-              <p>{it.elsewhere.name ? t("link.item.elsewhere", { name: it.elsewhere.name }) : t("link.item.elsewhere_nameless")}</p>
-              <button class="btn text" onClick={onMove}>{t("link.move")}</button>
-            </div>
-          )}
+          {it.expires_at !== null && <p class="muted">{t("link.item.waiting_until", { time: at(it.expires_at) })}</p>}
+          {onMove && <Asks it={it} onYes={onMove} />}
         </span>
         <button class="btn text" onClick={onRevoke}>{t("common.cancel")}</button>
       </li>
@@ -87,7 +83,7 @@ function AssistantRow({ it, onRevoke, onMove, onCatchUp, onClaim }: {
         <Named it={it} />
         {it.kind === "account" && it.first_seen !== null && <p class="muted">{t(it.name ? "link.item.claimed" : "link.item.connected", { time: at(it.first_seen) })}</p>}
         <p class="muted">
-          {it.expires_at === null ? t("link.item.forever") : t("link.item.until", { time: at(it.expires_at) })}
+          {it.expires_at === null ? t("link.item.forever") : t(it.ended ? "link.item.ended" : "link.item.until", { time: at(it.expires_at) })}
           {it.shares !== null && <> · {t("link.item.shares", { n: it.shares })}</>}
           {" · "}
           {it.last_used === null ? t("link.item.unused") : t("link.item.used", { time: at(it.last_used) })}
@@ -106,7 +102,7 @@ function AssistantRow({ it, onRevoke, onMove, onCatchUp, onClaim }: {
 /** A connection's name: what the assistant calls itself, or what the connection is. */
 function Named({ it }: { it: DeadLink }) {
   const { t } = useApp();
-  return <b>{it.name ? t("link.item.name", { name: it.name }) : t(it.kind === "trial" ? "link.item.trial" : "link.item.nameless")}</b>;
+  return <b>{it.host ? called(t, it) : it.name ? t("link.item.name", { name: it.name }) : t(it.kind === "trial" ? "link.item.trial" : "link.item.nameless")}</b>;
 }
 
 /** What a person chose to share; undefined until they change something: Home Assistant's defaults. */
@@ -156,6 +152,8 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
   const setMade = onMade ?? setOwnMade;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lifetime, setLifetime] = useState(LIFETIME);
+  const howLong = <Lifetime value={lifetime} onChange={setLifetime} />;
   const [claiming, setClaiming] = useState<ClaimSource | null>(null);
   const [pasted, setPasted] = useState("");
   const refresh = () => api.linkStatus?.().then((s) => { setStatus(s); onStatus?.(s); }).catch((e) => setError(e.message));
@@ -174,21 +172,22 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
     return () => { last = false; };
   }, [withDesign, consent]);
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
-  const full = open.length >= (status?.max ?? 4);
-  const create = async (kind: "account" | "trial") => {
+  const full = open.filter((a) => !a.ended).length >= (status?.max ?? 4);
+  const create = async (kind: "account" | "trial", replace = false) => {
     if (kind === "trial" && (!shown || !current)) return;
     setBusy(true);
     setError(null);
     try {
       // The assistant draws in HA's look as this person sees it: light or dark.
       const dark = hass?.themes?.darkMode, design = withDesign ? designId : null;
-      const how = { kind, ...(dark === undefined ? {} : { mode: dark ? ("dark" as const) : ("light" as const) }) };
+      const how = { kind, ...(kind === "account" ? { lifetime_s: lifetime, ...(replace ? { replace } : {}) } : {}), ...(dark === undefined ? {} : { mode: dark ? ("dark" as const) : ("light" as const) }) };
       // Through the account nothing is picked: the assistant reads the home and its screens, and controls nothing.
       const what = kind === "account" ? await api.linkPreview!(null, { all: true }) : shown!;
       setMade(await api.linkCreate!(kind === "account" ? null : design, what.consent, what.sha, how));
       refresh();
     } catch (e: any) {
-      setError(e.message);
+      if (e.code === "grant_waiting") await refresh(); // the row of the one that waits says it, and offers to replace it
+      else setError(e.message);
     }
     setBusy(false);
   };
@@ -281,17 +280,28 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
       ))}
     </>
   );
-  const unknown = !!status?.unknown?.length && (
+  const away = status?.unknown?.filter((it) => it.waits) ?? [], strangers = status?.unknown?.filter((it) => !it.waits) ?? [];
+  const waitsAway = away.length > 0 && (
+    <div class="link-asks" role="status">
+      <p>{t("link.waits_away")}</p>
+      <span class="acts">
+        {signedIn && <button class="btn" disabled={busy || full} onClick={() => create("account", true)}>{t("link.waits_replace")}</button>}
+        <button class="btn text" disabled={busy} onClick={() => revoke(away[0].id)}>{t("link.waits_end")}</button>
+      </span>
+    </div>
+  );
+  const strange = strangers.length > 0 && (
     <div role="note">
-      <p>{t("link.unknown", { n: status.unknown_count ?? status.unknown.length })}</p>
+      <p>{t("link.unknown", { n: (status!.unknown_count ?? status!.unknown!.length) - away.length })}</p>
       <ul class="plain">
-        {status.unknown.map((it) => (
+        {strangers.map((it) => (
           <li key={it.id} class="link-row"><span class="grow"><Named it={it} /></span><button class="btn text" onClick={() => revoke(it.id)}>{t("link.revoke")}</button></li>
         ))}
       </ul>
-      {(status.unknown_count ?? 0) > status.unknown.length && <p class="muted">{t("link.unknown.more", { n: status.unknown_count! - status.unknown.length })}</p>}
+      {(status!.unknown_count ?? 0) > status!.unknown!.length && <p class="muted">{t("link.unknown.more", { n: status!.unknown_count! - status!.unknown!.length })}</p>}
     </div>
   );
+  const unknown = <>{waitsAway}{strange}</>;
   const claimField = api.claimReview && (
     <div class="fld">
       <label for="df-claim-url">{t("claim.from_url")}</label>
@@ -316,7 +326,8 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
       <div class="link-now">
         {warnings}
         {signedIn && <p>{t("link.signed_in", { name: signedIn.email && signedIn.name ? `${signedIn.name} (${signedIn.email})` : signedIn.email ?? signedIn.name ?? "?" })}</p>}
-        <p>{t("path.reads")}</p>
+        <p>{t("path.reads")} {t("handoff.no_panel")}</p>
+        {account !== "unreachable" && howLong}
         {signedIn ? <button class="btn" disabled={busy || full} onClick={() => create("account")}><Icon name="link-variant" />{t("handoff.connect")}</button>
           : account === "unreachable" ? <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
           : <>{account === "signed_out" && <p role="status">{t("link.sign_in_ended")}</p>}<SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.main.title")} onDone={signedInHere} /></>}
@@ -331,7 +342,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
           <section class="link-list" aria-labelledby="df-link-list">
             <h4 id="df-link-list">{t("link.list")}</h4>
             <ul class="plain">{list(open)}</ul>
-            {signedIn && !waiting && !full && connected.some((a) => a.kind === "account") && <button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>}
+            {signedIn && !waiting && !full && connected.some((a) => a.kind === "account") && <>{howLong}<button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button></>}
           </section>
         )}
         {connected.length > 0 && unknown}
@@ -357,7 +368,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
 
   if (path) {
     // One step is the one to take now; a step that is done is one line with a tick; the rest waits under More options.
-    const connected = open.filter((a) => a.first_seen !== null); // a trial link nobody has used yet is no assistant
+    const connected = open.filter((a) => a.first_seen !== null && !a.ended); // a trial link nobody has used yet is no assistant
     const toConnect = !!signedIn && !waiting && !connected.some((a) => a.kind === "account");
     const sees = shown?.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0) ?? 0;
     const consentLine = shown && (
@@ -376,25 +387,26 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
             {account === "signed_out" ? <p role="status">{t("link.sign_in_ended")}</p>
               : account ? <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
               : <p>{t("path.sign_in")}</p>}
-            {account !== "unreachable" && <><p class="muted">{t("path.reads")}</p><SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.main.title")} onDone={signedInHere} /></>}
+            {account !== "unreachable" && <><p class="muted">{t("path.reads")} {t("handoff.no_panel")}</p>{howLong}<SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.main.title")} onDone={signedInHere} /></>}
           </div>
         )}
         {toConnect && (
           <div class="link-now">
-            <p class="muted">{t("path.reads")}</p>
+            <p class="muted">{t("path.reads")} {t("handoff.no_panel")}</p>
+            {howLong}
             <button class="btn" disabled={busy || full} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect")}</button>
           </div>
         )}
         {waiting && (
           <div class="link-now">
-            <p role="status">{waiting.expires_at ? t(addressBelow ? "path.waiting_below" : "path.waiting", { time: formatTime(hass, waiting.expires_at * 1000) }) : t(addressBelow ? "path.waiting_open_below" : "path.waiting_open")}</p>
+            <p role="status">{waiting.expires_at ? t(addressBelow ? "path.waiting_below" : "path.waiting", { time: formatTime(hass, waiting.expires_at * 1000, { date: true }) }) : t(addressBelow ? "path.waiting_open_below" : "path.waiting_open")}</p>
             {waitingHelp}
             <button class="btn text" onClick={() => revoke(waiting.id)}>{t("common.cancel")}</button>
           </div>
         )}
         {connected.length > 0 && (
           <div class="link-now">
-            <p class="link-done" role="status"><Icon name="check" />{connected[0].name ? t("path.connected", { name: connected[0].name }) : t("path.connected_nameless")}</p>
+            <p class="link-done" role="status"><Icon name="check" />{connected[0].name ? t("path.connected", { name: called(t, connected[0]) }) : t("path.connected_nameless")}</p>
             {connectedHelp}
           </div>
         )}
@@ -404,7 +416,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
         <details class="link-more">
           <summary>{t("path.more")}</summary>
           {signedIn && !toConnect && !waiting && !full && (
-            <button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>
+            <>{howLong}<button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button></>
           )}
           <section class="link-trial">
             <h4>{t("link.trial.title")}</h4>
@@ -413,10 +425,10 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
             {consentLine}
             <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
           </section>
-          {(connected.length > 0 || !!status?.ending?.length) && (
+          {(open.some((a) => a.first_seen !== null) || !!status?.ending?.length) && (
             <section class="link-list" aria-labelledby="df-link-list">
               <h4 id="df-link-list">{t("link.list")}</h4>
-              <ul class="plain">{list(connected) /* the waiting one is the step above, with its Cancel */}</ul>
+              <ul class="plain">{list(open.filter((a) => a.first_seen !== null)) /* the waiting one is the step above, with its Cancel */}</ul>
             </section>
           )}
           {full && <p class="muted" role="status">{t("link.full", { n: status?.max ?? 4 })}</p>}
@@ -455,10 +467,11 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
         <p class="link-sum"><Icon name="information-outline" /><span>{t("path.reads")}</span></p>
         {signedIn && (
           <>
+            {howLong}
             <div class="acts">
               <button class="btn" disabled={busy || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
             </div>
-            {waiting?.expires_at ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.connect.waiting", { time: formatTime(hass, waiting.expires_at * 1000) })}</span></div>
+            {waiting?.expires_at ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.connect.waiting", { time: formatTime(hass, waiting.expires_at * 1000, { date: true }) })}</span></div>
               : <p class="muted">{t("link.connect.hint")}</p>}
           </>
         )}
