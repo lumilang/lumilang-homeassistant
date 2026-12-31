@@ -6,6 +6,7 @@ import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
 import { ShareSheet } from "../store/ShareSheet";
+import { useSharing } from "../store/sharing";
 import type { Key } from "../i18n";
 import { tileKind } from "../setup/model";
 import { boardById, boardOfPanel, glassWords, panelsOffGlass, shownOn } from "../model/boards";
@@ -173,7 +174,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const restoreRef = useRef<Draft | null>(null);
   restoreRef.current = restore;
   const [history, setHistory] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState(false), shareOff = useSharing().off;
   // A drawn screen added as a page (HA-174), and "Change with AI" on a drawing: its answer is in the design as a draft, as
   // long as nothing else was changed, with Keep and Undo.
   const [screensOpen, setScreensOpen] = useState(false);
@@ -1187,7 +1188,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <button class="icb" aria-label={t("editor.undo")} title={t("editor.undo_key")} disabled={!hist.current.canUndo} onClick={undo}><Icon name="undo" /></button>
         <button class="icb" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
         <button class="btn text tb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /><span>{t("ai.title")}</span></button>
-        {api.sharePublish && <button class="btn text tb" aria-label={t("sharing.share")} title={t("sharing.share")} onClick={() => setSharing(true)}><Icon name="share-variant" /><span>{t("sharing.share")}</span></button>}
+        {api.sharePublish && <button class="btn text tb" aria-label={t("sharing.share")} title={shareOff ?? t("sharing.share")} aria-disabled={!!shareOff || undefined} onClick={() => setSharing(true)}><Icon name="share-variant" /><span>{t("sharing.share")}</span></button>}
         <Menu label={t("editor.more")} items={[
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
@@ -1397,8 +1398,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           {dirty && <button class="btn text" onClick={discard} disabled={save.s === "saving"}>{t("save.discard")}</button>}
           {dirty && (
             <button class="btn" onClick={() => doSave()} disabled={save.s === "saving"}
-              title={issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : undefined}>
-              {save.s === "saving" ? t("save.saving") : saveLabel}
+              title={issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : saveLabel}>
+              <span class="lbl">{save.s === "saving" ? t("save.saving") : saveLabel}</span>
               {issues.length > 0 && save.s !== "saving" && <span class="wcount" aria-hidden="true"><Icon name="alert-circle-outline" />{issues.length}</span>}
             </button>
           )}

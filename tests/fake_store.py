@@ -51,6 +51,7 @@ def _sha(b: bytes) -> str:
 
 class FakeStore:
     def __init__(self) -> None:
+        self.sharing = 400  # shared designs have their pages; 404 while they are closed
         self.requests: list[dict[str, Any]] = []
         self.blobs: dict[str, bytes] = {}
         self.list = copy.deepcopy(example("R1-items-list")["response"])
@@ -118,6 +119,8 @@ class FakeStore:
         )
         p, m = request.path, request.method
         parts = p.strip("/").split("/")
+        if m == "GET" and p == "/store/share/wait":  # asked without its number
+            return web.Response(status=self.sharing)
         if m == "GET" and p == "/v1/items":
             return web.json_response(self.list)
         if m == "GET" and p == "/v1/items/picks":

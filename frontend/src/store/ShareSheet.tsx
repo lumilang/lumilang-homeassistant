@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Board } from "../api/types";
 import { ApiError, type Account, type PublishPort, type PublishPreview, type PublishResult, type ShareSource, type WordsLeak, type WorksWithEntry } from "../api/types";
 import { useApp } from "../context";
+import { useSharing } from "./sharing";
 import { SIGN_IN_POLL_MS, webAddress } from "../editor/SignIn";
 import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
@@ -64,6 +65,7 @@ function useWords(shows: PublishPreview["shows"] | undefined): { name: string; n
 
 export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareSource; board?: Board; unsaved?: boolean; onClose: () => void }) {
   const { t, api, boards, hass, toast } = useApp();
+  const { known, off } = useSharing(true);
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [preview, setPreview] = useState<PublishPreview | null>(null);
   const [ports, setPorts] = useState<PublishPort[] | null>(null);
@@ -185,7 +187,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   };
 
   const leaks = preview?.leaks ?? [];
-  const ready = !!preview && words !== null && !!title.trim() && !leaks.length && !wrong.length && before !== undefined && account !== undefined && !adding;
+  const ready = known && !off && !!preview && words !== null && !!title.trim() && !leaks.length && !wrong.length && before !== undefined && account !== undefined && !adding;
   const base = webAddress(account?.base) ? account.base!.replace(/\/$/, "") : null;
   const linked = !!account && account.state !== "signed_out" && !!base;
   const again = (why: string) => { setFailed(why); setStage({ s: "form" }); setNumber(handoff()); };
@@ -267,13 +269,14 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     try { await navigator.clipboard.writeText(url); toast(t("shares.copied")); } catch { /* the link stays selectable beside the button */ }
   };
 
-  const footer = stage.s !== "form" ? <button class="btn" onClick={onClose}>{t("common.close")}</button> : <>
+  const footer = off || stage.s !== "form" ? <button class="btn" onClick={onClose}>{t("common.close")}</button> : <>
     <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
     {ready && linked
       // The press sends after the browser has followed the link: a link taken off the page meanwhile leads nowhere.
       ? <a class="btn share-go" href={`${base}/store/share/wait?n=${number}`} target="_blank" rel="noopener" onClick={() => { const n = number; setTimeout(() => void send(n), 0); }}>{t("sharing.go")}</a>
       : <button class="btn share-go" disabled={!ready} onClick={signIn}>{t("sharing.go")}</button>}
   </>;
+  if (off) return <Dialog title={t("sharing.title")} onClose={onClose} footer={footer}><p role="status">{off}</p></Dialog>;
   return (
     <Dialog wide title={t("sharing.title")} onClose={onClose} footer={footer}>
       {stage.s === "signin" && (

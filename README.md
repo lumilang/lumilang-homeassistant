@@ -210,6 +210,8 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
 - The *Share* sheet lists the integrations a design works with. For each one that did not come with Home Assistant it asks
   github.com whether its repository is public, and sends nothing but that address.
+- Whether sharing is open is asked at the same service, without naming you or your home: when a LumiLang page opens if an account is
+  linked, otherwise only when you press *Share*.
 - Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser.
 
 ## Read more

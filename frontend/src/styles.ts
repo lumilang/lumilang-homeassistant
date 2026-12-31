@@ -55,7 +55,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .btn { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: var(--primary-color); color: var(--text-primary-color); font-weight: 500;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; letter-spacing: .1px; white-space: nowrap; text-decoration: none; }
 .btn svg { width: 18px; height: 18px; }
-.btn:disabled { opacity: .5; cursor: default; }
+.btn:disabled, .btn[aria-disabled="true"], .menu-pop button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .btn.text { background: none; color: var(--primary-color); padding: 0 12px; }
 .btn.text:hover { background: var(--df-sel); }
 .btn.out { background: none; color: var(--primary-color); border: 1px solid var(--divider-color); }
@@ -250,9 +250,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .setup-dev .dcard .t small { color: var(--secondary-text-color); font-size: 11px; -webkit-line-clamp: 3; }
 .setup-dev .pv { position: sticky; top: 0; display: grid; gap: 10px; }
 .setup-dev .pvglass { display: grid; place-items: safe center; min-height: 200px; max-width: 100%; overflow: auto; }
-.setup-dev.stack { grid-template-columns: minmax(0, 1fr); }
-.setup-dev.stack .pv { position: static; order: -1; }
-@media (max-width: 1180px) { .setup-dev.big { grid-template-columns: minmax(0, 1fr); } .setup-dev.big .pv { position: static; order: -1; } }
 .setup-dev .fill p { margin: 0 0 6px; font-size: 13px; }
 .setup-dev .fill .chip { height: auto; padding: 4px 10px; white-space: normal; }
 .setup-dev .picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 220px; overflow: auto; }
@@ -274,7 +271,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .setup-dev .th-sheet .th-body { grid-template-columns: minmax(0, 1fr); }
 .setup-dev .th-sheet .th-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .setup-dev .th-sheet .seg { flex-wrap: wrap; }
-@media (max-width: 870px) { .setup-dev { grid-template-columns: minmax(0, 1fr); } .setup-dev .pv { position: static; }
+@media (max-width: 870px) { .setup-dev { grid-template-columns: minmax(0, 1fr); } .setup-dev .pv { position: static; order: -1; }
   .setup-dev .th-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45dvh; z-index: 10; padding: 12px 16px; background: var(--card-background-color); box-shadow: var(--df-shadow); border-radius: 16px 16px 0 0; } }
 
 /* editor */
@@ -337,6 +334,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .savebar { display: flex; align-items: center; gap: 12px; height: var(--savebar); box-sizing: border-box; padding: 0 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; }
 .savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .btn { flex: none; }
+.savebar .btn:not(.text) { flex: 0 1 auto; min-width: 0; } /* a long panel name is cut short, never the button */
+.savebar .btn .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The bar for unsaved changes is one height, and the room it will take is kept while it is away: the glass neither shrinks nor moves when the first edit brings it. */
 .center.clean .stage { padding-bottom: calc(var(--pb) + var(--savebar)); }
 .savebar .msg.err { color: var(--error-color); white-space: normal; max-height: 100%; overflow-y: auto; line-height: 1.25; }
@@ -559,6 +558,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert > a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
+.addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
+.addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
 .addslot .alert.draft { background: var(--df-sel); }
 .cell.more:hover { border-color: var(--primary-color); }
 .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--df-shadow); font-weight: 500; opacity: .96; transform: translate(-50%, -120%); white-space: nowrap; }
@@ -881,6 +882,13 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .top .toend .btn { padding: 0 6px; }
   .top .toend { gap: 0; }
   .top:has(.toend) h1 { margin: 0 4px 0 0; }
+}
+/* On a phone the editor's bar is icons only (each keeps its name and tooltip), so its ⋮ is never pushed off the screen. */
+@media (max-width: 600px) {
+  .top { gap: 0; }
+  .top .btn.tb { width: 40px; padding: 0; flex: none; }
+  .top .btn.tb svg { width: 24px; height: 24px; }
+  .top .btn.tb span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .row.wrap { flex-wrap: wrap; }

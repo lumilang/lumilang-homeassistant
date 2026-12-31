@@ -8,7 +8,9 @@ import json
 
 from homeassistant.helpers import area_registry as ar
 
+from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.const import CONF_CLOUD
 from custom_components.lumilang.lumilang import MOST_ENDS
 
 from .fake_store import TOKEN, serve
@@ -86,6 +88,37 @@ async def test_nothing_personal_is_in_any_byte_sent(hass, store_env):
         assert personal not in sent, personal
     (create,) = [r for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
     assert {f["path"] for f in create["body"]["files"]} == {"main.lumi.json", "bindings.json", "state/sample.json"}
+
+
+async def test_nothing_is_sent_while_sharing_is_not_open(hass, store_env):
+    entry = await _entry(hass)
+    store_env.link()
+    for status, sharing in ((404, "closed"), (503, "unknown"), (200, "unknown"), (302, "unknown")):
+        store_env.fake.sharing = status
+        assert (await store_env.ws("store/sharing"))["result"] == {"sharing": sharing}, status
+        assert (await _publish(store_env, entry))["error"]["code"] == f"sharing_{sharing}"
+    asked = store_env.fake.requests
+    assert {(r["method"], r["path"]) for r in asked} == {("GET", "/store/share/wait")}, "nothing else leaves"
+    assert not any(r["auth"] or r["query"] or r["body"] for r in asked), "and the question names nobody"
+    store_env.fake.sharing = 400
+    assert (await store_env.ws("store/sharing"))["result"] == {"sharing": "open"}
+    assert (await _publish(store_env, entry))["result"]["seq"] == 1
+
+
+async def test_with_no_account_nothing_is_asked_before_the_press(hass, store_env):
+    """Opening Designs, a panel page or the editor asks this without a press."""  # @req HA-163
+    assert (await store_env.ws("store/sharing"))["result"] == {"sharing": None}
+    assert store_env.fake.requests == []
+    store_env.fake.sharing = 404
+    await hass.data[SETTINGS].async_set(**{CONF_CLOUD: store_env.base})  # where its sign-in goes too
+    assert (await store_env.ws("store/sharing", pressed=True))["result"] == {"sharing": "closed"}
+    assert [r["path"] for r in store_env.fake.requests] == ["/store/share/wait"]
+
+
+async def test_no_answer_is_not_an_open_one(hass, store_env):
+    store_env.link("http://127.0.0.1:1")
+    assert (await store_env.ws("store/sharing"))["result"] == {"sharing": "unknown"}
+    assert (await _publish(store_env, await _entry(hass)))["error"]["code"] == "sharing_unknown"
 
 
 async def test_a_leak_blocks_the_publish_with_its_path(hass, store_env):
@@ -169,7 +202,8 @@ async def test_the_bearer_goes_only_to_the_account_service(hass, store_env, aioh
     await store_env.ws("store/item", item="0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11")
     assert (await _publish(store_env, entry))["success"]
     assert store_env.fake.requests and all(r["auth"] is None for r in store_env.fake.requests)
-    assert account_fake.requests and all(r["auth"] == f"Bearer {TOKEN}" for r in account_fake.requests)
+    signed = [r for r in account_fake.requests if r["path"] != "/store/share/wait"]  # asked by nobody (HA-281)
+    assert signed and all(r["auth"] == f"Bearer {TOKEN}" for r in signed)
 
 
 # --- editing a version (assist/check, assist/save) ------------------------------------------------------------------

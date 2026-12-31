@@ -79,13 +79,14 @@ for (const lang of LANGS) for (const [w, h] of SIZES) {
       for (const q of [".addrow:not(.unseen) .cell.more", ".addslot .alert"]) for (const el of await page.locator(q).all()) shown.push([q, await el.boundingBox()]);
       if (state === "draft" && !shown.some(([q]) => q === ".addslot .alert")) fail("the draft's bar is not shown");
       if (state === "error" && !shown.some(([q]) => q === ".addslot .alert")) fail("the error is not shown");
-      // Try it's note and the wait are read whole, in two lines at most: a finger has no tooltip.
-      if (state === "working" || state === "try" || state === "tryempty") {
-        const q = state === "working" ? ".addslot .alert .grow" : ".addslot .banner", said = page.locator(q);
+      // Try it's note and the wait are read whole, in two lines at most: a finger has no tooltip. An error is read whole too,
+      // however long: it grows up over the glass, which does not move.
+      if (state === "working" || state === "error" || state === "try" || state === "tryempty") {
+        const q = state === "working" || state === "error" ? ".addslot .alert .grow" : ".addslot .banner", said = page.locator(q);
         if (!(await said.count())) fail(`${q} is not shown`);
         else { const o = await said.first().evaluate((e) => [e.scrollHeight - e.clientHeight, e.textContent]); if (o[0] > 1) fail(`the words are cut by ${o[0]} px: ${o[1]}`); }
       }
-      for (const [q, b] of shown) if (b && !inside(b, R.slot)) fail(`${q} (${JSON.stringify(b)}) is cut by its slot (${JSON.stringify(R.slot)})`);
+      for (const [q, b] of shown) if (b && !inside(b, state === "error" ? { ...R.slot, y: 0, height: R.slot.y + R.slot.height } : R.slot)) fail(`${q} (${JSON.stringify(b)}) is cut by its slot (${JSON.stringify(R.slot)})`);
       for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) if (hit(shown[i][1], shown[j][1])) fail(`${shown[i][0]} overlaps ${shown[j][0]}`);
       // the controls of the line itself
       for (const el of await page.locator(".ailine input, .ailine button, .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
