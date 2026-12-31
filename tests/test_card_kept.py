@@ -88,7 +88,8 @@ async def test_what_opens_the_home_still_asks(home: HomeAssistant, hass_ws_clien
 async def test_a_lock_and_an_alarm_ask_too(home: HomeAssistant, hass_ws_client: Any) -> None:
     home.states.async_set("lock.front", "locked", {"friendly_name": "Front door"})
     home.states.async_set("alarm_control_panel.home", "armed_away", {"friendly_name": "Alarm"})
-    ran = async_mock_service(home, "lock", "unlock") + async_mock_service(home, "alarm_control_panel", "alarm_disarm")
+    unlocked = async_mock_service(home, "lock", "unlock")
+    disarmed = async_mock_service(home, "alarm_control_panel", "alarm_disarm")
     side = claim("lock.front.unlock", runs={"off": [{"entity_id": "alarm_control_panel.home"}]})
     aim = {"entity_id": "alarm_control_panel.home"}
     side["actions"] = {"off": [{"action": "alarm_control_panel.alarm_disarm", "target": aim}]}
@@ -102,7 +103,7 @@ async def test_a_lock_and_an_alarm_ask_too(home: HomeAssistant, hass_ws_client: 
         assert asked["name"] == name
         await c.send(decline=asked["id"])
         await home.async_block_till_done()
-    assert not ran
+    assert not unlocked and not disarmed
 
 
 async def test_a_camera_the_viewer_may_not_see_leaves_no_link(

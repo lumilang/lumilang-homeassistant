@@ -11,12 +11,14 @@ interface Config { strategy?: unknown; views?: View[] }
 interface Place { /** null: Home Assistant's own Overview, edited, until a restart lists it as the others. */ url: string | null; title: string; view: number; name: string }
 
 /** What goes on the dashboard: a card, and the name it is spoken of by. */
-export interface DashCard { name: string; card: Record<string, unknown> }
+export interface DashCard { name: string; card: Record<string, unknown>; /** Columns of a new dashboard it takes, about its real size. */ span?: number }
+const WIDE = 800; // px: made for a panel this wide, a screen is too small to read in one column
 export const designCard = (d: Design): DashCard => ({ name: d.name, card: { type: "custom:lumilang-card", screen: d.id } });
 /** A kept screen: in the colours it was drawn in, and in the shape of the glass it was drawn for (card.js `fileCard`). */
 export const fileCard = ({ file, glass }: ScreenFile): DashCard => ({
   name: screenName(file),
-  card: { type: "custom:lumilang-card", file, colours: "own", ...(glass && { grid_options: { columns: 12, rows: Math.max(2, Math.min(12, Math.round((500 * glass.h / glass.w + 8) / 64))) } }) },
+  card: { type: "custom:lumilang-card", file, colours: "own", ...(glass && { grid_options: glass.w >= WIDE ? { columns: "full", rows: "auto" } : { columns: 12, rows: Math.max(2, Math.min(12, Math.round((500 * glass.h / glass.w + 8) / 64))) } }) },
+  ...(glass && glass.w >= WIDE && { span: Math.max(2, Math.round(glass.w / 500)) }), // a column is at most 500 px
 });
 
 const written = (card: Record<string, unknown>, by = ""): string => Object.entries(card).map(([k, v]) => `${by}${k}: ${v && typeof v === "object" ? `\n${written(v as Record<string, unknown>, "  ")}` : /^[\w.:-]+$/.test(String(v)) ? v : JSON.stringify(v)}`.replace(": \n", ":\n")).join("\n");
@@ -49,7 +51,7 @@ async function places(hass: Hass, overview: string): Promise<{ taken: string[]; 
   return { taken: all.map((d) => d.url_path), found: found.flat() };
 }
 
-export function AddToDashboard({ it: { name, card }, onClose }: { it: DashCard; onClose: () => void }) {
+export function AddToDashboard({ it: { name, card, span }, onClose }: { it: DashCard; onClose: () => void }) {
   const { t, hass } = useApp();
   const [got, setGot] = useState<{ taken: string[]; found: Place[] } | null>(null);
   const [pick, setPick] = useState(0);
@@ -80,7 +82,7 @@ export function AddToDashboard({ it: { name, card }, onClose }: { it: DashCard; 
           await hass.callWS({ type: "lovelace/dashboards/create", url_path: url, title: name, icon: "mdi:view-dashboard", mode: "storage", show_in_sidebar: true, require_admin: false });
           made.current = url;
         }
-        await hass.callWS({ type: "lovelace/config/save", url_path: url, config: { views: [{ type: "sections", title: name, sections: [{ type: "grid", cards: [card] }] }] } });
+        await hass.callWS({ type: "lovelace/config/save", url_path: url, config: { views: [{ type: "sections", title: name, sections: [{ type: "grid", ...(span && { column_span: span }), cards: [card] }] }] } });
         setDone({ title: name, href: `/${url}/0` });
       }
     } catch (e) { fail(e); }

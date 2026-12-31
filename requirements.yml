@@ -641,7 +641,7 @@ requirements:
     text: requirements/HA-99.md
 
   - id: HA-100
-    title: The studio shows a screen of the linked account on a panel only once an admin allowed it, with values only from what that allowance shares
+    title: A design of the LumiLang studio is on a panel only after a person said yes to it in Home Assistant, with values only from what an admin shares
     status: next
     kind: capability
     projects: [ha]

@@ -115,7 +115,12 @@ export class CardView {
     }
 
     /* Outside a grid the card is as tall as its screen; in one, as its place. Home Assistant says which after setConfig. */
-    least() { this.card.style.setProperty("--least", this.host.layout === "grid" ? "0" : `${heightOf(this.host.getGridOptions().rows)}px`); }
+    least() {
+        const grid = this.host.layout === "grid", auto = this.config.grid_options?.rows === "auto", own = this.made && (auto || !grid);
+        this.card.style.setProperty("--least", own || (grid && !auto) ? "0" : auto ? "120px" : `${heightOf(this.host.getGridOptions().rows)}px`);
+        // A kept screen whose place sets no height is as high as its proportions make it (HA-305).
+        Object.assign(this.card.style, own ? { height: "auto", aspectRatio: `${this.made.w} / ${this.made.h}` } : { height: "", aspectRatio: "" });
+    }
 
     hass(hass) {
         const first = !this.h;
@@ -180,6 +185,7 @@ export class CardView {
     madeFor(glass) {
         this.made = glass;
         this.card.classList.toggle("whole", !!glass);
+        this.least();
         this.card.style.removeProperty("--ground");
     }
 
@@ -596,9 +602,11 @@ export function faultsOf(all, w, h, least = 42) {
 
 const OPENS = ["garage", "gate", "door", "window"];
 const READY_OF = { light: "lights", cover: "blinds", climate: "heating", media_player: "music" };
+const WIDE = 800;   // px: made for a panel this wide, a screen is too small to read in one column of a dashboard
+
 /* A kept screen's file as a card (HA-305): in the colours it was drawn in, in the shape of the glass it was drawn for. */
 export const fileName = (file) => file.replace(/\.(lumi\.json|lumi\.xml|yaml)$/, "");
-export const fileCard = ({ file, glass }) => ({ file, colours: "own", ...(glass && { grid_options: { columns: 12, rows: Math.max(2, Math.min(12, Math.round((500 * glass.h / glass.w + 8) / 64))) } }) });
+export const fileCard = ({ file, glass }) => ({ file, colours: "own", ...(glass && { grid_options: glass.w >= WIDE ? { columns: "full", rows: "auto" } : { columns: 12, rows: Math.max(2, Math.min(12, Math.round((500 * glass.h / glass.w + 8) / 64))) } }) });
 
 export const READY = { lights: ["light", 3], blinds: ["cover", 3], heating: ["climate", 1], music: ["media_player", 1] };
 

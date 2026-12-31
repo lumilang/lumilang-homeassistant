@@ -656,9 +656,10 @@ export function PanelPreview(p: PreviewProps) {
     const to = p.session ? turnedTo(act, pageNow.current) : null;
     if (to !== null) { pageNow.current = to; live.current?.send("lumilang/patch", JSON.stringify({ page: to })); }
     const said = to !== null ? { from: "page", value: to } : {};
-    sessionRef.current?.emit("up/lumilang/emit", JSON.stringify({ doc: doc?.id ?? "", v: verb, ...said })).catch(() => {});
-    // A swipe that sets the page itself reports it as page.show: a step, by its direction.
+    // A swipe that sets the page itself reports it as page.show: a step, by its direction. Before the emit: the session's answer names
+    // the page, and a step counted after it would be one too many.
     latest.current.onPage?.({ verb: act?.set ? (dir === "left" ? "page.next" : "page.prev") : verb });
+    sessionRef.current?.emit("up/lumilang/emit", JSON.stringify({ doc: doc?.id ?? "", v: verb, ...said })).catch(() => {});
     return true;
   };
   useEffect(() => {
