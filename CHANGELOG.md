@@ -62,6 +62,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - When an automation turns *Screen on* off during an alert, the screen now goes dark once the alert ends.
 - The *Presence wakes a panel* blueprint turns the screen on again every 15 seconds, so a panel with short timers no longer dims with someone there. Import the blueprint again to get this.
 - Letting your own AI open designs no longer disconnects it. An AI that so far read only the devices you chose keeps its connection when you press *Extend access*; before, a new connection had to be taken within ten minutes, and without that none was left.
+- A design your AI made has the same colours on the panel as in its preview. Before, the panel kept the colours of the design it showed before, so tiles could turn white and a clock could not be read. This also holds for screens from the store, screen files you wrote yourself and previews on the panel.
 
 ## 0.4.8 — 2026-12-30
 
