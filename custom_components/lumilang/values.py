@@ -5,6 +5,9 @@ two names. `keys_in` is the reverse, the state keys a value string reads (the ke
 
 from __future__ import annotations
 
+import base64
+from functools import lru_cache
+import hashlib
 import re
 from typing import Any
 
@@ -175,6 +178,17 @@ def lone_key(value: Any) -> str | None:
     if isinstance(value, str) and value[:1] == "{" and value[-1:] == "}" and NAME.fullmatch(value[1:-1]):
         return None if value[1:-1] in _OWN else value[1:-1]
     return None
+
+
+KEY_LEN = 32  # characters of a state key (the document language's)
+SHORT = re.compile(r"e\.[a-z2-7]{6}")  # an entity's short name; no Home Assistant domain is `e`
+
+
+@lru_cache(maxsize=65536)  # each look-up goes through every entity of the home
+def short_name(entity_id: str) -> str:
+    """The name that stands for an entity where a state key or a verb has no room for its id: always the same one."""
+    digest = hashlib.sha256(entity_id.encode()).digest()
+    return f"e.{base64.b32encode(digest[:5]).decode().lower()[:6]}"
 
 
 def keys_in(value: str) -> list[str]:

@@ -77,8 +77,9 @@ export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const caps = [...new Set([...(board.caps ?? []), ...(d.caps ?? [])])].sort();
   const shape = d.shape === "round" ? "round" : "rect";
   // The panel's own glass wins over the catalogue's (a 329 dpi panel of a 326 dpi model): the editor draws what it draws.
-  if (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && shape === board.shape) return caps.length ? { ...board, caps } : board;
-  const glass: Glass = { w: d.w, h: d.h, dpi: d.dpi ?? board.dpi, shape, touch: board.touch, color: board.color, nodes: board.nodes, ...(caps.length ? { caps } : {}) };
+  const nodes = Math.max(d.nodes ?? 0, board.nodes); // a browser panel takes more widgets than a size alone says (HA-306)
+  if (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && shape === board.shape && nodes === board.nodes) return caps.length ? { ...board, caps } : board;
+  const glass: Glass = { w: d.w, h: d.h, dpi: d.dpi ?? board.dpi, shape, touch: board.touch, color: board.color, nodes, ...(caps.length ? { caps } : {}) };
   return { ...customBoard(customId(glass), glass), name: board.name };
 }
 
@@ -109,7 +110,7 @@ export function boardOfPanel(p: Panel, boards: Board[]): string {
   const own = boards.find((b) => b.id === p.board);
   // Its catalogue board only where that is the glass it announced (not a rotated or overridden one).
   if (own && sameGlass(own, d)) return own.id;
-  return customId({ w: d.w, h: d.h, dpi: d.dpi ?? 160, shape: d.shape === "round" ? "round" : "rect" });
+  return customId({ w: d.w, h: d.h, dpi: d.dpi ?? 160, shape: d.shape === "round" ? "round" : "rect", ...(p.virtual && d.nodes ? { nodes: d.nodes } : {}) });
 }
 
 /** Prices show only when every board has one: a missing price next to others reads as "free". */

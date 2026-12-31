@@ -1417,6 +1417,14 @@ requirements:
     depends_on: [HA-82, HA-110, HA-300]
     text: requirements/HA-305.md
 
+  - id: HA-306
+    title: "A browser used as a panel says what it can do, and what it cannot"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-154, HA-155]
+    text: requirements/HA-306.md
+
   - id: HA-310
     title: "A number on a panel is written with the decimal mark of the home's language, also while a finger changes it"
     status: done

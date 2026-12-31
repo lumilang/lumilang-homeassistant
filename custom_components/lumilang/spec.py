@@ -58,6 +58,7 @@ from .library import (
 )
 from .lumilang import count_nodes, dead_parts
 from .outlines import async_outlines
+from .own_picture import bindings_of, rewritten
 from .stamps import STATE_STAMP_CAP
 from .tiles import (
     ALIASES,
@@ -299,6 +300,10 @@ def _tile_complete(tile: dict[str, Any]) -> dict[str, Any]:
     kind = tile.get("tile")
     if kind == "lumilang" and not isinstance(tile.get("node"), dict):
         raise vol.Invalid("a lumilang tile needs a node")
+    if kind == "lumilang":
+        node, named = rewritten(tile["node"], tile.get("bindings"))
+        if added := bindings_of(named):  # one named by its short name stays: nothing here can look it up
+            tile = {**tile, "node": node, "bindings": {**added, **(tile.get("bindings") or {})}}
     if kind == "page" and "page" not in tile:
         raise vol.Invalid("a page tile needs a page")
     if kind not in NO_ENTITY and "entity" not in tile:

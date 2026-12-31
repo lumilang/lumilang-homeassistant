@@ -2987,9 +2987,9 @@
     "by": "legacy"
   },
   "home.remembered": {
-    "sha": "6b84cbda460d",
+    "sha": "d2ef94712d6d",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-6"
   },
   "home.remembered_open": {
     "sha": "acfe1b406141",
@@ -6252,6 +6252,21 @@
     "sha": "1accd27d95c7",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "editor.go_page": {
+    "sha": "50c5fc7d7a5f",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "editor.dots": {
+    "sha": "c12680d021be",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "pager.at": {
+    "sha": "d5392aeb3be6",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   },
   "editor.where.why": {
     "sha": "ab5aa561bdfd",
