@@ -8,7 +8,7 @@ this module writes every binding and every action itself. The answer is a draft;
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 import contextlib
 from contextvars import ContextVar
 from datetime import timedelta
@@ -34,7 +34,17 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import ai_limits, assistant_document, draft_icons, draft_look, draft_missing, draft_read, pictures, vector_icons
+from . import (
+    ai_limits,
+    asking,
+    assistant_document,
+    draft_icons,
+    draft_look,
+    draft_missing,
+    draft_read,
+    pictures,
+    vector_icons,
+)
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
@@ -294,12 +304,18 @@ def offered(hass: HomeAssistant, wish: str) -> list[dict[str, Any]]:
     return out
 
 
-def home(hass: HomeAssistant, wish: str, used: set[str]) -> dict[str, Any]:
-    """The house as the AI reads it: the entities nearest to the wish in full, the others by name."""
+def home(hass: HomeAssistant, wish: str, used: set[str], named: Iterable[State] = ()) -> dict[str, Any]:
+    """The house as the AI reads it: the entities nearest to the wish in full, the others by name. `named`: those the
+    wish names and Assist may not see, before them and without a value.  @req HA-294"""
     full, brief = [], []
+    for s in named:
+        item = {"entity": s.entity_id, "name": s.name[:80], "room": draft_missing.room_of(hass, s.entity_id)}
+        item |= {"can": [do for do in DO if _can(s, do)], "attributes": draft_missing.unvalued(s)}
+        full.append(pictures.without(item, s.domain))
+    most = FULL + len(full)
     for s, room in _nearest(hass, wish, used)[:MOST]:
         item: dict[str, Any] = {"entity": s.entity_id, "name": s.name, "room": room, "state": s.state[:80]}
-        if len(full) >= FULL:
+        if len(full) >= most:
             brief.append(pictures.without({k: item[k] for k in ("entity", "name", "room")}, s.domain))
             continue
         attributes = {
@@ -398,6 +414,7 @@ def prompt(
     faults: list[str] | None = None,
     glass: dict[str, Any] | None = None,
     start: str = "",
+    named: Iterable[State] = (),
 ) -> str:
     used = _entities(card) if card else set()
     size = (
@@ -406,7 +423,7 @@ def prompt(
         else f"The card is {width} px wide. Words on it are in the language `{language}`."
     )
     parts = [guide, draft_missing.RULE, f"# This request\n{size}"]
-    parts.append(_data("home", home(hass, wish, used)))
+    parts.append(_data("home", home(hass, wish, used, named)))
     if card:
         if devices(card):
             parts.append(DEVICE_GUIDE)
@@ -1563,9 +1580,17 @@ def uses(hass: HomeAssistant, answer: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"entity": e, "name": s.name if (s := hass.states.get(e)) else e, "does": d} for e, d in does.items()]
 
 
-def unshared(hass: HomeAssistant, wish: str) -> list[str]:
-    """Devices the wish names that Assist may not see: the person is told, the AI is not."""
-    return sorted(s.name for s in draft_missing.hidden_named(hass, wish))[:5]
+SHUTS = ("arm_away", "arm_home", "arm_night", "close", "lock", "stop")
+
+
+def opens(hass: HomeAssistant, answer: dict[str, Any]) -> list[dict[str, str]]:
+    """What the screen can open, unlock or disarm: the editor has the person allow it once; each use asks.
+    @req HA-103 HA-294"""
+    return [
+        {"entity": u["entity"], "name": u["name"]}
+        for u in uses(hass, answer)
+        if {*u["does"]} - {*SHUTS} and asking.asks(hass, u["entity"])
+    ]
 
 
 # --- a device in another's place, and what the AI is not told ---------------------------------
@@ -1796,7 +1821,10 @@ async def async_make(
     wish, language = msg["wish"], msg["language"]
     # A device the person connected by hand and does not share with the AI goes to it under another id and name.
     mine = list((card or {}).get("by_hand", []))
-    secret = [e for e in mine if not async_should_expose(hass, ASSISTANT, e)]
+    # What this wish names goes along by its name, for this one request.
+    named = draft_missing.going(hass, wish)[0]
+    along = {s.entity_id for s in named}
+    secret = [e for e in mine if e not in along and not async_should_expose(hass, ASSISTANT, e)]
     alias = {e: (f"{split_entity_id(e)[0]}.own_device_{i + 1}", f"Own device {i + 1}") for i, e in enumerate(secret)}
 
     def hidden(value: Any) -> Any:
@@ -1815,26 +1843,28 @@ async def async_make(
         said({"step": "correcting" if faults else turn})
         # What is shared is read at each turn: it is what the AI is sent, and the only thing it may use.
         allowed = {s.entity_id for s in shared(hass)}
+        may = allowed | along | set(mine)
         answer: dict[str, Any] | None = None
         try:
             sent = hidden({k: v for k, v in card.items() if k != "by_hand"}) if card else None
             wrong = [hidden({"text": f})["text"] for f in faults] if faults else None
-            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass, start)
+            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass, start, named)
             answer = await _ask(hass, agent, asked, context)
             if "cannot" in answer:
-                raise Failed("ai_cannot", missing=draft_missing.find(hass, wish, [], set()))
+                raise Failed("ai_cannot")
             kinds = draft_missing.kinds_of(answer.pop("missing", None)) or kinds  # a mended answer may leave it out
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
-            answer |= {"by_hand": mine} if mine else {}
+            own = [*mine, *sorted((along - allowed - set(mine)) & _entities(answer))]  # allowed in this drawing only
+            answer |= {"by_hand": own} if own else {}
             # Kept with the names and inputs its drawing has, for the next change.
             answer = draft_read.plain_states(draft_read.own_names(answer), lambda e, s: _said(hass, e, s))
             said({"step": "checking"})
-            await _async_symbols(hass, answer, allowed | set(mine))
-            spec = build(hass, answer, allowed | set(mine), glass=glass)
+            await _async_symbols(hass, answer, may)
+            spec = build(hass, answer, may, glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
             if over and (closer := tightened(answer, over)):
-                fits = build(hass, closer, allowed | set(mine), glass=glass)
+                fits = build(hass, closer, may, glass=glass)
                 if not spec_overflow(fits, glass):
                     answer, spec, over = closer, fits, 0
             if first is None and over and not faults:
@@ -1858,13 +1888,8 @@ async def async_make(
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
     scrolls = spec_overflow(spec, glass) if glass else 0
     draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass)
-    shown_as = made(hass, draft_id, answer, wish, rows)
-    # For the person's page alone: the AI is not told of what is not shared.
-    lacks = draft_missing.find(hass, wish, kinds, _entities(answer))
-    shown_as |= {
-        "missing": lacks | {"kinds": kinds},
-        "unshared": sorted({*shown_as["unshared"], *(m["name"] for m in lacks["matches"])})[:5],
-    }
+    shown_as = made(hass, draft_id, answer, rows)
+    shown_as |= {"missing": kinds}
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
     # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
     skipped = None
@@ -1873,7 +1898,7 @@ async def async_make(
             "no_glass"
             if not (glass and who)
             else "by_hand"
-            if mine
+            if answer.get("by_hand")
             else "slow"
             if time.monotonic() - began >= draft_look.DRAW_S
             else "no_pictures"
@@ -1928,9 +1953,7 @@ def _whole(answer: dict[str, Any] | None) -> bool:
         return False
 
 
-def made(
-    hass: HomeAssistant, draft_id: str, answer: dict[str, Any], wish: str, rows: int | None = None
-) -> dict[str, Any]:
+def made(hass: HomeAssistant, draft_id: str, answer: dict[str, Any], rows: int | None = None) -> dict[str, Any]:
     """What the editor shows of a drawing; `measured`: its rows are known, so the page need not find them."""
     return {
         "screen": draft_id,
@@ -1939,7 +1962,7 @@ def made(
         "rows": rows or SIZES.get(answer.get("size"), SIZES["medium"]),
         "measured": rows is not None,
         "uses": uses(hass, answer),
-        "unshared": unshared(hass, wish),
+        "opens": opens(hass, answer),
     }
 
 
@@ -2038,7 +2061,7 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     step, rows = draft["steps"][-1], None
     with contextlib.suppress(Faults):  # a device is gone: the card itself says which
         rows = await async_rows(hass, drafts.spec(draft))
-    shown = made(hass, draft_id, step["answer"], step["wish"], rows) | {"back": len(draft["steps"]) > 1}
+    shown = made(hass, draft_id, step["answer"], rows) | {"back": len(draft["steps"]) > 1}
     connection.send_result(msg["id"], shown)
 
 

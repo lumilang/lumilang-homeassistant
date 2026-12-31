@@ -1,9 +1,8 @@
 /* What a wish needs and the assistant may not see: what it names goes along, the rest is a placeholder to fill.  @req HA-292 HA-294 */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { App as Ctx, type AppCtx } from "../src/context";
 import { AiSheet, readDraft } from "../src/editor/AiSheet";
-import { MissingSheet } from "../src/editor/MissingSheet";
 import { translator } from "../src/i18n";
 import { fillPlaceholder } from "../src/model/design";
 import { waitsFor } from "../src/model/placeholder";
@@ -14,9 +13,6 @@ afterEach(cleanup);
 const t = translator("en");
 const states: any = { "sensor.printer_state": { entity_id: "sensor.printer_state", state: "printing", attributes: { friendly_name: "Printer state" } } };
 const DRAWN = JSON.stringify({ pages: [{ tiles: ["sensor.printer_state", { missing: "camera", name: "Camera" }, { missing: "button", name: "Up" }] }] });
-const match = (entity: string, name: string, more = {}) => ({ entity, name, device: "Printer", guards: false, tick: true, ...more });
-const FOUND = { matches: [match("camera.printer", "Printer camera"), match("lock.printer", "Printer lock", { guards: true, tick: false })], absent: [{ kind: "button", device: "Printer", disabled: false }] };
-
 function open(answers: string[], devices: any[], more = 0, present?: any[]) {
   const sent: any[] = [], drafts: any[] = [], toasts: string[] = [];
   const hass: any = { language: "en", states, entities: {}, devices: {}, areas: {}, callWS: async (m: any) => {
@@ -87,31 +83,5 @@ describe("a device the assistant may not see", () => {
     await wish();
     expect(await screen.findByText(/did not become a design/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("Sadly");
-  });
-});
-
-describe("the list for a drawn screen", () => {
-  const list = (found: any, said?: string) => {
-    const done: any[] = [];
-    render(<Ctx.Provider value={{ hass: { language: "en", states, entities: {}, devices: {}, areas: {} }, t, api: {} } as unknown as AppCtx}><MissingSheet found={found} drawn said={said} onDone={(ids) => done.push(ids)} /></Ctx.Provider>);
-    return { done, box: screen.getByRole("dialog", { name: "Something is missing" }) };
-  };
-
-  it("has what guards the home unticked, and gives only what is ticked, on the button alone", () => {
-    const { done, box } = list(FOUND);
-    expect((within(box).getByRole("checkbox", { name: /Printer camera/ }) as HTMLInputElement).checked).toBe(true);
-    expect((within(box).getByRole("checkbox", { name: /Printer lock/ }) as HTMLInputElement).checked).toBe(false);
-    expect(box.textContent).toContain("Your voice assistant can then see and use them too.");
-    fireEvent.click(within(box).getByRole("button", { name: "Use it as it is" }));
-    fireEvent.click(within(box).getByRole("button", { name: "Close" }));
-    fireEvent.click(within(box).getByRole("button", { name: "Expose and draw" }));
-    expect(done).toEqual([null, null, ["camera.printer"]]);
-  });
-
-  it("only says what is missing where nothing fits", () => {
-    const { box } = list({ matches: [], absent: FOUND.absent });
-    expect(box.textContent).toContain("Printer has no buttons to expose in Home Assistant.");
-    expect(within(box).queryAllByRole("checkbox")).toEqual([]);
-    expect(within(box).queryByRole("button", { name: "Expose and draw" })).toBeNull();
   });
 });

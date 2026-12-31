@@ -9096,66 +9096,6 @@
     "review": "machine",
     "sha": "10a233d6f8dc"
   },
-  "missing.title": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "3642013e3307"
-  },
-  "missing.drawn": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "2b178720476d"
-  },
-  "missing.none": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "e1ed44954559"
-  },
-  "missing.list": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "2beb48cc3249"
-  },
-  "missing.guards": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "266d2bb00226"
-  },
-  "missing.also": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "c9cca56a503a"
-  },
-  "missing.absent": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "5ec605436f5c"
-  },
-  "missing.absent_all": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "47886fab12df"
-  },
-  "missing.disabled": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "52f5e898886e"
-  },
-  "missing.expose": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "f930d2f59449"
-  },
-  "missing.keep": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "39d2600b7211"
-  },
-  "missing.failed": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "40d089809633"
-  },
   "missing.pick": {
     "by": "claude-opus-5-6",
     "review": "machine",
@@ -9205,5 +9145,15 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "9b0672d5d499"
+  },
+  "change.missing": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "7001e24576a4"
+  },
+  "missing.kind": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "f38bf7ddbb84"
   }
 }

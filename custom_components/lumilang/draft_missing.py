@@ -1,11 +1,7 @@
 """What a wish needs and Assist may not see: found here, by Home Assistant, for the person who asked.
 
-`along`: what a wish for a design's tiles names goes to the AI with that one request, by id, name, room and unit.
-@req HA-294
-
-`find`: for a drawn screen the AI says only which kind of device was not in its list. The entities that could be meant
-are looked up from the registries and go to the administrator's page, never to the AI. Exposing one is Home Assistant's
-own command (`homeassistant/expose_entity`), sent when the person presses the button."""  # @req HA-292
+What a wish names goes to the AI with that one request (`going`), by id, name, room and what drawing needs, never
+a value. What is not found the AI leaves as an empty place and says its kind.  @req HA-292 HA-294"""
 
 from __future__ import annotations
 
@@ -41,13 +37,17 @@ WORDS = {
     "switch": "switch|switches|socket|outlet|schalter|steckdose|steckdosen",
     "light": "light|lights|lamp|lamps|licht|lichter|lampe|lampen",
 }
+CHOICES = ("_modes", "_list", "options")
+LIMITS = ("device_class", "max", "max_temp", "min", "min_temp", "step", "target_temp_step", "unit_of_measurement")
 ALONG = 30  # devices of one wish that go along; how many more there are is said
 RULE = """# A device that is missing
 This replaces the rule on {"cannot"} above. A device the wish needs and the data lacks is never a reason to refuse: \
 draw everything the data has, and in the place of what is missing a quiet box with its symbol and the words "Choose a \
 camera" (or button, switch, light, sensor, device) in the person's language, with no `on`, no value and no made-up \
 entity. Then add the key "missing": a list of what is missing, each one of camera, button, switch, light, sensor, \
-device. Answer {"cannot": ...} only if the wish is no screen at all."""
+device. Answer {"cannot": ...} only if the wish is no screen at all.
+An entity without a "state" is one the person names in this wish: use it as any other. Its values are not told to you, \
+so never write one down."""
 
 
 def kinds_of(value: Any) -> list[str]:
@@ -146,7 +146,7 @@ def _in_room(entities: er.EntityRegistry, devices: dr.DeviceRegistry, room: str)
     return own + [e for e in held if e.area_id is None]
 
 
-def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
+def going(hass: HomeAssistant, wish: str) -> tuple[list[State], int]:
     """What the AI is told of for this one wish though Assist may not see it, and how many more there were: the entities
     the wish names, then those of a device it names, then those of a kind it names in a room it names. Only the first go
     by their name alone where they guard the home or tell where somebody is. Never a state or another value.
@@ -174,74 +174,27 @@ def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
         if state.attributes.get("device_class") in PRESENCE or _guards(hass, state, siblings):
             continue
         found[entry.entity_id] = state
+    return list(found.values())[:ALONG], max(0, len(found) - ALONG)
+
+
+def along(hass: HomeAssistant, wish: str) -> tuple[list[dict[str, Any]], int]:
+    """`going` as rows for a design's tiles: id, name, room and unit."""
+    states, more = going(hass, wish)
     rows = []
-    for state in list(found.values())[:ALONG]:
+    for state in states:
         row = {"entity": state.entity_id, "name": state.name[:80]}
         if room := room_of(hass, state.entity_id):
             row["room"] = room[:60]
         if unit := state.attributes.get("unit_of_measurement"):
             row["unit"] = str(unit)[:12]
         rows.append(row)
-    return rows, max(0, len(found) - ALONG)
+    return rows, more
 
 
-def find(hass: HomeAssistant, wish: str, kinds: list[str], used: set[str]) -> dict[str, Any]:
-    """`matches`: entities Assist may not see that could be what is missing: any the wish names, and the missing
-    kinds of the device it names, or, where it names none, on the devices the design uses and in the room it names. What
-    guards the home is there only if the wish names it or its device; what tells where somebody is never is. `tick`: may
-    stand ticked in the list; never what guards the home or senses somebody, nor a device's own settings. `absent`: the
-    missing kinds nothing was found of."""
-    entities, devices = er.async_get(hass), dr.async_get(hass)
-    seen = {s.entity_id for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)}
-    asked = _devices(hass, wish)
-    near = asked or {entry.device_id for e in used & seen if (entry := entities.async_get(e)) and entry.device_id}
-    rooms = set() if asked else _rooms(hass, wish)
-    said = {s.entity_id for s in hidden_named(hass, wish)}
-    found: dict[str, dict[str, Any]] = {}
-
-    def add(entity_id: str) -> None:
-        if (state := hass.states.get(entity_id)) is None or entity_id in found:
-            return
-        entry = entities.async_get(entity_id)
-        device = devices.async_get(entry.device_id) if entry and entry.device_id else None
-        if _tells_where(hass, state, device.id if device else None):
-            return
-        siblings = er.async_entries_for_device(entities, device.id) if device else []
-        guards = _guards(hass, state, siblings)
-        if guards and entity_id not in said and not (device and device.id in asked):
-            return
-        found[entity_id] = {
-            "entity": entity_id,
-            "name": state.name,
-            "device": (device.name_by_user or device.name) if device else None,
-            "guards": guards,
-            "tick": not (
-                guards or state.attributes.get("device_class") in PRESENCE or (entry and entry.entity_category)
-            ),
-        }
-
-    absent = []
-    for kind in kinds:
-        if kind == "device":
-            continue
-        domains, off = DOMAINS.get(kind, (kind,)), False
-        any_ = any(split_entity_id(e)[0] in domains for e in said)
-        for device_id in near:
-            for entry in er.async_entries_for_device(entities, device_id, include_disabled_entities=True):
-                if entry.domain not in domains or entry.entity_id in seen:
-                    continue
-                if entry.disabled_by:
-                    off = True
-                elif hass.states.get(entry.entity_id):
-                    any_ = True
-                    add(entry.entity_id)
-        for entry in [e for room in rooms for e in _in_room(entities, devices, room)]:
-            if entry.domain in domains and entry.entity_id not in seen and hass.states.get(entry.entity_id):
-                any_ = True
-                add(entry.entity_id)
-        if (near or rooms) and not any_:
-            only = devices.async_get(next(iter(near))) if len(near) == 1 and not rooms else None
-            absent.append({"kind": kind, "device": (only.name_by_user or only.name) if only else None, "disabled": off})
-    for entity_id in said:
-        add(entity_id)
-    return {"matches": sorted(found.values(), key=lambda m: (m["guards"], m["name"], m["entity"])), "absent": absent}
+def unvalued(state: State) -> dict[str, Any]:
+    """An entity's attributes as a drawing needs them: the choices and limits, of all others the name only."""
+    return {
+        k: v if k.endswith(CHOICES) or k in LIMITS else "not told"
+        for k, v in state.attributes.items()
+        if k not in ("friendly_name", "icon", "attribution", "entity_picture")
+    }

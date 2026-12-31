@@ -1338,7 +1338,7 @@ requirements:
     text: requirements/HA-291.md
 
   - id: HA-292
-    title: "A device the AI may not see never ends in a refusal: the rest is drawn, and the person can expose what is missing"
+    title: "A device the AI may not see never ends in a refusal: the rest is drawn"
     status: next
     kind: capability
     projects: [ha]

@@ -11,7 +11,7 @@ from homeassistant.components.homeassistant.exposed_entities import async_expose
 from homeassistant.setup import async_setup_component
 import pytest
 
-from custom_components.lumilang import draft
+from custom_components.lumilang import draft, draft_missing
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 
@@ -111,7 +111,7 @@ async def test_only_what_assist_may_see_is_sent_and_as_marked_data(home):
         "light.sofa" in text and "cover.garage" not in text and "lock.front" not in text and "Garage door" not in text
     )
     assert text.count("</home>") == 1  # a device's name cannot close the block
-    assert draft.unshared(home, "open the Garage door") == ["Garage door"]
+    assert [s.name for s in draft_missing.going(home, "open the Garage door")[0]] == ["Garage door"]
 
 
 async def test_the_answer_names_an_action_and_this_module_writes_it(home):
@@ -313,7 +313,8 @@ async def test_the_answers_looks_are_made_to_read(home):
     async_expose_entity(home, "conversation", "number.volume", False)
     home.states.async_set("sensor.volume", "1", {"friendly_name": "volume"})
     async_expose_entity(home, "conversation", "sensor.volume", False)
-    assert draft.unshared(home, "music with volume") == [] and draft.unshared(home, "the Volume") == ["Volume"]
+    assert draft_missing.going(home, "music with volume")[0] == []
+    assert [s.entity_id for s in draft_missing.going(home, "the Volume")[0]] == ["number.volume"]
 
 
 async def test_a_symbol_the_engine_lacks_is_left_out(home):

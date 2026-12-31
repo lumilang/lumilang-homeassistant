@@ -1193,7 +1193,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
-          <AiLine unseen={mode !== "edit"} name={design.name} board={board} opens={held} drafted={drafted !== null && drafted === ops.serialize(design)}
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} opens={changeDrafted && ops.serialize(design) === changeDrafted ? "" : held} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false) }) });
                 endName.current?.();
@@ -1209,7 +1209,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               onOwn={api.linkStatus ? showOwnAi : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
-            <DraftNote said={draftedTold} limit={draftedLimit} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
+            <DraftNote said={draftedTold} limit={draftedLimit} keep={t(held ? "ailine.allow" : "change.keep")} undo={t("editor.undo")} onKeep={() => { setChangeDrafted(null); setAsks([]); }} onUndo={() => { setChangeDrafted(null); undo(); }} />
           )}
           <Canvas
             design={design}
@@ -1480,6 +1480,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {screensOpen && <SavedScreens current={designId} onClose={() => setScreensOpen(false)} onAdd={(drawn, name) => {
         const at = design.pages.some((p) => p.tiles.length) ? design.pages.length : 0;
         const said = t("screens.added", { name });
+        askFor(cur.current ?? design, [drawn]);
         edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said);
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
@@ -1487,6 +1488,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const told = [opensSaid(openIds([drawn], hass.states), hass.states, t), t("change.drafted"), looked].filter(Boolean).join(" ");  // what it opens first: a phone's strip shows three lines
         endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
+        askFor(cur.current!, [drawn]);
         edit(() => next, told);
         setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told); setDraftedLimit(!!limited);
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector

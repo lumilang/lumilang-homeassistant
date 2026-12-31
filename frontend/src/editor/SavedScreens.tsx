@@ -6,7 +6,6 @@ import { faultsIn, pictureOf } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
-import { MissingSheet, expose, type Found } from "./MissingSheet";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -81,32 +80,16 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     return () => off.current?.();
   }, []);
   const stop = () => { if (run.current) run.current.done = true; off.current?.(); off.current = null; setStep(null); };
-  const fail = (key: string, { missing, ...vars }: Record<string, any> = {}) => {
+  const fail = (key: string, vars: Record<string, any> = {}) => {
     stop();
     if (key === "ai_gone") setGone(true);
-    if (first.current) setGap({ found: { matches: [], absent: [] }, page: first.current });
-    else if (missing?.matches.length) { setSaid(null); setGap({ found: missing }); return; }
     setCut(key === "ai_cut_off" || key === "ai_unfinished");
     setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
-  const toldNow = () => [limit ? t("ai.limit.task", { model: limit.model ?? t("ai.limit.no_model"), limit: (limit.limit ?? 0).toLocaleString(hass.language) }) : "", told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
-  /** What the drawing lacks and the home may have; asked about once the drawing is there.  @req HA-292 */
-  const lacks = useRef<(Found & { kinds?: string[] }) | null>(null);
-  const [gap, setGap] = useState<{ found: Found; page?: Page } | null>(null);
-  const first = useRef<Page | null>(null);  // the drawing there was before the devices were exposed: it stands if the next one fails
+  const toldNow = () => [limit ? t("ai.limit.task", { model: limit.model ?? t("ai.limit.no_model"), limit: (limit.limit ?? 0).toLocaleString(hass.language) }) : "", told.current, lacks.current.length ? t("change.missing", { what: lacks.current.map((kind) => t("missing.kind", { kind })).join(", ") }) : "", scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
+  /** What the drawing lacks, by kind: said with the draft, and how to get it.  @req HA-294 */
+  const lacks = useRef<string[]>([]);
   const over = (page: Page) => { if (limit || about.current) onDraft(page, toldNow(), true); else onDraft(page, toldNow()); onClose(); };
-  const hand = (page: Page) => {
-    const found = lacks.current;
-    if (!first.current && found?.kinds?.length && (found.matches.length || found.absent.length)) setGap({ found, page }); else over(page);
-  };
-  const chosen = async (ids: string[] | null) => {
-    const { page } = gap!;
-    if (!ids) { setGap(null); if (page) over(page); return; }
-    try { await expose(hass, ids); } catch { setSaid(t("missing.failed")); return; }
-    first.current = page ?? null;
-    setGap(null);
-    void ask();
-  };
   /** The drawing as it is now, handed over as the draft; where the AI is still looking, what it has made so far. */
   const finish = async (screenId: string) => {
     if (run.current?.done) return;  // handed over already: by the key "Use it as it is", or by the end of the look
@@ -114,7 +97,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: screenId });
       stop();
-      if (got && "page" in got) { hand(got.page); } else setSaid(t("change.failed.ai_poor"));
+      if (got && "page" in got) { over(got.page); } else setSaid(t("change.failed.ai_poor"));
     } catch { fail("ai_failed", { reason: "" }); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
@@ -134,7 +117,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     about.current = false;
     scrolls.current = false;
     setRound(null);
-    if (!mend) lacks.current = null;
+    if (!mend) lacks.current = [];
     latest.current = mend?.screen ?? null;  // a mending that fails leaves the drawing it was to mend
     setStep(mend ? "correcting" : "drawing");
     const asked = mend?.wish ?? wish.trim();
@@ -158,7 +141,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         }
         if (!ev.made) return;
         scrolls.current = !!ev.made.scrolls;
-        if (ev.made.missing?.kinds.length) lacks.current = ev.made.missing;
+        if (ev.made.missing?.length) lacks.current = ev.made.missing;
         if (ev.nolook) told.current = t(NOLOOK[ev.nolook as keyof typeof NOLOOK] ?? NOLOOK.no_pictures);
         if (ev.made.looks) { latest.current = ev.made.screen; return; }  // shown when the assistant has looked
         try {
@@ -168,7 +151,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           if (mine.done) return;
           stop();
           if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });
-          if (got && "page" in got) { hand(got.page); } else setSaid(t("change.failed.ai_poor"));
+          if (got && "page" in got) { over(got.page); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
       }, { type: "lumilang/draft/make", wish: asked, width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft: mend?.screen ?? draft, ...(mend ? { faults: mend.faults } : {}) }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
@@ -177,7 +160,6 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   };
   const none = known !== null && known.agents.length === 0;
   const busy = step !== null;
-  if (gap) return <MissingSheet found={gap.found} drawn={!!gap.page} said={said} onDone={chosen} />;
   return (
     <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
       <button class="btn text" onClick={() => { stop(); onClose(); }}>{t(busy ? "ai.cancel" : "ai.later")}</button>
@@ -202,6 +184,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
           </div>
+          <p class="fine">{t("ai.named")}</p>
           <p class="fine">{t("ai.guarded")}</p>
           <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => setLook((e.target as HTMLInputElement).checked)} /> {t("change.look")}</label>
           {look && <p class="fine">{t("change.look_note")}</p>}

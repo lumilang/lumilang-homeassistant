@@ -48,8 +48,15 @@ export function defineEditor(fit, Card) {
             this.draw();
         }
 
+        /* What the AI's drawing can open, unlock or disarm and nobody has allowed on this card yet: until the person does,
+         * Home Assistant is not given the card, so its Save keeps the one before.  @req HA-294 */
+        get held() { return (this.drawn?.opens ?? []).filter((o) => !this.allowed?.has(o.entity)); }
+
+        allow() { this.allowed = new Set([...(this.allowed ?? []), ...(this.drawn?.opens ?? []).map((o) => o.entity)]); }
+
         change(config) {
             this.config = config;
+            if (this.held.length && this.config.screen) return this.draw();
             this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config } }));
             this.draw();
         }
@@ -242,7 +249,7 @@ export function defineEditor(fit, Card) {
             this.drawn = made;
             this.earlier = null;
             this.fresh = false;
-            this.hint = made.unshared?.length ? this.say("ed_unshared", { name: made.unshared.join(", ") }) : null;
+            this.hint = made.missing?.length ? this.say("ed_missing", { what: made.missing.map((kind) => this.say(`kind_${kind}`)).join(", ") }) : null;
             const { colours: _c, ...rest } = this.kept();
             this.change({ ...rest, screen: made.screen, grid_options: { ...rest.grid_options, columns: 12, rows: made.rows } });
             this.drawnOf(made.screen);
@@ -292,8 +299,10 @@ export function defineEditor(fit, Card) {
                 return;
             }
             this.asked = made?.screen ?? screen;
+            const held = this.held;
             if (back && made) await this.look(made).catch(() => []);   // as high as this step's content, not the last one's
             this.drawn = made;
+            if (!held.length) this.allow();   // a card that is saved, or a step the person had; never one that still waits
             if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: made.rows } }); return; }
             this.draw();
         }
@@ -301,6 +310,11 @@ export function defineEditor(fit, Card) {
         drawDrawn(body) {
             const { el, drawn } = this;
             if (drawn.note) body.append(el("p", { className: "lead", textContent: drawn.note }));
+            if (this.held.length) {
+                const go = el("button", { type: "button", className: "go", textContent: this.say("ed_allow") });
+                go.onclick = () => { this.allow(); this.change(this.config); };
+                body.append(el("div", { className: "said", role: "status" }, el("div", { textContent: this.say("ed_opens", { name: this.held.map((o) => o.name).join(", ") }) }), go));
+            }
             if (this.hint) body.append(el("div", { className: "said", textContent: this.hint }));
             this.drawWish(body, "ed_change");
             if (drawn.back) {
@@ -315,7 +329,7 @@ export function defineEditor(fit, Card) {
                     e.stopPropagation();
                     const now = e.detail.value && await this.h.callWS({ type: "lumilang/draft/connect", draft: this.config.screen, old: entity, new: e.detail.value }).catch(() => null);
                     this.hint = now && !now.unfit ? now.words_for && this.say("ed_words", { name: now.words_for }) : this.say("ed_unfit");
-                    if (now && !now.unfit) { this.drawn = now; this.asked = now.screen; this.change({ ...this.config, screen: now.screen }); } else this.draw();
+                    if (now && !now.unfit) { const held = this.held; this.drawn = now; if (!held.length) this.allow(); this.asked = now.screen; this.change({ ...this.config, screen: now.screen }); } else this.draw();
                 });
                 const can = does.map((d) => this.say(`does_${d}`)).join(", ");
                 return el("div", { className: "use" }, pick, el("small", { textContent: can ? this.say("ed_does", { what: can }) : this.say("ed_shows") }));

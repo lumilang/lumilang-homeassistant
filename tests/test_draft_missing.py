@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.lumilang import draft, draft_missing
 from custom_components.lumilang.const import DOMAIN
 
-from .test_draft import answer, asking, home, ws  # noqa: F401
+from .test_draft import Ai, answer, asking, home, ws  # noqa: F401
 
 
 @pytest.fixture
@@ -38,48 +38,8 @@ def printer(home):  # noqa: F811
     return add
 
 
-def by_id(found):
-    return {m["entity"]: m for m in found["matches"]}
-
-
-def look(hass, kinds, wish="printer screen", used=("sensor.printer_state",)):
-    return draft_missing.find(hass, wish, kinds, set(used))
-
-
-async def test_the_missing_kinds_of_the_devices_the_design_uses(home, printer):  # noqa: F811
-    found = by_id(look(home, ["camera", "button"]))
-    assert set(found) == {"camera.printer_camera", "button.printer_up", "button.printer_reset"}  # no switch: not asked
-    assert found["camera.printer_camera"]["tick"] and found["button.printer_up"]["tick"]
-    assert not found["button.printer_reset"]["tick"]  # a device's own setting
-    assert found["camera.printer_camera"]["device"] == "Workshop printer"
-
-
-async def test_the_wish_names_a_device_or_an_entity(home, printer):  # noqa: F811
-    assert "camera.printer_camera" in by_id(look(home, ["camera"], "show the workshop printer", used=()))
-    assert not look(home, ["camera"], "a screen", used=())["matches"]
-    assert by_id(look(home, [], "open the Garage door", used=()))["cover.garage"]["tick"] is False
-
-
-async def test_only_what_was_asked_for_is_offered(home, printer):  # noqa: F811
-    """A lock has nothing to do with a printer: neither a lock elsewhere, nor one that shares the used device."""
-    home.states.async_set("lock.workshop", "locked", {"friendly_name": "Workshop door lock"})
-    async_expose_entity(home, "conversation", "lock.workshop", False)
-    wish = "the workshop printer with its camera"
-    assert set(by_id(look(home, ["camera"], wish))) == {"camera.printer_camera"}
-    assert look(home, ["light"], wish)["matches"] == []
-    assert set(by_id(look(home, [], "the Workshop door lock"))) == {"lock.workshop"}  # it is named
-    printer("lock", "door", "Printer door")
-    assert look(home, ["camera"], "a printer screen") == {"matches": [], "absent": []}
-    assert by_id(look(home, ["camera"], wish))["camera.printer_camera"]["tick"] is False  # its device is named
-
-
-async def test_a_person_the_wish_names_is_never_offered(home, printer):  # noqa: F811
-    """Exposing them would tell the assistant where they are."""
-    for entity, name in {"person.anna": "Anna", "device_tracker.anna_phone": "Anna Phone"}.items():
-        home.states.async_set(entity, "home", {"friendly_name": name})
-        async_expose_entity(home, "conversation", entity, False)
-    wish = "a screen for Anna and Anna Phone with the workshop printer and its camera"
-    assert set(by_id(look(home, ["camera", "device"], wish))) == {"camera.printer_camera"}
+def goes(hass, wish):
+    return {row["entity"] for row in draft_missing.along(hass, wish)[0]}
 
 
 @pytest.fixture
@@ -107,12 +67,7 @@ def phone(home):  # noqa: F811
 
 OFF = er.RegistryEntryDisabler.USER
 HIDDEN = er.RegistryEntryHider.USER
-
-
-def offered(hass):
-    """What a list offers for a wish that names the phone, and for a design that uses its battery."""
-    both = [("a screen for Anna Phone", ()), ("a battery screen", ("sensor.phone_battery",))]
-    return {e for wish, used in both for e in by_id(look(hass, ["sensor", "camera"], wish, used))}
+PHONE = "a screen for the Anna Phone"
 
 
 @pytest.mark.parametrize(
@@ -127,106 +82,51 @@ def offered(hass):
     ],
     ids=["gps", "hidden", "bluetooth", "unavailable", "disabled", "number"],
 )
-async def test_nothing_of_a_device_that_reports_its_place_is_offered(home, phone, tracker):  # noqa: F811
+async def test_nothing_of_a_device_that_reports_its_place_goes_with_its_name(home, phone, tracker):  # noqa: F811
     phone("sensor", "town", "Anna Phone Town")
-    phone("sensor", "steps", "Anna Phone Steps", hidden_by=HIDDEN)
-    assert offered(home) == {"sensor.phone_town", "sensor.phone_steps"}  # nothing says yet that it is a phone
-    phone("device_tracker", "place", "Anna Phone", **tracker)
-    assert offered(home) == set()
-    assert not look(home, [], "Anna Phone Town", used=())["matches"]  # nor by its own name
+    assert goes(home, PHONE) == {"sensor.phone_town"}  # nothing says yet that it is a phone
+    phone("device_tracker", "place", "Anna Phone Place", **tracker)
+    assert goes(home, PHONE) == set()
+    assert goes(home, "the Anna Phone Town") == {"sensor.phone_town"}  # named itself
 
 
-async def test_nothing_of_the_companion_app_is_offered_without_a_tracker(home, phone):  # noqa: F811
+async def test_nothing_of_the_companion_app_goes_without_a_tracker(home, phone):  # noqa: F811
     phone("sensor", "town", "Anna Phone Town", platform="mobile_app")
-    assert offered(home) == set()
+    assert goes(home, PHONE) == set()
 
 
 async def test_a_router_says_only_that_a_device_is_there(home, phone):  # noqa: F811
     """A printer in the router's list is no phone, unless the tracker is a person's."""
     phone("sensor", "town", "Anna Phone Town")
-    tracker = phone("device_tracker", "lan", "Anna Phone", unique="aa:bb:cc:dd:ee:ff", attrs={"source_type": "router"})
-    phone("device_tracker", "old", "Anna Phone", unique="aa:bb:cc:dd:ee:00", disabled_by=OFF)
-    assert offered(home) == {"sensor.phone_town"}
+    lan = {"unique": "aa:bb:cc:dd:ee:ff", "attrs": {"source_type": "router"}}
+    tracker = phone("device_tracker", "lan", "Anna Phone Lan", **lan)
+    phone("device_tracker", "old", "Anna Phone Old", unique="aa:bb:cc:dd:ee:00", disabled_by=OFF)
+    assert goes(home, PHONE) == {"sensor.phone_town"}
     home.states.async_set("person.anna", "home", {"friendly_name": "Anna", "device_trackers": [tracker]})
-    assert offered(home) == set()
+    assert goes(home, PHONE) == set()
 
 
-async def test_nothing_of_a_phone_is_offered_for_its_room(home, phone):  # noqa: F811
-    town = phone("sensor", "town", "Anna Phone Town")
-    room = ar.async_get(home).async_create("Study")
-    er.async_get(home).async_update_entity(town, area_id=room.id)
-    assert set(by_id(look(home, ["sensor"], "a sensor in the Study", used=()))) == {town}
-    phone("device_tracker", "place", "Anna Phone", disabled_by=OFF)
-    assert look(home, ["sensor"], "a sensor in the Study", used=()) == {"matches": [], "absent": []}
-
-
-@pytest.mark.parametrize("sense", ["motion", "occupancy", "presence", "moving"])
-async def test_what_senses_somebody_is_not_ticked(home, printer, sense):  # noqa: F811
-    entity = printer("binary_sensor", "seen", "Printer seen")
-    home.states.async_set(entity, "off", {"friendly_name": "Printer seen", "device_class": sense})
-    assert by_id(look(home, ["sensor"]))[entity]["tick"] is False
-
-
-async def test_an_address_or_a_wifi_name_is_never_offered(home, phone):  # noqa: F811
+async def test_an_address_or_a_wifi_name_goes_only_by_its_own(home, phone):  # noqa: F811
     phone("sensor", "geocoded_location", "Anna Phone Geocoded Location")
     phone("sensor", "wi_fi_connection", "Anna Phone Wi-Fi Connection")
     phone("sensor", "bssid", "Anna Phone BSSID")
     phone("sensor", "renamed", "Anna Phone Where", attrs={"Locality": "Exampletown"})
-    got = look(home, ["sensor"], "a screen for Anna Phone", used=())
-    assert got == {"matches": [], "absent": []}  # and it is not said that the phone has no sensor
+    assert goes(home, PHONE) == set()
+
+
+@pytest.mark.parametrize("sense", ["motion", "occupancy", "presence", "moving"])
+async def test_what_senses_somebody_goes_only_by_its_own_name(home, printer, sense):  # noqa: F811
+    entity = printer("binary_sensor", "seen", "Printer seen")
+    home.states.async_set(entity, "off", {"friendly_name": "Printer seen", "device_class": sense})
+    assert entity not in goes(home, "the Workshop printer") and entity in goes(home, "whether Printer seen")
 
 
 async def test_a_word_for_a_kind_is_no_name(home, printer):  # noqa: F811
     home.states.async_set("camera.hall", "idle", {"friendly_name": "Camera"})
     async_expose_entity(home, "conversation", "camera.hall", False)
-    assert "camera.hall" not in by_id(look(home, ["camera"], "the workshop printer with Camera"))
+    assert "camera.hall" not in goes(home, "the workshop printer with Camera")
     assert draft_missing.named("3D-Drucker", "Ein Bildschirm für den 3D-Drucker")
     assert not draft_missing.named("Garage", "ein Garagenlicht")
-
-
-async def test_the_missing_kind_in_the_room_the_wish_names(home, printer):  # noqa: F811
-    room = ar.async_get(home).async_create("Garage")
-    for entity in (
-        printer("camera", "corner", "Corner view", device_id=None),
-        printer("light", "bench", "Bench lamp", device_id=None),
-        printer("lock", "gate", "Gate", device_id=None),
-    ):
-        er.async_get(home).async_update_entity(entity, area_id=room.id)
-    # Not the light, which was not missing, nor the opener that is called like the room.
-    assert set(by_id(look(home, ["camera"], "a camera in the Garage", used=()))) == {"camera.printer_corner"}
-    assert look(home, ["button"], "keys in the Garage", used=())["absent"][0]["device"] is None
-
-
-async def test_what_is_not_shared_is_no_way_to_its_device(home, printer):  # noqa: F811
-    assert look(home, ["button"], used=("camera.printer_camera",)) == {"matches": [], "absent": []}
-
-
-async def test_nothing_that_guards_the_home_is_ticked(home, printer):  # noqa: F811
-    printer("lock", "door", "Printer door")
-    found = by_id(look(home, ["camera", "button"], "the Printer door"))
-    assert found["lock.printer_door"]["guards"] and not any(m["tick"] for m in found.values())
-    for entity, kind in {
-        "alarm_control_panel.home": None,
-        "siren.roof": None,
-        "valve.main": None,
-        "binary_sensor.smoke": "smoke",
-    }.items():
-        home.states.async_set(entity, "off", {"friendly_name": f"The {entity}", "device_class": kind})
-        async_expose_entity(home, "conversation", entity, False)
-        assert by_id(look(home, [], f"the {entity}", used=()))[entity]["tick"] is False
-
-
-async def test_a_device_that_has_no_such_entity_is_said(home, printer):  # noqa: F811
-    assert look(home, ["light"]) == {
-        "matches": [],
-        "absent": [{"kind": "light", "device": "Workshop printer", "disabled": False}],
-    }
-    printer("light", "lamp", "Printer lamp", disabled_by=er.RegistryEntryDisabler.USER)
-    assert look(home, ["light"])["absent"][0]["disabled"] is True
-
-
-def goes(hass, wish):
-    return {row["entity"] for row in draft_missing.along(hass, wish)[0]}
 
 
 async def test_what_the_wish_names_goes_along_without_a_value(home, printer):  # noqa: F811
@@ -333,23 +233,46 @@ async def test_only_an_administrator_exposes(home, printer, ws, hass_read_only_a
     assert not async_should_expose(home, "conversation", "camera.printer_camera")
 
 
-async def test_a_drawn_screen_says_what_it_lacks_and_the_ai_is_not_told(home, printer, asking):  # noqa: F811
-    from .test_draft import Ai
-
-    inputs = {"level": {"entity": "light.sofa", "attribute": "brightness_pct"}, "p": {"entity": "sensor.printer_state"}}
+async def test_a_drawing_uses_what_the_wish_names_and_the_ai_reads_no_value(home, printer, asking, ws):  # noqa: F811
+    """@req HA-294"""
+    entity = printer("sensor", "nozzle", "Printer nozzle")
+    values = {
+        "friendly_name": "Printer nozzle",
+        "unit_of_measurement": "°C",
+        "options": ["cold", "hot"],
+        "job": "s3cret",
+    }
+    home.states.async_set(entity, "214.7", values)
+    inputs = {"level": {"entity": "light.sofa", "attribute": "brightness_pct"}, "p": {"entity": entity}}
     ai = Ai(answer(inputs, missing=["camera", "nonsense"]))
-    made = (await asking(ai, "the printer with its camera"))[-1]["made"]
-    assert made["missing"]["kinds"] == ["camera"] and set(by_id(made["missing"])) == {"camera.printer_camera"}
-    assert "Printer camera" in made["unshared"]
-    assert draft_missing.RULE in ai.asked[0] and "printer_camera" not in ai.asked[0]
-    kept = home.data[draft.DRAFTS]._drafts[made["screen"]]["steps"][-1]["answer"]
-    assert "missing" not in kept
+    made = (await asking(ai, "the Workshop printer"))[-1]["made"]
+    assert made["missing"] == ["camera"] and entity in {u["entity"] for u in made["uses"]}
+    text = ai.asked[0]
+    assert entity in text and '"hot"' in text and "°C" in text and '"job": "not told"' in text
+    assert "214.7" not in text and "s3cret" not in text
+    assert not async_should_expose(home, "conversation", entity)
+    # The next wish does not name it: it stays in the drawing, and the AI reads another name for it.
+    ai = Ai(answer(inputs | {"p": {"entity": "sensor.own_device_1"}}))
+    made = (await asking(ai, "make it bigger", draft=made["screen"]))[-1]["made"]
+    assert (
+        entity in {u["entity"] for u in made["uses"]}
+        and entity not in ai.asked[0]
+        and "Printer nozzle" not in ai.asked[0]
+    )
 
 
-async def test_an_ai_that_refuses_is_not_quoted(home, asking):  # noqa: F811
-    from .test_draft import Ai
+async def test_a_drawing_uses_nothing_the_wish_does_not_name(home, printer, asking):  # noqa: F811
+    inputs = {
+        "level": {"entity": "light.sofa", "attribute": "brightness_pct"},
+        "p": {"entity": "sensor.printer_nozzle"},
+    }
+    printer("sensor", "nozzle", "Printer nozzle")
+    with pytest.raises(draft.Failed):
+        await asking(Ai(answer(inputs), answer(inputs)), "a printer screen")
 
-    with pytest.raises(draft.Failed) as failed:
-        await asking(Ai({"cannot": "Sadly no"}), "open the Garage door")
-    assert failed.value.key == "ai_cannot" and "Sadly" not in str(failed.value.placeholders)
-    assert set(by_id(failed.value.placeholders["missing"])) == {"cover.garage"}
+
+async def test_a_drawing_says_what_it_can_open(home, asking):  # noqa: F811
+    """@req HA-294"""
+    keys = {"go": {"entity": "cover.garage", "do": "open"}, "stop": {"entity": "cover.garage", "do": "stop"}}
+    assert draft.opens(home, {"controls": keys}) == [{"entity": "cover.garage", "name": "Garage door"}]
+    assert draft.opens(home, {"controls": {"stop": keys["stop"]}}) == []
