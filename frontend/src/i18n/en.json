@@ -1580,6 +1580,8 @@
   "connect.slider_named": "“{name}” slider",
   "connect.filter_buttons": "Filter the devices for {button}",
   "connect.all_devices": "All devices",
+  "connect.other_devices": "Other devices",
+  "connect.type_for_more": "{n, plural, one {# more} other {# more}}: type a name to find one.",
   "connect.found": "{n, plural, one {# match} other {# matches}}",
   "connect.read": "Reads",
   "connect.read_of": "What “{value}” reads",

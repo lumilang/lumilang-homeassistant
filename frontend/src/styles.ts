@@ -1059,6 +1059,8 @@ textarea.inp.code { font-size: 12.5px; }
 .cpick-row:hover { background: color-mix(in srgb, var(--primary-color) 8%, transparent); }
 .cpick-row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
 .cpick-row b { white-space: nowrap; font-weight: 500; }
+.cpick-more { font-size: 13px; }
+.cpick-list .muted { padding: 8px 12px; }
 .cpick-off { justify-self: start; }
 .cshare .inp { width: 90px; display: inline-block; }
 .crow-key { font-size: 12px; color: var(--secondary-text-color); margin: 0; }
