@@ -3,15 +3,15 @@
  * out of it, and the yes is kept for this person in this browser, for the designs it was given on (tryKnown.ts).  @req HA-34 */
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Board, Design, TryNote, TrySession } from "../api/types";
+import type { Board, Design, TryNote, TrySession, TryStatus } from "../api/types";
 import { useApp } from "../context";
 import type { Hass } from "../hass";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { askTap } from "./AssistHistory";
+import { askTap } from "./tryAsk";
 import type { LocalSession } from "./PanelPreview";
 import type { Key } from "../i18n";
-import { forgetKnown, known, vouch } from "./tryKnown";
+import { forgetKnown, known, vouch, type Tried } from "./tryKnown";
 
 /** What the person chose: taps act, taps are only named, or not asked yet (then nothing acts either). */
 export type TryChoice = "on" | "look" | null;
@@ -25,10 +25,13 @@ export function readChoice(hass: Hass): TryChoice {
   if (id) try { v = localStorage.getItem(KEY + id) ?? v; } catch { /* private mode */ }
   return v === "on" || v === "look" ? v : null;
 }
+/** Every glass on the page follows the choice made at one of them. */
+const glasses = new Set<() => void>();
 function keepChoice(hass: Hass, choice: "on" | "look") {
   const id = hass.user?.id;
   kept.set(id ?? "", choice);
   if (id) try { localStorage.setItem(KEY + id, choice); } catch { /* private mode: kept for this visit */ }
+  glasses.forEach((follow) => follow());
 }
 export const forgetChoices = () => { kept.clear(); forgetKnown(); }; // tests
 
@@ -56,28 +59,30 @@ const SHOWN_MS = { ran: 2500, on: 8000, look: 8000, err: 12000 };
 
 interface Said { kind: keyof typeof SHOWN_MS; text: string; x: number; y: number; n: number; under?: number;
   /** What the tap was made on: a yes given on this note is for it, not for what came to the glass since. */
-  of: Design }
+  of: Tried }
 
-/** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass if it fits. */
+/** On a small glass (a phone) a note beside the finger would cover the other tiles: it goes under the glass, and
+ * under the row that says the page and the two keys where they stand there, if it fits. */
 function underGlass(el: HTMLElement | null, high: number): number | undefined {
   const g = el?.querySelector(".glass")?.getBoundingClientRect(), r = el?.getBoundingClientRect();
-  const end = el?.querySelector(".pager")?.getBoundingClientRect().bottom ?? g?.bottom ?? 0; // under the row that says the page too
-  if (!g || !r || !g.width || g.width >= 480 || end + 10 + high > r.bottom) return undefined;
-  return end - r.top + el!.scrollTop + 10;
+  if (!g || !r || !g.width || g.width >= 480) return undefined;
+  const end = Math.max(g.bottom, ...[".pager", ".trybar"].map((q) => el!.querySelector(q)?.getBoundingClientRect().bottom ?? 0)) + 10;
+  return end + high > r.bottom ? undefined : end - r.top + el!.scrollTop;
 }
 
-export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, design: Design) {
+export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, design: Tried) {
   const { api, hass, t, confirm } = useApp();
   const [kept, setChoiceState] = useState<TryChoice>(() => readChoice(hass));
   const now = useRef(kept);
   /** The yes covers the designs it was given on: another one is looked at until its first tap asked. */
-  const forDesign = (d: Design): TryChoice => (now.current === "on" && !known(hass, d) ? null : now.current);
+  const forDesign = (d: Tried): TryChoice => (now.current === "on" && !known(hass, d) ? null : now.current);
   const choice = forDesign(design);
-  const [asking, setAsking] = useState<Design | null>(null); // the design whose tap asks
+  const [asking, setAsking] = useState<Tried | null>(null); // the design whose tap asks
   const [said, setSaid] = useState<Said | null>(null);
+  const [status, setStatus] = useState<{ entry: string; status: TryStatus } | null>(null); // what a version says of itself
   const [again, setAgain] = useState(0); // a session that is gone is opened anew
   const owed = useRef(false); // "look only" that no session was told yet: it also ends what still runs
-  const live = useRef<{ s: TrySession; design: Design } | null>(null);
+  const live = useRef<{ s: TrySession; design: Tried } | null>(null);
   const finger = useRef({ down: false, at: -Infinity, x: 0, y: 0, n: 0 });
 
   useEffect(() => {
@@ -111,8 +116,11 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
   const choose = (next: "on" | "look", of = asking ?? design) => {
     if (next === "on") vouch(hass, of); // the design they were asked about, not one that came meanwhile
     now.current = next;
-    setChoiceState(next);
     keepChoice(hass, next);
+    apply(next);
+  };
+  const apply = (next: "on" | "look") => {
+    setChoiceState(next);
     setAsking(null);
     setSaid(null);
     const l = live.current;
@@ -125,9 +133,16 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
     });
   };
 
+  const follow = useRef(() => {});
+  follow.current = () => {
+    const c = readChoice(hass);
+    if (c && c !== now.current) { now.current = c; apply(c); }
+  };
+  useEffect(() => { const f = () => follow.current(); glasses.add(f); return () => void glasses.delete(f); }, []);
+
   /** The design's session on the glass. Only a finger's emit leaves it, but for the page turns the glass did itself. */
-  const session = (design: Design, board: Board, page: number, at = page): LocalSession => ({ // `at`: the page shown now, where one opened anew goes on
-    name: JSON.stringify([again, (design as { area?: unknown }).area ?? null, design.pages, design.theme, design.look, page]),
+  const session = (design: Tried, board: Board, page: number, at = page): LocalSession => ({ // `at`: the page shown now, where one opened anew goes on
+    name: "entry" in design ? `${design.entry} ${again}` : JSON.stringify([again, (design as { area?: unknown }).area ?? null, design.pages, design.theme, design.look, page]),
     start: async (onMessage) => {
       finger.current.at = -Infinity; // the tap before was meant for the session before
       const acts = forDesign(design) === "on";
@@ -138,8 +153,13 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
         if (finger.current.down) later = window.setTimeout(() => truth(payload), 200); // not under a finger
         else onMessage("dn/lumilang/patch", payload);
       };
-      const s = await api.tryIt({ design, board: board.id, page: at, ...(board.caps?.length ? { caps: board.caps } : {}), ...(acts ? { acts } : {}) },
-        (leaf, payload) => (leaf === "true" ? truth(payload) : onMessage(leaf, payload)));
+      const heard = (leaf: string, payload: string) => {
+        if (leaf === "true") truth(payload);
+        else if (leaf === "status" && "entry" in design) { if (!stopped) setStatus({ entry: design.entry, status: JSON.parse(payload) }); }
+        else onMessage(leaf, payload);
+      };
+      const s = "entry" in design ? await api.tryEntry!({ entry_id: design.entry, board: board.id, ...(acts ? { acts } : {}) }, heard)
+        : await api.tryIt({ design, board: board.id, page: at, ...(board.caps?.length ? { caps: board.caps } : {}), ...(acts ? { acts } : {}) }, heard);
       const own: TrySession = {
         ...s,
         emit: async (leaf, payload) => {
@@ -172,16 +192,18 @@ export function useTryControl(stage: RefObject<HTMLElement>, active: boolean, de
     if (note === "ran") {
       if (finger.current.down) return;
       const away = value.away?.length ? t("editor.try.away", { devices: value.away.join(", ") }) : "";
-      const sent = value.devices?.length ? t("editor.try.ran", { devices: value.devices.join(", ") }) : away ? "" : t("editor.try.ran_plain");
+      const names: string[] = value.devices ?? [value.device];
+      const sent = names.length ? t("editor.try.ran", { devices: names.join(", ") }) : away ? "" : t("editor.try.ran_plain");
       return say(away ? "err" : "ran", [sent, away].filter(Boolean).join(" "));
     }
     if (note === "say") return say("err", t(`editor.try.say.${value.key}` as Key, value.with));
+    if (note === "dead") return say("err", t("assist.dead", { cause: value.why }));
     if (note !== "ask") return;
     const asked = performance.now(), yes = (await askTap(confirm, value, t)) && performance.now() - asked >= ARMED_MS;
     (yes ? s?.confirm : s?.decline)?.(value.token).catch(failed);
   };
   const dismiss = () => setAsking(null);
-  return { choice, choose, asking: !!asking, again: kept === "on", dismiss, said, hush: () => setSaid(null), tellOn: () => { if (forDesign(design) === "on") say("on", t("editor.try.now_on")); }, session, onWouldRun, onNote, stage };
+  return { status: "entry" in design && status?.entry === design.entry ? status.status : null, choice, choose, asking: !!asking, again: kept === "on", dismiss, said, hush: () => setSaid(null), tellOn: () => { if (forDesign(design) === "on") say("on", t("editor.try.now_on")); }, session, onWouldRun, onNote, stage };
 }
 export type TryControl = ReturnType<typeof useTryControl>;
 

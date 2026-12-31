@@ -444,6 +444,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .try-say b { display: block; font-weight: 500; }
 .try-say.say-err { border: 2px solid var(--error-color); }
 .try-say .btn { margin-top: 8px; }
+.try-stage { position: relative; display: grid; gap: 12px; justify-items: center; }
 .trybar { justify-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; height: 40px; }
 .trybar .said { display: flex; align-items: center; gap: 8px; min-width: 0; max-height: 40px; overflow: auto; font-size: 14px; line-height: 1.2; }
 .trybar .said svg { flex: none; width: 20px; height: 20px; color: var(--secondary-text-color); }
@@ -822,7 +823,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .handoff ul.plain li { margin: 6px 0; }
 .handoff-details > summary { cursor: pointer; color: var(--primary-color); font-size: 13px; }
 .cai-emu { display: grid; justify-items: center; gap: 10px; position: sticky; top: 16px; min-width: 0; }
-.cai-split .cai-emu { justify-items: stretch; position: static; }
+.cai-split .cai-emu { justify-items: stretch; position: relative; top: auto; }
 .cai-glass { justify-self: center; }
 .cai-glass.fresh { animation: cai-land .7s cubic-bezier(.2, .8, .2, 1); }
 .cai-status { margin: 6px 0 0; display: inline-flex; align-items: center; gap: 10px; font-weight: 500; padding: 6px 14px; border-radius: 18px; background: var(--df-hover); }
@@ -879,7 +880,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .dnew .cai-sub { font-weight: 400; font-size: 13px; max-width: 24ch; text-align: center; }
 @media (max-width: 1000px) {
   .cai-wait, .cai-split { grid-template-columns: minmax(0, 1fr); }
-  .cai-versions, .cai-emu { position: static; max-height: none; }
+  .cai-versions { position: static; max-height: none; }
+  .cai-emu { position: relative; top: auto; max-height: none; }
   .cai-split .cai-versions { order: 1; }
   .cai-keys { display: none; }
 }
