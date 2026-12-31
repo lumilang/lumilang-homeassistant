@@ -177,7 +177,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .check.warn svg { fill: var(--warning-color); }
 .check.err svg { fill: var(--error-color); }
 @media (max-width: 600px) { .plist .prow2 { grid-template-columns: auto 1fr; } .plist .pacts { grid-column: 2; justify-content: flex-start; } }
-.menu-pop { position: fixed; z-index: 40; min-width: 180px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: var(--df-shadow); padding: 6px 0; }
+.menu-pop { position: fixed; z-index: 40; min-width: 180px; max-height: calc(100vh - 16px); overflow-y: auto; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: var(--df-shadow); padding: 6px 0; }
 .menu-pop button { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; background: none; padding: 10px 16px; cursor: pointer; text-align: left; }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--df-hover); outline: none; }
 .menu-pop button.danger { color: var(--error-color); }

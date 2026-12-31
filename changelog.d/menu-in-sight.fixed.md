@@ -1,0 +1,1 @@
+- **Three-dot menu:** it now opens upwards when there is no room below. For a design low on a phone's screen, no entry could be reached before.
