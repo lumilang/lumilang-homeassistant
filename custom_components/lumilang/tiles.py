@@ -34,7 +34,7 @@ from . import (
 )
 from .calls import only_from
 from .library import PREFIX
-from .values import Expr, calc, chain, check, cmp, lone_key, pick, read
+from .values import Expr, calc, chain, check, cmp, lone_key, pick, read, tenths
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -880,6 +880,7 @@ _ENDS = {
 # Four keys leave no room for two numbers on a narrow card: one key shows both and opens Home Assistant's dialog.
 _ENDS_NARROW = {"type": "button", "id": "ends", "class": "key", "width": "fill", "height": "9mm"}
 _ENDS_NARROW |= {"text": "{aim}", "on": {"tap": "more"}, "hidden": "{two == 0 || narrow == 0}"}
+_ONE_TARGET = "{one > 0 ? fixed(sp, digits) : aim}{one > 0 ? unit : ''}"
 _TARGET = _across(
     {**_setpoint("-"), "hidden": "{one == 0}"},
     {
@@ -890,7 +891,7 @@ _TARGET = _across(
             {
                 **_TARGET_TEXT,
                 "style": {"font": "body", "color": "fg"},
-                "text": "{one > 0 ? fixed(sp, digits) : aim}{one > 0 ? unit : ''}",
+                "text": _ONE_TARGET,
             },
         ],
     },
@@ -2871,7 +2872,7 @@ def _climate_page(b: Build, t: Tile, modes: list[str], labels: dict[str, str], s
     )
     target = _row(
         {**label, "text": b.texts["target"]},
-        {**label, "text": read(k("sp"), step=step)},
+        {**label, "text": tenths(k("sp"), b.texts["decimal"], step)},
         {**label, "text": b.temp_unit},
         width="hug",
         gap="1mm",
@@ -2907,7 +2908,8 @@ def _sp_keys(b: Build, lo: float, hi: float, step: float) -> dict[str, Any]:
         to = calc(f"clamp({sp} {op} {_js(step)}, {_js(lo)}, {_js(hi)})")
         return _key(f"{b.tid}s_{nid}", glyph, {"set": {sp: to}, "emit": sp})
 
-    value = {"type": "label", "class": "big", "width": "fill", "text-align": "center", "text": read(sp, step=step)}
+    text = tenths(sp, b.texts["decimal"], step)
+    value = {"type": "label", "class": "big", "width": "fill", "text-align": "center", "text": text}
     return _row(key("-"), value, key("+"), width="fill")
 
 
@@ -2960,6 +2962,58 @@ def _fitted(b: Build, tile: Tile) -> Tile:
     if _picture_style(b) != ("cover", "center"):
         tile.node["art_fit"], tile.node["art_position"] = _picture_style(b)
     return tile
+
+
+def _split(key: str) -> str:
+    """A number at `digits` decimals (0 or 1) with the language's mark."""
+    ten = f"round(abs({key}) * 10)"
+    return (
+        f"{{{key} < 0 ? '-' : ''}}{{digits > 0 ? floor({ten} / 10) : round(abs({key}))}}"
+        f"{{digits > 0 ? '{MARK}' : ''}}{{digits > 0 ? {ten} % 10 : ''}}"
+    )
+
+
+def _shortest(key: str) -> str:
+    """A number at the decimals it has, two at most, with the language's mark: 21, 21,5 or 21,25."""
+    size = f"round(abs({key}) * 100)"
+    part = f"{size} % 100"
+    return (
+        f"{{{key} < 0 ? '-' : ''}}{{floor({size} / 100)}}{{{part} > 0 ? '{MARK}' : ''}}"
+        f"{{{part} > 0 ? pad({part} / ({size} % 10 > 0 ? 1 : 10), {size} % 10 > 0 ? 2 : 1) : ''}}"
+    )
+
+
+# The setpoint texts of the components, as a language with another decimal mark reads them. The panel changes these
+# numbers itself, so no text from Home Assistant can carry the mark. The panel reads a text of 253 letters at most
+# and draws a longer one as it is written; `pad` counts for its whole brace, on both sides of a choice.  @req HA-310
+MARK = "<mark>"
+MARKED = {
+    "{sp}": _shortest("sp"),
+    "{sp}°": f"{_shortest('sp')}°",
+    "{fixed(low, digits)}{unit}": f"{_split('low')}{{unit}}",
+    "{fixed(high, digits)}{unit}": f"{_split('high')}{{unit}}",
+    _ONE_TARGET: "{one > 0 && sp < 0 ? '-' : ''}"
+    "{one == 0 ? aim : digits > 0 ? floor(round(abs(sp) * 10) / 10) : round(abs(sp))}"
+    f"{{one * digits > 0 ? '{MARK}' : ''}}{{one * digits > 0 ? round(abs(sp) * 10) % 10 : ''}}{{one > 0 ? unit : ''}}",
+}
+
+
+def marked(document: dict[str, Any], mark: str) -> dict[str, Any]:
+    """`document` with its components' setpoints written with the language's decimal mark; as it is for a point."""
+
+    def said(v: Any) -> Any:
+        if isinstance(v, list):
+            return [said(x) for x in v]
+        if not isinstance(v, dict):
+            return v
+        out = {k: said(x) for k, x in v.items()}
+        if isinstance(text := out.get("text"), str) and text in MARKED:
+            out["text"] = MARKED[text].replace(MARK, mark)
+        return out
+
+    if mark == "." or "components" not in document:
+        return document
+    return {**document, "components": said(document["components"])}
 
 
 def pictured(components: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any]:

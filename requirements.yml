@@ -1417,6 +1417,14 @@ requirements:
     depends_on: [HA-82, HA-110, HA-300]
     text: requirements/HA-305.md
 
+  - id: HA-310
+    title: "A number on a panel is written with the decimal mark of the home's language, also while a finger changes it"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-46, HA-110]
+    text: requirements/HA-310.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -92,6 +92,7 @@ from .tiles import (
     default_kind,
     default_size,
     library_tile,
+    marked,
     on_card,
     pictured,
     settle_camera,
@@ -1778,7 +1779,7 @@ def compile_spec(
     elif any(t.node.get("type") == "clock" for t in shown):  # a clock tile reads the panel's time
         document = {**document, "globals": dict(CLOCK_GLOBALS)}
     document = styles.apply(
-        document,
+        marked(document, ctx.texts["decimal"]),
         drawn,
         mode or (colours or {}).get("mode") or "dark",
         looks_while,
