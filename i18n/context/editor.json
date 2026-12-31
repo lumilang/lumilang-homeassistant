@@ -1,5 +1,7 @@
 {
   "prefixes": {
+    "life.": "How long an AI may read the home: the label of the choice and its times. life.more stands beside the button Extend.",
+    "access.": "Which AI reads this home and until when, with the buttons to extend and to end it. {name} is what the AI calls itself.",
     "credit.": "Under a shared design: whose design it was made from, and on how many panels it shows. Short.",
     "picks.": "Headings on top of Community Designs: the design we picked and the starter designs.",
     "screen.": "The editor of an imported screen file (Edit on its card or on a panel's row): its parts, adding a device, its code and earlier versions.",
@@ -223,6 +225,7 @@
     "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German."
   },
   "placeholders": {
+    "lasts": "how long an AI may read the home, one of the life. texts, such as 7 days",
     "who": "the signed-in LumiLang account: its name, with its email address in brackets where known",
     "names": "names of things in the home, with commas (untranslated)",
     "address": "the MCP server address, a web address (untranslated)",

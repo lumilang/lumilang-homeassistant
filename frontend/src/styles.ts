@@ -719,6 +719,14 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .handoff-body { display: grid; gap: 12px; max-width: 720px; }
 .cai-conn .handoff-body { padding: 14px 0 4px; }
 .handoff p { margin: 0; line-height: 1.45; }
+.lifetime { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); }
+.lifetime select { height: 40px; padding: 0 8px; font: inherit; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--df-radius); }
+.link-asks { display: grid; gap: 8px; justify-items: start; }
+.link-asks p { margin: 0; }
+.link-asks .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.handoff-access { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+.handoff-access:first-child { padding-top: 0; border-top: 0; }
+.handoff-access .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .handoff-prompt { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: var(--df-radius); background: var(--df-hover); }
 .handoff-prompt .text { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .handoff-which { display: flex; flex-wrap: wrap; gap: 8px 16px; }
