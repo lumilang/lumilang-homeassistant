@@ -48,12 +48,12 @@ const tree = (page) => page.evaluate(() => {
   const nodes = c?._panel?.tree?.() ?? [];
   return { nodes: nodes.length, boxes: Object.fromEntries(nodes.filter((n) => n.name).map((n) => [n.name, [n.x, n.y, n.w, n.h]]).reverse()) };
 });
-/** The glass's pixels inside each tile's box, its outline apart (the pointer lights one). */
+/** The glass's pixels inside each tile's box, its outline and round corners apart (the pointer lights one). */
 const looks = (page) => page.evaluate(() => {
   const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render"), k = c._density ?? 1, ctx = c.getContext("2d");
   return Object.fromEntries((c._meter ?? c._panel).tree().filter((n) => /^t\d+$/.test(n.name ?? "")).map((n) => {
-    const x = Math.max(0, n.x), y = Math.max(0, n.y), w = Math.min(c.width / k, n.x + n.w) - x - 10, h = Math.min(c.height / k, n.y + n.h) - y - 10;
-    return [n.name, w > 0 && h > 0 ? Array.from(ctx.getImageData((x + 5) * k, (y + 5) * k, w * k, h * k).data) : []];
+    const x = Math.max(0, n.x), y = Math.max(0, n.y), w = Math.min(c.width / k, n.x + n.w) - x - 20, h = Math.min(c.height / k, n.y + n.h) - y - 20;
+    return [n.name, w > 0 && h > 0 ? Array.from(ctx.getImageData((x + 10) * k, (y + 10) * k, w * k, h * k).data) : []];
   }));
 });
 const differ = (a, b) => (a.length !== b.length ? 1 : a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 24 ? 1 : 0), 0) / (a.length || 1));
@@ -134,6 +134,7 @@ for (const c of CASES) {
           const flat = Object.entries(during).filter(([, d]) => d.length && new Set(d.filter((_, k) => k % 4 === 0)).size < 4).map(([k]) => k);
           if (flat.length) errs.push(`${label}: ${flat.join(",")} drawn as empty boxes`);
           await page.mouse.up();
+          await page.mouse.move(2, 2); // off the glass: a tile under the pointer is lit
           await settle(page);
           const done = await tree(page), after = await looks(page);
           if (await note.count()) errs.push(`${label}: the size's note stays after the release`);

@@ -161,8 +161,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [replacing, setReplacing] = useState<number | null>(null);
   // A resize drag: `size` the tile would take (the last the glass accepts), `want` the size under the pointer (maybe refused).
   const [sizing, setSizing, sizingRef] = useLive<{ index: number; size: Size; want: Size } | null>(null);
-  // What each size does to the screen the drag began on: compiled once per size, however long the grip is held.
-  const fates = useRef(new Map<Size, ResizeFate>());
+  // What each size does to the screen shown, compiled once per size however long the grip is held; `key`: that screen (fateKey).
+  const fates = useRef({ key: "", of: new Map<Size, ResizeFate>() });
   const picturesRef = useRef<(s: Screen) => Screen>((s) => s); // a screen with the camera links it has now (HA-170)
   const [pick, setPick] = useState<Pick | null>(null);
   const [clockGone, setClockGone] = useState(false);
@@ -633,18 +633,22 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return f.message; // a check this release doesn't know: the integration's own words
   };
   const sizes = sizesGrid(design, board, g);
+  // An undo, a page turned or another glass while the grip is held is another screen.
+  const fateKey = () => JSON.stringify([keyOf(cur.current!), pageRef.current, subRef.current, glassRef.current]);
   const fateOf = (index: number, size: Size, screen: LaidPage): ResizeFate | null => {
-    const had = fates.current.get(size);
-    if (had) return had;
     const at = fromFlat(design, index);
-    if (!at) return null;
+    if (!at || !good) return null;
+    if (size === tileSize(flat[index], hass.states[flat[index].entity ?? ""])) return { design, compiled: good, laid: screen, shifted: [], away: [] };
+    if (fates.current.key !== fateKey()) fates.current = { key: fateKey(), of: new Map() };
+    const all = fates.current.of, had = all.get(size);
+    if (had) return had;
     const f = resizeFate(design, board, hass, at, index, size, screen, (d) => ownCompile(d, screen.page));
-    const all = fates.current.set(size, f);
+    all.set(size, f);
     // No compile of the browser's own (a kept library, an icon it has no outline of): the integration's, drawn as it comes.
     if (!f.compiled.screen && api.kind !== "mock") {
       api.compile(f.design, board.id, compileOpts(f.design, screen.page)).then((c) => {
         const laid = c.layout?.find((l) => l.page === c.screen?.page);
-        if (all !== fates.current || !c.screen || !laid || c.screen.page !== screen.page) return;
+        if (all !== fates.current.of || !c.screen || !laid || c.screen.page !== screen.page) return;
         all.set(size, { ...f, ...resizeFate(design, board, hass, at, index, size, screen, () => c) });
         bump((n) => n + 1);
       }).catch(() => { /* the screen as it is, with the words */ });
@@ -978,7 +982,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     beginDrag(e, {
       immediate: true,
       onStart: () => {
-        fates.current = new Map(still && good ? [[start, { design, compiled: good, laid: still.laid, shifted: [], away: [] }]] : []);
+        fates.current = { key: "", of: new Map() };
         setSizing({ index, size: start, want: start });
       },
       onMove: (x, y) => {
@@ -990,7 +994,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         if (z?.size !== last || z.want !== want) setSizing({ index, size: last, want });
       },
       onEnd: (_x, _y, cancelled) => {
-        const f = fates.current.get(last);
+        const f = last !== start && fates.current.key === fateKey() ? fates.current.of.get(last) : undefined;
         setSizing(null);
         if (cancelled) return;
         // What the glass shows is the edited design's screen: it stays while the edit's own compile is on its way.

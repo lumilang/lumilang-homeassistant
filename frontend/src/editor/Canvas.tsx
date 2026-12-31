@@ -218,7 +218,7 @@ export function Canvas(p: CanvasProps) {
     for (const [i, b] of px.tiles) {
       const c = cut(b);
       if (!c) continue;
-      if (!within(b, view ?? b)) clipped.add(i);
+      if (!within(b, view ?? b, p.board.dpi / 25.4)) clipped.add(i); // a millimetre out is in view: a relaid scroller rests a pixel or two off
       boxes.set(i, mm(c));
     }
     const cells = new Map([...px.cells].filter(([, b]) => within(b, view ?? px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));

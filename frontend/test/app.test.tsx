@@ -508,6 +508,45 @@ describe("the editor", () => {
     expect(base0()).toEqual(wide);
   }, 20000);
 
+  it("a grip held while the integration's answer comes, or an edit is undone, never brings the older screen back", async () => {
+    const bundle = `file://${__dirname}/fake-bundle/`;
+    const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
+    const { D } = await import("../src/compile/data");
+    const { compileDesign } = await import("../src/compile/index");
+    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
+    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
+    let hold: Promise<void> | null = null;
+    const api: Api = { ...base, kind: "ws", previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }), compiler: undefined,
+      compile: (async (d: any, id: any, opts: any = {}) => { await hold; return compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled; }) as any };
+    render(<Harness api={api} hass={hass} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.click(tiles()[0]);
+    await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
+    const glass = () => JSON.stringify(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0]);
+    const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
+    const grip = (type: "pointerDown" | "pointerUp") => act(async () => { fireEvent[type](type === "pointerDown" ? document.querySelector(".tile.sel .handle")! : window, { pointerId: 3, button: 0, pointerType: "mouse", clientX: 300, clientY: 300 }); });
+    await still();
+    const narrow = glass();
+    let answer!: () => void;
+    hold = new Promise((ok) => (answer = ok));
+    fireEvent.keyDown(tiles()[0], { key: "ArrowRight", shiftKey: true });
+    await still();
+    await grip("pointerDown");
+    await act(async () => { answer(); });
+    await still();
+    const wide = glass();
+    expect(wide).not.toBe(narrow);
+    await grip("pointerUp");
+    await still();
+    expect(glass()).toBe(wide);
+    await grip("pointerDown");
+    fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)"));
+    await still();
+    await grip("pointerUp");
+    await still();
+    expect(glass()).toBe(narrow);
+  }, 20000);
+
   it("moves, resizes, removes and undoes from the keyboard alone", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);

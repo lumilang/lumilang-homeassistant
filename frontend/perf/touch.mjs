@@ -98,6 +98,24 @@ try {
   });
   await page.context().close();
 
+  const strip = await open("stress30&layout=scroll");
+  await check("Edit layout: a finger on the grip of a scrolling page resizes the tile, seen whole, and scrolls nothing", async () => {
+    const tile = strip.page.locator(S('.glass .tile.hit[data-index="3"]'));
+    await strip.touch.tap(await centre(tile));
+    await settle(strip.page);
+    const grip = await centre(strip.page.locator(S(".glass .tile.hit.sel .handle"))), touches = () => strip.page.evaluate(() => window.__touched);
+    await strip.page.evaluate(() => {
+      const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render"), was = c._panel.touch;
+      window.__touched = 0;
+      c._panel.touch = (...a) => { window.__touched++; return was.apply(c._panel, a); };
+    });
+    await strip.touch.drag(grip, [grip[0], grip[1] + 90], { hold: 0, steps: 14 });
+    await settle(strip.page, 600);
+    assert.equal(await touches(), 0, "the renderer was given no finger");
+    assert.match(await tile.getAttribute("aria-label"), /2×2/);
+  });
+  await strip.page.context().close();
+
   const big = await open("stress30");
   await check("Try it: a swipe in from the screen's right edge pages, and runs nothing", async () => {
     // The header is the time (HA-50): no arrows; a swipe turns the page, the dots say where it is.

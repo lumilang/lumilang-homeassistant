@@ -67,7 +67,7 @@ export function HitTile(p: HitTileProps) {
     >
       {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
       {p.selected && (!p.clipped || sizing) && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
-      {sizing && <span class={`size-note${sizing.left ? "" : " right"}`} role="status">{sizing.tag}</span>}
+      {sizing && <span class={`size-note${sizing.left ? "" : " right"}`} role="status" style={{ top: Math.max(-24, 2 - box.y * s) /* never past the glass's edge, which cuts it */ }}>{sizing.tag}</span>}
       {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
           button near it, so on a small key (a bedside one) a tap to select would remove. On a short tile it would cover the grip.
           There, Delete and the inspector's Remove. */}

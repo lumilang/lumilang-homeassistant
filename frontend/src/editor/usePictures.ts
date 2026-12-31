@@ -45,7 +45,7 @@ export function usePictures(api: Api, design: Design | null, board: string | und
           return next;
         });
       })
-      .then((stop) => (gone ? stop() : (off = stop)), (err: unknown) => { if (gone) return; endBefore(); setMissing({ "": err instanceof Error ? err.message : String((err as { message?: unknown } | null)?.message ?? err) }); });
+      .then((stop) => (gone ? stop() : (off = stop)), (err: unknown) => { if (gone) return; endBefore(); setGot({ want: "", values: {}, of: {} }); setMissing({ "": err instanceof Error ? err.message : String((err as { message?: unknown } | null)?.message ?? err) }); });
     return () => {
       gone = true;
       if (!off) return; // it never started: the one before it stays until the next

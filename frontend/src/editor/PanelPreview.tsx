@@ -682,18 +682,18 @@ export function PanelPreview(p: PreviewProps) {
     };
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if ((e.target as Element | null)?.closest?.(".handle")) return; // the grip's stroke is the resize's alone: it scrolls nothing and turns no page
       rect = box();
       const [x, y] = at(e);
       const rec = new EdgeStroke(geometry.current);
       rec.feed(x, y, true, e.timeStamp);
       const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle");
-      // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, a grip is the
-      // grip's, and a control or a sideways scroller under the finger keeps its drag.
+      // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;
       // Try it asks the renderer whether a control took the press; Edit layout sends it none, so goes by the boxes.
       const nodes = meter?.tree?.() ?? [];
-      const owned = !!(e.target as Element | null)?.closest?.(".handle") || (e.pointerType === "mouse" && onTarget) || (p.session ? scrollsSideways : ownsDrag)(nodes, x, y);
+      const owned = (e.pointerType === "mouse" && onTarget) || (p.session ? scrollsSideways : ownsDrag)(nodes, x, y);
       press.current?.then?.(); // a release still waiting goes first
       const pan = nav.prev || nav.next ? new PagePan(geometry.current) : null;
       pan?.feed(x, y, true, e.timeStamp, owned);
