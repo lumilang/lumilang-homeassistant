@@ -230,7 +230,7 @@ export function TryBar({ control: c, more }: { control: TryControl; more: string
   const said = [t(on ? "editor.try.banner_on" : "editor.try.banner"), more].filter(Boolean).join(" ");
   return (
     <div class={`trybar${on ? " on" : ""}`}>
-      <span class="said" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></span>
+      <span class={`said${more ? " long" : ""}`} role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></span>
       <div class="seg" role="group" aria-label={t("editor.try.choice")}>
         <button type="button" aria-pressed={!on} onClick={() => c.choose("look")}>{t("editor.try.look")}</button>
         <button type="button" aria-pressed={on} onClick={() => c.choose("on")}>{t("editor.try.control")}</button>

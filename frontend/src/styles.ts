@@ -419,7 +419,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .trybar.on .said svg { color: var(--primary-color); }
 .trybar .seg { flex: none; }
 .trybar .seg button { height: 38px; }
-@media (max-width: 700px) { .trybar { gap: 8px; } .trybar .said { font-size: 13px; } .trybar .said svg { display: none; } .trybar .seg button { padding: 0 10px; } }
+@media (max-width: 700px) { .trybar { gap: 8px; } .trybar .said { font-size: 13px; } .trybar .said.long { font-size: 12px; line-height: 1.1; } .trybar .said svg { display: none; } .trybar .seg button { padding: 0 10px; } }
 .picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
 .picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
