@@ -305,7 +305,7 @@ async def test_a_refused_copy_does_not_take_a_newer_screen_off(hass, panel_entry
         return await async_write_out(hass, document)
 
     monkeypatch.setattr("custom_components.lumilang.panel.async_write_out", slow)
-    monkeypatch.setattr("custom_components.lumilang.panel.parse_document", lambda document: document)
+    monkeypatch.setattr("custom_components.lumilang.panel.parse_document", lambda document, *_: document)
     panel = panel_entry.runtime_data
     copy = {"document": BAD, "bindings": {}, "state": {}, "assistant": True}
     restore = hass.async_create_task(panel._async_restore(copy, automatic=True))
