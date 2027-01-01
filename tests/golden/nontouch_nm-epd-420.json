@@ -1607,9 +1607,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
@@ -1622,9 +1622,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
@@ -1680,9 +1680,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
@@ -1716,9 +1716,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
@@ -1756,10 +1756,10 @@
         {
          "at": [
           49.93,
-          37.04
+          37.13
          ],
          "fill": "fill_shade",
-         "height": "74.07%",
+         "height": "73.89%",
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
@@ -1797,9 +1797,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
@@ -1820,9 +1820,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hi": 100,
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
@@ -1857,9 +1857,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
@@ -1871,9 +1871,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
@@ -3583,9 +3583,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
@@ -3598,9 +3598,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
@@ -3656,9 +3656,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
@@ -3692,9 +3692,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
@@ -3732,10 +3732,10 @@
         {
          "at": [
           49.93,
-          37.04
+          37.13
          ],
          "fill": "fill_shade",
-         "height": "74.07%",
+         "height": "73.89%",
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
@@ -3773,9 +3773,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
@@ -3796,9 +3796,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hi": 100,
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
@@ -3833,9 +3833,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
@@ -3847,9 +3847,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
@@ -5559,9 +5559,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
@@ -5574,9 +5574,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
@@ -5632,9 +5632,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
@@ -5668,9 +5668,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
@@ -5708,10 +5708,10 @@
         {
          "at": [
           49.93,
-          37.04
+          37.13
          ],
          "fill": "fill_shade",
-         "height": "74.07%",
+         "height": "73.89%",
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
@@ -5749,9 +5749,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
@@ -5772,9 +5772,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hi": 100,
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
@@ -5809,9 +5809,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
@@ -5823,9 +5823,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
@@ -7535,9 +7535,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
@@ -7550,9 +7550,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
@@ -7608,9 +7608,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
@@ -7644,9 +7644,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
@@ -7684,10 +7684,10 @@
         {
          "at": [
           49.93,
-          37.04
+          37.13
          ],
          "fill": "fill_shade",
-         "height": "74.07%",
+         "height": "73.89%",
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
@@ -7725,9 +7725,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
@@ -7748,9 +7748,9 @@
         {
          "at": [
           49.93,
-          88.89
+          88.8
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hi": 100,
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
@@ -7785,9 +7785,9 @@
         {
          "at": [
           24.43,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
@@ -7799,9 +7799,9 @@
         {
          "at": [
           75.5,
-          11.11
+          11.2
          ],
-         "height": "22.22%",
+         "height": "22.04%",
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",

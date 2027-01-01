@@ -43,6 +43,8 @@ function check(screen, rows) {
   const findings = [];
   for (const node of rows) {
     const up = ancestors(node);
+    // A tile ends inside its page, else the line around it is cut.
+    if (screen.shape === "rect" && /^t\d+$/.test(node.name ?? "") && node.up && !node.hidden && (node.y < node.up.y || node.y + node.h > node.up.y + node.up.h || node.x < node.up.x || node.x + node.w > node.up.x + node.up.w)) findings.push(`${node.name}: past the edge of its page`);
     if (node.hidden || up.some((a) => a.hidden) || node.layer !== "screen") continue;
     const reads = node.type === "label" && node.text.trim() !== "" && !(node.up && node.up.clickable);
     const presses = node.clickable && node.enabled;
@@ -50,8 +52,8 @@ function check(screen, rows) {
     const name = node.name || (node.text ? JSON.stringify(node.text) : node.type);
     const seen = up.filter((a) => a.type !== "label").reduce(clip, { x: node.x, y: node.y, w: node.w, h: node.h });
     const scrolls = up.some((a) => a.scroll && a.type !== "label" && a.depth > 0);
-    // A key's whole box is its target; a label's box may be wider than its ink, so it is cut where less than a line shows, and has 2 px free over its letters.
-    const cut = presses ? seen.w < node.w - 1 || seen.h < node.h - 1 : seen.h < node.h - 2 || seen.w < Math.min(node.w, node.h);
+    // A key's whole box is its target; a label's box may be wider than its ink, so it is cut where less than a line shows, and has an eighth of its height free over and under its letters.
+    const cut = presses ? seen.w < node.w - 1 || seen.h < node.h - 1 : seen.h < node.h - Math.max(2, 0.12 * Math.min(node.h, 26)) || seen.w < Math.min(node.w, node.h);
     if (!scrolls && cut) {
       findings.push(`${name}: cut off, ${seen.w}x${seen.h} of its ${node.w}x${node.h} px on the glass`);
       continue;

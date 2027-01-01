@@ -271,9 +271,11 @@ def _box(p: Place, shape: str) -> dict[str, Any]:
     wide, high = (n * (mm + GAP_MM) - GAP_MM for n, mm in zip(_grid(shape), (COLUMN_MM, ROW_MM), strict=True))
     column, row = (wide + GAP_MM) / p.cols, (high + GAP_MM) / p.of
     w, h = p.span * column - GAP_MM, p.rows * row - GAP_MM
-    left = p.col * column + (0 if p.col else 0.2)  # the outer columns end inside the page, however their pixels round
+    # The outer columns and rows end inside the page, however their pixels round: else the edge of a tile is cut.
+    left, top = p.col * column + (0 if p.col else 0.2), p.row * row + (0 if p.row or p.rows == p.of else 0.1)
     w -= (0 if p.col else 0.2) + (0.3 if p.col + p.span == p.cols else 0)
-    at = [round(100 * (left + w / 2) / wide, 2), round(100 * (p.row * row + h / 2) / high, 2)]
+    h -= 0 if p.rows == p.of else 0.1 if p.row == 0 or p.row + p.rows == p.of else 0
+    at = [round(100 * (left + w / 2) / wide, 2), round(100 * (top + h / 2) / high, 2)]
     return {"at": at, "width": f"{100 * w / wide:.2f}%", "height": f"{100 * h / high:.2f}%"}
 
 

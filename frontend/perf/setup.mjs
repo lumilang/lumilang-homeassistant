@@ -166,7 +166,7 @@ await page.locator(S('button[aria-label^="Add Living room"]')).first().click();
 await page.locator(S('button[aria-label="Add all of Kitchen"]')).click();
 await settled(".pv");
 const fill = await page.locator(S(".pv .fill")).textContent();
-assert.match(fill, /Kitchen: \d+ devices on \d+ screens/);
+assert.match(fill, /Kitchen: \d+ devices on \d+ pages/);
 await shot("3-devices-added");
 // The preview is swiped, not tabbed (HA-59): to the first screen, then the next.
 for (let i = 0; i < 6; i++) await page.locator(S(".pvglass")).press("ArrowLeft");

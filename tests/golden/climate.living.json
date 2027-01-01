@@ -596,10 +596,10 @@
       {
        "at": [
         49.93,
-        15.0
+        15.12
        ],
        "goal": "Target",
-       "height": "30.00%",
+       "height": "29.75%",
        "hi": 30,
        "hidden": false,
        "icon": "mdi:thermostat",
