@@ -1,0 +1,1 @@
+- **AI, "Something is missing":** the list of devices that could fit now ticks only what you asked for. A button that cancels, stops or deletes something is never ticked beforehand.

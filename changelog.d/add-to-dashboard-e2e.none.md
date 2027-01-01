@@ -1,0 +1,1 @@
+- A browser test of the way from a design's menu to the dashboard; nothing changes for a person.

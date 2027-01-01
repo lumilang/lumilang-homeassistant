@@ -786,11 +786,11 @@ def ws_export(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/designs/history", vol.Required("design_id"): str})
 @websocket_api.require_admin
-@callback
-def ws_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@websocket_api.async_response
+async def ws_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The design's saved versions, newest first (display-fleet-ha #247)."""
     try:
-        result = hass.data[DESIGNS].history(msg["design_id"])
+        result = await hass.data[DESIGNS].async_history(msg["design_id"])
     except DesignError as err:
         _design_error(connection, msg["id"], err)
         return

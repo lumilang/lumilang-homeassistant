@@ -12,7 +12,7 @@ from custom_components.lumilang import stamps
 from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA
 
 from .conftest import ANNOUNCE, fire, published
-from .fake_panel import FakePanel
+from .fake_panel import FakePanel, read_dn
 
 SPEC = {"pages": [{"title": t, "tiles": [f"light.{t.lower()}"]} for t in "ABC"]}
 
@@ -254,7 +254,7 @@ async def test_the_state_after_a_one_key_patch_opens_with_the_patch_s_revision(h
     patch, state = await _one_key_patch(hass, mqtt_mock, shown, "49 %")
     first = _head(patch)
     assert first > 0 and _head(state) == first
-    assert stamps.read_dn(json.loads(patch))[0] == {"humid": "49 %"}  # the one key, nothing else of the state
+    assert read_dn(json.loads(patch))[0] == {"humid": "49 %"}  # the one key, nothing else of the state
     assert json.loads(state)["humid"] == "49 %" and "page" in json.loads(state)  # the whole state, as before
     assert published(mqtt_mock, "dn/lumilang/state")[-1][1] is True  # retained, as a reconnect needs it
     patch, state = await _one_key_patch(hass, mqtt_mock, shown, "50 %")

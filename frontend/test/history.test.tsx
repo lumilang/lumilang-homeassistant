@@ -30,12 +30,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("history", () => {
-  it("the mock keeps the last 50 saves and says how many it dropped, as designs.py does", async () => {
+  it("the mock keeps the last 100 saves and says how many it dropped, as versions.py does", async () => {
     const api = mockApi({ designs: [kitchen] });
     let d = await api.getDesign("k1");
-    for (let i = 0; i < 53; i++) d = (await api.updateDesign("k1", d.rev, { ...d, name: `Kitchen ${i}` })).design;
+    for (let i = 0; i < 103; i++) d = (await api.updateDesign("k1", d.rev, { ...d, name: `Kitchen ${i}` })).design;
     const h = await api.history!("k1");
-    expect([h.kept, h.saves, h.dropped, h.versions[0].rev]).toEqual([50, 54, 4, 54]);
+    expect([h.kept, h.saves, h.dropped, h.versions[0].rev]).toEqual([100, 104, 4, 104]);
     await expect(api.restoreVersion!("k1", 1, d.rev)).rejects.toThrow();
   });
 

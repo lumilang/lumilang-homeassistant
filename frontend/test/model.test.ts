@@ -3,7 +3,7 @@ import type { Design, Page, Panel } from "../src/api/types";
 import { FALLBACK_BOARDS, boardById, boardOfPanel, productBoards, shownOn } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import {
-  EDGE_ZONE, TILE_PAD, designPageOf, flatIndex, freeCells, fromFlat, gridFor, insertPosition, localCompile, movedUp, nameLines, pagesOf, sizeFits, tileBox,
+  EDGE_ZONE, TILE_PAD, designPageOf, flatIndex, freeCells, fromFlat, gridFor, insertAt, localCompile, movedUp, nameLines, pagesOf, sizeFits, tileBox,
 } from "../src/model/layout";
 import { resizeFate } from "../src/model/resize";
 import { defaultKind, defaultSize, features } from "../src/model/tiles";
@@ -244,14 +244,13 @@ describe("paging in the editor (#61 review)", () => {
     expect(movedUp({ ...c, layout: [laidPage([[0, 0, 0], [1, 1, 0]]), { ...laidPage([[2, 0, 0]]), page: 1 }] }).size).toBe(0);
   });
   it("puts a tile clicked into a free cell after the last tile before it, in design order", () => {
-    const d: Design = { ...design([]), pages: [{ tiles: [0, 1, 2, 3, 4].map((n) => ({ entity: `switch.s${n}` })) }] };
-    // Screen 2 shows 3, then a free cell; a later tile 4 moved up to screen 1.
+    // A page of five tiles. Screen 2 shows 3, then a free cell; a later tile 4 moved up to screen 1.
     const screen2 = { page: 1, tiles: [{ index: 3, page_index: 3, col: 0, row: 0, span: 2, rows: 1, size: "2x1" as const, shown_size: "2x1" as const }] };
-    expect(insertPosition(screen2, d, 0, { col: 0, row: 1 })).toBe(4); // after 3, not after "one tile on this screen"
+    expect(insertAt(screen2, 0, 5, { col: 0, row: 1 })).toBe(4); // after 3, not after "one tile on this screen"
     const screen1 = laidPage([[0, 0, 0], [1, 1, 0], [4, 0, 1]]);
-    expect(insertPosition(screen1, d, 0, { col: 1, row: 1 })).toBe(5); // after 4, the last shown before the cell
-    expect(insertPosition(screen1, d, 0, { col: 0, row: 0 })).toBe(0);
-    expect(insertPosition({ page: 0, tiles: [] }, d, 0, { col: 0, row: 0 })).toBe(5); // an empty screen: at the end
+    expect(insertAt(screen1, 0, 5, { col: 1, row: 1 })).toBe(5); // after 4, the last shown before the cell
+    expect(insertAt(screen1, 0, 5, { col: 0, row: 0 })).toBe(0);
+    expect(insertAt({ page: 0, tiles: [] }, 0, 5, { col: 0, row: 0 })).toBe(5); // an empty screen: at the end
   });
   it("says why a size is off: too wide, or taller than the board shows", () => {
     const g35 = gridFor(B("dlc35010r"), undefined, undefined, false), g24 = gridFor(B("esp32_2432s024"), undefined, undefined, false);

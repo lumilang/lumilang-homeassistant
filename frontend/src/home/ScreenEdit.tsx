@@ -13,6 +13,7 @@ import { Icon } from "../ui/Icon";
 import { AskAi } from "./AskAi";
 import { ConnectSheet } from "./ConnectSheet";
 import { screenName } from "./PanelRow";
+import { usePages } from "./usePages";
 
 /** How long after the last key the typed text is read again. */
 export const READ_MS = 600;
@@ -140,7 +141,8 @@ export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect
   const glass = own ?? (picked ? boardById(boards, picked) : undefined);
   useHeld(glass);
   const shown = draft?.document ? draft : null;
-  const drawn = useShot(null, JSON.stringify([glass?.id, shown?.text ?? "", shown?.state ?? {}]), async () => ({ screen: shown ? { document: shown.document as any, state: shown.state as any, page: 0 } : null, crop: "glass" }), !!shown, glass && { api, board: glass });
+  const pages = usePages(shown?.document, shown?.state as any);
+  const drawn = useShot(null, JSON.stringify([glass?.id, shown?.text ?? "", pages.state ?? {}]), async () => ({ screen: shown ? { document: shown.document as any, state: pages.state as any, page: 0 } : null, crop: "glass" }), !!shown, glass && { api, board: glass });
   const undrawn = !drawn.shot && (shown ? drawn.fresh : !!draft);
 
   const friendly = (id: string): string => (hass.states[id]?.attributes?.friendly_name as string | undefined) ?? id;
@@ -235,7 +237,7 @@ export function ScreenEdit({ file, drawnFor, panels, onClose, onSaved, onConnect
                 {(others.length ? others.map((p) => ({ id: boardOfPanel(p, boards), name: p.name })) : boards).map((b) => <option value={b.id}>{b.name}</option>)}
               </select>
             </label>}
-            {glass && <div class="gl"><GlassShot board={glass} px={thumbScale(glass, 300)} drawn={drawn} label={t("adopt.preview")} /></div>}
+            {glass && <div class="gl">{pages.keys(<GlassShot board={glass} px={thumbScale(glass, 300 - pages.beside)} drawn={drawn} label={t("adopt.preview")} />)}</div>}
             {glass && undrawn && <p class="muted" role="status">{t("screen.no_preview")}</p>}
           </section>
         </div>
