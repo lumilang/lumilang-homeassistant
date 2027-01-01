@@ -49,9 +49,18 @@ a grid of more is laid out as one row). Past either, the page goes on to the nex
 
 ## The layouts
 
-### grid (the default)
+### flow (a new design's, HA-311)
 
-- **For** everyone; a design that chooses nothing is a grid.
+- **For** everyone: one design for every screen size. It holds for all pages of a design, so a page has no layout of its own.
+- **Shows** a page of tiles that scrolls when it is higher than the screen. The panel finds the columns: one on a small or
+  upright screen, two, or three on one wider than 100 mm. Tiles keep their order; a sensor's number is large.
+- **Moving:** a vertical drag scrolls, edge swipes turn pages, taps run tiles.
+- **Made** by the integration (`flow.py`) alone: the editor asks it for the picture after each edit.
+- **Falls back** to what grid shows without touch and on a round or narrow glass.
+
+### grid
+
+- **For** saved designs; a design that names no layout is a grid.
 - **Shows** pages of tiles in the glass's fixed grid, each tile in its cell (placed, or the first free one), under a
   one-line header and over the dots, neither of which takes a row. A page that holds more goes on to "Kitchen 2".
 - **Pick it when** each page is a room or a theme and fits a screen or two.

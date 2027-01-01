@@ -177,7 +177,7 @@ describe("the cards are never blank", () => {
 
   it("draws the weather card as the design it makes: the large weather tile, its days and its wind filled", async () => {
     const b = board("dlc35010r"), hass = { states: { ...states, ...demoFeatured(((k: string) => k) as any) } } as any;
-    const c = { ...initialChoice({ name: "W", board: b.id, area_id: null }, b), layout: "grid" as const, start: "weather" };
+    const c = { ...initialChoice({ name: "W", board: b.id, area_id: null }, b), start: "weather" };
     const design = designOf(c, draft(c), hass, b, []);
     expect(design).toMatchObject({ pages: [{ layout: "focus", tiles: [{ entity: "weather.home", size: "2x2" }] }] });
     const own = compileDesign(design, b, info, hass, 0, undefined, demoKnown(((k: string) => k) as any));

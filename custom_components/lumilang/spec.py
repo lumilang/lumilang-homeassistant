@@ -1030,7 +1030,7 @@ def _tile(
     if takes_lines and _two_lines(rows, dpi, b.name, b.width_mm):
         built.node["lines"] = 2
     built.cut = _cut(b.name, _name_lines(built.node), b.width_mm, dpi)
-    if lib and not grid.focus:
+    if lib and not grid.focus and not flowing:  # the library's is as high as its text, never as its neighbour
         library_tile(kind, b, built, lib)
     if touch and kind in WAIT_KINDS and not isinstance(b.tap, list):
         built.state[b.key("busy")] = 0  # the wait for the tap's answer (waits.py); no touch, or its own tap: none

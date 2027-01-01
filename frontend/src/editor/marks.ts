@@ -66,6 +66,8 @@ export const cellKey = (col: number, row: number) => row * 10 + col;
 export const LEVELS = 3;
 
 const GRIP_MM = 4;
+/** A reading's texts (tiles.py `_value`), in the tile's padding of 1.5 mm. */
+const VALUE_PX = 64;
 const mm = (v: number) => `${+v.toFixed(2)}mm`;
 /** spec.py `_pct`: a centre, in % of the grid's box. */
 const pct = (v: number) => Math.floor(v * 100 + 0.5) / 100;
@@ -232,7 +234,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
       const { span, when, ...rest } = inner;
       const size = carousel ? { width: inner.width } : { ...(span > 1 ? { span } : {}), ...(when ? { when } : {}) };
-      return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
+      return { type: "box", id: `w${lt.index}`, ...size, ...(s.layout === "flow" ? { "min-height": inner["min-height"] ?? mm(Math.max(s.rowMm, VALUE_PX * s.pxMm + 3)) } : { height: inner.height ?? tall(lt.rows) }), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
     };
     const laidOf = (k: Obj) => laid.tiles.find((lt) => `t${lt.index}` === k.id);
     const wrapped: Obj[] = cards.map((k) => { const lt = laidOf(k); return lt ? around(lt, k, tileMark(lt, k)) : k; });

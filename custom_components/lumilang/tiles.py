@@ -613,7 +613,7 @@ def _value() -> dict[str, Any]:
     name, value = texts["children"]
     large = {**value, "width": "hug", "class": pick(cmp("unit", "!=", ""), "value", "big")}
     unit = {"type": "label", "class": "name", "text": "{unit}", "hidden": check("unit", "==", "")}
-    return {**texts, "height": 64, "gap": 0, "children": [name, _row(large, unit, width="fill", gap="1mm")]}
+    return {**texts, "min-height": 64, "gap": 0, "children": [name, _row(large, unit, width="fill", gap="1mm")]}
 
 
 def _row(*children: dict[str, Any], **props: Any) -> dict[str, Any]:

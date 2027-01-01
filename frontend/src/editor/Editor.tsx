@@ -491,7 +491,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The model saved is another glass than every panel the display is shown on (the editor draws the panel's): said,
   // with a one-tap way to save the panel's.
   const planned = design ? boardById(boards, design.board) : board;
-  const elsewhere = design ? panelsOffGlass(design, planned, panels) : [];
+  const elsewhere = design && design.layout !== "flow" ? panelsOffGlass(design, planned, panels) : [];
   const offGlass: Finding | null = elsewhere.length
     ? { severity: "warning", code: "glass_mismatch", message: t("finding.glass_mismatch", { panel: elsewhere[0].name, glass: glassWords(elsewhere[0].display!, t("finding.glass_round")), model: planned.name }) }
     : null;
