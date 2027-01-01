@@ -34,7 +34,17 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import display as displays, drawn_for, flow, kept_screen, messages, picture_sources, stamps, styles, theme as looks
+from . import (
+    display as displays,
+    drawn_for,
+    flow,
+    kept_screen,
+    messages,
+    picture_sources,
+    stamps,
+    styles,
+    theme as looks,
+)
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
 from .bindings import (
     BindingSet,

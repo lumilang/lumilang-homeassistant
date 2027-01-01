@@ -41,7 +41,8 @@ HOME = {
     "sensor.power": ("1234567.8", {"unit_of_measurement": "W", "friendly_name": "Verbrauch"}),
     "climate.kitchen": (
         "off",
-        HEATING | {"friendly_name": "Heizung Küche", "temperature": None, "current_temperature": 19, "hvac_action": "off"},
+        HEATING
+        | {"friendly_name": "Heizung Küche", "temperature": None, "current_temperature": 19, "hvac_action": "off"},
     ),
 }  # fmt: skip
 SPEC: dict[str, Any] = {
@@ -83,7 +84,7 @@ async def _drawn_from(hass: HomeAssistant, out: str) -> None:
         for page in (0, 1):
             for name, screen in (await _screens(hass, {**SPEC, "layout": layout}, page=page)).items():
                 data = {"document": screen["document"], "state": {**screen["state"], **_values(hass, screen)}}
-                Path(out, f"{kind}-{name}-{page}.json").write_text(json.dumps(data, ensure_ascii=False))
+                Path(out, f"{kind}-{name}-{page}.json").write_text(json.dumps(data, ensure_ascii=False))  # noqa: ASYNC240
 
 
 async def test_every_screen_gets_the_same_document(hass: HomeAssistant) -> None:
@@ -145,4 +146,6 @@ async def test_a_long_page_goes_on_where_a_panels_grid_ends(hass: HomeAssistant)
 async def test_a_screen_without_touch_shows_it_as_the_grid(hass: HomeAssistant) -> None:
     await _screens(hass, SPEC)
     ctx, paper = await async_context(hass, SPEC), displays.BOARDS["nm-epd-420"]
-    assert compile_spec(SPEC, paper, ctx)["document"] == compile_spec({**SPEC, "layout": "grid"}, paper, ctx)["document"]
+    assert (
+        compile_spec(SPEC, paper, ctx)["document"] == compile_spec({**SPEC, "layout": "grid"}, paper, ctx)["document"]
+    )

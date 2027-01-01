@@ -1641,7 +1641,7 @@ def compile_spec(
                 display.touch,
                 mdi,
                 flow.DPI if flowing else display.dpi,
-                grid.rows if flowing else base.rows,
+                flow.Cell.rows if flowing else base.rows,
                 lib_params,
                 big,
                 room,
@@ -1753,7 +1753,11 @@ def compile_spec(
             _filled(ts, grids["grid"], lay)
     for _, ts, k in pages:
         for t in ts if k != "bedside" else ():
-            seat = (flow.Cell().width(_span(t)), flow.Cell().tall(t.rows)) if flowing else _seat_mm(t, k, grids[k], lay, ts)
+            seat = (
+                (flow.Cell().width(_span(t)), flow.Cell().tall(t.rows))
+                if flowing
+                else _seat_mm(t, k, grids[k], lay, ts)
+            )
             settle_camera(t, *seat, display.mm, display.dpi)
     every = [t for _, ts, _, _ in built for t in ts]
     for t in every:

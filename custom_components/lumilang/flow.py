@@ -1,5 +1,5 @@
 """The `flow` layout: a design as ONE LumiLang document for every touch panel. Nothing in it is worked out for one
-screen: the panel finds the columns by its own size class, scrolls what does not fit and turns the pages."""  # @req HA-311
+screen: the panel finds the columns by its own size class, scrolls and turns the pages."""  # @req HA-311
 
 from __future__ import annotations
 
