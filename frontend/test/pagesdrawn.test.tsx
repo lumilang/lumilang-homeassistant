@@ -31,11 +31,11 @@ afterEach(cleanup);
 async function walks() {
   // Planted: the preview left on its first page. Watched: page 2 of 3 could not be reached.
   await screen.findByText("Page 1 of 3");
-  expect(screen.queryByLabelText("Previous screen")).toBeNull();
-  fireEvent.click(screen.getByLabelText("Next screen"));
-  fireEvent.click(screen.getByLabelText("Next screen"));
+  expect(screen.queryByLabelText("Previous page")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Next page"));
+  fireEvent.click(screen.getByLabelText("Next page"));
   await screen.findByText("Page 3 of 3");
-  expect(screen.queryByLabelText("Next screen")).toBeNull();
+  expect(screen.queryByLabelText("Next page")).toBeNull();
   await waitFor(() => expect(made.at(-1).page).toBe(2));
 }
 
@@ -44,7 +44,7 @@ it("reaches every page of a design in its editor", async () => { editor(3); awai
 it("has no arrows for a design of one page", async () => {
   editor(1);
   await waitFor(() => expect(made.length).toBeGreaterThan(0));
-  expect(screen.queryByLabelText("Next screen")).toBeNull();
+  expect(screen.queryByLabelText("Next page")).toBeNull();
 });
 
 it("reaches every page of a design before it is shared", async () => {

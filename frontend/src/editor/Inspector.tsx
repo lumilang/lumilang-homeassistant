@@ -92,7 +92,7 @@ function ActionPicker({ label, hold, value, entity, widget, pages, onChange, id 
       )}
       {cur.kind === "page" && (
         <select aria-label={t("inspector.pick_page")} value={String(cur.page ?? 1)} onChange={(e) => set("page", { page: Number((e.target as HTMLSelectElement).value) })}>
-          {pages.map((title, i) => <option value={String(i + 1)}>{title || t("editor.page_n", { n: i + 1 })}</option>)}
+          {pages.map((title, i) => <option value={String(i + 1)}>{title}</option>)}
         </select>
       )}
       {cur.kind === "service" && (
@@ -189,6 +189,9 @@ export interface InspectorProps {
   /** The last clock tile was just removed while the header shows the time: say where the time comes from (HA-143). */
   clockGone?: boolean;
   board: Board;
+  /** The number of a design's page among all the panel turns through, and the one shown there. */
+  pageNo: (page: number) => number;
+  shown: { n: number; of: number };
   /** The layout drawn: the sizes each tile's board can't show (`tall`) come from it. */
   compiled: Compiled | null;
   panels: Panel[];
@@ -203,6 +206,8 @@ export interface InspectorProps {
   onRemove: () => void;
   /** Moves the tile one place on in its page's order. */
   onMove?: (step: 1 | -1) => void;
+  /** Moves the tile to the end of another page; past the last, to a new one. */
+  onMovePage?: (page: number) => void;
   /** "Change with AI" on the selected drawing an AI drew (HA-174). */
   onChangeAi?: () => void;
   onDesign: (patch: Partial<Content>) => void;
@@ -223,13 +228,24 @@ export interface InspectorProps {
   onSize?: () => void;
 }
 
-function MoveKeys({ onMove }: { onMove: (step: 1 | -1) => void }) {
-  const { t } = useApp();
-  return (
+function MoveKeys({ onMove, onMovePage, design, page, pageNo }: Pick<InspectorProps, "onMovePage" | "design" | "page" | "pageNo"> & { onMove: (step: 1 | -1) => void }) {
+  const { t } = useApp(), { pages } = design;
+  const alone = page === pages.length - 1 && pages[page]?.tiles.length === 1; // onto a new page it would leave this one empty
+  return (<>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
       <button class="btn out" onClick={() => onMove(-1)}><Icon name="chevron-left" />{t("inspector.move_forward")}</button>
       <button class="btn out" onClick={() => onMove(1)}><Icon name="chevron-right" />{t("inspector.move_back")}</button>
     </div>
+    {onMovePage && !(pages.length === 1 && alone) && (
+      <div class="fld" style={{ marginTop: 12 }}>
+        <label for="df-t-page">{t("inspector.move_page")}</label>
+        <select id="df-t-page" value={String(page)} onChange={(e) => onMovePage(Number((e.target as HTMLSelectElement).value))}>
+          {pages.map((pg, i) => <option value={String(i)}>{t("editor.page_n", { n: pageNo(i) })}{pg.title && pg.title !== t("editor.page_n", { n: pageNo(i) }) ? `: ${pg.title}` : ""}</option>)}
+          {!alone && <option value={String(pages.length)}>{t("editor.page_new")}</option>}
+        </select>
+      </div>
+    )}
+  </>
   );
 }
 
@@ -290,11 +306,11 @@ export function Inspector(p: InspectorProps) {
         </div>
         {p.page < p.design.pages.length && (
           <section class="pg-sect" aria-labelledby="df-p-head">
-            <h3 id="df-p-head" tabIndex={-1} ref={pageHead}>{p.design.pages.length > 1 ? t("inspector.this_page", { n: p.page + 1, of: p.design.pages.length }) : t("inspector.this_page_only")}</h3>
+            <h3 id="df-p-head" tabIndex={-1} ref={pageHead}>{p.shown.of > 1 ? t("inspector.this_page", p.shown) : t("inspector.this_page_only")}</h3>
             {p.onPageTitle && (
               <div class="fld">
-                <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.page + 1 })}</label>
-                <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.page + 1 })}
+                <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.shown.n })}</label>
+                <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.shown.n })}
                   onChange={(e) => p.onPageTitle!((e.target as HTMLInputElement).value.trim())} />
               </div>
             )}
@@ -339,7 +355,7 @@ export function Inspector(p: InspectorProps) {
   }
   const { tile } = p.selected;
   if (isDrawing(tile)) return <><DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
-    room={roomOf(p.board)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />{p.onMove && <MoveKeys onMove={p.onMove} />}</>;
+    room={roomOf(p.board)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />{p.onMove && <MoveKeys {...p} onMove={p.onMove} />}</>;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it
@@ -353,7 +369,7 @@ export function Inspector(p: InspectorProps) {
   // The sensible names, one tap each, where the short and the whole differ (HA-213). A tapped one is a name the person chose.
   const parts = tile.entity ? nameParts(hass, tile.entity, name) : null;
   const choices = parts?.own && parts.own !== name ? [{ key: "short", text: parts.own }, { key: "full", text: name }] as const : [];
-  const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
+  const pageTitles = p.design.pages.map((pg, i) => pg.title || t("editor.page_n", { n: p.pageNo(i) }));
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
   const setFeature = (key: string, need: Size, checked: boolean) => {
@@ -393,7 +409,7 @@ export function Inspector(p: InspectorProps) {
           </button>
         ))}
       </div>
-      {p.onMove && <MoveKeys onMove={p.onMove} />}
+      {p.onMove && <MoveKeys {...p} onMove={p.onMove} />}
       <h3>{t("inspector.name")}</h3>
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>

@@ -11,7 +11,7 @@ import { consumeClickSuppression } from "./drag";
 import { Glass, fitScale } from "./Glass";
 import { isPaper, keepPaperLook, paperLook, wholePixels } from "./paper";
 import { HitTile } from "./HitTile";
-import { PAGER_SMALL, Pager, pagerRoom, type PagerProps } from "../ui/Pager";
+import { PAGER_SMALL, Pager, pagerRoom, UNDER_ROOM, type PagerProps } from "../ui/Pager";
 import { PageDots, PageDotsBelow } from "./PageDots";
 import { InlineName, nameless, offerKey } from "./InlineName";
 import { friendlyName } from "../hass";
@@ -68,6 +68,8 @@ export interface CanvasApi {
   hit(x: number, y: number): DropTarget | null;
   /** During a drag: -1 or 1 where the pointer is held at the glass's left or right edge (a page turns there, HA-60). */
   edge(x: number, y: number): -1 | 0 | 1;
+  /** As `edge`, on a page key alone: a tile dropped there goes to that page. */
+  key(x: number, y: number): -1 | 0 | 1;
   /** A cell's size and the gap between cells on the glass, in CSS px (a dragged tile is drawn at its size, HA-61). */
   cellPx(): { w: number; h: number; gap: number };
 }
@@ -195,7 +197,9 @@ export function Canvas(p: CanvasProps) {
   const paper = isPaper(p.board);
   // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
   const small = room.w < PAGER_SMALL, turns = p.pages > 1 || p.pager.at > 0, keys = pagerRoom(small, turns, true);
-  const fit = Math.min(fitScale(p.board, room.w - keys.w, room.h - keys.h), 14);
+  // Where the width is short and the height is not, the keys stand under the glass, which takes their room.  @req HA-60
+  const beside = fitScale(p.board, room.w - keys.w, room.h - keys.h), below = turns ? fitScale(p.board, room.w, room.h - UNDER_ROOM) : 0;
+  const under = below > beside * 1.1, fit = Math.min(under ? below : beside, 14);
   const px = paper && !p.oneToOne ? wholePixels(p.board, g.wMm, fit) : null; // CSS px per panel pixel; never below one device pixel (the stage scrolls)
   const s = p.oneToOne ? 96 / 25.4 : px ? (px * p.board.w) / g.wMm : fit;
   const [look, setLook] = useState(paperLook);
@@ -285,22 +289,27 @@ export function Canvas(p: CanvasProps) {
     return { page: p.page, i: local(near.lt) + (after ? 1 : 0), over: middle ? near.lt.index : undefined };
   };
   /** The strip at each side of the glass (and just past it) where a dragged tile turns the page. */
+  const key = (x: number, y: number): -1 | 0 | 1 => {
+    for (const el of stage.current?.querySelectorAll<HTMLElement>(".page-key") ?? []) {
+      const k = el.getBoundingClientRect();
+      if (x >= k.left && x <= k.right && y >= k.top && y <= k.bottom) return el.dataset.turn === "1" ? 1 : -1;
+    }
+    return 0;
+  };
   const edge = (x: number, y: number): -1 | 0 | 1 => {
     const el = glass.current;
     if (!el) return 0;
     const r = el.getBoundingClientRect();
     const strip = Math.max(16, r.width * 0.08);
     // Held at a page key the page turns as at the glass's edge.
-    for (const key of stage.current?.querySelectorAll<HTMLElement>(".page-key") ?? []) {
-      const k = key.getBoundingClientRect();
-      if (x >= k.left && x <= k.right && y >= k.top && y <= k.bottom) return key.dataset.turn === "1" ? 1 : -1;
-    }
+    const on = key(x, y);
+    if (on) return on;
     if (y < r.top || y > r.bottom) return 0;
     return x < r.left + strip && x > r.left - 48 ? -1 : x > r.right - strip && x < r.right + 48 ? 1 : 0;
   };
   const cellPx = () => ({ w: g.columnMm * s, h: g.rowMm * s, gap: g.gapMm * s });
   useLayoutEffect(() => {
-    p.canvasRef({ hit, edge, cellPx });
+    p.canvasRef({ hit, edge, key, cellPx });
     return () => p.canvasRef(null);
   });
 
@@ -421,7 +430,7 @@ export function Canvas(p: CanvasProps) {
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
       {p.mode === "try" && <TrySay control={tried} />}
-      <Pager {...p.pager} small={small} room={turns} tall note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
+      <Pager {...p.pager} small={small || under} under={under} room={turns} tall note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)}
         over={dots && <PageDotsBelow {...dots} height={g.hMm * s} />}>
         {!p.blank && (p.mode === "try"

@@ -26,7 +26,7 @@ function open() {
   const onTile = vi.fn(), onRemove = vi.fn(), hass = fakeHass({ language: "en" });
   render(<Ctx.Provider value={{ t: translator("en"), hass, boards: FALLBACK_BOARDS } as unknown as AppCtx}>
     <Inspector design={design} board={boardById(FALLBACK_BOARDS, "dlc35010r")} compiled={compiled} panels={[]} selected={{ index: 0, tile }}
-      onTile={onTile} onChangeEntity={() => {}} onRemove={onRemove} onDesign={() => {}} page={0} onPanels={() => {}} />
+      onTile={onTile} onChangeEntity={() => {}} onRemove={onRemove} onDesign={() => {}} page={0} pageNo={(at) => at + 1} shown={{ n: 1, of: 1 }} onPanels={() => {}} />
   </Ctx.Provider>);
   return { onTile, onRemove };
 }

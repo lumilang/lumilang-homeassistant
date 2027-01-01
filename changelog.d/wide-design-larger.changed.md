@@ -1,0 +1,1 @@
+- In the editor a wide design is drawn larger where the window leaves little width.

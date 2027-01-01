@@ -124,7 +124,7 @@ try {
       await settle(paged.page, 500);
       assert.ok((await screen()).startsWith(`${to} | `), `${key}: ${await screen()}`);
     }
-    assert.match(await screen(), /screen 1 of 5/);
+    assert.match(await screen(), /[Pp]age 1 of 5/);
   });
   await check("a design of one page keeps the glass's size from Edit layout to Try it, and a press beside the glass selects nothing", async () => {
     const one = await open("kitchen");
@@ -151,21 +151,21 @@ try {
       if (mode === "Try it") { await paged.page.locator(S('button:has-text("Try it")')).click(); await settle(paged.page, 1800); }
       let s = await at();
       beside(s);
-      assert.match(s.say, /screen 1 of 5/, mode);
+      assert.match(s.say, /[Pp]age 1 of 5/, mode);
       assert.equal(s.back, undefined, "no way back from the first");
       await tap(s.on);
       s = await at();
       beside(s);
-      assert.match(s.say, /screen 2 of 5/, mode);
+      assert.match(s.say, /[Pp]age 2 of 5/, mode);
       await tap(s.back);
-      assert.match((await at()).say, /screen 1 of 5/, mode);
+      assert.match((await at()).say, /[Pp]age 1 of 5/, mode);
     }
     await paged.page.evaluate(() => { window.__old = window.__trySend; });
     await paged.page.evaluate(() => window.__trySend("dn/lumilang/patch", JSON.stringify({ page: 2 }))); // a page tile was tapped: the session turns
     await settle(paged.page, 700);
-    assert.match((await at()).say, /screen 3 of 5/, "the row follows the session");
+    assert.match((await at()).say, /[Pp]age 3 of 5/, "the row follows the session");
     await tap((await at()).on);
-    assert.match((await at()).say, /screen 4 of 5/, "and the key goes on from there");
+    assert.match((await at()).say, /[Pp]age 4 of 5/, "and the key goes on from there");
     await paged.page.locator(S('button:has-text("Edit layout")')).click();
     await settle(paged.page, 700);
     await paged.page.locator(S('button:has-text("Try it")')).click();

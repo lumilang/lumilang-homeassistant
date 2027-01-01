@@ -299,7 +299,7 @@ describe("Change with AI", () => {
       const design = { id: "d", name: "n", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [tile] }] } as unknown as Design;
       render(<Ctx.Provider value={{ t: translator("en"), hass: fakeHass({ language: "en" }), boards: FALLBACK_BOARDS } as unknown as AppCtx}>
         <Inspector design={design} board={board} compiled={compiled} panels={[]} selected={{ index: 0, tile }} onTile={() => {}} onChangeEntity={() => {}}
-          onRemove={() => {}} onChangeAi={onChangeAi} onDesign={() => {}} page={0} onPanels={() => {}} />
+          onRemove={() => {}} onChangeAi={onChangeAi} onDesign={() => {}} page={0} pageNo={(at) => at + 1} shown={{ n: 1, of: 1 }} onPanels={() => {}} />
       </Ctx.Provider>);
       return onChangeAi;
     };

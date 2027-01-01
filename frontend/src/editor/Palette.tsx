@@ -57,6 +57,8 @@ export function matches(item: PaletteItem, q: string, areaName: string | null): 
 export interface PaletteProps {
   areaFirst?: string | null;
   placed: Map<string, number[]>;
+  /** The number a page of the design has among all the panel turns through. */
+  pageNo: (entity: string, page: number) => number;
   onAdd: (entityId: string) => void;
   onDragStart: (entityId: string, e: PointerEvent) => void;
   dragging?: string | null;
@@ -137,7 +139,7 @@ export function Palette(p: PaletteProps) {
                     class={`prow${p.dragging === i.entityId ? " dragging" : ""}`}
                     role="listitem"
                     tabIndex={0}
-                    aria-label={`${i.name}, ${i.sub}${on ? `, ${t("editor.on_page", { n: on[0] + 1 })}` : ""}`}
+                    aria-label={`${i.name}, ${i.sub}${on ? `, ${t("editor.on_page", { n: p.pageNo(i.entityId, on[0]) })}` : ""}`}
                     aria-roledescription="draggable"
                     data-entity={i.entityId}
                     data-size={size}
@@ -152,7 +154,7 @@ export function Palette(p: PaletteProps) {
                       <div>{shownAs.title}</div>
                       <small>{[shownAs.device, i.sub].filter(Boolean).join(" · ")}</small>
                     </span>
-                    {on && <span class="onp">{t("editor.on_page", { n: on[0] + 1 })}</span>}
+                    {on && <span class="onp">{t("editor.on_page", { n: p.pageNo(i.entityId, on[0]) })}</span>}
                   </div>
                 );
               })}

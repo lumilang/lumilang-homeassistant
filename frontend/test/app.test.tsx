@@ -445,6 +445,45 @@ describe("the editor", () => {
     await waitFor(async () => expect(await entities(api)).toEqual(["climate.kitchen", "light.kitchen_ceiling", "switch.coffee"]));
   });
 
+  it.each([["the key of the next page", "Next page"], ["the key to a new page", "Add page"]])("a tile dropped on %s goes to that page, its last", async (_, key) => {
+    const fresh = key === "Add page", extra = { title: "Extra", tiles: [{ entity: "lock.front_door" }] }, pages = fresh ? [extra, kitchen.pages[0]] : [kitchen.pages[0], extra];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages }] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(fresh ? 1 : 2);
+    if (fresh) { turnGlass(1); await drawn(2); }
+    const [moved, ...rest] = kitchen.pages[0].tiles.map((x) => x.entity), on = document.querySelector('.stage .page-key[data-turn="1"]')!;
+    expect(on.getAttribute("aria-label")).toBe(key);
+    for (const k of document.querySelectorAll(".stage .page-key")) {
+      const left = k === on ? 900 : 20;
+      k.getBoundingClientRect = () => ({ left, top: 300, right: left + 48, bottom: 348, width: 48, height: 48, x: left, y: 300, toJSON() {} }) as DOMRect;
+    }
+    await act(async () => {
+      fireEvent.pointerDown(tiles()[0], { pointerId: 1, button: 0, pointerType: "mouse", clientX: 110, clientY: 130 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400, clientY: 400 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 920, clientY: 320 });
+    });
+    expect(document.querySelector(".drop-note")?.textContent).toBe(`Goes on page ${fresh ? 3 : 2}`);
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, clientX: 920, clientY: 320 }); });
+    expect(pageAt()).toBe(fresh ? "Page 3 of 3: Page 3" : "Page 2 of 2: Extra");
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    const want = fresh ? [["lock.front_door"], rest, [moved]] : [rest, ["lock.front_door", moved]];
+    await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual(want));
+  });
+
+  it("moves a tile to another page from its settings, and back", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.click(tiles()[0]);
+    const to = async (value: string) => { await act(async () => { fireEvent.change(await screen.findByLabelText("On page"), { target: { value } }); }); };
+    await screen.findByLabelText("On page");
+    expect([...(screen.getByLabelText("On page") as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(["Page 1: Kitchen", "New page"]);
+    await to("1");
+    expect(pageAt()).toBe("Page 2 of 2: Page 2");
+    await to("0");
+    expect(pageAt()).toBe("Page 1 of 2: Kitchen");
+  });
+
   it.each([["the tile beside it", 0, 1, 0.25], ["the tile before it", 1, 0, 0.75]])("a tile dropped on %s takes its place, on either half of it", async (_, from, onto, share) => {
     const api = nativeApi({ designs: [{ ...kitchen, layout: "flow" }] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -832,7 +871,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add page" }));
     await waitFor(() => expect(document.querySelector("section.center")!.getAttribute("data-page")).toBe(String(kitchen.pages.length)));
-    expect(screen.getByRole("button", { name: "Previous screen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(async () => expect((await api.getDesign("k1")).pages).toHaveLength(kitchen.pages.length + 1));
   });
@@ -1089,11 +1128,11 @@ describe("the editor", () => {
     expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
     // The keys go over the pages the glass has: from the first to the third, and there is none after it.
-    expect(screen.queryByRole("button", { name: "Previous screen" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Next screen" }));
+    expect(screen.queryByRole("button", { name: "Previous page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(pageAt()).toBe("Page 3 of 3: Hall"));
-    expect(screen.queryByRole("button", { name: "Next screen" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Previous screen" }));
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
@@ -1474,9 +1513,9 @@ describe("the editor", () => {
   it("says a continuation screen is the page it continues", async () => {
     const d = { ...kitchen, pages: [{ title: "Kitchen", tiles: ["light.kitchen_ceiling", "switch.coffee", "light.kitchen_counter", "lock.front_door", "switch.coffee", "light.kitchen_ceiling", "switch.coffee"].map((entity) => ({ entity })) }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
-    await waitFor(() => expect(pageAt()).toBe("Kitchen, screen 1 of 2"));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 2: Kitchen"));
     turnGlass(1);
-    expect(pageAt()).toBe("Kitchen, screen 2 of 2");
+    expect(pageAt()).toBe("Page 2 of 2: Kitchen");
   });
 
   it("turns through as many screens as the design compiles to, then the new page, never round (HA-60)", async () => {
@@ -1486,17 +1525,17 @@ describe("the editor", () => {
     hass.states["fan.kitchen_hood"] = { ...hass.states["fan.kitchen_hood"], attributes: { friendly_name: "Cooker hood", percentage: 40 } };
     const d = { ...kitchen, pages: [{ title: "Kitchen", tiles: six.map((entity) => ({ entity })) }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={hass} start="/design/k1" />);
-    await waitFor(() => expect(pageAt()).toBe("Kitchen, screen 1 of 3"));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     turnGlass(1);
-    expect(pageAt()).toBe("Kitchen, screen 2 of 3");
+    expect(pageAt()).toBe("Page 2 of 3: Kitchen");
     turnGlass(1);
-    expect(pageAt()).toBe("Kitchen, screen 3 of 3");
+    expect(pageAt()).toBe("Page 3 of 3: Kitchen");
     turnGlass(1);
     expect(pageAt()).toBe("New page");
     turnGlass(1); // nothing after the new page: the glass stays
     expect(pageAt()).toBe("New page");
     turnGlass(-1);
-    expect(pageAt()).toBe("Kitchen, screen 3 of 3");
+    expect(pageAt()).toBe("Page 3 of 3: Kitchen");
   });
 
   it("unticking a light's brightness unticks its colour too, and the screen saves", async () => {

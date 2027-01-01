@@ -213,6 +213,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [edgeLit, setEdgeLit] = useState<-1 | 0 | 1>(0);
   const tryTurn = useRef<((step: 1 | -1) => boolean) | null>(null);
   const turnRef = useRef<(step: 1 | -1) => boolean>(() => false);
+  /** The place a tile dropped on a page key takes: after the last tile of the page shown there. */
+  const besideRef = useRef<(step: 1 | -1) => Spot | null>(() => null);
   const [live, setLive] = useState("");
   const canvasApi = useRef<CanvasApi | null>(null);
   const [pictureFaults, setPictureFaults] = useState<PictureState[]>([]); // the glass says a picture did not load (HA-170)
@@ -369,7 +371,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       const st = hass.states[x.entity ?? ""], own = D.kinds.icons;
       if (!st) return null;
       const size = tileSize(x, st), alone = size === "2x2" && d.pages.some((p) => p.tiles.length === 1 && p.tiles[0] === x);
-      return make(x, tid, size, x.tile ?? kindFor(st), hass, icon ?? `mdi:${own[`${st.attributes.device_class}.`] ?? own[domainOf(st.entity_id)] ?? "information-outline"}`, x.name || friendlyName(hass, st.entity_id), {}, alone);
+      return make(x, tid, size, x.tile ?? kindFor(st), hass, icon ?? `mdi:${own[`${st.attributes.device_class}.`] ?? own[domainOf(st.entity_id)] ?? "information-outline"}`, x.name || friendlyName(hass, st.entity_id), compilerInfo.current?.texts ?? {}, alone);
     }) : null;
   };
   const trailRef = useRef<{ key: string; screen: Screen; laid: LaidPage } | null>(null);
@@ -556,14 +558,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // Every screen the glass turns through (HA-60), then the editor-only new page after the last (HA-3).
   const screens = [...design.pages.flatMap((_, i) => pagesOf(compiled, design, i).map((__, k) => ({ page: i, sub: k }))), { page: design.pages.length, sub: 0 }];
   const atScreen = Math.max(0, screens.findIndex((x) => x.page === Math.min(page, design.pages.length) && x.sub === (page >= design.pages.length ? 0 : shownSub)));
-  /** Where the glass is, in the fewest words: a screen is named only where a page's tiles take more than one. */
+  /** The number of design page `at` among all the panel turns through, as its dots count them: one number everywhere. */
+  const pageTitle = (i: number) => design.pages[i]?.title || t("editor.page_n", { n: pageNo(i) });
+  const pageNo = (at: number): number => screens.findIndex((x) => x.page === Math.min(at, design.pages.length) && x.sub === 0) + 1;
+  /** Where the glass is, in the fewest words. */
   const whereOf = (at: number, k: number): string => {
     if (at >= design.pages.length) return t("editor.page_new");
-    const title = design.pages[at]?.title || t("editor.page_n", { n: at + 1 });
-    const pages = design.pages.length;
-    // Where a page takes more than one screen they are counted as the dots on the glass count them.
-    if (screens.length - 1 > pages) return t("editor.where.screens", { page: title, screen: screens.findIndex((x) => x.page === at && x.sub === k) + 1, screens: screens.length - 1 });
-    return pages > 1 ? t("editor.where.pages", { n: at + 1, of: pages, page: title }) : title;
+    const title = pageTitle(at), of = screens.length - 1;
+    return of > 1 ? t("editor.where.pages", { n: pageNo(at) + k, of, page: title }) : title;
   };
   /** Turns the glass one screen on or back, never round; false where there is none that way. */
   const turn = (step: 1 | -1): boolean => {
@@ -576,6 +578,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return true;
   };
   turnRef.current = turn;
+  besideRef.current = (step) => {
+    const to = screens[atScreen + step];
+    if (!to) return null;
+    const tiles = to.page === page ? pagesOf(compiled, design, page)[to.sub].tiles : null; // a screen on or back of one page
+    return { page: to.page, i: tiles ? Math.max(...tiles.map((x) => x.page_index)) + 1 : design.pages[to.page]?.tiles.length ?? 0 };
+  };
   /** Shows design page `at` from its start: the page a selected key opens (HA-60). No edit. */
   const goTo = (at: number) => {
     setSel(null);
@@ -587,7 +595,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   /** A new empty page after the last, shown at once, so a user sees where its tiles will go. */
   const addPageHere = () => {
     const at = design.pages.length;
-    edit((d) => ops.addPage(d, t("editor.page_n", { n: d.pages.length + 1 })), t("editor.page_added", { n: at + 1 }));
+    edit((d) => ops.addPage(d, t("editor.page_n", { n: pageNo(at) })), t("editor.page_added", { n: pageNo(at) }));
     setSel(null);
     setPage(at);
     setSub(0);
@@ -742,7 +750,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
 
   /** `d` with the trailing new page (HA-3) made real when `pg` is it: a drop or a pick there starts a page. */
-  const withPage = (d: Design, pg: number) => (pg >= d.pages.length ? ops.addPage(d, t("editor.page_n", { n: d.pages.length + 1 })) : d);
+  const withPage = (d: Design, pg: number) => (pg >= d.pages.length ? ops.addPage(d, t("editor.page_n", { n: pageNo(d.pages.length) })) : d);
   const addAt = (entityId: string, at: Spot) => {
     const kind = tileKind(entityId); // a widget (`tile:clock`) has no entity
     const tile = { ...(kind ? { tile: kind } : newTile(entityId, hass.states[entityId])), ...(at.cell ? { at: at.cell } : {}) };
@@ -899,12 +907,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     let armed: number | null = null; // the tile a held palette row will replace
     // Held at the glass's left or right edge for EDGE_MS, the page turns under the tile, and again while it stays.
     let edgeAt: { side: -1 | 1; timer: number } | null = null;
+    // Where the pointer was as the glass turned under a page key: there a drop is meant for the page that came.
+    let turnedAt: [number, number] | null = null, now: [number, number] = [0, 0];
     const atEdge = (side: -1 | 0 | 1) => {
       if ((edgeAt?.side ?? 0) === side) return;
       if (edgeAt) clearTimeout(edgeAt.timer);
       setEdgeLit(side);
       const every = () => {
+        const onKey = !!canvasApi.current?.key(...now) || !!turnedAt;
         if (!turnRef.current(side as 1 | -1)) return setEdgeLit(0);
+        turnedAt = onKey ? now : null;
         // Another screen: what is aimed at is its own, once the renderer has drawn it (the targets thaw until then).
         aimed = "";
         steady.reset();
@@ -924,7 +936,18 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       return ghost && c ? [x - ghost.ox / k + Math.min(ghost.w / k, c.w) / 2, y - ghost.oy / k + Math.min(ghost.h / k, c.h) / 2] : [x, y];
     };
     const steady = new Steady<DropTarget>((t) => JSON.stringify(t && [t.page, t.i, t.cell, t.over]));
+    /** A tile over a page key goes to the end of the page the key turns to (P053). */
+    const beside = (x: number, y: number): DropTarget | null => {
+      if (turnedAt && Math.hypot(x - turnedAt[0], y - turnedAt[1]) > 30) turnedAt = null;
+      if (turnedAt) return { page: pageRef.current, i: cur.current!.pages[pageRef.current]?.tiles.length ?? 0 };
+      const step = canvasApi.current?.key(x, y) || null;
+      const to = step && besideRef.current(step);
+      return to ? { page: to.page, i: to.i } : null;
+    };
     const held = (x: number, y: number) => {
+      now = [x, y];
+      const next = beside(x, y);
+      if (next) { steady.reset(); return next; }
       const [ax, ay] = aim(x, y);
       return steady.feed(canvasApi.current?.hit(ax, ay) ?? null, ax, ay, holdMargin(canvasApi.current?.cellPx()));
     };
@@ -947,6 +970,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         if (key !== aimed) {
           aimed = key;
           note = target && over == null ? landing(dropDesign(cur.current!, what, target), what.from) : null;
+          if (note && canvasApi.current?.key(x, y)) note = { ...note, full: null }; // that page is meant, not one too many
         }
         setDrag({ ...what, x, y, target, ghost, landing: note });
       },
@@ -1141,7 +1165,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The page the selected tile opens on the panel: in Edit layout a tap on it selects it, so the editor offers the way there.
   const opensPage = !selTile ? undefined : selTile.tile === "page" ? selTile.page ?? 1 : actKind(selTile.tap, false).page;
   const opens = opensPage !== undefined && opensPage >= 1 && opensPage <= design.pages.length && opensPage - 1 !== page ? opensPage - 1 : null;
-  const pageTitle = (i: number) => design.pages[i]?.title || t("editor.page_n", { n: i + 1 });
   const ghostTile = drag?.entity ? { name: friendlyName(hass, drag.entity), size: newTile(drag.entity, hass.states[drag.entity]).size! } : drag?.from != null ? { name: nameOf(flat[drag.from]), size: tileSize(flat[drag.from]) } : null;
   const focused = focusIdx != null && laid.tiles.some((lt) => lt.index === focusIdx) ? focusIdx : laid.tiles[0]?.index ?? null;
   // Where the glass is among every screen (HA-60): no tabs; a line under the glass says it, the glass's dots show it.
@@ -1234,7 +1257,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       )}
       <div class="ed" data-m={mtab}>
         <aside class="pane pal" aria-label={t("editor.tab.devices")}>
-          <Palette areaFirst={design.area_id} placed={ops.placements(design)} onAdd={append} onDragStart={(entity, e) => startDrag(e, { entity })} dragging={drag?.entity} />
+          <Palette areaFirst={design.area_id} placed={ops.placements(design)} pageNo={(id, at) => (compiled.layout.find((l) => l.tiles.some((x) => x.entity === id))?.page ?? pageNo(at) - 1) + 1} onAdd={append} onDragStart={(entity, e) => startDrag(e, { entity })} dragging={drag?.entity} />
         </aside>
         <section class={`center${dirty || undone || save.s !== "idle" ? "" : " clean"}`} aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
           onKeyDown={(e) => {
@@ -1322,7 +1345,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             // Where the tabs are used, the key to edit the picked tile stands in the strip's place for the add keys: nothing is added to the layout when a tile is picked (HA-240).
             aside={ai.aside ?? (narrow && mode === "edit" && selTile && sel != null && laid.tiles.some((lt) => lt.index === sel) ? <span class="selkeys">
               {!nameless(selTile) && <button class="btn out editkey" aria-label={t("editor.rename_tile", { name: nameOf(selTile) })} onClick={() => setRenameNow((r) => ({ index: sel, n: (r?.n ?? 0) + 1 }))}><Icon name="pencil" /><span>{t("editor.rename_offer")}</span></button>}
-              {opens != null && <button class="btn out editkey" onClick={() => goTo(opens)}><span>{t("editor.go_page", { n: opens + 1 })}</span></button>}
+              {opens != null && <button class="btn out editkey" onClick={() => goTo(opens)}><span>{t("editor.go_page", { n: pageNo(opens) })}</span></button>}
               <button class="btn out editkey" aria-label={t("editor.edit_tile", { name: nameOf(selTile) })} onClick={() => setMtab("tile")}><span>{t("editor.edit_short")}</span></button>
             </span> : null)}
             onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
@@ -1348,7 +1371,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
               <button aria-pressed={mode === "try"} onClick={startTry}><Icon name="gesture-tap" />{t("editor.mode.try")}</button>
             </div>
-            {!narrow && mode === "edit" && opens != null && <button class="btn out" onClick={() => goTo(opens)}>{t("editor.go_page", { n: opens + 1 })}</button>}
+            {!narrow && mode === "edit" && opens != null && <button class="btn out" onClick={() => goTo(opens)}>{t("editor.go_page", { n: pageNo(opens) })}</button>}
             {onPanel.ui}
             {checks}
             <label class="chk hide-narrow" title={t("editor.one_to_one_hint")} style={{ padding: 0, alignItems: "center" }}>
@@ -1380,6 +1403,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             design={design}
             board={board}
             compiled={compiled}
+            pageNo={pageNo}
+            shown={{ n: atScreen + 1, of: screens.length - 1 }}
             panels={panels}
             viewAs={viewAs && <>{viewAs}<p class="fine">{t("size.one_design", { name: board.name })}</p></>}
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
@@ -1389,6 +1414,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
             onMove={sel == null ? undefined : (step) => stepBy(sel, step)}
+            onMovePage={sel == null ? undefined : (to) => moveTo(sel, { page: to, i: design.pages[to]?.tiles.length ?? 0 })}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
             clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
             onSize={() => setSizeOpen(true)}

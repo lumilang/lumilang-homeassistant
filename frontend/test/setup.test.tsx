@@ -267,14 +267,14 @@ describe("the setup's devices (S4-S6)", () => {
     for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning", "Blind", "Movie night"]) add(n);
     const dlg = screen.getByRole("dialog");
     expect(dlg.querySelectorAll('[draggable="true"], .cell, .handle, .ghost').length).toBe(0);
-    expect(screen.getByText("Screen 2 of 2 · Kitchen")).toBeTruthy();
+    expect(screen.getByText("Page 2 of 2: Kitchen")).toBeTruthy();
     const glass = document.querySelector(".pvglass")!;
     fireEvent.pointerDown(glass, { clientX: 200 });
     fireEvent.pointerUp(glass, { clientX: 260 }); // a swipe to the right: the screen before
-    expect(screen.getByText("Screen 1 of 2 · Kitchen")).toBeTruthy();
+    expect(screen.getByText("Page 1 of 2: Kitchen")).toBeTruthy();
     fireEvent.pointerDown(glass, { clientX: 200 });
     fireEvent.pointerUp(glass, { clientX: 190 }); // too short to be a swipe
-    expect(screen.getByText("Screen 1 of 2 · Kitchen")).toBeTruthy();
+    expect(screen.getByText("Page 1 of 2: Kitchen")).toBeTruthy();
   });
 
   it("Add all puts a whole room on its page; again takes it off", async () => {
@@ -288,14 +288,14 @@ describe("the setup's devices (S4-S6)", () => {
   it("says when a screen is full and that the next device continues on the next screen (3.5\" grid, 6 a screen)", async () => {
     await toDevices(nativeApi(), { room: "kitchen" });
     for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning"]) add(n);
-    expect(fill()).toBe("Kitchen: 4 devices on one screen.");
+    expect(fill()).toBe("Kitchen: 4 devices on one page.");
     add("Blind"); // two cells wide: the third row
-    expect(fill()).toContain("Screen 1 of Kitchen is full: the next device starts screen 2.");
+    expect(fill()).toContain("Page 1 is full: the next device for Kitchen starts page 2.");
     add("Movie night");
     const status = fill()!;
-    expect(status).toContain("Kitchen: 6 devices on 2 screens; swipe to the next.");
-    expect(status).toContain("Movie night goes on screen 2 of Kitchen, because screen 1 is full.");
-    expect(screen.getByText("Screen 2 of 2 · Kitchen")).toBeTruthy(); // the preview follows the device added
+    expect(status).toContain("Kitchen: 6 devices on 2 pages; swipe to the next.");
+    expect(status).toContain("Movie night goes on page 2, because page 1 is full.");
+    expect(screen.getByText("Page 2 of 2: Kitchen")).toBeTruthy(); // the preview follows the device added
   });
 
   it("draws a card only while it is in view, and the preview of the page added to", async () => {

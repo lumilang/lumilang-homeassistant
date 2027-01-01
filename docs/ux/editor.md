@@ -111,7 +111,7 @@ at the bottom.
   (96 dpi assumed; noted in the tooltip).
 - **No page tabs** (HA-60, `displays.md`): pages are the glass's. The glass is dragged sideways as a
   phone's screen is (UI-98's rule: a control or a sideways scroller under the finger keeps its drag), swiped in from
-  an edge, or turned with Page Up / Page Down; a line under it says "Screen 2 of 3 · Kitchen". After the last screen
+  an edge, or turned with Page Up / Page Down; a line under it says "Page 2 of 3: Kitchen". After the last page
   it turns to an empty new page (HA-3), never round. A page's title and *Delete this page* open with
   a tap on its name in that line, and are in the inspector with nothing selected.
 - **Two modes**, a segmented control under the canvas:

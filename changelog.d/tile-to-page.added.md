@@ -1,0 +1,2 @@
+- Drag a tile onto the arrow beside the design to move it to the next page, or choose its page in its settings.
+- Pages are counted alike everywhere, in the setup, the editor and its warnings: a room that takes two pages counts as two.
