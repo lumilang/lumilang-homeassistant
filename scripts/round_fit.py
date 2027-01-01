@@ -34,6 +34,7 @@ BOARDS = {k: b for k, b in display.BOARDS.items() if b.shape == "round"}
 BOARDS |= {"round_21": display.Display(480, 480, 229, "round", nodes=200)}
 FLAT = {k: b for k, b in display.BOARDS.items() if b.shape != "round"}
 FLAT |= {"wall_96": display.Display(1280, 800, 96), "wall_149": display.Display(1280, 800, 149)}
+FLAT |= {"card": display.Display(331, 376, 119, nodes=200, card="pages")}  # a dashboard card of six rows
 TWO_LINES = "Temperature upstairs"  # a name that takes a second line on a narrow tile
 TIME = {"g.time.valid": 1, "g.time.hour": 20, "g.time.minute": 48}
 DRAWN = {"type": "box", "width": "fill", "height": "fill", "style": {"background-color": "accent"}}  # somebody's own

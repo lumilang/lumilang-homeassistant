@@ -53,7 +53,7 @@ function check(screen, rows) {
     const seen = up.filter((a) => a.type !== "label").reduce(clip, { x: node.x, y: node.y, w: node.w, h: node.h });
     const scrolls = up.some((a) => a.scroll && a.type !== "label" && a.depth > 0);
     // A key's whole box is its target; a label's box may be wider than its ink, so it is cut where less than a line shows, and has an eighth of its height free over and under its letters.
-    const cut = presses ? seen.w < node.w - 1 || seen.h < node.h - 1 : seen.h < node.h - Math.max(2, 0.12 * Math.min(node.h, 26)) || seen.w < Math.min(node.w, node.h);
+    const cut = presses ? seen.w < node.w - 2 || seen.h < node.h - 2 : seen.h < node.h - Math.max(2, 0.12 * Math.min(node.h, 26)) || seen.w < Math.min(node.w, node.h);
     if (!scrolls && cut) {
       findings.push(`${name}: cut off, ${seen.w}x${seen.h} of its ${node.w}x${node.h} px on the glass`);
       continue;

@@ -817,14 +817,20 @@ def test_no_tile_starts_a_page_while_an_earlier_one_has_room_for_it() -> None:  
 
 
 async def test_a_reading_in_a_low_row_is_drawn_inside_its_tile(hass: HomeAssistant) -> None:  # @req HA-110 @req HA-211
-    spec = SPEC_SCHEMA({"layout": "flow", "pages": [{"tiles": ["sensor.outside", "light.desk"]}]})
-    card = displays.Display(331, 375, 119, nodes=200, caps=CAPS, card="pages")
+    spec = SPEC_SCHEMA({"header": "none", "pages": [{"tiles": ["sensor.outside"]}]})
+    card = displays.Display(331, 56, 119, nodes=200, caps=CAPS, card="one")
     await _screens(hass, SPEC)
     screen = compile_spec(spec, card, await async_context(hass, spec))
     check_document(screen["document"])
     reading = next(n for g in documents._grids(screen["document"]) for n in g["children"] if n["id"] == "t0")
     assert reading["type"].endswith("_s") and reading.get("lines", 1) == 1
     assert '"font": "body"' in json.dumps(screen["document"]["components"][reading["type"]])
+    # A card of several rows has them high enough for a tile's icon and its large value, as 0.4.12 had.
+    spec = SPEC_SCHEMA({"layout": "flow", "pages": [{"tiles": ["sensor.outside"] * 6}]})
+    card = displays.Display(331, 375, 119, nodes=200, caps=CAPS, card="pages")
+    screen = compile_spec(spec, card, await async_context(hass, spec))
+    assert screen["shape"] == "2x5"
+    assert {n["type"] for g in documents._grids(screen["document"]) for n in g["children"]} == {"reading"}
 
 
 def test_the_texts_and_keys_of_a_low_tile_stay_inside_it() -> None:  # @req HA-211

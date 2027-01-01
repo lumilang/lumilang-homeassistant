@@ -66,7 +66,7 @@ ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, an
 SHAPES |= ROOMY
 COLUMN_MM, ROW_MM, GAP_MM = 34, 12.0, 2.0  # a 3.5" or 7" screen's column, and a row
 CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
-CARD_ROW = CHIP_MM + 2.4  # mm: a card's row holds a tile's icon, as high as its two lines of text
+CARD_ROW = CHIP_MM + 2 * TILE_PAD_MM  # mm: a card's row holds a tile's icon, as high as its two lines of text
 READS = 8  # the most state keys LumiLang reads in one value; past it a layer's `hidden` would say that it is open
 # What a panel's parsed document may hold of a design's pages: on one of few nodes (no extra memory) about a page of a
 # design, so that its settings and an update still have room beside it (HA-311.md, "measured").
@@ -272,9 +272,10 @@ def _box(p: Place, shape: str) -> dict[str, Any]:
     column, row = (wide + GAP_MM) / p.cols, (high + GAP_MM) / p.of
     w, h = p.span * column - GAP_MM, p.rows * row - GAP_MM
     # The outer columns and rows end inside the page, however their pixels round: else the edge of a tile is cut.
-    left, top = p.col * column + (0 if p.col else 0.2), p.row * row + (0 if p.row or p.rows == p.of else 0.1)
+    edge = 0.1 if p.rows < p.of else 0
+    left, top = p.col * column + (0 if p.col else 0.2), p.row * row + (0 if p.row else edge)
     w -= (0 if p.col else 0.2) + (0.3 if p.col + p.span == p.cols else 0)
-    h -= 0 if p.rows == p.of else 0.1 if p.row == 0 or p.row + p.rows == p.of else 0
+    h -= edge if p.row == 0 or p.row + p.rows == p.of else 0
     at = [round(100 * (left + w / 2) / wide, 2), round(100 * (top + h / 2) / high, 2)]
     return {"at": at, "width": f"{100 * w / wide:.2f}%", "height": f"{100 * h / high:.2f}%"}
 
@@ -1039,6 +1040,7 @@ def _within(document: dict[str, Any], heights: dict[str, float], dpi: int) -> di
             if low:
                 small = json.dumps(components[node["type"]])
                 small = small.replace('"class": "big"', '"class": "big", "style": {"font": "body"}')
+                small = small.replace('"gap": "0.5mm"', '"gap": 0')
                 node["type"] += "_s"
                 out["components"][node["type"]] = json.loads(small)
     if out is None:
