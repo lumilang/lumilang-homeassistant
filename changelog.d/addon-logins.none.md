@@ -1,0 +1,1 @@
+- Home Assistant no longer looks for logins that versions before 0.4.0 added to the Mosquitto add-on; none is added since.

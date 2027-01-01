@@ -47,7 +47,6 @@ from .bindings import (
 from .calls import script_service, scripts, service_fields
 from .const import (
     CONF_DISPLAY,
-    CONF_LOGIN,
     CONF_LUMILANG_MCP,
     CONF_TRANSPORT,
     DN_DOC,
@@ -57,7 +56,6 @@ from .const import (
     DOMAIN,
     PATCH_DEBOUNCE,
     TRANSPORT_VIRTUAL,
-    TRANSPORT_WS,
     UP_EMIT,
 )
 from .designs import (
@@ -320,9 +318,6 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "virtual": panel.config_entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL,
         # Whether the glass is one HA knows (stored or announced), not the fallback: a browser never opened has none.
         "sized": bool(panel.config_entry.options.get(CONF_DISPLAY) or displays.from_dict(announce.get("display"))),
-        # Deleting it removes its add-on login, which restarts the Mosquitto add-on (the built-in broker's does not).
-        "broker_restart_on_delete": bool(panel.config_entry.data.get(CONF_LOGIN))
-        and panel.config_entry.data.get(CONF_TRANSPORT) != TRANSPORT_WS,
         "display": panel.display.as_dict(),
         "theme_tokens": list(panel.theme_tokens),  # its own contract's colour tokens, else lumilang-theme's
     }

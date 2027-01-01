@@ -631,9 +631,6 @@
     "themes_yaml_errors": {
       "message": "configuration.yaml enthält Fehler, daher wurden die LumiLang-Farbschemas nicht neu geladen."
     },
-    "mosquitto_not_running": {
-      "message": "Das Mosquitto-Add-on läuft nicht, daher kann keine Panel-Anmeldung hinzugefügt werden."
-    },
     "no_design": {
       "message": "Es gibt kein Design {design_id}."
     },

@@ -10,7 +10,7 @@ import { ago, when } from "./PanelRow";
 export function useRemovePanel() {
   const { api, t, toast, confirm } = useApp();
   return async (p: Panel) => {
-    const body = [p.virtual ? t("panels.remove_body_virtual") : t("panels.remove_body"), !p.virtual && p.broker_restart_on_delete ? t("panels.remove_restart") : ""].filter(Boolean).join(" ");
+    const body = t(p.virtual ? "panels.remove_body_virtual" : "panels.remove_body");
     if (!(await confirm({ title: t("panels.remove_title", { name: p.name }), body, ok: t("panels.remove"), cancel: t("common.cancel"), danger: true }))) return;
     try {
       await api.removePanel(p.panel_id);

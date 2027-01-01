@@ -631,9 +631,6 @@
     "themes_yaml_errors": {
       "message": "configuration.yaml has errors, so the LumiLang themes were not reloaded."
     },
-    "mosquitto_not_running": {
-      "message": "The Mosquitto add-on is not running, so no panel login can be added."
-    },
     "no_design": {
       "message": "There is no design {design_id}."
     },

@@ -110,11 +110,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "home.mock": {
-    "sha": "a07dc75614e3",
-    "review": "machine",
-    "by": "claude"
-  },
   "design.card.on": {
     "sha": "86afaea0abf0",
     "review": "machine",
@@ -3246,12 +3241,6 @@
   },
   "panels.remove_body": {
     "sha": "80d68cbd39ee",
-    "review": "machine",
-    "by": "claude",
-    "date": "2026-10-11"
-  },
-  "panels.remove_restart": {
-    "sha": "306c36831f18",
     "review": "machine",
     "by": "claude",
     "date": "2026-10-11"

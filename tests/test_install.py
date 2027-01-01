@@ -1,5 +1,5 @@
 """Install links (docs/api.md §2): a login of the broker inside Home Assistant, a claim the panel proves, adoption
-without a card, and the add-on logins an older version left behind."""
+without a card."""
 
 from __future__ import annotations
 
@@ -25,52 +25,23 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import wslink
 from custom_components.lumilang.const import (
-    CONF_ANNOUNCE,
     CONF_LOGIN,
-    CONF_PANEL_ID,
-    CONF_TRANSPORT,
     DOMAIN,
     INSTALL_PAGE,
-    TRANSPORT_HA,
 )
 from custom_components.lumilang.designs import DESIGNS
-from custom_components.lumilang.install import ADOPT_S, INSTALLS, AddonLogins, Installs, claim_hash
+from custom_components.lumilang.install import ADOPT_S, INSTALLS, Installs, claim_hash
 
 from .conftest import ANNOUNCE, added
 
 LAN = "192.168.1.10"
 
 
-class FakeAddon:
-    """The Mosquitto add-on's logins, as AddonLogins changes them: it only ever takes one out."""
-
-    def __init__(self) -> None:
-        self.logins: dict[str, str] = {"homeassistant": "x"}
-        self.available = True
-        self.fail_remove = 0  # removals that fail before one works
-        self.restarts = 0  # restarts for removals
-
-    async def async_names(self) -> set[str] | None:
-        return set(self.logins) if self.available else None
-
-    async def async_remove(self, usernames: set[str], restart: bool) -> None:
-        if self.fail_remove:
-            self.fail_remove -= 1
-            raise HomeAssistantError("Supervisor unavailable")
-        for name in usernames:
-            self.logins.pop(name, None)
-        self.restarts += restart
-
-
 @pytest.fixture
 def addon():
-    """A Home Assistant on the home network, beside an add-on an older version added logins to."""
-    fake = FakeAddon()
-    with (
-        patch.object(wslink, "async_lan_addresses", return_value=[LAN]),
-        patch("custom_components.lumilang.install.AddonLogins", return_value=fake),
-    ):
-        yield fake
+    """A Home Assistant on the home network."""
+    with patch.object(wslink, "async_lan_addresses", return_value=[LAN]):
+        yield
 
 
 @pytest.fixture
@@ -121,7 +92,7 @@ def signs_in(hass, account: str, secret: str) -> bool:
 
 async def test_a_link_carries_a_login_of_the_broker_inside_home_assistant(hass, ws, addon):
     """The audit's finding: a login on the add-on reaches that whole server, so a link never makes one."""
-    users, before = len(await hass.auth.async_get_users()), dict(addon.logins)
+    users = len(await hass.auth.async_get_users())
     made = await link(ws, name="Kitchen panel")
     t = token(made["url"])
     assert made["broker"] == "builtin" and t["id"] == made["panel_id"]
@@ -130,8 +101,7 @@ async def test_a_link_carries_a_login_of_the_broker_inside_home_assistant(hass, 
     assert t["mqtt"]["uri"] == f"ws://{LAN}:{hass.config.api.port}{wslink.PATH}" and t["mqtt"]["cn"] is None
     assert t["mqtt"]["id"] == t["id"] and signs_in(hass, t["id"], t["mqtt"]["pass"])
     assert len(t["claim"]) == 22 and t["claim"] != t["mqtt"]["pass"]
-    assert len(await hass.auth.async_get_users()) == users and addon.logins == before
-    assert not hasattr(AddonLogins, "async_add")
+    assert len(await hass.auth.async_get_users()) == users
 
 
 async def test_no_link_without_an_address(hass, ws):
@@ -183,50 +153,20 @@ async def test_cancel_removes_the_login(hass, ws, addon):
 
 
 async def test_an_id_never_takes_an_existing_name(hass, ws, addon):
-    hass.data[INSTALLS].data.logins.append("dfp_0000000000000000")
-    ids = iter(["0000000000000000", "1111111111111111"])
+    ids = iter(["0000000000000000", "0000000000000000", "1111111111111111"])
     with patch("custom_components.lumilang.install.secrets.token_hex", side_effect=lambda _n: next(ids)):
-        made = await link(ws)
-    assert made["panel_id"] == "dfp_1111111111111111"
+        assert [(await link(ws))["panel_id"] for _ in range(2)] == ["dfp_" + "0" * 16, "dfp_" + "1" * 16]
 
 
-class Manager:
-    """The Supervisor's view of the add-on: options it holds, restarts it does (or fails)."""
-
-    def __init__(self) -> None:
-        self.options = {"logins": [{"username": "someone", "password": "theirs"}], "anonymous": False}
-        self.fail_restart = False
-
-    async def async_get_addon_info(self):
-        await asyncio.sleep(0)  # a Supervisor call yields, as two links racing would
-        state = type("State", (), {"value": "running"})()
-        return type("Info", (), {"options": json.loads(json.dumps(self.options)), "state": state})()
-
-    async def async_set_addon_options(self, options):
-        await asyncio.sleep(0)
-        self.options = options
-
-    async def async_restart_addon(self):
-        if self.fail_restart:
-            raise HomeAssistantError("no restart")
-
-
-@pytest.fixture
-def supervisor():
-    manager = Manager()
-    with (
-        patch.object(AddonLogins, "_manager", return_value=manager),
-        patch("custom_components.lumilang.install.is_hassio", return_value=True),
-    ):
-        yield manager
-
-
-async def test_two_removals_at_once_keep_every_other_login_and_option(hass, supervisor):
-    supervisor.options["logins"] += [{"username": name, "password": "1"} for name in ("dfp_a", "dfp_b", "dfp_c")]
-    logins = AddonLogins(hass)
-    await asyncio.gather(logins.async_remove({"dfp_a"}, restart=False), logins.async_remove({"dfp_b"}, restart=False))
-    assert [login["username"] for login in supervisor.options["logins"]] == ["someone", "dfp_c"]
-    assert supervisor.options["anonymous"] is False
+async def test_links_an_older_version_stored_are_read(hass, hass_storage):
+    """0.4.9 to 0.4.11 kept what became of the logins of an add-on beside the links."""
+    row = {"panel_id": "dfp_a", "name": "Hall", "area_id": None, "design_id": None, "board": None, "made": time.time()}
+    row |= {"claim_hash": "x", "login": False, "replaces": None, "builtin": True}
+    kept = {"reserved": [row], "logins": [], "adopted": {"p": "y"}, "restart_pending": False, "revoke_pending": []}
+    hass_storage[f"{DOMAIN}.installs"] = {"version": 1, "data": kept}
+    await (installs := Installs(hass)).async_load()
+    assert installs.reserved["dfp_a"].name == "Hall" and installs.data.adopted == {"p": "y"}
+    await installs.async_unload()
 
 
 # --- adoption -------------------------------------------------------------------------------
@@ -363,36 +303,6 @@ async def test_the_password_in_the_link_ends_once_the_panel_has_its_own(hass, ws
     assert not signs_in(hass, t["id"], t["mqtt"]["pass"]) and signs_in(hass, t["id"], logins[1])
 
 
-async def _on_the_addon(hass, installs, addon, panel_id="dfp_00000000000000aa") -> MockConfigEntry:
-    """A panel an older version installed: its login is on the add-on."""
-    data = {CONF_PANEL_ID: panel_id, CONF_TRANSPORT: TRANSPORT_HA, CONF_ANNOUNCE: {**ANNOUNCE, "id": panel_id}}
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=panel_id, title="Old panel", data={**data, CONF_LOGIN: panel_id})
-    entry.add_to_hass(hass)
-    addon.logins[panel_id] = "pw"
-    installs.data.logins.append(panel_id)
-    return entry
-
-
-async def test_a_failed_removal_is_retried(hass, ws, addon):
-    installs = hass.data[INSTALLS]
-    entry = await _on_the_addon(hass, installs, addon)
-    addon.fail_remove = 1
-    await hass.config_entries.async_remove(entry.entry_id)
-    await hass.async_block_till_done()
-    assert entry.unique_id in addon.logins and entry.unique_id in installs.data.logins  # still tracked
-    await installs.async_reconcile()
-    assert entry.unique_id not in addon.logins and installs.data.logins == [] and addon.restarts == 1
-
-
-async def test_an_untracked_leftover_is_reconciled(hass, ws, addon):
-    installs = hass.data[INSTALLS]
-    installs.data.logins.append("dfp_interrupted")  # an add interrupted after tracking (a closed websocket)
-    addon.logins["dfp_interrupted"] = "pw"
-    await installs.async_reconcile()
-    assert "dfp_interrupted" not in addon.logins and addon.restarts == 0  # batched: no restart for it
-    assert "homeassistant" in addon.logins  # never touches a login HA didn't make
-
-
 async def test_the_claim_is_stored_only_as_a_hash(hass, ws, hass_storage):
     t = token((await link(ws))["url"])
     await hass.async_block_till_done()
@@ -418,7 +328,7 @@ async def test_a_reserved_id_gets_no_discovery_card(hass, ws):
 async def test_pending_links_survive_a_restart(hass, ws, sent, addon):
     t = token((await link(ws))["url"])
     await hass.data[INSTALLS].async_unload()
-    again = Installs(hass, addon)
+    again = Installs(hass)
     await again.async_load()
     await hass.async_block_till_done(wait_background_tasks=True)
     hass.data[INSTALLS] = again
@@ -435,7 +345,7 @@ async def test_unused_links_expire_with_their_login(hass, ws, addon):
     with patch("custom_components.lumilang.install.time.time", return_value=time.time() + ADOPT_S + 60):
         await installs.async_prune()
     assert made["panel_id"] not in installs.reserved
-    assert not signs_in(hass, made["panel_id"], token(made["url"])["mqtt"]["pass"]) and addon.restarts == 0
+    assert not signs_in(hass, made["panel_id"], token(made["url"])["mqtt"]["pass"])
 
 
 async def test_removing_the_panel_removes_its_login(hass, ws, sent, addon):
@@ -443,12 +353,9 @@ async def test_removing_the_panel_removes_its_login(hass, ws, sent, addon):
     announce(hass, t["id"], t["claim"])
     await hass.async_block_till_done()
     entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, t["id"])
-    await ws.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
-    listed = (await ws.receive_json())["result"]["panels"]
-    assert listed[0]["broker_restart_on_delete"] is False  # the built-in broker restarts nothing
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
-    assert not hass.data[wslink.WSLINK].secrets.held(t["id"]) and addon.restarts == 0
+    assert not hass.data[wslink.WSLINK].secrets.held(t["id"])
 
 
 # --- replacing a panel ----------------------------------------------------------------------

@@ -1313,12 +1313,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "exceptions.mosquitto_not_running.message": {
-    "sha": "0edd677bec5f",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-06"
-  },
   "exceptions.no_design.message": {
     "sha": "108c05fc839c",
     "review": "machine",

@@ -13,9 +13,7 @@ until it hears one. A link nobody used expires at exp + 2 h, with its login.
 The panel announces under its own key's id and signs in with the account the link gave it (`announce.account`), so
 a reservation is looked up by that account.
 
-A link never names another MQTT broker, and no login is added to one (HA-109). An older version added logins to the
-Mosquitto add-on: those are tracked until the add-on's options no longer hold them, and each goes with its panel or its
-unused link.
+A link never names another MQTT broker, and no login is added to one (HA-109).
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 import hashlib
 import hmac
@@ -40,7 +38,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_point_in_time
-from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -68,7 +65,6 @@ _LOGGER = logging.getLogger(__name__)
 INSTALLS: HassKey[Installs] = HassKey(INSTALLS_KEY)
 LINK_S = 30 * 60  # the page refuses a link past this
 ADOPT_S = LINK_S + 2 * 3600  # a board may claim this long after the link was made (an install takes a while)
-ADDON_SLUG = "core_mosquitto"
 PANEL_PREFIX = "dfp_"
 BOARD_ID = re.compile(r"[a-z0-9][a-z0-9_.-]{0,63}")
 SPEAKS_WS, SPEAKS_MQTT = "ws", "mqtt"  # what a device opening an install link can dial, as it says itself
@@ -98,7 +94,6 @@ class Reservation:
     board: Any
     made: float
     claim_hash: str
-    login: bool = False  # an older version added an add-on login for panel_id: it goes with the link
     replaces: str | None = None  # the panel id this board takes over from
     builtin: bool = False  # the login is this Home Assistant's own; a link without one is no longer honoured
 
@@ -111,74 +106,25 @@ class Reservation:
         return self.made + ADOPT_S
 
 
-class AddonLogins:
-    """The logins an older version added to the Mosquitto add-on's options, through the Supervisor: only taken out.
-
-    One read-modify-write at a time: each change re-reads the options, keeps every other login and option as
-    it found them, and writes once.
-    """
-
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.lock = asyncio.Lock()
-
-    def _manager(self) -> Any:
-        from homeassistant.components.hassio import AddonManager
-
-        return AddonManager(self.hass, _LOGGER, "Mosquitto broker", ADDON_SLUG)
-
-    async def _options(self, manager: Any) -> dict[str, Any] | None:
-        """The running add-on's options, or None when there is no running add-on."""
-        info = await manager.async_get_addon_info()
-        if info.state.value != "running" or not isinstance(info.options.get("logins"), list):
-            return None
-        return dict(info.options)
-
-    async def async_names(self) -> set[str] | None:
-        """The logins the add-on's options hold now; None when that can't be read."""
-        if not is_hassio(self.hass):
-            return None
-        try:
-            options = await self._options(self._manager())
-        except HomeAssistantError:
-            return None
-        return None if options is None else {str(login.get("username")) for login in options["logins"]}
-
-    async def async_remove(self, usernames: set[str], restart: bool) -> None:
-        """Take logins out of the options; `restart` makes it take effect now (else at the next restart)."""
-        async with self.lock:
-            manager = self._manager()
-            options = await self._options(manager)
-            if options is None:
-                raise messages.error("mosquitto_not_running")
-            kept = [login for login in options["logins"] if login.get("username") not in usernames]
-            if len(kept) != len(options["logins"]):
-                await manager.async_set_addon_options({**options, "logins": kept})
-            if restart:
-                await manager.async_restart_addon()
+KEPT = tuple(f.name for f in fields(Reservation))  # an older version stored more
 
 
 @dataclass
 class _Data:
     reserved: dict[str, Reservation] = field(default_factory=dict)
-    logins: list[str] = field(default_factory=list)  # an older version's add-on logins, until the options drop them
     adopted: dict[str, str] = field(default_factory=dict)  # panel id -> the hash of the claim it was adopted with
-    restart_pending: bool = False  # a revocation's options were written but the restart failed
-    revoke_pending: list[str] = field(default_factory=list)  # logins to remove WITH a restart (revocations)
 
 
 class Installs:
-    """Reservations by panel id, the logins HA made, and the claim subscription; persisted across restarts."""
+    """Reservations by panel id and the claim subscription; persisted across restarts."""
 
-    def __init__(self, hass: HomeAssistant, logins: AddonLogins | None = None, page: str | None = None) -> None:
+    def __init__(self, hass: HomeAssistant, page: str | None = None) -> None:
         self.hass = hass
         self.page = page or INSTALL_PAGE
-        self.logins = logins or AddonLogins(hass)
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.installs", private=True)
         self.data = _Data()
         self._timers: dict[str, Callable[[], None]] = {}
         self._claim_locks: dict[str, asyncio.Lock] = {}
-        self._reconcile_lock = asyncio.Lock()
         self._unsubs: list[Callable[[], None]] = []
         self._local_heard: Callable[[str, bytes, bool], None] | None = None
 
@@ -187,14 +133,11 @@ class Installs:
         return self.data.reserved
 
     async def async_load(self) -> None:
-        """Read what was pending; expire, reconcile and listen once HA has started, never in its bootstrap."""
+        """Read what was pending; expire and listen once HA has started, never in its bootstrap."""
         stored = await self._store.async_load() or {}
         self.data = _Data(
-            {r["panel_id"]: Reservation(**r) for r in stored.get("reserved", [])},
-            list(stored.get("logins", [])),
+            {r["panel_id"]: Reservation(**{k: r[k] for k in KEPT if k in r}) for r in stored.get("reserved", [])},
             dict(stored.get("adopted", {})),
-            bool(stored.get("restart_pending", False)),
-            list(stored.get("revoke_pending", [])),
         )
         for r in self.reserved.values():
             self._schedule(r)
@@ -206,7 +149,6 @@ class Installs:
 
     async def _async_after_start(self) -> None:
         await self.async_prune()
-        await self.async_reconcile()
         await self._async_listen()
 
     async def async_unload(self) -> None:
@@ -311,7 +253,7 @@ class Installs:
 
     def _new_id(self) -> str:
         taken = {e.unique_id for e in self.hass.config_entries.async_entries(DOMAIN)}
-        taken |= {*self.reserved, *self.data.logins}
+        taken |= {*self.reserved}
         while (panel_id := f"{PANEL_PREFIX}{secrets.token_hex(8)}") in taken:
             pass
         return panel_id
@@ -323,10 +265,7 @@ class Installs:
         self._drop(r)
         if r.builtin:
             await wslink.async_revoke(self.hass, panel_id)
-        if r.login:
-            self.data.revoke_pending.append(panel_id)  # a cancelled link may have leaked: revoke at once
         await self._async_save()
-        await self.async_reconcile()
 
     def pending(self) -> list[dict[str, Any]]:
         now = time.time()
@@ -347,8 +286,7 @@ class Installs:
         return panel_id in self.reserved
 
     async def async_prune(self, _now: Any = None) -> None:
-        """Drop links nobody used in time. Their logins go at the broker's next restart for another reason: an
-        expiry never restarts it. An existing panel a link would replace stays as it is."""
+        """Drop links nobody used in time, with their logins. An existing panel a link would replace stays as it is."""
         now = time.time()
         expired = [r for r in self.reserved.values() if r.adoptable_until < now]
         for r in expired:
@@ -357,7 +295,6 @@ class Installs:
                 await wslink.async_revoke(self.hass, r.panel_id)
         if expired:
             await self._async_save()
-            await self.async_reconcile()
 
     def _drop(self, r: Reservation) -> None:
         self.reserved.pop(r.panel_id, None)
@@ -371,40 +308,11 @@ class Installs:
         self._timers[r.panel_id] = async_track_point_in_time(self.hass, self.async_prune, when)
 
     async def async_revoke(self, panel_id: str, login: str | None) -> None:
-        """A removed panel: its claim is forgotten and its login taken out at once, with a restart."""
+        """A removed panel: its claim is forgotten."""
         self.data.adopted.pop(panel_id, None)
         if login:  # a claim is kept under the account the panel signed in with
             self.data.adopted.pop(login, None)
-        if login and login in self.data.logins:
-            self.data.revoke_pending.append(login)
         await self._async_save()
-        await self.async_reconcile()
-
-    async def async_reconcile(self) -> None:
-        """Take out every login HA added that nothing needs (with a restart when one is a revocation, else
-        batched into the next restart), retry a failed restart, and stop tracking what the options dropped."""
-        async with self._reconcile_lock:
-            needed = {r.panel_id for r in self.reserved.values() if r.login}
-            needed |= {
-                e.data[CONF_LOGIN] for e in self.hass.config_entries.async_entries(DOMAIN) if e.data.get(CONF_LOGIN)
-            }
-            stale = set(self.data.logins) - needed
-            revoke = bool(set(self.data.revoke_pending) & stale) or self.data.restart_pending
-            if stale or revoke:
-                try:
-                    await self.logins.async_remove(stale, restart=revoke)
-                except HomeAssistantError as err:
-                    # Options written but not restarted, or nothing written: either way, again next time.
-                    self.data.restart_pending = self.data.restart_pending or revoke
-                    _LOGGER.warning("broker logins not removed yet (will retry): %s", err)
-                    await self._async_save()
-                    return
-                self.data.restart_pending = False
-            names = await self.logins.async_names()
-            if names is not None:  # tracking stops only once the add-on's options confirm it
-                self.data.logins = [login for login in self.data.logins if login in names or login in needed]
-                self.data.revoke_pending = [login for login in self.data.revoke_pending if login in self.data.logins]
-            await self._async_save()
 
     # --- claims -----------------------------------------------------------------------------
 
@@ -506,7 +414,6 @@ class Installs:
         if entry is None:
             raise messages.error("replaced_panel_gone", panel_id=r.replaces)
         old = entry.unique_id or ""
-        old_login = entry.data.get(CONF_LOGIN)
         devices, entities = dr.async_get(self.hass), er.async_get(self.hass)
         if device := devices.async_get_device({(DOMAIN, old)}):
             devices.async_update_device(device.id, new_identifiers={(DOMAIN, new)})
@@ -520,9 +427,6 @@ class Installs:
         _notify(self.hass, entry.entry_id, entry.title, None, replaced=True)
         self.data.adopted.pop(old, None)
         await wslink.async_revoke(self.hass, old)  # a login minted here goes with the board it named
-        if old_login:
-            self.data.revoke_pending.append(old_login)
-            self.hass.async_create_task(self.async_reconcile())
 
 
 def _notify(
