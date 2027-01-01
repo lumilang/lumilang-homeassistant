@@ -1933,6 +1933,37 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         ),
     },
 }
+CLOCK_GLOBALS = {"g.time.hour": 0, "g.time.minute": 0, "g.time.valid": 0}
+
+
+def _large_clock() -> dict[str, Any]:
+    """The time in seven-segment digits as large as its tile, read across a dark bedroom (HA-47): each segment of a
+    `shapes` group (UI-59) is placed in % of it, and hidden while its digit does not light it."""
+    value = "(g.time.valid == 0 ? 10 : {})"  # dashes until the panel's clock has the time
+    digits = ("floor(g.time.hour / 10)", "g.time.hour % 10", "floor(g.time.minute / 10)", "g.time.minute % 10")
+    lit = ("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg", "g")  # 10: a dash
+    at = {"a": (10, 6), "b": (18, 28), "c": (18, 72), "d": (10, 94), "e": (2, 72), "f": (2, 28), "g": (10, 50)}
+    kids = [{"type": "box", "class": "seg_dot", "at": [50, y]} for y in (30, 70)]
+    for digit, x0 in zip(digits, (0, 26, 54, 80), strict=True):
+        for seg, (x, y) in at.items():
+            on = sum(1 << d for d, segs in enumerate(lit) if seg in segs)
+            hidden = calc(f"floor({on} / pow(2, {value.format(digit)})) % 2 == 0")
+            kids.append(
+                {"type": "box", "class": f"seg_{'h' if seg in 'adg' else 'v'}", "at": [x0 + x, y], "hidden": hidden}
+            )
+    return {"type": "shapes", "width": "fill", "height": "fill", "children": kids}
+
+
+_SEG = {"background-color": "fg", "border-radius": "50mm"}  # a radius past half its width: a pill
+SEG_CLASSES = {
+    "seg_h": {**_SEG, "width": "14%", "height": "12%"},
+    "seg_v": {**_SEG, "width": "4%", "height": "38%"},
+    "seg_dot": {**_SEG, "width": "4%", "height": "12%"},
+}
+COMPONENTS["clock_large"] = {
+    "params": {},
+    "root": {"type": "col", "class": "tile", "width": "fill", "height": "fill", "children": [_large_clock()]},
+}
 # A script's tiles (HA-25): as their namesakes, drawn running (RUN_LOOKS). A boolean field's tap flips `on` on the
 # panel and reports it, as HA has no state for a field to read back.
 COMPONENTS |= {
@@ -3365,6 +3396,8 @@ def date_template(fmt: str, weekdays: str, months: str) -> str:
 def clock(b: Build, span: int) -> Tile:
     """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over. A one-row tile on a
     glass too coarse for both shows the time alone (HA-240)."""
+    if b.size == "2x2":
+        return Tile({"type": "clock_large", "id": b.tid}, rows=2)
     if not _big_fits(b):
         return Tile(_instance(b, "clock_time"))
     date = date_template(b.texts["date_format"], b.texts["weekdays"], b.texts["months"])

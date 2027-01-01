@@ -1604,9 +1604,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             extra["unconfirmed"] = True  # an assistant's: every re-show of it passes this on (HA-147)
         if "local" in screen:
             extra["local"] = screen["local"]
-        if why := screen.get("why"):
-            extra["why"] = why  # in the diagnostics: the pages are sent one at a time, and why
-            _LOGGER.info("%s: HA sends each of %d pages as it is turned to: %s", self.panel_id, screen["pages"], why)
         report = await self.async_show(
             screen["document"],
             screen["bindings"],
@@ -1669,7 +1666,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         mode = self.theme_mode(look, style)
         screen = compile_spec(full, self.display, ctx, look, page, colours, design_page, style, mode)
         old = self.data.last_seen and not self.display.caps >= documents.CAPS  # one never heard may be new enough
-        if old and documents.LAYOUT in screen.get("layouts", ()):
+        if old:
             name = self.config_entry.title
             raise SpecError(await messages.async_text(self.hass, "panel_too_old", panel=name))
         self._drawn_mode = mode

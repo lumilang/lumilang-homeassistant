@@ -13,7 +13,6 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 import json
 import logging
-import math
 from typing import Any
 
 from homeassistant.components import websocket_api
@@ -104,11 +103,9 @@ from .spec import (
     PAGE_KEY,
     PAGE_VERBS,
     ROOM_ORDER,
-    SCROLLING,
     SIZED_ICONS,
     SPEC_SCHEMA,
     SYSTEM_PREFIX,
-    Grid,
     SpecError,
     area_entities,
     async_context,
@@ -116,9 +113,7 @@ from .spec import (
     candidate,
     compile_spec,
     expand,
-    pick,
     pushed,
-    size_fits,
 )
 from .themes import THEMES, ThemeError, ThemeInUse, ThemeNotFound, styled as styled_colours
 from .tiles import KINDS, NO_ENTITY, SIZES, Entity, states_as_while
@@ -394,7 +389,7 @@ async def async_compile(
     """One page of a spec compiled for a board with no panel involved; `area_id` stands in for `area: this`.
     `caps` are what the reader of the document announces on top of the board's own (a catalogue board announces none).
 
-    The screen as compile_spec makes it, plus `full` (the spec with a room's tiles filled in) and `grid`.
+    The screen as compile_spec makes it, plus `full` (the spec with a room's tiles filled in).
     `colours` (a theme message) goes into the document, as for a panel that takes no `dn/lumilang/theme`.
     `named`: for a reader that is no glass (an assistant), so every icon stays a name and none is an outline.
     """
@@ -416,50 +411,20 @@ async def async_compile(
     return {
         **screen,
         "full": full,
-        "grid": Grid.for_display(display, full.get("header")),
-        "ctx": ctx,
-        "display": display,
     }
 
 
-def _placed(
-    page: list[dict[str, Any]], grid: Grid, where: list[tuple[int, int]], kind: str = "grid"
-) -> list[dict[str, Any]]:
-    """A compiled page's tiles on the grid, as the panel lays them: rows fill left to right, a line as tall
-    as its tallest tile; a carousel is one line, without end; a list one column. A split page's first tile (`lead`)
-    holds the left of every row, the rest fill the columns beside it; a sections page's group (`section`) starts a
-    line, under its heading. A grid page's tiles are in the cells the compile gave them (`col`, `row`)."""
-    tiles, col, row, line, left = [], 0, 0, 0, 0
-    columns = {"carousel": math.inf, "bedside": math.inf, "focus": 1, "list": 1}.get(kind, grid.columns)
+def _placed(page: list[dict[str, Any]], columns: int, where: list[tuple[int, int]]) -> list[dict[str, Any]]:
+    """A page's tiles as the panel lays them: lines fill left to right, a line as tall as its tallest tile."""
+    tiles, col, row, line = [], 0, 0, 0
     for placed in page:
-        span = min(placed["span"], grid.columns)
-        if col + span > columns or (placed.get("section") and col > left):
-            col, row, line = left, row + line, 0
-        if "col" in placed:
-            col, row = placed["col"], placed["row"]
-        idx = placed["index"]
-        tiles.append(
-            {
-                "index": idx,
-                "page": where[idx][0],
-                "page_index": where[idx][1],
-                "col": col,
-                "row": row,
-                "span": span,
-                "rows": placed["rows"],
-                "size": placed["size"] or "1x1",
-                "shown_size": f"{span}x{placed['rows']}",
-            }
-            | ({"short": True, "fitted": placed["fitted"]} if placed.get("short") else {})
-            | ({"lead": True} if placed.get("lead") else {})
-            | ({"seat": placed["seat"]} if "seat" in placed else {})
-        )
-        if placed.get("lead"):  # beside it from here on: its rows are the page's, not a line's
-            col = left = span
-            continue
+        span, idx = min(placed["span"], columns), placed["index"]
+        if col + span > columns:
+            col, row, line = 0, row + line, 0
+        at = {"index": idx, "page": where[idx][0], "page_index": where[idx][1], "col": col, "row": row, "span": span}
+        size = {"size": placed["size"] or "1x1", "shown_size": f"{span}x{placed['rows']}"}
+        tiles.append({**at, "rows": placed["rows"], **size})
         col, line = col + span, max(line, placed["rows"])
-        if col >= columns:
-            col, row, line = left, row + line, 0
     return tiles
 
 
@@ -471,19 +436,16 @@ async def async_layout(
     area_id: str | None,
     colours: dict[str, Any] | None = None,
     caps: frozenset[str] = frozenset(),
-    saved: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Every compiled page's tiles placed on the board's grid, the screen of `page`, the verdict and findings, and
-    each binding's type check (`wiring`). `saved`: the spec this one is an edit of."""
+    """Every page's tiles as they are placed on the board, the screen of `page`, the findings, and each binding's type
+    check (`wiring`)."""
     screen = await async_compile(hass, spec, ref, page, area_id, colours=colours, caps=caps)
     out = layout(screen, lambda entity: hass.states.get(entity) is not None)
     # every binding type-checked; what isn't ok is a warning, never a refusal (HA-13).  @req HA-5
     pages = pages_of(screen["full"])
     out["wiring"] = check(pages, await async_world(hass, len(pages)))
     out["findings"] += findings(out["wiring"]) + _dead(screen.get("dead") or [])
-    if saved and saved.get("layout") != documents.LAYOUT and "ids" in screen:  # about to become one document
-        out["findings"] += documents.gained(await async_compile(hass, saved, ref, 0, area_id, caps=caps), screen)
-    for name in screen.get("lost", []):  # @req HA-311
+    for name in screen["lost"]:  # @req HA-311
         said = f"changed by hand, made again when saved: {name or 'what is around the tiles'}"
         out["findings"].append({"severity": "warning", "code": "by_hand", "name": name, "message": said})
     return out
@@ -504,7 +466,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
     """async_layout's answer from a compiled screen (async_compile's); `exists` says whether HA has an entity.
 
     Pure, so the page tests read the same answer: tests/test_browser_compiler.py."""
-    full, grid = screen["full"], screen["grid"]
+    full = screen["full"]
     tiles = [
         (p, i, t if isinstance(t, dict) else {"entity": t})  # a room screen's tiles are entity ids
         for p, spec_page in enumerate(pages_of(full))
@@ -512,111 +474,17 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
     ]
     where = [(p, i) for p, i, _ in tiles]
     layout = []
-    kinds = screen.get("layouts") or ["focus" if grid.focus else "grid"] * len(screen["placed"])
     for n, page_placed in enumerate(screen["placed"]):
-        own = replace(grid, columns=screen["columns"][n]) if "columns" in screen else grid
-        placed = _placed(page_placed, own, where, kinds[n])
+        placed = _placed(page_placed, screen["columns"][n], where)
         for t in placed:
             t["entity"] = tiles[t["index"]][2].get("entity")
-        layout.append({"page": n, "title": screen["titles"][n], "tiles": placed})
-        if "layouts" in screen:
-            layout[-1]["layout"] = kinds[n]
-        if "columns" in screen:
-            layout[-1]["columns"] = own.columns
-        if n in screen.get("filled", {}):
-            layout[-1]["rows"] = screen["filled"][n]
-    findings = _hints(exists, [t for *_, t in tiles], where) + _layouts(screen)
-    for t in (t for p in layout for t in p["tiles"]):
-        if t.get("short"):  # as asked it's taller than the glass shows at once
-            asked, fitted = t["size"], t["fitted"]
-            message = (
-                f"shown {fitted} with its feature beside its name on this board"
-                if asked == fitted
-                else f"shown {fitted} on this board: {asked} is taller than the screen"
-            )
-            findings.append(
-                {"severity": "warning", "code": "shortened", "index": t["index"], "page": t["page"]}
-                | {"size": asked, "fitted": fitted, "message": message}
-            )
-        spec_page = pages_of(full)[where[t["index"]][0]]
-        if (
-            int(t["size"][0]) > grid.columns
-            and "columns" not in screen
-            and (spec_page.get("layout") or full.get("layout")) != "focus"
-        ):
-            n = grid.columns  # a page the design itself gives one tile at a time (a start design's) narrows nothing
-            message = f"shown {n} column{'s' if n > 1 else ''} wide on this board"
-            findings.append(
-                {"severity": "warning", "code": "narrowed", "index": t["index"], "page": t["page"], "columns": n}
-                | {"message": message}
-            )
-    drawn = {}  # for the drawing's size picker: the least rows and columns it is drawn whole in  @req HA-171
-    for p, page_placed in enumerate(screen["placed"]):
-        for t in page_placed:
-            if least := t.get("drawn"):
-                drawn[t["index"]] = least
-            if how := t.get("too_big"):
-                message = (
-                    "this drawing is taller than the screen: swipe it to see the rest"
-                    if how == "scroll"
-                    else "this drawing is bigger than the screen: part of it is cut off"
-                )
-                findings.append(
-                    {"severity": "warning", "code": f"drawing_{how}", "index": t["index"], "page": p}
-                    | {"message": message}
-                )
-    verdict = "focus" if grid.focus else "split" if screen["pages"] > max(1, len(pages_of(full))) else "fits"
-    if verdict == "fits" and any(k in SCROLLING for k in kinds):
-        verdict = "scrolls"
-    # For the size picker: the sizes of each tile taller than the board shows, and the rows each needs.
-    tall = {
-        i: t
-        for i, (*_, tile) in enumerate(tiles)
-        if documents.LAYOUT not in kinds
-        and (t := size_fits(tile, screen["display"], screen["ctx"], full.get("header")))
-    }
+        layout.append({"page": n, "title": screen["titles"][n], "tiles": placed, "columns": screen["columns"][n]})
     return {
-        "verdict": verdict,
-        "columns": grid.columns,
         "pages": screen["pages"],
-        "dotted": screen["dots"] is not None,
-        "titled": screen["titled"],
-        "rows_fit": grid.rows,
-        "tall": tall,
-        "drawn": drawn,
         "layout": layout,
-        "findings": findings,
+        "findings": _hints(exists, [t for *_, t in tiles], where),
         "screen": {k: screen[k] for k in ("document", "state", "bindings", "actions", "page", "tiles")},
     }
-
-
-def _layouts(screen: dict[str, Any]) -> list[dict[str, Any]]:
-    """What the editor should say of a page's layout here: one this board can't have, one the node budget cut."""
-    full, grid, display = screen["full"], screen["grid"], screen["display"]
-    starts = [*screen["starts"], screen["pages"]]
-    out: list[dict[str, Any]] = []
-    for p, spec_page in enumerate(pages_of(full)):
-        asked = spec_page.get("layout") or full.get("layout")
-        kind, why = pick(asked, grid, display)
-        at = {"page": p, "layout": asked}
-        if why:
-            message = {
-                "touch": f"{asked} needs touch, which this board has none of: the page shows one screen at a time",
-                "round": f"{asked} needs a rectangular glass: a round one shows one tile at a time",
-                "narrow": f"{asked} needs a wider glass: this one shows "
-                + ("one tile at a time" if kind == "focus" else "one column"),
-            }[why]
-            out.append(
-                {"severity": "warning", "code": "layout_fallback", "to": kind, "why": why, "message": message} | at
-            )
-        elif kind in SCROLLING and (cut := starts[p + 1] - starts[p]) > 1:
-            shown = len(screen["placed"][starts[p]])
-            cause = "the panel's widget budget, or its 16 grid rows"
-            message = f"{kind} holds about {shown} tiles here ({cause}): the page is cut into {cut}"
-            out.append(
-                {"severity": "warning", "code": "layout_budget", "pages": cut, "tiles": shown, "message": message} | at
-            )
-    return out
 
 
 CAMERA_SLOTS = 4  # the pictures a panel loads at a time (lumilang_remote.c's fetch slots)
@@ -1091,9 +959,8 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         # For the editor's renderer, which takes no dn/lumilang/theme: the look's colours in the document (an e-paper
         # board's has none: its renderer themes it, as on glass), and the bindings as they are now.
         theme = _theme(hass, spec, msg.get("glass")) if msg["preview"] and not board_display(ref).paper else None
-        saved = hass.data[DESIGNS].get((design or {}).get("id") or "")
         caps = frozenset(msg["caps"])
-        result = await async_layout(hass, spec, ref, msg["page"], area_id, theme, caps, saved and saved["spec"])
+        result = await async_layout(hass, spec, ref, msg["page"], area_id, theme, caps)
         if msg["preview"]:
             screen = result["screen"]
             bound = parse_bindings(hass, screen["bindings"])

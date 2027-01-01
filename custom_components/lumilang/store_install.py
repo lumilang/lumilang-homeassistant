@@ -21,7 +21,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import display as displays, document as documents, picture_sources
+from . import display as displays, picture_sources
 from .assist_history import HISTORY
 from .bindings import numeric_keys
 from .const import DOMAIN
@@ -113,7 +113,7 @@ async def _async_design(
     data = {
         "name": name.strip()[:60] or f"Design {got.sha[:6]}",
         "board": board,
-        "spec": {**documents.started(filled(file, mapping)), "pictures": []},
+        "spec": {**filled(file, mapping), "pictures": []},
     }
     try:
         design = await hass.data[DESIGNS].async_create(data)
