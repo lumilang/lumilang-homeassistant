@@ -314,6 +314,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._state: dict[str, Any] = {}
         self._pending: dict[str, Any] = {}
         self._flush_unsub: Callable[[], None] | None = None
+        self._flushing = False
         self.clock = stamps.Clock(stamps.HA)  # PRO-7: HA's Lamport clock, resumed from the store
         self.table = stamps.Table(stamps.HA)  # the newest stamp applied per shared key
         self._revision = 0  # `~r` of the last patch; a change sent no other way skips one, so the panel reads whole
@@ -2317,10 +2318,19 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     @callback
     def _flush(self, _now: Any) -> None:
         self._flush_unsub = None
+        if self._pending and not self._flushing:
+            self._flushing = True
+            self.hass.async_create_task(self._send_pending(), eager_start=True)
+
+    async def _send_pending(self) -> None:
+        """One send at a time: behind a slow broker the changes wait in `_pending`, where a key's newest value wins."""
         patch, self._pending = self._pending, {}
-        if not patch:
-            return
-        self.hass.async_create_task(self._publish_patch(patch), eager_start=True)
+        try:
+            await self._publish_patch(patch)
+        finally:
+            self._flushing = False
+            if self._pending:
+                self._bound_changed({})
 
     async def _publish_patch(self, patch: dict[str, Any], stamp: stamps.Stamp | None = None) -> None:  # @req HA-95
         # The retained state is the truth a reconnecting panel gets; the patch is the fast path. Both carry `~r`, one
