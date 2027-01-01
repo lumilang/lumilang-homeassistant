@@ -1464,6 +1464,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-46, HA-110]
     text: requirements/HA-310.md
+  - id: HA-313
+    title: "The editor never waits for Home Assistant"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1, HA-311]
+    text: requirements/HA-313.md
+
   - id: HA-312
     title: "The editor says what changed, finds a device by its kind, and draws on the panel that was ticked"
     status: done

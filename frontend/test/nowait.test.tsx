@@ -1,0 +1,74 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { useState } from "preact/hooks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DisplaysApp } from "../src/App";
+import type { Api, Design } from "../src/api/types";
+import { fakeHass, nativeApi } from "./fixtures";
+
+/* @req HA-313: no picture in the editor waits for Home Assistant. Marked `fails` until the browser makes the picture itself:
+ * then each of these turns red and the mark goes. */
+const design: Design = {
+  id: "k1", name: "Kitchen", board: "dlc35010r", area_id: "kitchen", rev: 1, panels: [],
+  pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }, { entity: "switch.coffee" }] }, { title: "Two", tiles: [{ entity: "switch.coffee" }] }],
+};
+function Harness({ api, hass }: { api: Api; hass: any }) {
+  const [path, setPath] = useState("/design/k1");
+  return <DisplaysApp hass={hass} api={api} narrow={false} path={path} navigate={(p) => setPath(p)} />;
+}
+const tiles = () => [...document.querySelectorAll(".glass .tile.hit")] as HTMLElement[];
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const glass = (this as HTMLElement).classList?.contains("glass"), [x, y, w, h] = glass ? [100, 100, 592, 392] : [0, 0, 0, 0];
+    return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y, toJSON() {} } as DOMRect;
+  });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+/** The editor open on two tiles, then Home Assistant `slow` (5 s an answer) or `gone`; `shown`: what the glass was last sent. */
+async function open(state: "slow" | "gone") {
+  const { sent } = await import(/* @vite-ignore */ `file://${__dirname}/fake-bundle/panel.js`);
+  const base = nativeApi({ designs: [design] });
+  let on = false;
+  const late = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => {
+    if (on && state === "gone") throw new Error("connection lost");
+    if (on) await new Promise((r) => setTimeout(r, 5000));
+    return f(...a);
+  };
+  const api = { ...base, compile: late(base.compile) } as Api;
+  render(<Harness api={api} hass={fakeHass()} />);
+  await waitFor(() => expect(tiles()).toHaveLength(2), { timeout: 10000 });
+  await act(async () => {});
+  on = true;
+  const shown = () => JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0].children.filter((k: any) => /^t\d+$/.test(k.id)).map((k: any) => [k.text, k.span]);
+  const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  return { shown, soon };
+}
+
+describe("the editor shows an edit without an answer (HA-313)", () => {
+  for (const state of ["slow", "gone"] as const) {
+    it.fails(`a tile removed and brought back: Home Assistant ${state}`, async () => {
+      const { shown, soon } = await open(state);
+      fireEvent.keyDown(tiles()[1], { key: "Delete" });
+      await soon();
+      expect(shown()).toHaveLength(1);
+      fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)"));
+      await soon();
+      expect(shown()).toHaveLength(2);
+    }, 20000);
+    it.fails(`a tile made larger with the keys: Home Assistant ${state}`, async () => {
+      const { shown, soon } = await open(state), was = shown();
+      fireEvent.click(tiles()[1]);
+      fireEvent.keyDown(tiles()[1], { key: "ArrowRight", shiftKey: true });
+      await soon();
+      expect(shown()).not.toEqual(was);
+    }, 20000);
+    it.fails(`a page turned: Home Assistant ${state}`, async () => {
+      const { shown, soon } = await open(state);
+      fireEvent.keyDown(document.querySelector("section.center")!, { key: "PageDown" });
+      await soon();
+      expect(shown()).toHaveLength(1);
+    }, 20000);
+  }
+});

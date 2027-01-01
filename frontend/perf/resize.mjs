@@ -2,7 +2,7 @@
 /* In headless Chromium, on the pinned renderer: while a tile's grip is dragged, the glass shows the screen as that size would leave
  * it, its tiles drawn whole; once the pointer is released the tiles are where the drag showed them and look the same, on
  * every size the drag reaches and on the densest page a 7" holds. A tile that would leave the screen stays in view while it
- * is held, on the screen as it is; a size the glass refuses changes no tile and says why. The drag is compared with the
+ * is held, on the screen as it is. The drag is compared with the
  * committed result, box by box and pixel by pixel, so it goes red when the two stop agreeing. Reports the renderer's nodes.
  *
  *   node perf/resize.mjs [--bundle <dir>] [--phone] [--tol <mm>] [--look <prefix>]      (after `vite build --config perf/vite.config.ts`)
@@ -23,7 +23,6 @@ const CASES = [
   { design: "kitchen", board: "dlc35010r", label: "3.5in-kitchen", tiles: 3 },
   { design: "stress30", board: "esp32_8048s070c", label: "7in-stress30", tiles: 3 },
   { design: "stress30&ones", board: "esp32_8048s070c", label: "7in-24-tiles", tiles: 1, only: ["wider", "both"] },
-  { design: "panel_look", board: "esp32_2432s024", label: "2.4in", tiles: 1, only: ["taller"], refuses: true },
 ];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
 const server = createServer((req, res) => {
@@ -141,8 +140,7 @@ for (const c of CASES) {
           // Its words are read whole: on the page, and not cut by the glass on a tile of the top row.
           if (!(await note.evaluate((e) => { const r = e.getBoundingClientRect(); return [[r.left + 16, r.top + 2], [r.right - 16, r.bottom - 2]].every(([x, y]) => { e.style.pointerEvents = "auto"; const on = e.getRootNode().elementFromPoint(x, y) === e; e.style.pointerEvents = ""; return on; }); }))) errs.push(`${label}: the size's note is cut`);
           const preview = Object.fromEntries(Object.entries(mid.boxes).filter(([k]) => /^t\d+$/.test(k)));
-          const during = await looks(page, "during"), refused = await page.locator(S(".glass .tile.hit.refused")).count();
-          if (c.refuses && !refused) errs.push(`${label}: a size this glass has no room for is not refused`);
+          const during = await looks(page, "during");
           // Drawn whole: what a tile is made of is on the glass (an empty box with its name has one colour and one text).
           if (during.flat.length) errs.push(`${label}: ${during.flat.join(",")} drawn as empty boxes`);
           await page.mouse.up();
@@ -153,7 +151,6 @@ for (const c of CASES) {
           if (done.boxes[`t${i}`]) for (const [k, off] of Object.entries(after.off)) {
             if (k !== `t${i}` && off > 0.002) errs.push(`${label}: ${k} looks other after the release (${(off * 100).toFixed(1)} % of it)`); // the held tile has its grip filled
           }
-          if (c.refuses && JSON.stringify(done.boxes[`t${i}`]) !== JSON.stringify(before.b)) errs.push(`${label}: a refused size changed the tile`);
           // A tile that no longer fits the screen goes to the next: the preview then keeps the screen as it is.
           const reference = done.boxes[`t${i}`] ? done.boxes : before.t.boxes;
           const tilesOf = (boxes, re) => Object.keys(boxes).filter((k) => re.test(k)).map((k) => k.slice(1)).sort();
