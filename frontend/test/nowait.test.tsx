@@ -44,10 +44,11 @@ async function open(state: "here" | "slow" | "gone") {
   on = true;
   // A tile is a `t` node in a `w` one, which the editor's marks give its width.
   const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.width, k.children[0].type]] : page(k)));
-  const shown = () => page(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root);
+  const drawn = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, text]: [string, string]) => page(JSON.parse(text).root));
+  const shown = () => drawn().at(-1);
   const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // the 50 ms are the speed check's (perf/run.mjs)
   const hold = async (i: number) => { fireEvent.keyDown(tiles()[i], { key: "Enter" }); await soon(); }; // picked up with the keys
-  return { shown, soon, hold, api, back: () => { on = false; } };
+  return { shown, drawn, soon, hold, api, back: () => { on = false; } };
 }
 
 describe("the editor shows an edit without an answer (HA-313)", () => {
@@ -93,4 +94,15 @@ describe("the editor shows an edit without an answer (HA-313)", () => {
       await waitFor(async () => expect((await api.getDesign("k1")).pages[0].tiles.map((x) => x.entity).sort()).toEqual(["climate.kitchen", "light.kitchen_ceiling", "sensor.hallway_temp"]));
     }, 20000);
   }
+  it("the late answer to an edit before does not take the glass back", async () => {
+    const { drawn, soon, hold } = await open("slow");
+    await hold(1);
+    fireEvent.keyDown(tiles()[1], { key: "Delete" });
+    await soon();
+    fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)"));
+    await soon();
+    const at = drawn().length - 1;
+    await act(async () => { await new Promise((r) => setTimeout(r, 5500)); });
+    expect(drawn().slice(at).map((d: any[]) => d.length)).toEqual(drawn().slice(at).map(() => 2));
+  }, 20000);
 });

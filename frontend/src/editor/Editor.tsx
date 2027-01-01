@@ -222,7 +222,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const preview = useRef<PreviewControl | null>(null);
   const setPreview = useCallback((c: PreviewControl | null) => (preview.current = c), []);
   // The compile last asked for, and the newest answer shown: an answer to an older request is not drawn.
-  const asked = useRef({ key: "", seq: 0, shown: 0 });
+  const asked = useRef({ key: "", seq: 0, shown: 0, made: 0 });
   const compilerInfo = useRef<CompilerInfo | null>(null); // the tile library in use and the scripts a tile can run (designs/compiler)
   const root = useRef<HTMLDivElement>(null);
   // The layout follows the room the editor really has, not the window's: Home Assistant's sidebar takes 256 px of it. Three columns need the
@@ -393,6 +393,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const g = base.current, alike = (x: Design) => JSON.stringify([x.id, x.board, x.theme, x.look]);
     const screen = g?.c.screen && g.board === d.board && (g.d !== d || g.c.screen.page !== want) && alike(g.d) === alike(d) ? meanwhile(g, d, b, mine, want) : null;
     if (screen) {
+      asked.current.made = seq;
       setGood({ board: d.board, c: { ...mine, screen }, d, key: k });
       if (!sizingRef.current) preview.current?.show(picturesRef.current(screen), mine.layout.find((l) => l.page === want)!);
     }
@@ -402,8 +403,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       asked.current.shown = seq;
       setRemote({ key: k, c });
       if (!c.screen || !c.layout?.length) return;
-      setGood({ board: d.board, c, d });
       base.current = { board: d.board, c, d };
+      if (seq < asked.current.made) return; // a later edit or page is on the glass already: this one would take it back
+      setGood({ board: d.board, c, d });
       const laid = c.layout.find((l) => l.page === c.screen!.page);
       // While a grip is held the glass shows the size it is at; this screen is drawn again once it is let go.
       if (want >= 0 && laid && !sizingRef.current) preview.current?.show(picturesRef.current(c.screen), laid);
