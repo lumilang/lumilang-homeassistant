@@ -21,7 +21,9 @@ from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS, pages_of
 from custom_components.lumilang.lumilang import check_document, emit_verbs, state_keys
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
-from custom_components.lumilang.spec import async_context, compile_spec
+from custom_components.lumilang.spec import SpecError, async_context, compile_spec
+
+from .conftest import fire
 
 CAPS = frozenset({*library.CAPS, "mdi"})
 BOARDS = {
@@ -282,3 +284,12 @@ async def test_a_design_that_cannot_be_converted_stays_and_says_why(hass: HomeAs
     with pytest.raises(vol.Invalid, match="two drawings"):
         await hass.data[DESIGNS].async_update(made["id"], {"spec": {**made["spec"], "layout": "flow"}})
     assert hass.data[DESIGNS].get(made["id"]) == made
+
+
+async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeAssistant, panel_entry: Any) -> None:
+    panel = panel_entry.runtime_data
+    await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})  # never heard: it may be new enough
+    fire(hass, "up/health", {"version": "0.2.0", "up_ms": 5000})
+    await hass.async_block_till_done()
+    with pytest.raises(SpecError, match="software too old for this design"):
+        await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})

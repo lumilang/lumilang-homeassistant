@@ -712,9 +712,6 @@
     "design_newer": {
       "message": "„{name}“ wurde von einer neueren Version gespeichert (Format {format}). Aktualisiere die Integration, um es zu öffnen."
     },
-    "panel_too_old": {
-      "message": "{panel} hat eine zu alte Software für dieses Design. Aktualisiere das Panel oder wähle für das Design ein anderes Layout."
-    },
     "no_theme": {
       "message": "Es gibt kein Farbschema {theme_id}."
     },
@@ -1328,6 +1325,7 @@
       "fp_deleted": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht.",
       "fp_deleted_pending": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht; {failed} waren noch nicht erreichbar und werden gelöscht, sobald der Dienst antwortet (Home Assistant versucht es jede Stunde).",
       "first_display": "Uhr (Beispiel)",
+      "panel_too_old": "{panel} hat eine zu alte Software für dieses Design. Aktualisiere das Panel oder wähle für das Design ein anderes Layout.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang-Panel",
       "panel_in_room": "Panel {area}",

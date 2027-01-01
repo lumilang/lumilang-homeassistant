@@ -1474,12 +1474,6 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-06"
   },
-  "exceptions.panel_too_old.message": {
-    "sha": "fea36671b444",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2027-01-01"
-  },
   "exceptions.no_theme.message": {
     "sha": "d4f2cd19afcc",
     "review": "machine",
@@ -2686,6 +2680,12 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-10-08"
+  },
+  "config_panel.text.panel_too_old": {
+    "sha": "fea36671b444",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
   },
   "config_panel.text.first_display": {
     "sha": "77343603b0dc",

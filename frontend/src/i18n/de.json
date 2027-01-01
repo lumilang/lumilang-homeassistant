@@ -383,7 +383,7 @@
   "layout.sections": "Abschnitte mit Überschriften",
   "layout.bedside": "Eine Nachttischuhr über runden Tasten",
   "layout.flow": "Eine Seite zum Scrollen, für jede Bildschirmgröße",
-  "layout.flow_hint": "Wird als ein Design gespeichert, das jeder Bildschirm gleich bekommt. Wie es vorher war, bleibt unter „Verlauf“.",
+  "layout.flow_hint": "Jeder Bildschirm bekommt dasselbe Design. Frühere Fassungen bleiben unter „Verlauf“.",
   "layout.bedside_hint": "Die große Uhr gehört zu diesem Layout, nicht zu einer Kachel: Um sie zu entfernen, wähle „{layout}“. Jedes Gerät ist eine runde Taste darunter.",
   "layout.unsuited": "{layout} (nicht auf diesem Panel)",
   "layout.unsuited_touch": "{layout} (kein Touch hier: als Seiten gezeigt)",

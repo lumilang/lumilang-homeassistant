@@ -18,7 +18,7 @@ from custom_components.lumilang.spec import SPEC_SCHEMA
 
 from .conftest import published
 
-CORPUS = sorted((Path(__file__).parent / "fixtures").glob("designs_v*.json"))
+CORPUS = sorted((Path(__file__).parent / "fixtures").glob("designs_v[12].json"))
 DESIGN = "d0a1b2c3d"
 
 

@@ -1662,8 +1662,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         colours = self._theme_colours(look, style) if self.data.theme is None else None
         mode = self.theme_mode(look, style)
         screen = compile_spec(full, self.display, ctx, look, page, colours, design_page, style, mode)
-        if documents.LAYOUT in screen.get("layouts", ()) and not self.display.caps >= documents.CAPS:
-            raise messages.error("panel_too_old", panel=self.name)
+        old = self.data.last_seen and not self.display.caps >= documents.CAPS  # one never heard may be new enough
+        if old and documents.LAYOUT in screen.get("layouts", ()):
+            name = self.config_entry.title
+            raise SpecError(await messages.async_text(self.hass, "panel_too_old", panel=name))
         self._drawn_mode = mode
         return await picture_sources.async_held_screen(self.hass, spec, screen)
 
