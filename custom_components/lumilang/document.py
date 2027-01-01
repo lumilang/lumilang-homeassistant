@@ -31,12 +31,22 @@ OWN = ("document", "parts", "screens")  # a spec's keys that are this module's
 # The first is a tile's own place, the others are its `when`.
 SHAPES = {"compact": (1, 26.0), "regular": (2, 40.0), "wide": (4, 54.0), "portrait": (1, 40.0)}
 ROW_MM, GAP_MM = 12.0, 2.0
+HEIGHTS = {"height", "min-height", "max-height"}
 PLACE = ("span", "hidden", "when")  # a tile's keys that are its place, as its height is while nobody changed that
 # A word of an action's data, and what the editor calls the control.
 CONTROLS = {
     "brightness_pct": "brightness", "color_temp_kelvin": "white", "hs_color": "colour", "volume_level": "volume",
     "media_play": "play", "todo.": "items",
 }  # fmt: skip
+GROWS = 1.5  # how far a line may grow past its mm: a page of few tiles ends above the screen's foot
+# A wide screen is read from further away: what its tiles look like there.
+LARGER = {
+    "chip": {"width": "9.5mm", "height": "9.5mm", "border-radius": "4.75mm"},
+    "glyph": {"width": "5.5mm", "height": "5.5mm"},
+    "name": {"font": "body"},
+    "state": {"font": "body"},
+    "feature": {"width": "11mm", "height": "11mm", "border-radius": "5.5mm"},
+}
 PAGED = "floor(page)"  # in a document that pages on some size class
 LAST = "last"  # the state key with the number of the last page, which differs by size class
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
@@ -96,11 +106,13 @@ def _packed(sizes: list[tuple[int, int]], columns: int, room: float) -> list[lis
 
 def arrange(sizes: list[tuple[int, int]], shape: str) -> tuple[int, list[Place]]:
     """A design page on one size class, from each tile's columns and rows: the grid's columns, and the tiles' places.
-    As few pages as can be, the first of them full; then as few columns, so a few tiles are large and not a strip."""
+    As few pages as can be, the first of them full; then side by side before one above the other."""
     most, room = SHAPES[shape]
     counts = range(2, most + 1) if most > 1 and sum(rows > 0 for _, rows in sizes) > 1 else [1]
     tries = [(n, _packed(sizes, n, room)) for n in counts]
-    columns, pages = min(tries, key=lambda t: (len(t[1]), -sum(map(len, t[1][0] if t[1] else [])), t[0]))
+    columns, pages = min(
+        tries, key=lambda t: (len(t[1]), -sum(map(len, t[1][0] if t[1] else [])), sum(map(len, t[1])), t[0])
+    )
     out: dict[int, Place] = {}
     for k, lines in enumerate(pages):
         mm = [max(min(_tall(sizes[i][1]), room) for i in x) for x in lines]
@@ -284,7 +296,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
             "rows": t.rows,
             "size": t.size or "1x1",
             "span": spans[tid],
-            "room": {k: v for k, v in t.node.items() if k in ("height", "min-height") and k not in own[tid]},
+            "room": {k: v for k, v in t.node.items() if k in HEIGHTS and k not in own[tid]},
         }
         was = kept.get(id(t))
         part["mark"] = was["mark"] if was else _mark(_taken(document, tid, part), part["tile"].get("entity"))
@@ -307,7 +319,7 @@ def _place(nodes: list[dict[str, Any]], sizes: list[tuple[int, int]], ends: dict
     """Puts each node of design page `k` where every size class shows it, and returns the grid's columns. A node with a
     height of its own keeps it."""
     grid: dict[str, Any] = {}
-    own = [node.keys() & {"height", "min-height"} for node in nodes]
+    own = [HEIGHTS if "height" in node else node.keys() & HEIGHTS for node in nodes]
     for n, (shape, end) in enumerate(ends.items()):
         columns, places = arrange(sizes, shape)
         (grid if not n else grid.setdefault("when", {}).setdefault(shape, {}))["columns"] = columns
@@ -317,6 +329,7 @@ def _place(nodes: list[dict[str, Any]], sizes: list[tuple[int, int]], ends: dict
             at = {"span": place.span, "hidden": specs._on_page(end[k] + place.page) if end[-1] > 1 else False}
             if size[1]:
                 at |= {"height": f"{math.floor(100 * share)}%", "min-height": f"{place.line_mm:g}mm"}
+                at["max-height"] = f"{GROWS * place.line_mm:g}mm"
             _patch(node, n, shape, {key: v for key, v in at.items() if key not in keeps})
     return grid
 
@@ -325,8 +338,23 @@ def _patch(node: dict[str, Any], n: int, shape: str, at: dict[str, Any]) -> None
     """What a node is on the `n`th size class: its own keys for the first, else its `when`."""
     if not n:
         node |= at
-    elif other := {k: v for k, v in at.items() if node[k] != v}:
+    elif other := {k: v for k, v in at.items() if node.get(k) != v}:
         node.setdefault("when", {}).setdefault(shape, {}).update(other)
+
+
+def _larger(v: Any) -> Any:
+    """A component with its controls for a wide screen: a name of two lines, a higher bar, keys near what they set."""
+    if isinstance(v, list):
+        return [_larger(x) for x in v]
+    if not isinstance(v, dict):
+        return v
+    v = {k: _larger(x) for k, x in v.items()}
+    kids = v.get("children")
+    keys = v.get("type") == "row" and any(k.get("class") == "feature" for k in kids or [])
+    more = {"name": {"max-lines": 2}, "rail": {"height": "11mm"}}.get(str(v.get("class"))) or (
+        {"max-width": "50mm"} if keys and v.get("width") == "fill" else None
+    )
+    return {**v, "when": {**v.get("when", {}), "wide": more}} if more else v
 
 
 def _document(
@@ -372,14 +400,16 @@ def _document(
     if any(t.node["type"] == "clock" for t in tiles):
         doc["globals"] = dict(specs.CLOCK_GLOBALS)
     doc = as_mdi(marked(doc, ctx.texts["decimal"]))
+    doc["components"] = _larger(doc.get("components") or {})
     _keep_components(doc, old, kept)
     if layers := list(_layers(tiles)):
         doc["layers"] = as_mdi({"layers": layers})["layers"]
     said = json.dumps([doc["root"], doc.get("components"), doc.get("layers")])
     status = {**doc["classes"]["status"], "font": "body"}
     classes = {**doc["classes"], "status": status}
-    if all(arrange(size, "wide")[0] < SHAPES["wide"][0] for size in sizes):  # there is room for larger writing
-        classes |= {k: {**classes[k], "when": {"wide": {"font": "body"}}} for k in ("name", "state")}
+    classes |= {k: {**classes[k], "when": {"wide": more}} for k, more in LARGER.items() if k in classes}
+    if any(arrange(size, "wide")[0] == SHAPES["wide"][0] for size in sizes):  # a long word would be broken in two
+        del classes["name"]["when"]
     classes |= {k: v for k, v in (old.get("classes") or {}).items() if k not in classes}
     doc["classes"] = {k: v for k, v in classes.items() if f'"{k}"' in said or f"'{k}'" in said}  # a panel holds each
     return doc

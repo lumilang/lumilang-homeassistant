@@ -233,9 +233,9 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const carousel = s.layout === "carousel";
     // A tile in the scroller: a box of the span (or width) it had, holding the tile and the marks over it.
     const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
-      const { span, "min-height": _, ...rest } = inner;
+      const { span, "min-height": low, "max-height": high, ...rest } = inner;
       const size = carousel ? { width: inner.width } : { ...(span > 1 ? { span } : {}) };
-      return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), ...(inner["min-height"] ? { "min-height": inner["min-height"] } : {}), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
+      return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), ...(low ? { "min-height": low } : {}), ...(high ? { "max-height": high } : {}), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
     };
     const laidOf = (k: Obj) => laid.tiles.find((lt) => `t${lt.index}` === k.id);
     const wrapped: Obj[] = cards.map((k) => { const lt = laidOf(k); return lt ? around(lt, k, tileMark(lt, k)) : k; });
@@ -244,7 +244,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const plus = s.cells && level < 2 && (!s.n || laid.tiles.some((t) => t.index === s.first + s.n - 1)) ? cellMark(trailingCell(laid, s.columns, s.layout!)) : null;
     // A page of a document is full once its last line is: its lines share the height.
     const last = s.layout === "flow" ? cards.at(-1) : undefined;
-    if (plus && last) Object.assign(plus, { height: last.height, "min-height": last["min-height"] });
+    if (plus && last) Object.assign(plus, { height: last.height, "min-height": last["min-height"], "max-height": last["max-height"] });
     if (plus && !(last && trailingCell(laid, s.columns, "flow").col === 0) && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
     const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
     return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, children: wrapped } : k)) } };

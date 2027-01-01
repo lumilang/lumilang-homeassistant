@@ -101,18 +101,19 @@ export function arrange(sizes: { span: number; rows: number }[], g: Pick<Grid, "
   const [most, room] = SHAPES[g.hMm > g.wMm ? (g.wMm >= 72 ? "regular" : "portrait") : g.wMm > 100 && g.hMm >= 62 ? "wide" : g.hMm >= 48 ? "regular" : "compact"];
   const packed = (columns: number) => {
     const pages: number[][] = [];
-    let free = 0, line = 0, above = 0; // the last line's height, and that of the lines over it with their gaps
+    let free = 0, line = 0, above = 0, lines = 0; // the last line's height, and that of the lines over it with their gaps
     sizes.forEach((t, i) => {
       const span = Math.min(t.span, columns), tall = Math.min(t.rows * ROW_H + (t.rows - 1) * GAP, room), beside = pages.length > 0 && span <= free;
       const over = beside ? above : above + line + GAP, high = beside ? Math.max(line, tall) : tall;
-      if (pages.length && over + high <= room) { pages.at(-1)!.push(i); above = over; line = high; if (!beside) free = columns; }
-      else { pages.push([i]); above = 0; line = tall; free = columns; }
+      if (pages.length && over + high <= room) { pages.at(-1)!.push(i); above = over; line = high; if (!beside) { free = columns; lines++; } }
+      else { pages.push([i]); above = 0; line = tall; free = columns; lines++; }
       free -= span;
     });
-    return { columns, pages };
+    return { columns, pages, lines };
   };
   const tries = most === 1 || sizes.length < 2 ? [packed(1)] : Array.from({ length: most - 1 }, (_, k) => packed(k + 2));
-  return tries.reduce((a, b) => (b.pages.length - a.pages.length || a.pages[0]?.length - b.pages[0]?.length) < 0 ? b : a);
+  const { columns, pages } = tries.reduce((a, b) => (b.pages.length - a.pages.length || (a.pages[0]?.length ?? 0) - (b.pages[0]?.length ?? 0) || b.lines - a.lines) < 0 ? b : a);
+  return { columns, pages };
 }
 
 /** The lines a tile's name may take (spec.py `_two_lines`): two on a taller tile, or where one row holds them. */

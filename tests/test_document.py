@@ -173,7 +173,13 @@ async def test_words_and_readings_are_those_of_the_grid(hass: HomeAssistant) -> 
 async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: HomeAssistant) -> None:
     new = (await _screens(hass, SPEC))["seven"]["document"]["components"]
     grid = (await _screens(hass, {**SPEC, "layout": "grid"}))["seven"]["document"]["components"]
-    assert new["dimmer"] == grid["dimmer"] and new["climate"] == grid["climate"]
+
+    def plain(v: Any) -> Any:  # without what a wide screen enlarges
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items() if k != "when"}
+        return [plain(x) for x in v] if isinstance(v, list) else v
+
+    assert all(plain(new[k]) == plain(grid[k]) for k in ("dimmer", "climate"))
 
 
 async def test_the_sheets_of_many_tiles_are_one_layer(hass: HomeAssistant) -> None:
@@ -387,3 +393,12 @@ async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssista
     del saved["parts"]["t0"]
     with pytest.raises(vol.Invalid, match="does not go with"):
         await store.async_import_yaml("K", yaml.safe_dump(saved), pictures=True, controls=True)
+
+
+async def test_a_wide_screen_enlarges_what_is_in_a_tile_and_no_line_grows_without_end(hass: HomeAssistant) -> None:
+    doc = (await _screens(hass, SPEC))["seven"]["document"]
+    assert doc["classes"]["state"]["when"] == {"wide": {"font": "body"}} and "wide" in doc["classes"]["chip"]["when"]
+    keys = doc["components"]["climate"]["root"]["children"][1]
+    assert keys["when"]["wide"] == {"max-width": "50mm"}  # minus and plus stay near the number
+    tiles = [k for g in documents._grids(doc) for k in g["children"]]
+    assert all(float(k["max-height"][:-2]) == 1.5 * float(k["min-height"][:-2]) for k in tiles)
