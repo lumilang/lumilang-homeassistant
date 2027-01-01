@@ -261,7 +261,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.setpoints = setpoints.Setpoints(hass)  # a run of setpoint taps goes to the device once
         self.replies = control.Replies()  # control commands waiting for the panel's `@@` line
         self.update_steps: Callable[[str], None] | None = None  # a firmware install's ear for up/update
-        self.update_asked: Any = None  # the firmware too old to talk to that was asked to update (compatible.py)
+        self.newest_runs: str | None = None  # the firmware that answered there is none newer (compatible.py)
+        self.update_asked: Any = ""  # the firmware too old to talk to that was asked to update (compatible.py)
         self.firmware_refused: str | None = None  # the shipped version it called older than what it ran; kept
         self._managed_for: tuple[Any, Any, bool] | None = None  # the image_of the last dn/update word was for
         self.cycle = Cycle(self)
@@ -505,8 +506,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         msg = read_announce(payload) if payload else {}
         if msg is not None and msg.get("id", self.panel_id) == self.panel_id:
             before, classes = self.display, self.size_classes
+            apart = compatible.outdated(self.data.announce)
             self._update(announce=msg)
             compatible.async_judge(self)
+            if apart and not compatible.outdated(msg):
+                self._catch_up()  # one side was updated: what was kept from it goes out
             self._heard_ident(msg.get("ident"))
             if self.display != before:
                 self._recompile()
@@ -851,6 +855,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.hass.async_create_task(self._logged(self._async_release()), eager_start=True)
 
     async def _async_release(self) -> None:  # @req HA-88
+        if compatible.outdated(self.data.announce):  # kept until a wake with a number both speak
+            return
         held, self._held = self._held, {}
         try:
             for leaf, payload in held.items():
@@ -863,7 +869,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     async def _async_send_rev(self) -> None:  # @req HA-88
         """Publish dn/lumilang/rev after the doc and state it names, once a sleeper could read it and the pair
         changed."""
-        if not self._sleeper or self.lent:
+        if not self._sleeper or self.lent or compatible.outdated(self.data.announce):
             return
         digests = (digest(self.sent.get(DN_DOC, "")), digest(self.sent.get(DN_STATE, "")))
         if self._held or digests == self._rev_sent:
@@ -1405,14 +1411,14 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             repairs.async_design_fits(self.hass, self.config_entry.entry_id)  # one that goes out ends the repair
         # An editor's preview or a question holds the glass: what is saved meanwhile goes out when it ends.
         if self.preview is None and not (self.asks.up and leaf in _GLASS):
-            if self.sleeping and retain and leaf in (DN_DOC, DN_STATE):
+            if compatible.outdated(self.data.announce):  # it reads none of it as it is meant: its last screen stays
+                if retain:
+                    self._unsent[leaf] = payload
+            elif self.sleeping and retain and leaf in (DN_DOC, DN_STATE):
                 self._held[leaf] = payload  # a sleeper reads the broker's copy when it wakes: keep only the newest
                 if self._release_unsub:
                     self._release_unsub()
                 self._release_unsub = async_call_later(self.hass, SLEEPER_QUIET, self._wake)
-            elif compatible.outdated(self.data.announce):  # it reads none of it as it is meant: its last screen stays
-                if retain:
-                    self._unsent[leaf] = payload
             else:
                 try:
                     await self.transport.async_publish(self.topic(leaf), payload, retain=retain, qos=qos)

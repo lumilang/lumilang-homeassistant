@@ -123,8 +123,9 @@ async def test_a_screen_drawn_in_part_offers_the_update_and_a_whole_one_ends_it(
     ],
 )
 async def test_one_press_asks_the_panel_and_says_what_came_of_it(
-    hass, mqtt_mock, panel_entry, hass_client, monkeypatch, steps, reason
+    hass, mqtt_mock, panel_entry, hass_client, monkeypatch, announce, steps, reason
 ):
+    fire(hass, "up/announce", {**announce, "fw": "0.1.3+aa.1"})
     monkeypatch.setattr(compatible, "ANSWER_SECONDS", 0.5)
     fire(hass, "up/lumilang/report", {"t": "built", "id": "x", "unknown_types": 1})
     await hass.async_block_till_done()
@@ -143,7 +144,8 @@ async def test_one_press_asks_the_panel_and_says_what_came_of_it(
         fire(hass, "up/update", step)
     done = await (await press).json()
     assert (done["type"], done["reason"]) == ("abort", reason)
-    assert notices(hass) == ["screen_drawn_partly"], "the repair goes when it is solved, not when it is asked"
+    left = "screen_unknown_part" if reason == "newest" else "screen_drawn_partly"  # no update helps: change the design
+    assert notices(hass) == [left], "the repair goes when it is solved, not when it is asked"
 
 
 async def test_a_panel_silent_while_it_installs_has_answered_when_it_is_back_with_other_firmware(
@@ -158,3 +160,70 @@ async def test_a_panel_silent_while_it_installs_has_answered_when_it_is_back_wit
     assert not asking.done()
     fire(hass, "up/announce", {**announce, "fw": "0.1.3+bb.2"})
     assert await asking == compatible.UPDATING and panel.update_steps is None
+
+
+async def test_with_no_newer_firmware_the_notice_says_to_change_the_design_until_either_changes(
+    hass, mqtt_mock, panel_entry, announce
+):
+    panel = panel_entry.runtime_data
+    partly = {"t": "built", "id": "x", "unknown_types": 1}
+    fire(hass, "up/announce", {**announce, "fw": "0.1.3+aa.1"})
+    fire(hass, "up/lumilang/report", partly)
+    asking = hass.async_create_task(compatible.async_ask(panel))
+    await settle()
+    fire(hass, "up/update", "100 already up to date")
+    assert await asking == compatible.NEWEST
+    assert notices(hass) == ["screen_unknown_part"]
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"screen_unknown_part.{panel_entry.entry_id}")
+    assert not issue.is_fixable, "a button that cannot help"
+    fire(hass, "up/lumilang/report", {**partly, "unknown_types": 0})
+    await hass.async_block_till_done()
+    assert notices(hass) == []
+
+    fire(hass, "up/lumilang/report", partly)
+    fire(hass, "up/announce", {**announce, "fw": "0.1.3+bb.2"})
+    await hass.async_block_till_done()
+    assert notices(hass) == ["screen_drawn_partly"], "other firmware: an update may help again"
+
+
+async def test_a_sleeping_panel_too_old_is_sent_no_screen_until_it_speaks_the_number(
+    hass, mqtt_mock, panel_entry, announce, monkeypatch
+):
+    panel = panel_entry.runtime_data
+    hass.states.async_set("light.kitchen", "on")
+    fire(hass, "up/announce", {**announce, "home": [1, 1]})
+    fire(hass, "up/status", "sleeping", retain=True)
+    await hass.async_block_till_done()
+    await panel.async_show_spec({"tiles": ["light.kitchen"]})  # held for its next wake
+    mqtt_mock.async_publish.reset_mock()
+    monkeypatch.setattr(compatible, "SPEAKS", (2, 2))
+    await panel.async_show_spec({"tiles": ["light.kitchen"], "title": "Kitchen"})
+    await panel._async_release()
+    panel._wake()
+    await settle()
+    for leaf in ("doc", "state", "rev"):
+        assert published(mqtt_mock, f"dn/lumilang/{leaf}") == [], f"a sleeping panel too old was sent its {leaf}"
+
+    fire(hass, "up/announce", {**announce, "fw": "0.1.3+bb.2", "home": [1, 2]})
+    await settle()
+    panel._wake()
+    await hass.async_block_till_done()
+    sent = [json.loads(doc) for doc, _retain in published(mqtt_mock, "dn/lumilang/doc") if doc]
+    assert sent and sent[-1]["id"] == "ha_kitchen", "the newest kept screen never went out"
+
+
+async def test_no_preview_and_no_question_go_to_a_panel_that_shares_no_number(
+    hass, mqtt_mock, panel_entry, announce, hass_ws_client
+):
+    fire(hass, "up/announce", {**announce, "home": [2, 3]})
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    design = {"name": "D", "tiles": []}
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/designs/preview", "panel_id": panel_entry.runtime_data.panel_id, "design": design}
+    )
+    answer = await client.receive_json()
+    assert answer["error"]["code"] == "outdated" and "newer LumiLang" in answer["error"]["message"]
+    asks = panel_entry.runtime_data.asks
+    assert await asks._async_put(None) is False, "a question nobody could read was asked"
+    assert published(mqtt_mock, "dn/lumilang/doc") == []

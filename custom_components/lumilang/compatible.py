@@ -2,7 +2,8 @@
 
 Panels update themselves, a home when a person gets to it, so each side may be the newer one. Inside one contract number
 both go on working (lumilang-interfaces contracts/README.md). A panel that shares no number with this integration gets
-nothing but the request to update: its last screen stays. What a panel says of itself is no proof and loosens no check.
+no screen, awake or asleep, and no question: its last screen stays. What a panel says of itself is no proof and loosens
+no check.
 @req HA-314 @req PRO-1
 """
 
@@ -32,18 +33,19 @@ ANSWER_SECONDS = 90
 PANEL_OUTDATED = "panel_outdated"
 HOME_OUTDATED = "integration_outdated"
 DRAWN_PARTLY = "screen_drawn_partly"
-NOTICES = (PANEL_OUTDATED, HOME_OUTDATED, DRAWN_PARTLY)
+UNKNOWN_PART = "screen_unknown_part"  # the same, with no newer firmware to be had: the design has to change
+NOTICES = (PANEL_OUTDATED, HOME_OUTDATED, DRAWN_PARTLY, UNKNOWN_PART)
 
-UPDATING, NO_ANSWER, FAILED = "updating", "no_answer", "failed"
+UPDATING, NO_ANSWER, FAILED, NEWEST = "updating", "no_answer", "failed", "newest"
 # The panel's own words for why it takes no update (lumilang-firmware panel/main/panel_ota.c).
 ANSWERS = {
     "updates are off on this panel": "off",
     "no network yet": "offline",
     "could not reach the update page": "offline",
     "the update page gave no usable answer": "offline",
-    "already up to date": "newest",
-    "nothing published for this panel": "newest",
-    "no firmware for this chip here": "newest",
+    "already up to date": NEWEST,
+    "nothing published for this panel": NEWEST,
+    "no firmware for this chip here": NEWEST,
     "the cell is too low to update - nothing was changed": "battery",
 }
 
@@ -69,7 +71,8 @@ def _notice(panel: DisplayPanel) -> str | None:
     partly = report.get("t") == "built" and isinstance(n := report.get("unknown_types"), int) and n > 0
     if panel.config_entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL:  # a browser's panel is this integration's own
         return None
-    return outdated(panel.data.announce) or (DRAWN_PARTLY if partly else None)
+    newest = panel.newest_runs is not None and panel.newest_runs == panel.data.announce.get("fw")
+    return outdated(panel.data.announce) or ((UNKNOWN_PART if newest else DRAWN_PARTLY) if partly else None)
 
 
 @callback
@@ -87,8 +90,8 @@ def async_judge(panel: DisplayPanel) -> None:
         panel.hass,
         DOMAIN,
         f"{notice}.{entry.entry_id}",
-        is_fixable=notice != HOME_OUTDATED,
-        severity=ir.IssueSeverity.WARNING if notice == DRAWN_PARTLY else ir.IssueSeverity.ERROR,
+        is_fixable=notice in (PANEL_OUTDATED, DRAWN_PARTLY),
+        severity=ir.IssueSeverity.WARNING if notice in (DRAWN_PARTLY, UNKNOWN_PART) else ir.IssueSeverity.ERROR,
         translation_key=notice,
         translation_placeholders={"panel": entry.title},
         data={"entry_id": entry.entry_id},
@@ -127,9 +130,14 @@ async def async_ask(panel: DisplayPanel) -> str:
         return NO_ANSWER
     finally:
         listening()
-        panel.update_steps = None
+        if panel.update_steps is heard:
+            panel.update_steps = None
     _LOGGER.info("%s was asked to update: %s", panel.panel_id, state)
-    return UPDATING if state in firmware.GOING else ANSWERS.get(state, FAILED)
+    answer = UPDATING if state in firmware.GOING else ANSWERS.get(state, FAILED)
+    if answer == NEWEST:
+        panel.newest_runs = panel.data.announce.get("fw")
+        async_judge(panel)
+    return answer
 
 
 @callback
