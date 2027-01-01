@@ -675,7 +675,6 @@
   "finding.compile": "Dieser Bildschirm lässt sich nicht übersetzen: {detail}",
   "finding.hold_pending": "{name}: Die Halten-Aktion ist gespeichert und wirkt, sobald die Kacheln des Panels sie können.",
   "finding.while_pending": "{name}: Das Aussehen ist gespeichert und erscheint, sobald die Kacheln des Panels es können.",
-  "finding.features_pending": "{name}: Was sie zeigt, ist gespeichert und wirkt, sobald die Kacheln des Panels es können.",
   "finding.verify_unavailable": "Die vollständige Panel-Prüfung ist nicht verfügbar; die Grundprüfungen sind bestanden.",
   "inspector.needs_size": "Braucht eine {size}-Kachel. Anhaken macht die Kachel {size}.",
   "inspector.needs_board": "Braucht eine {size}-Kachel, die dieses Panel nicht zeigen kann.",

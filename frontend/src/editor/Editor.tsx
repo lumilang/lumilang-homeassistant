@@ -104,7 +104,7 @@ export const aiKey = (id: string) => `lumilang.ai.${id}`;
 export const seenKey = (id: string) => `lumilang.seen.${id}`;
 const FINDING: Record<string, Key> = {
   compile: "finding.compile", hold_pending: "finding.hold_pending", while_pending: "finding.while_pending",
-  features_pending: "finding.features_pending", verify_unavailable: "finding.verify_unavailable",
+  verify_unavailable: "finding.verify_unavailable",
   dead_control: "finding.dead_control", dead_display: "finding.dead_display", // HA-12
   // HA-11: a binding HA checked and found broken, in words.
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",

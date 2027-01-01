@@ -264,7 +264,7 @@ The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `
   `layout_fallback` (warning, with `page`, `layout` asked, `to` shown, `why`: `touch`, `round` or `narrow`),
   `layout_budget` (warning, with `page`, `layout`, `tiles` that fit one screen, `pages` it was cut into: the
   board's `nodes` are spent),
-  `while_pending`, `features_pending` (info: stored, not on the glass yet), `features_unmet` (warning: a light's
+  `while_pending` (info: stored, not on the glass yet), `features_unmet` (warning: a light's
   colour without brightness is shown as a plain toggle), `verify_unavailable` (info); with
   `verify` and a LumiLang MCP server set, lumilangcheck's findings too. The type check's findings (HA-5), each a
   warning with its `binding` (and `entity`, `service`, `fix`: the kind that fits): `binding_mismatch` (the entity
