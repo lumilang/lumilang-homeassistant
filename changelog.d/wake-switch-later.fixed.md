@@ -1,0 +1,1 @@
+- A *Wake by* switch changed while the broker is away shows the new state at once: the panel gets it when the broker is back. The switch had gone on showing the old state.
