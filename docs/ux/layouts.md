@@ -3,7 +3,7 @@
 A design, or one of its pages, picks how its tiles are laid out on the glass (`layout` in the spec, the *Layout*
 select in the editor). This is what each layout is for, how a person moves through it on the panel, what each board
 class makes of it, and what it falls back to. The rules are `spec.py`'s (`LAYOUTS`, `pick`, `compile_spec`); the
-browser's compiler and the editor's model mirror them, held equal by the parity goldens and the paging fixtures.
+editor's model lays tiles out by the same rules, held equal by `frontend/test/drawn.json` and the paging fixtures.
 
 Every layout compiles to a LumiLang document the panel already renders. Only the time, bedside's and the clock tile's,
 needs firmware that feeds the panel's clock to documents (UI-89, HA-40); on older firmware it shows
@@ -59,7 +59,7 @@ a grid of more is laid out as one row). Past either, the page goes on to the nex
   lines and which page; the panel takes its class's.
 - **Moving:** edge swipes turn pages, taps run tiles.
 - **Saved** as the LumiLang document itself (`document.py`): a tile is made once, when it is added, its settings change or
-  its device does, and a tile changed by hand is never made again. The editor asks the integration for the picture.
+  its device does; what was changed by hand in one that must be made again is named before saving. The editor asks the integration for the picture.
 - **Converts** a saved design when it is chosen for it; the design as it was stays in its history for good.
 - **Falls back** to what grid shows without touch and on a round or narrow glass.
 

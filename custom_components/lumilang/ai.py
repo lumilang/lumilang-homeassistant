@@ -38,7 +38,7 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.json import JsonObjectType
 import voluptuous as vol
 
-from . import assistant_document, energy, energy_day, pictures
+from . import assistant_document, document as documents, energy, energy_day, pictures
 from .bindings import (
     SHORT,
     async_forecast_values,
@@ -459,6 +459,8 @@ async def _checked(hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContex
     panel = _panel(hass, args["panel"])
     skipped: list[dict[str, str]] = []
     if "spec" in args:
+        if own := sorted(args["spec"].keys() & {*documents.KEPT}):
+            raise HomeAssistantError(f"a spec from an assistant has tiles or pages, not {', '.join(own)}")
         spec = _exposed_only(SPEC_SCHEMA(args["spec"]), ctx)
         named = entity_ids(SPEC_SCHEMA(expand(hass, spec, panel.device_id)))
         if "area" in spec:

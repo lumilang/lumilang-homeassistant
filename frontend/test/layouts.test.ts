@@ -1,18 +1,15 @@
 // @vitest-environment node
 /* @req HA-24 */
-/* The layouts a design can choose (grid, scroll, carousel, focus): the browser's compile per board, the marks in a scroller, the model's ops. */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+/* The layouts a design can choose (grid, scroll, carousel, focus): the editor's own layout per board, the marks in a scroller, the model's ops. */
 import { describe, expect, it } from "vitest";
 import type { Board, Design, Layout } from "../src/api/types";
 import { LAYOUTS, SCROLLING } from "../src/api/types";
 import { D } from "../src/compile/data";
-import { compileDesign, type CompilerInfo } from "../src/compile/index";
-import { poolOf } from "../src/compile/spec";
 import { marked, type MarkSpec } from "../src/editor/marks";
 import { FALLBACK_BOARDS, boardById } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import { gridFor, kindsOf, localCompile, pagesOf, pickLayout, trailingCell } from "../src/model/layout";
+import drawn from "./drawn.json";
 import { fakeHass } from "./fixtures";
 
 const B = (id: string) => boardById(FALLBACK_BOARDS, id);
@@ -109,34 +106,12 @@ describe("a design's layout, stored", () => {
 });
 
 describe("marks in a scroller", () => {
-  const fx = JSON.parse(readFileSync(join(__dirname, "../..", "tests/fixtures/browser_compiler.json"), "utf8"));
-  const states = Object.fromEntries(fx.states.map((s: any) => [s.entity_id, s]));
-  const info: CompilerInfo = { texts: { ...D.tiles.TEXTS, ...fx.texts }, translations: fx.translations, temp_unit: fx.temp_unit, library: null, themes: { themes: {}, default: null, default_dark: null } };
   const colours = { primary: "#111111", onPrimary: "#222222", hover: "#333333", warning: "#444444", error: "#555555", info: "#666666", line: "#777777", muted: "#888888", bg: "#999999" };
-  for (const id of Object.keys(D.boards).filter((k) => FALLBACK_BOARDS.some((b) => b.id === k))) {
-    it(`cuts no page past the panel's widget pool on ${id} (spec.py's own test, display-fleet-ha #16)`, () => {
-      const b: any = { id, name: id, color: "rgb565", ...D.boards[id] };
-      for (const layout of ["grid", "scroll"]) {
-        const d: any = { id: "k", name: "K", rev: 1, panels: [], board: id, layout, pages: [{ tiles: Array(60).fill({ entity: "cover.kitchen_blind", size: "2x1" }) }] };
-        const pages = compileDesign(d, b, info, { states } as any, 0, "dark").compiled.pages;
-        for (let page = 0; page < pages; page++) {
-          const doc = compileDesign(d, b, info, { states } as any, page, "dark").compiled.screen!.document as Record<string, any>;
-          const comps = doc.components ?? {};
-          const pool = poolOf(doc.root, comps) + (doc.layers ?? []).reduce((s: number, x: any) => s + poolOf(x.root, comps) + 3 * 416, 0);
-          expect(pool, `${layout} page ${page + 1} of ${pages}`).toBeLessThanOrEqual(84800);
-        }
-      }
-    });
-  }
   for (const kind of SCROLLING) {
     it(`wraps each tile of a ${kind} in the tiles' own scroller, and draws no second one`, () => {
-      const b: any = { id: "dlc35010r", name: "x", color: "rgb565", ...D.boards.dlc35010r };
-      const d: any = { id: "k", name: "K", rev: 1, panels: [], board: "dlc35010r", layout: kind, pages: [{ tiles: ENTITIES.slice(0, 5).map((entity) => ({ entity })) }] };
-      const { compiled } = compileDesign(d, b, info, { states } as any, 0, "dark");
-      const laid = compiled.layout.find((l) => l.page === compiled.screen!.page)!;
+      const { laid, document: doc } = (drawn.screens as Record<string, any>)[kind], b = B("dlc35010r");
       const g = gridFor(b, undefined, undefined, false);
       const spec: MarkSpec = { columns: g.columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 25.4 / b.dpi, free: false, focus: false, layout: kind, first: 0, n: 5, cells: true, selected: 0, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours };
-      const doc = compiled.screen!.document as Record<string, any>;
       const out = marked(doc, laid, spec, 0);
       const json = JSON.stringify(out);
       expect(json.match(/"scroll":"[xy]"/g)?.length).toBe(JSON.stringify(doc).match(/"scroll":"[xy]"/g)?.length);

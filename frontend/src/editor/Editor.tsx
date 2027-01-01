@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { HistoryDialog } from "./HistoryDialog";
-import type { Compiled, CustomTheme, Design, Finding, LaidPage, Page, Panel, Screen, Size, Tile } from "../api/types";
-import { NoOutline, compileDesign, type CompilerInfo } from "../compile/index";
+import type { Compiled, CompilerInfo, CustomTheme, Design, Finding, LaidPage, Page, Panel, Screen, Size, Tile } from "../api/types";
 import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
@@ -9,7 +8,7 @@ import { ShareSheet } from "../store/ShareSheet";
 import { useSharing } from "../store/sharing";
 import type { Key } from "../i18n";
 import { tileKind } from "../setup/model";
-import { boardById, boardOfPanel, glassWords, panelsOffGlass, shownOn } from "../model/boards";
+import { boardById, boardOfPanel, glassWords, otherSizes, panelsOffGlass, shownOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
 import { designPageOf, flatIndex, fromFlat, gridFor, gridOfRows, localCompile, movedUp, pagesOf, placesFreely, seated, sizeFits, sizesGrid } from "../model/layout";
@@ -48,7 +47,7 @@ import type { PageTurn, PreviewControl } from "./PanelPreview";
 import { Picker } from "./Picker";
 import { ThemeStudio } from "./ThemeStudio";
 import { vouchEdit } from "./tryControl";
-import { byMode, idOf, lookOf, paired } from "../theme/custom";
+import { idOf, lookOf, paired } from "../theme/custom";
 
 type SaveState = { s: "idle" } | { s: "saving" } | { s: "saved" } | { s: "error"; reason: string };
 /** The editor's own width below which the glass would get less than about 320 px beside the two side columns (280 + 320 px, and its own padding): the tabs layout instead. */
@@ -63,9 +62,6 @@ type Drag = { entity?: string; from?: number; x: number; y: number; target: Drop
 type Cell = [number, number];
 type Pick = { anchor: DOMRect; at?: { page: number; i: number; cell?: Cell }; replace?: number; domainFirst?: string };
 
-/** Two answers' screens draw the same glass: document, state and values, and theme. */
-const sameScreen = (a?: Screen | null, b?: Screen | null) =>
-  !!a && !!b && JSON.stringify([a.document, a.state, a.values, a.theme]) === JSON.stringify([b.document, b.state, b.values, b.theme]);
 const TYPING = (el: Element | null) => !!el && (["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName) || (el as HTMLElement).isContentEditable);
 /** A tile's tag while an edit is replayed to follow it (never saved: only the replay's copy carries it). */
 const FOLLOW = "__df_follow";
@@ -158,10 +154,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [pageAsked, setPageAsked] = useState(0);  // counts the presses on the page's name: its settings come into view
   const [mtab, setMtab] = useState<"devices" | "screen" | "tile">("screen");
   const [remote, setRemote, remoteRef] = useLive<{ key: string; c: Compiled } | null>(null);
-  // The new page after the last (HA-3), drawn by the renderer as an empty page of the design is, from the browser's
-  // compile of the design with it: never sent to the integration, never saved.
+  // The new page after the last (HA-3), drawn by the renderer as an empty page of the design is: never saved.
   const [trail, setTrail] = useState<{ key: string; screen: Screen; laid: LaidPage } | null>(null);
-  const laidFor = useRef<{ key: string; c: Compiled | null }>({ key: "", c: null });
   const shownLaid = useRef<LaidPage | null>(null);
   // The latest compile that had a screen: what Edit layout's renderer shows until the next one compiles.
   // (By board: the last screen for another board was for the old glass.)
@@ -227,18 +221,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const setPreview = useCallback((c: PreviewControl | null) => (preview.current = c), []);
   // The compile last asked for, and the newest answer shown: an answer to an older request is not drawn.
   const asked = useRef({ key: "", seq: 0, shown: 0 });
-  // The browser's compiler's context (designs/compiler, asked once), and the bound values HA last gave, by binding.
-  const compilerInfo = useRef<CompilerInfo | null>(null);
-  const heard = useRef(new Map<string, unknown>());
-  const outlinesAsked = useRef(new Set<string>()); // the icons picked here that the browser's compiler had no outline of
-  const heardAt = useRef<unknown>(null); // the hass.states they were heard under: a state change makes them stale
-  const learn = (s?: Screen | null) => {
-    const b = (s as { bindings?: Record<string, unknown> } | null)?.bindings;
-    if (!b || !s?.values) return;
-    if (heardAt.current !== hass.states) { heard.current.clear(); heardAt.current = hass.states; }
-    if (heard.current.size > 2000) heard.current.clear();
-    for (const [k, x] of Object.entries(b)) if (k in s.values && (x as { template?: unknown }).template != null) heard.current.set(JSON.stringify(x), s.values[k]);
-  };
+  const compilerInfo = useRef<CompilerInfo | null>(null); // the tile library in use and the scripts a tile can run (designs/compiler)
   const root = useRef<HTMLDivElement>(null);
   // The layout follows the room the editor really has, not the window's: Home Assistant's sidebar takes 256 px of it. Three columns need the
   // glass's column to be wide enough (TABS_BELOW, less the two side columns); below that the phone's layout, with its tabs, is used.
@@ -274,18 +257,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   useSubscription(() => api.subscribeDesigns((all) => setOthers(all.filter((d) => d.id !== designId).map((d) => d.name))), null, [api, designId]);
   const [typed, setTyped] = useState<string | null>(null);
   useSubscription(() => api.subscribeThemes(setThemes), null, [api]);
-  // The browser's compiler wears a custom theme as the integration does: its saved message, by id.
-  useEffect(() => {
-    const info = compilerInfo.current;
-    if (info) compilerInfo.current = { ...info, themes: { ...info.themes, custom: byMode(themes) } };
-  }, [themes]);
   useEffect(() => {
     let gone = false;
     api.compiler?.().then((info) => {
-      if (gone) return;
-      const custom = themesRef.current.length ? byMode(themesRef.current) : info.themes.custom;
-      compilerInfo.current = { ...info, themes: { ...info.themes, custom } };
-    }).catch(() => { /* an integration without it: its compile only */ });
+      if (!gone) compilerInfo.current = info;
+    }).catch(() => { /* an integration without it: no library to compare, no scripts to offer */ });
     return () => { gone = true; };
   }, [api]);
   // What tiles take and entities offer (HA-5): asked again as a picker opens, so a new entity is known.
@@ -294,6 +270,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   useEffect(askWiring, [askWiring]);
 
   const dirty = !!design && ops.serialize(design) !== saved;
+  // An edit taken back by another leaves the bar where it is: gone, the click meant for Save would land on what is behind.
+  const editedOver = useRef<string>();
+  if (dirty) editedOver.current = saved;
+  const undone = !dirty && !!saved && editedOver.current === saved;
   /** "Differs: 1 tile removed, display settings." for the offer to restore. */
   const draftSummary = (d: Design, draft: ops.Content) => {
     const x = ops.draftDiff(ops.content(d), draft);
@@ -327,13 +307,19 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return () => { window.removeEventListener("pagehide", keepDraft); endName.current?.(); gone.current = true; leave.guard = null; keepDraft(); };
   }, []);
 
-  const [ticked, setTicked] = useState<string>(); // the panel put on the design last: the glass drawn is its
-  /** The design's board as its own panel announces it, so the glass here draws what that panel draws. */
-  const boardOf = (d: Design) => shownOn(boardById(boards, d.board), panels, d.id, ticked);
+  const [viewOn, setViewOn] = useState<string>(); // the panel of another size it is looked at on
+  /** The board it was designed for, as a panel of that size announces it; or the panel picked to look at it on. */
+  const boardOf = (d: Design) => shownOn(boardById(boards, d.board), panels, d.id, viewOn);
   // One object while its inputs hold: shownOn makes a new one, and the glass and the local compile key on it.
-  const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels, ticked]);
-  const made = design && boardById(boards, design.board), on = panels.filter((p) => p.design_id === design?.id);
-  const drawnOn = made && on.length && (made.w !== board.w || made.h !== board.h) ? { board: made.name, panel: (on.find((p) => p.panel_id === ticked) ?? on[0]).name } : undefined;
+  const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels, viewOn]);
+  const made = design && boardById(boards, design.board), elsewhereOn = made ? otherSizes(made, panels, design.id) : [];
+  /** One press from the size it was designed for to a panel of another size that shows it: the view alone, never the design. */
+  const viewAs = made && elsewhereOn.length > 0 && (
+    <div class="seg view" role="group" aria-label={t("size.view")}>
+      {[{ panel_id: undefined, name: made.name }, ...elsewhereOn].map((x) => (
+        <button aria-pressed={(elsewhereOn.some((p) => p.panel_id === viewOn) ? viewOn : undefined) === x.panel_id} title={x.name} onClick={() => { setViewOn(x.panel_id); setSub(0); }}><span>{x.name}</span></button>))}
+    </div>
+  );
   // A custom theme's saved version is part of what is drawn: a save of the theme draws the glass again.
   const keyOf = (d: Design) => {
     const own = idOf(d.theme);
@@ -356,33 +342,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
    * by an edit's handler (before the editor renders again) and after any render that changed what is shown; the
    * same request twice is sent once. @req HA-1
    */
-  /** The browser's own compile of `d`'s compiled page `pg` (the integration's, ported: CI holds them equal), or null
-   * where it can't (no designs/compiler, or a design the integration refuses and says why). */
-  const ownCompile = (d: Design, pg: number) => {
-    if (!compilerInfo.current) return null;
-    // A design kept on another library than the one in use (HA-10): only the integration has its copy.
-    if (d.library && d.library.sha256 !== compilerInfo.current.library?.sha256) return null;
-    try {
-      // HA's own value for a template (the browser reads it from hass.states, as HA would); an entity's is current.
-      return compileDesign(d, boardOf(d), compilerInfo.current, hass, pg, (haLookOf(d) && glassRef.current) || undefined,
-        (x) => (x.template != null && heardAt.current === hass.states ? heard.current.get(JSON.stringify(x)) : undefined)).compiled;
-    } catch (e) {
-      if (e instanceof NoOutline && api.outlines && !outlinesAsked.current.has(e.message)) {
-        outlinesAsked.current.add(e.message);
-        api.outlines([e.message]).then((more) => {
-          const info = compilerInfo.current;
-          if (info) compilerInfo.current = { ...info, outlines: { ...info.outlines, ...more } };
-        }).catch(() => { /* the integration draws it */ });
-      }
-      return null;
-    }
-  };
-  /** `d`'s first screen compiled by the browser, worked out once per design and glass (request() and keepInView share it). */
-  const placement = (d: Design) => {
-    const lk = JSON.stringify([keyOf(d), (haLookOf(d) && glassRef.current) || null]);
-    if (laidFor.current.key !== lk) laidFor.current = { key: lk, c: ownCompile(d, 0) };
-    return laidFor.current.c;
-  };
   const compileOpts = (d: Design, pg: number) => {
     const caps = boardOf(d).caps;
     return { ...(pg >= 0 ? { page: pg, preview: true, glass: (haLookOf(d) && glassRef.current) || undefined } : {}), ...(caps?.length ? { caps } : {}) };
@@ -390,17 +349,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const requestTrail = (d: Design) => {
     const k = keyOf(d);
     if (trailRef.current?.key === k) return;
-    const withNew = ops.addPage(d, "");
-    const pg = withNew.pages.length - 1;
-    const all = ownCompile(withNew, 0);
-    const shown = all ? pagesOf(all, withNew, pg)[0] : null;
-    const c = shown && shown.page >= 0 ? (all!.screen?.page === shown.page ? all : ownCompile(withNew, shown.page)) : null;
-    const laid = c?.layout.find((l) => l.page === c.screen?.page);
-    if (!c?.screen || !laid) return; // no browser compiler: the editor's own cell, as before
-    const t = { key: k, screen: c.screen, laid };
-    trailRef.current = t;
-    setTrail(t);
-    preview.current?.show(c.screen, laid);
+    const withNew = ops.addPage(d, ""), b = boardOf(d);
+    const at = pagesOf(localCompile(withNew, b, hass), withNew, withNew.pages.length - 1)[0]?.page ?? 0;
+    asked.current.key = ""; // the page shown before is asked for again when it is turned back to
+    const seq = ++asked.current.seq;
+    api.compile(withNew, b.id, compileOpts(withNew, at)).then((c) => {
+      const laid = c.layout?.find((l) => l.page === c.screen?.page);
+      if (seq !== asked.current.seq || !c.screen || !laid) return; // the editor's own cell, as before
+      setTrail(trailRef.current = { key: k, screen: c.screen, laid });
+      preview.current?.show(c.screen, laid);
+    }).catch(() => { /* the editor's own cell */ });
   };
   const trailRef = useRef<{ key: string; screen: Screen; laid: LaidPage } | null>(null);
   const request = () => {
@@ -409,42 +367,24 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (pageRef.current >= d.pages.length) return requestTrail(d);
     const b = boardOf(d);
     const k = keyOf(d);
-    // The page's placement: from the browser's compile (the answer's placement), else an answer to this design, else
-    // the editor's own layout. The same request twice stops here, before compiling a page.
-    placement(d);
+    // The page's placement: from an answer to this design, else the editor's own layout.
     const r = remoteRef.current;
-    const basis = laidFor.current.c ?? (r?.key === k && r.c.layout?.length ? r.c : localCompile(d, b, hass));
-    const want = shownOf(basis, d, pageRef.current, subRef.current).page;
-    const emu = want >= 0;
+    const want = shownOf(r?.key === k && r.c.layout?.length ? r.c : localCompile(d, b, hass), d, pageRef.current, subRef.current).page;
     const opts = compileOpts(d, want);
     const rk = JSON.stringify([k, opts]);
     if (rk === asked.current.key) return;
     const seq = ++asked.current.seq;
     asked.current.key = rk;
-    const first = laidFor.current.c;
-    const mine = first && emu && want !== first.screen?.page ? ownCompile(d, want) : first;
-    const draw = (c: Compiled) => {
+    // On the glass of the panel showing it (shownOn), as that panel compiles it; the design keeps its own board.
+    api.compile(d, b.id, opts).then((c) => {
+      if (seq < asked.current.shown) return;
       asked.current.shown = seq;
       setRemote({ key: k, c });
       if (!c.screen || !c.layout?.length) return;
       setGood({ board: d.board, c });
       const laid = c.layout.find((l) => l.page === c.screen!.page);
       // While a grip is held the glass shows the size it is at; this screen is drawn again once it is let go.
-      if (emu && laid && !sizingRef.current) preview.current?.show(picturesRef.current(c.screen), laid);
-    };
-    if (mine && emu) draw(mine);
-    // On the glass of the panel showing it (shownOn), as that panel compiles it; the design keeps its own board.
-    api.compile(d, b.id, opts).then((c) => {
-      if (seq < asked.current.shown) return;
-      learn(c.screen);
-      // The authority's answer: drawn again only where it differs from what the browser drew (HA's own values for a
-      // templated text, or a drift the parity job would have caught).
-      if (mine && emu && c.screen && sameScreen(mine.screen, c.screen)) return setRemote({ key: k, c });
-      // Only a preview's document is comparable: without `preview` the integration leaves the look's colours out (an empty page's request).
-      if (mine && emu && c.screen && JSON.stringify(mine.screen?.document) !== JSON.stringify(c.screen.document)) {
-        console.warn("LumiLang: the editor's compile differs from the integration's; drawing the integration's", d.board, want);
-      }
-      draw(c);
+      if (want >= 0 && laid && !sizingRef.current) preview.current?.show(picturesRef.current(c.screen), laid);
     }).catch(() => { if (asked.current.key === rk) asked.current.key = ""; });
   };
   // What an edit's handler didn't ask for (a page or glass picked): asked here, before the
@@ -533,7 +473,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
     const flat = design?.pages.flatMap((p) => p.tiles) ?? [];
-    return [f.code, (f.index != null && flat[f.index]?.entity) || f.index, (f as { binding?: string }).binding ?? ""].join("|");
+    return [f.code, (f.index != null && flat[f.index]?.entity) || (f.index ?? f.name), (f as { binding?: string }).binding ?? ""].join("|");
   };
   const warnedNow = JSON.stringify(warned.map((f) => [warnKey(f), f.message]));
   useEffect(() => {
@@ -599,9 +539,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const whereOf = (at: number, k: number): string => {
     if (at >= design.pages.length) return t("editor.page_new");
     const title = design.pages[at]?.title || t("editor.page_n", { n: at + 1 });
-    const many = screens.filter((x) => x.page === at).length;
     const pages = design.pages.length;
-    if (many > 1) return t(pages > 1 ? "editor.where.both" : "editor.where.screens", { n: at + 1, of: pages, page: title, screen: k + 1, screens: many });
+    // Where a page takes more than one screen they are counted as the dots on the glass count them.
+    if (screens.length - 1 > pages) return t("editor.where.screens", { page: title, screen: screens.findIndex((x) => x.page === at && x.sub === k) + 1, screens: screens.length - 1 });
     return pages > 1 ? t("editor.where.pages", { n: at + 1, of: pages, page: title }) : title;
   };
   /** Turns the glass one screen on or back, never round; false where there is none that way. */
@@ -652,6 +592,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         ? t("finding.one_row", { name: nameOf(tile) })
         : t("finding.shortened", { name: nameOf(tile), size: f.size.replace("x", "×"), fitted: f.fitted.replace("x", "×") });
     }
+    if (f.code === "by_hand") return f.name ? t("finding.by_hand", { name: f.name }) : t("finding.by_hand_around");
     if (f.code === "more_controls") return t("finding.more", { name: nameOf(tile), what: (f.what ?? []).map((x) => t(`finding.more.${x}` as Key)).join(", ") });
     const layoutName = (l?: string | null) => t(`layout.${l ?? "grid"}` as Key);
     if (f.code === "layout_fallback" && f.why) return t(`finding.layout_${f.why}` as Key, { layout: layoutName(f.layout), to: layoutName(f.to) });
@@ -679,11 +620,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (size === tileSize(flat[index], hass.states[flat[index].entity ?? ""])) return { design, compiled: good, laid: screen, shifted: [], away: [] };
     const all = fates.current.of, had = all.get(size);
     if (had) return had;
-    const f = resizeFate(design, board, hass, at, index, size, screen, (d) => ownCompile(d, screen.page));
+    const f = resizeFate(design, board, hass, at, index, size, screen);
     all.set(size, f);
     queueMicrotask(() => bump((n) => n + 1)); // its cameras' links are asked for by the next render (usePictures, above)
-    // No compile of the browser's own (a kept library, an icon it has no outline of): the integration's, drawn as it comes.
-    if (!f.compiled.screen && api.kind !== "mock") {
+    // The integration's own is drawn as it comes.
+    if (api.kind !== "mock") {
       api.compile(f.design, board.id, compileOpts(f.design, screen.page)).then((c) => {
         const laid = c.layout?.find((l) => l.page === c.screen?.page);
         if (all !== fates.current.of || !c.screen || !laid || c.screen.page !== screen.page) return;
@@ -745,7 +686,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const place = at != null && at >= 0 ? fromFlat(next, at) : null;
     if (!place) return;
     const b = boardOf(next);
-    const subs = pagesOf(placement(next) ?? localCompile(next, b, hass), next, place.page);
+    const subs = pagesOf(localCompile(next, b, hass), next, place.page);
     setPage(place.page);
     setSub(Math.max(0, subs.findIndex((lp) => lp.tiles.some((t) => t.index === at))));
   };
@@ -775,8 +716,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (pageRef.current > c.pages.length) { setPage(c.pages.length); setSub(0); }
     bump((n) => n + 1);
   };
-  const undo = () => { endName.current?.(); step(hist.current.undo(cur.current!)); };
-  const redo = () => { endName.current?.(); step(hist.current.redo(cur.current!)); };
+  const undo = () => { editedOver.current = undefined; endName.current?.(); step(hist.current.undo(cur.current!)); };
+  const redo = () => { editedOver.current = undefined; endName.current?.(); step(hist.current.redo(cur.current!)); };
   const selPlace = sel != null ? fromFlat(design, sel) : null;
   const [renameNow, setRenameNow] = useState<{ index: number; n: number } | null>(null); // the phone's Rename key (HA-213)
   // The tile just added, by what it is and not where it is: its name is offered for a change (HA-213). The offer is the
@@ -900,10 +841,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const next = ops.placeTile(moved, { page: target.page, i }, undefined);
     return { design: next, index: flatIndex(next, target.page, i) };
   };
-  /** Where `r` (a drop not made yet) would put the tile, worked out from the browser's compile; nothing is drawn (HA-61). */
+  /** Where `r` (a drop not made yet) would put the tile, worked out by the editor's own layout; nothing is drawn (HA-61). */
   const landing = (r: { design: Design; index: number } | null, from: number | undefined): Landing | null => {
-    const before = shownLaid.current, c = r && before ? ownCompile(r.design, 0) : null;
-    return r && before && c ? landingOf(before, c.layout, r.index, from) : null;
+    const before = shownLaid.current;
+    return r && before ? landingOf(before, localCompile(r.design, board, hass).layout, r.index, from) : null;
   };
   /** A ghost no bigger than GHOST_MAX: where one tile fills a page (bedside, one at a time) it would cover the screen. */
   const fitGhost = (g: Ghost): Ghost => {
@@ -1014,8 +955,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const name = what.entity ? friendlyName(hass, what.entity) : nameOf(flat[what.from!]);
         edit(() => r.design, what.entity ? t("editor.added", { name }) : t("editor.moved", { name, n: r.index + 1 }), () => r.index);
         // The glass goes to the screen the tile landed on, the page the note named.
-        const c = ownCompile(r.design, 0), on = c?.layout.find((l) => l.tiles.some((x) => x.index === r.index));
-        const where = c && on ? designPageOf(c, r.design, on.page) : null;
+        const c = localCompile(r.design, board, hass), on = c.layout.find((l) => l.tiles.some((x) => x.index === r.index));
+        const where = on ? designPageOf(c, r.design, on.page) : null;
         if (where) { setPage(where.page); setSub(where.sub); }
         select(r.index, true, what.from ?? r.index);
         if (what.entity) setOffer(offerKey({ entity: what.entity }));
@@ -1158,7 +1099,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   const keepMine = () => { const server = conflict!; setConflict(null); setD({ ...cur.current!, rev: server.rev, panels: server.panels }); doSave(server.rev); };
   const takeTheirs = () => { const server = conflict!; setConflict(null); hist.current.push(cur.current!); setD(server); markSaved(server); };
-  const discard = () => { endName.current?.(); const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); };
+  const discard = () => { endName.current?.(); const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); editedOver.current = undefined; };
   /** The search over all devices for the tile at `i`: another device, or the one its placeholder waits for. */
   const choose = (i: number, anchor: DOMRect) => {
     askWiring();
@@ -1168,7 +1109,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const d = cur.current!;
     const add = ids.filter((x) => !d.panels.includes(x)), drop = d.panels.filter((x) => !ids.includes(x));
     try {
-      if (add.length) { await api.assign(d.id, add); setTicked(add.at(-1)); }
+      if (add.length) { await api.assign(d.id, add); }
       if (drop.length) await api.unassign(drop);
       setD({ ...cur.current!, panels: ids });
       // A panel shows one display: ticking it here takes it from the one it showed, which the user is told.
@@ -1246,6 +1187,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <button class="btn text tb size-btn hide-narrow" title={t("size.title")} aria-label={t("size.button", { w: board.w, h: board.h })} onClick={() => setSizeOpen(true)}>
           <Icon name="tablet-dashboard" /><span>{board.w} × {board.h}</span>
         </button>
+        {!narrow && viewAs}
         <span class="grow" />
         {/* Undo, Redo, AI and Share stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
@@ -1282,7 +1224,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <aside class="pane pal" aria-label={t("editor.tab.devices")}>
           <Palette areaFirst={design.area_id} placed={ops.placements(design)} onAdd={append} onDragStart={(entity, e) => startDrag(e, { entity })} dragging={drag?.entity} />
         </aside>
-        <section class={`center${dirty || save.s !== "idle" ? "" : " clean"}`} aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
+        <section class={`center${dirty || undone || save.s !== "idle" ? "" : " clean"}`} aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
           onKeyDown={(e) => {
             // Page Up and Page Down turn the glass (HA-60); on a tile picked up they move the tile (onTileKey).
             if (e.defaultPrevented || (e.target as HTMLElement).closest?.("input, select, textarea") || (e.key !== "PageDown" && e.key !== "PageUp")) return;
@@ -1432,7 +1374,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             board={board}
             compiled={compiled}
             panels={panels}
-            drawnOn={drawnOn}
+            viewAs={viewAs}
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
             onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}
@@ -1465,14 +1407,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           </button>
         ))}
       </nav>
-      {(dirty || save.s !== "idle") && (
+      {(dirty || undone || save.s !== "idle") && (
         <div class="savebar" role="region" aria-label={t("save.unsaved")}>
           <span class={`msg${save.s === "error" ? " err" : ""}`} role="status">
-            {save.s === "saving" ? t("save.saving") : save.s === "saved" ? t("save.saved") : save.s === "error" ? t("save.failed", { reason: save.reason }) : held ? t("save.held") : t("save.unsaved")}
+            {save.s === "saving" ? t("save.saving") : save.s === "saved" ? t("save.saved") : save.s === "error" ? t("save.failed", { reason: save.reason }) : held ? t("save.held") : t(dirty ? "save.unsaved" : "save.none")}
           </span>
           {dirty && <button class="btn text" onClick={discard} disabled={save.s === "saving"}>{t("save.discard")}</button>}
-          {dirty && (
-            <button class="btn" onClick={() => doSave()} disabled={save.s === "saving" || !!held}
+          {(dirty || undone) && (
+            <button class="btn" onClick={() => doSave()} disabled={!dirty || save.s === "saving" || !!held}
               title={held ? t("save.held") : issues.length ? t("save.warnings", { n: issues.length, list: issues.map(humanFinding).join("\n") }) : saveLabel}>
               <span class="lbl">{save.s === "saving" ? t("save.saving") : saveLabel}</span>
               {issues.length > 0 && save.s !== "saving" && <span class="wcount" aria-hidden="true"><Icon name="alert-circle-outline" />{issues.length}</span>}
@@ -1547,7 +1489,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           }}
         />
       )}
-      {sizing_ && <SizeDialog value={design.board} drawn={board} shownOn={panels.filter((p) => p.design_id === design.id).map((p) => p.name)}
+      {sizing_ && <SizeDialog value={design.board} drawn={elsewhereOn[0] ? shownOn(made!, panels, design.id, elsewhereOn[0].panel_id) : board} shownOn={panels.filter((p) => p.design_id === design.id).map((p) => p.name)}
         onClose={() => setSizeOpen(false)}
         onUse={(b) => { edit((d) => ops.patchDesign(d, { board: b })); setSub(0); setSizeOpen(false); }}
         onCopy={async (b) => {

@@ -91,7 +91,7 @@ from .icons import mdi_name
 from .library import LIBRARY
 from .lineage import async_shares
 from .lumilang import LumiLangError
-from .messages import async_error_text, send_translated
+from .messages import send_translated
 from .outlines import async_outlines
 from .panel import ACTIONS_SCHEMA, DATA_DEFAULT_DARK_THEME, DATA_DEFAULT_THEME, DATA_THEMES, action_scripts
 from .repairs import PANEL_AWAY
@@ -483,6 +483,9 @@ async def async_layout(
     out["findings"] += findings(out["wiring"]) + _dead(screen.get("dead") or [])
     if saved and saved.get("layout") != documents.LAYOUT and "ids" in screen:  # about to become one document
         out["findings"] += documents.gained(await async_compile(hass, saved, ref, 0, area_id, caps=caps), screen)
+    for name in screen.get("lost", []):  # @req HA-311
+        said = f"changed by hand, made again when saved: {name or 'what is around the tiles'}"
+        out["findings"].append({"severity": "warning", "code": "by_hand", "name": name, "message": said})
     return out
 
 
@@ -500,7 +503,7 @@ def _dead(dead: list[dict[str, str]]) -> list[dict[str, Any]]:
 def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, Any]:
     """async_layout's answer from a compiled screen (async_compile's); `exists` says whether HA has an entity.
 
-    Pure, so the editor's own compiler (frontend/src/compile) is checked against it: scripts/browser_compiler.py."""
+    Pure, so the page tests read the same answer: tests/test_browser_compiler.py."""
     full, grid = screen["full"], screen["grid"]
     tiles = [
         (p, i, t if isinstance(t, dict) else {"entity": t})  # a room screen's tiles are entity ids
@@ -1107,10 +1110,7 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
                 screen["document"] = documents.resolved(screen["document"], board_display(ref))
             screen["document"] = await async_write_out(hass, screen["document"])
     except (SpecError, LumiLangError, vol.Invalid, WriteOutError) as err:
-        said = str(err)
-        if isinstance(err, documents.ByHand):
-            said = await async_error_text(hass, err.translation_key, **(err.translation_placeholders or {}))
-        finding = {"severity": "error", "code": "compile", "message": said}
+        finding = {"severity": "error", "code": "compile", "message": str(err)}
         result = {"verdict": None, "columns": None, "pages": 0, "layout": [], "findings": [finding], "screen": None}
         connection.send_result(msg["id"], {"ok": False, "checked_by": DOMAIN, "board": ref, **result})
         return
@@ -1544,11 +1544,10 @@ async def ws_preview_bundle(
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """What the editor's own compiler (frontend/src/compile) reads besides hass.states, asked once per editor: the
-    glass texts and state names in HA's language, the temperature unit, each script's service and fields (HA-25), the
+    """What a design is compiled with besides hass.states, asked once per editor: the glass
+    texts and state names in HA's language, the temperature unit, each script's service and fields (HA-25), the
     pinned `ha` library and HA's themes.
-    The editor draws an edit with it at once; this integration's compile stays the authority. `outlines`: the icons
-    the entities wear now and the tiles' own; a design with another is left to the integration (HA-280)."""  # @req HA-1
+    `outlines`: the icons the entities wear now and the tiles' own (HA-280)."""  # @req HA-1
     domains = {s.domain for s in hass.states.async_all()} | {"climate"}
     translations = await async_get_translations(hass, hass.config.language, "entity_component", domains)
     icons = {mdi_name(s.attributes.get("icon")) for s in hass.states.async_all()} | SIZED_ICONS
@@ -1583,7 +1582,7 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_outlines(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The outlines of icons a person picks while editing, for the editor's own compiler."""  # @req HA-280
+    """The outlines of icons by name."""  # @req HA-280
     connection.send_result(msg["id"], await async_outlines(hass, msg["names"]))
 
 

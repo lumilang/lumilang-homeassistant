@@ -22,12 +22,13 @@ import voluptuous as vol
 
 from . import spec as specs
 from .display import Display
-from .messages import english
 from .tiles import CLASSES as TILE_CLASSES, ROW_KEY, ROWS, WHILE_CAP, Tile, as_mdi, marked, settle_camera
 from .values import calc
 
 LAYOUT = "flow"
 OWN = ("document", "parts", "screens", "places")  # a spec's keys that are this module's
+KEPT = (*OWN, "grouped", "frame")  # all of them: also whether groups have headings, and the mark around the tiles
+MOST_VALUES = 5_100  # a document's, parsed: what a C3 and a 3.5" board without extra memory hold (HA-311.md)
 # LumiLang's size classes, a later one winning: the most
 # columns, the mm a page's rows have on its smallest board, and those of a line of one row.
 # The first is a tile's own place, the others are its `when`.
@@ -55,11 +56,8 @@ def _larger_classes(shape: str, few: bool) -> dict[str, dict[str, str]]:
     lines, so there is room for more."""
     k = (HUGE if shape == "huge" else 1) * (1.3 if few else 1)
     chip, glyph = ({"width": f"{k * mm:.1f}mm", "height": f"{k * mm:.1f}mm"} for mm in (9.5, 5.5))
-    state, count = {"font": "title" if k > 1 else "body"}, {"font": "numeral" if few else "title"}
-    larger = {"chip": chip, "glyph": glyph, "feature": chip, "name": {"font": "body"}, "state": state, "count": count}
-    larger["line"] = {"height": 26 if k > 1 else 20}
-    # Beside large digits a unit may have no room: then it stands under them.
-    return larger | ({"reading": {"wrap": True}, "unit": {"width": "hug"}} if few else {})
+    state, line = {"font": "title" if k > 1 else "body"}, {"height": 26 if k > 1 else 20}
+    return {"chip": chip, "glyph": glyph, "feature": chip, "name": {"font": "body"}, "state": state, "line": line}
 
 
 # A number a tile is about stands apart from its words: the panel's large digits are digits alone, and where a line is
@@ -82,22 +80,33 @@ def _split(t: Tile) -> None:
         t.bindings |= {f"{tid}.{key}": {"template": text + way, "as": "string"} for key, way in ways.items()}
 
 
-def _apart(v: Any, reading: bool) -> Any:
-    """A component of SPLIT with that text as its two parts, and its setpoint as a number of its own."""
+def _apart(v: Any, target: str = "") -> Any:
+    """A component of SPLIT with that text as its two parts; `target`: a heating's, its setpoint a number with that
+    word under it where a large screen has room."""
     if isinstance(v, list):
-        return [_apart(x, reading) for x in v]
+        return [_apart(x, target) for x in v]
     if not isinstance(v, dict):
         return v
     if v.get("text") == "{txt}":
         line = {"type": "label", "max-lines": 1}
-        if reading:
+        if not target:
             number = {**line, "class": "count", "text": "{num}", "hidden": "{num == ''}"}
             words = {**line, "class": "unit", "text-overflow": "ellipsis", "text": "{unit}"}
             return {"type": "row", "class": "reading", "width": "fill", "align": "end", "children": [number, words]}
         kids = [{**line, "class": "state", "text": text} for text in ("{now}", "{mode}")]
         return {"type": "row", "class": "line", "width": "fill", "gap": "1mm", "wrap": True, "children": kids}
-    out = {k: _apart(x, reading) for k, x in v.items()}
-    return {**out, "class": "count"} if v.get("class") == "big" else out
+    if v.get("class") == "big" and target:
+        word = {
+            "type": "label",
+            "style": {"font": "label", "color": "muted"},
+            "text": target,
+            "text-align": "center",
+            "width": "fill",
+        }
+        word |= {"hidden": True, "when": {shape: {"hidden": False} for shape in ("large", "huge")}}
+        kids = [{**v, "class": "count"}, word]
+        return {"type": "col", "width": "fill", "justify": "center", "gap": 0, "children": kids}
+    return {k: _apart(x, target) for k, x in v.items()}
 
 
 PAGED = "floor(page)"  # in a document that pages on some size class
@@ -291,9 +300,37 @@ def _renamed(what: Any, ids: dict[str, str]) -> Any:
 def _mark(tile: Tile, entity: str | None) -> str:
     """What a tile is now, to see later whether a person changed it; its place and its entity left out, for they may
     change."""
-    now = [tile.node, tile.layers, tile.bindings, tile.actions]
-    said = json.dumps(_renamed(now, {tile.node["id"]: "t"}), sort_keys=True)
-    return hashlib.sha256(said.replace(entity or "\0", "").encode()).hexdigest()[:16]
+    now = [tile.node, tile.layers, tile.bindings, tile.actions, tile.state]
+    return _digest(_renamed(now, {tile.node["id"]: "t"}), entity or "\0")
+
+
+def _digest(what: Any, without: str = "\0") -> str:
+    return hashlib.sha256(json.dumps(what, sort_keys=True).replace(without, "").encode()).hexdigest()[:16]
+
+
+def _frame(document: dict[str, Any], parts: dict[str, Any]) -> str:
+    """The mark of what is around the tiles: header, pages, classes, and each tile's place."""
+    around = deepcopy({k: v for k, v in document.items() if k != "id"})
+    for grid in _grids(around):
+        grid["children"] = [{x: k[x] for x in PLACE if x in k} if k.get("id") in parts else k for k in grid["children"]]
+    sheets = [s for s in around.pop("layers", []) for c in s["root"]["children"] if not re.match(r"t\d+\D", c["id"])]
+    return _digest([around, sheets])
+
+
+def by_hand(spec: dict[str, Any]) -> set[str]:
+    """What a person changed in a saved document: the ids of its tiles, and "" for what is around them."""
+    whole, parts = _joined(spec["document"], spec["places"]) or {}, spec["parts"]
+    hand = {t for t, p in parts.items() if _mark(_taken(whole, t, p), p["tile"].get("entity")) != p["mark"]}
+    return hand | ({""} if "frame" in spec and _frame(whole, parts) != spec["frame"] else set())
+
+
+def remark(spec: dict[str, Any], hand: set[str]) -> None:
+    """Marks a saved document anew after entities in it got other names; `hand` is what was changed by hand before."""
+    whole, parts = _joined(spec["document"], spec["places"]) or {}, spec["parts"]
+    for tid in parts.keys() - hand:
+        parts[tid]["mark"] = _mark(_taken(whole, tid, parts[tid]), parts[tid]["tile"].get("entity"))
+    if "" not in hand:
+        spec["frame"] = _frame(whole, parts)
 
 
 def _facts(ctx: specs.Context, tile: dict[str, Any], titles: list[str | None]) -> Any:
@@ -306,20 +343,12 @@ def _facts(ctx: specs.Context, tile: dict[str, Any], titles: list[str | None]) -
     return [e.name, e.icon, e.device_class, e.made_for]
 
 
-class ByHand(vol.Invalid):
-    """A tile whose node was written by hand cannot take a setting: said in the person's language (messages.py)."""
-
-    translation_domain, translation_key = specs.DOMAIN, "tile_by_hand"
-    translation_placeholders: dict[str, str] | None = None
-
-    def __init__(self, name: str) -> None:
-        super().__init__(english(self.translation_key, name=name))
-        self.translation_placeholders = {"name": name}
-
-
-def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict[str, Any]:
+def settle(
+    spec: dict[str, Any], ctx: specs.Context, card: bool = False, lost: list[str] | None = None
+) -> dict[str, Any]:
     """`spec`, its `pages` now in its document: a tile it has is moved, a new one made, one no longer there dropped.
-    `card`: on a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it."""
+    `card`: on a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost` gets
+    the name of each tile changed by hand that is not taken over, and "" for a change around the tiles."""
     old, left = _joined(spec.get("document"), spec.get("places") or {}), dict(spec.get("parts") or {})
     asked = specs._pages(spec)
     titles = [p.get("title") for p in asked]
@@ -328,6 +357,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
     parts: dict[str, dict[str, Any]] = {}
     screens: list[tuple[dict[str, Any], list[Tile]]] = []
     lib: set[str] = set()
+    hand = by_hand(spec) if old else set()
 
     def make(tile: dict[str, Any], tid: str) -> Tile:
         cell = Whole() if alone else Cell()
@@ -344,15 +374,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
 
     def part_of(tile: dict[str, Any]) -> str | None:
         """The part a tile already is: the first left that was made from the same choices."""
-        found = next((k for k, p in left.items() if p["tile"] == tile), None)
-        if found is None and any(
-            p["tile"].get("entity") == tile.get("entity", "") and by_hand(k, p) for k, p in left.items()
-        ):
-            raise ByHand(named.name if (named := ctx.entities.get(tile["entity"])) else tile["entity"])
-        return found
-
-    def by_hand(tid: str, part: dict[str, Any]) -> bool:
-        return _mark(_taken(old or {}, tid, part), part["tile"].get("entity")) != part["mark"]
+        return next((k for k, p in left.items() if p["tile"] == tile), None)
 
     for page in asked:
         tiles, fresh, alone = [], [], _alone(page)
@@ -364,7 +386,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
             tid = part_of(tile)
             part = left.pop(tid) if tid else None
             place = f"t{len(parts)}"
-            if part and (by_hand(tid, part) or (not card and facts in (None, part["facts"]))):
+            if part and (tid in hand or (not card and facts in (None, part["facts"]))):
                 tiles.append(deepcopy(_taken(old, tid, part)))
                 kept[id(tiles[-1])] = part
                 moved[tid] = place
@@ -391,6 +413,8 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
             t.node, t.layers, t.bindings, t.actions, t.state = _renamed(
                 [t.node, t.layers, t.bindings, t.actions, t.state], moved
             )
+    if lost is not None:
+        lost += [_named(left[k]["tile"], ctx) if k else k for k in sorted(hand - moved.keys())]
     specs._apart(every)
     spans, own = {t.node["id"]: specs._span(t) for t in every}, {t.node["id"]: set(t.node) for t in every}
     document = _document(spec, screens, parts, ctx, old or {}, [t for t in every if id(t) in kept])
@@ -409,9 +433,18 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
         }
         was = kept.get(id(t))
         part["mark"] = was["mark"] if was else _mark(_taken(document, tid, part), part["tile"].get("entity"))
+    frame = _frame(document, parts)
     places = _beside(document)
+    if (values := specs._values(document)) > MOST_VALUES and not card:
+        raise specs.SpecError(ctx.texts["too_much"].format(percent=math.ceil(100 * values / MOST_VALUES)))
     rest = {k: v for k, v in spec.items() if k not in ("tiles", "pages", *(() if "pages" in spec else ("title",)))}
-    return {**rest, "document": document, "parts": parts, "screens": [s for s, _ in screens], "places": places}
+    own = {"document": document, "parts": parts, "screens": [s for s, _ in screens], "places": places}
+    return {**rest, **own, "frame": frame}
+
+
+def _named(tile: dict[str, Any], ctx: specs.Context) -> str:
+    entity = ctx.entities.get(tile.get("entity", ""))
+    return tile.get("name") or (entity.name if entity else tile.get("entity") or tile["tile"])
 
 
 def _groups(tiles: list[Tile], parts: dict[str, dict[str, Any]], texts: dict[str, str]) -> Iterator[dict[str, Any]]:
@@ -530,8 +563,10 @@ def _document(
     if any(t.node["type"] == "clock" for t in tiles):
         doc["globals"] = dict(specs.CLOCK_GLOBALS)
     doc = as_mdi(marked(doc, ctx.texts["decimal"]))
-    made = doc.get("components") or {}
-    doc["components"] = _larger({k: _apart(v, SPLIT[k] is READING) if k in SPLIT else v for k, v in made.items()})
+    made, target = doc.get("components") or {}, ctx.texts.get("target") or specs.TEXTS["target"]
+    doc["components"] = _larger(
+        {k: _apart(v, target if k == "climate" else "") if k in SPLIT else v for k, v in made.items()}
+    )
     _keep_components(doc, old, kept)
     if layers := list(_layers(tiles)):
         doc["layers"] = as_mdi({"layers": layers})["layers"]
@@ -601,7 +636,14 @@ def beside(spec: dict[str, Any], saved: dict[str, Any] | None) -> dict[str, Any]
         return spec
     if "sections" in (saved.get("layout"), *(p.get("layout") for p in saved.get("pages", []))):
         return {**spec, "grouped": True}
-    return {**spec, **{k: saved[k] for k in (*OWN, "grouped") if "document" in saved and k in saved}}
+    if "document" not in saved:
+        return spec
+    own = {k: saved[k] for k in KEPT if k in saved}
+    asked = [(p.get("title"), p["tiles"]) for p in specs._pages(spec)]
+    same = asked == [(p.get("title"), p["tiles"]) for p in pages(saved)]
+    if same and "" in by_hand(saved) and all(spec.get(k) == saved.get(k) for k in ("header", "empty")):
+        return {k: v for k, v in spec.items() if k not in ("pages", "tiles", "title")} | own  # as the person made it
+    return {**spec, **own}
 
 
 def gained(old: dict[str, Any], new: dict[str, Any]) -> list[dict[str, Any]]:
@@ -637,12 +679,43 @@ async def async_settled(
     """`spec` as it is saved: of this layout, its tiles in its document (`before`, the saved one, where it has none of
     its own); of any other, as it is. Raises vol.Invalid where the document cannot be made."""
     if spec.get("layout") != LAYOUT or "area" in spec:
-        return {k: v for k, v in spec.items() if k not in (*OWN, "grouped")}
+        return {k: v for k, v in spec.items() if k not in KEPT}
     spec = beside(spec, before)
+    if "document" in spec and not spec.keys() & {"pages", "tiles"} and "" in by_hand(spec):
+        return spec  # changed by hand around its tiles: none of it is made again
     try:
         return settle(specs.SPEC_SCHEMA(spec), await specs.async_context(hass, spec))
     except specs.SpecError as err:
         raise vol.Invalid(str(err)) from err
+
+
+async def async_lost(hass: HomeAssistant, spec: dict[str, Any]) -> list[str]:
+    """What a person changed by hand that saving `spec` leaves out, as `settle` names it."""
+    lost: list[str] = []
+    if "document" in spec:
+        settle(specs.SPEC_SCHEMA(spec), await specs.async_context(hass, spec), lost=lost)
+    return lost
+
+
+async def async_read(hass: HomeAssistant, spec: dict[str, Any]) -> list[str]:
+    """Marks a document from a file by what its settings make here, for its own marks are the file's word, and gives
+    the actions it has beyond that."""
+    plain = {k: v for k, v in spec.items() if k not in (*OWN, "frame")} | {"pages": pages(spec)}
+    made = await async_settled(hass, plain)
+    grids = [{k.get("id") for k in g["children"]} for g in _grids(spec["document"])]
+    more: set[str] = set()
+    for (tid, part), mine in zip(
+        [(t, p) for here in grids for t, p in spec["parts"].items() if t in here], made["parts"].values(), strict=True
+    ):
+        part |= {"mark": mine["mark"], "facts": mine["facts"]}
+        ours = _renamed(mine["actions"], dict.fromkeys(made["parts"], tid))
+        more |= {step for verb, steps in part["actions"].items() if steps != ours.get(verb) for step in _calls(steps)}
+    spec["frame"] = made["frame"]
+    return sorted(more)
+
+
+def _calls(steps: Any) -> set[str]:
+    return set(re.findall(r'"(?:action|service)": "([^"]+)"', json.dumps(steps)))
 
 
 def resolved(document: dict[str, Any], display: Display, places: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -701,8 +774,9 @@ def show(
     spec: dict[str, Any], display: Display, ctx: specs.Context, page: int, design_page: int | None
 ) -> dict[str, Any]:
     """The saved document as a screen, as `compile_spec` answers; the caller puts the look's colours in."""
+    lost: list[str] = []
     if "document" not in spec or "pages" in spec or "tiles" in spec or display.card:
-        spec = settle(spec, ctx, bool(display.card))
+        spec = settle(spec, ctx, bool(display.card), lost)
     document, parts = spec["document"], spec["parts"]
     shape = size_class(*display.mm)
     nodes = [g["children"] if "columns" in g else [] for g in _grids(document)]
@@ -753,6 +827,7 @@ def show(
         "placed": placed,
         "columns": columns,
         "ids": list(parts),
+        "lost": lost,
         "layouts": [LAYOUT] * n,
         **({"local": True} if n > 1 else {}),
     }

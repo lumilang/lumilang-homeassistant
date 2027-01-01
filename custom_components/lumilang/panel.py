@@ -506,7 +506,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._update(announce=msg)
             self._heard_ident(msg.get("ident"))
             if self.display != before:
-                self._recompile()
+                if self.hass.data[DESIGNS].get(self.design or "") and not before.caps >= documents.CAPS:
+                    # Updated: the design as it is saved, which the panel may have been too old for.   @req HA-311
+                    job = self.async_show_design(self.design or "", (self.screen or {}).get("page", 0), automatic=True)
+                    self.hass.async_create_task(self._logged(job), eager_start=True)
+                else:
+                    self._recompile()
                 if (WHILE_CAP in before.caps) != (WHILE_CAP in self.display.caps):
                     self._reshow_document()
             if self.size_classes != classes:  # other `when` patches apply: the board pass sends it again

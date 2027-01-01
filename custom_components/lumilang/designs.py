@@ -55,7 +55,7 @@ MAX_YAML = 256 * 1024
 MAX_PAGES, MAX_TILES = 20, 240  # well past any glass; they bound what one save costs
 # What "Copy layout from…" takes from the other design: its tiles and how they are arranged, not its name, board,
 # room, title or look.
-LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty", *documents.OWN)
+LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty", *documents.KEPT)
 # The spec keys the editor shows beside `pages` and passes back unchanged.
 SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to", "library", "pictures")
 
@@ -251,6 +251,8 @@ class DesignStore:
         for design_id, design in self._designs.items():
             # A rename reaches its actions, a raw tile's bindings and templates too.
             spec = renamed(design["spec"], old, data["entity_id"]) if old else copy.deepcopy(design["spec"])
+            if "document" in spec and spec != design["spec"]:
+                documents.remark(spec, documents.by_hand(design["spec"]))
             bind(spec, self._uid_of, self._resolve)
             if spec != design["spec"]:
                 self._designs[design_id] = {**design, "spec": spec}
@@ -297,10 +299,10 @@ class DesignStore:
     async def async_create(self, data: dict[str, Any], design_id: str | None = None) -> dict[str, Any]:
         """A new design; a name that is taken is stored numbered ("Kitchen 2"), never refused (HA-56)."""
         valid = DESIGN_SCHEMA({k: v for k, v in data.items() if k in FIELDS})
-        valid["name"] = self.free_name(valid["name"])
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
         valid["spec"] = await documents.async_settled(self.hass, valid["spec"])
+        valid["name"] = self.free_name(valid["name"])  # with nothing awaited until it is taken
         now = dt_util.utcnow().isoformat()
         design_id = design_id or f"d{secrets.token_hex(4)}"
         while design_id in self._designs:
@@ -328,12 +330,12 @@ class DesignStore:
             raise DesignConflict("design_conflict", name=current["name"], rev=current["rev"])
         merged = {k: current[k] for k in FIELDS} | {k: v for k, v in changes.items() if k in FIELDS}
         valid = DESIGN_SCHEMA(merged)
-        valid["name"] = self.free_name(valid["name"], design_id)
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
         valid["spec"] = await documents.async_settled(self.hass, valid["spec"], current["spec"])
         if (now_rev := self._require(design_id)["rev"]) != current["rev"]:  # saved by another meanwhile
             raise DesignConflict("design_conflict", name=current["name"], rev=now_rev)
+        valid["name"] = self.free_name(valid["name"], design_id)
         now = dt_util.utcnow().isoformat()
         # What it was before it became one document stays, however many versions follow.  @req HA-311
         turned = "document" in valid["spec"] and "document" not in current["spec"]
@@ -366,7 +368,8 @@ class DesignStore:
     ) -> dict[str, Any]:
         """A design from a screen file's YAML (schema/screen.schema.json). Addresses written into its drawn tiles are
         asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them. A panel loads no other.
-        ControlsAsked until `controls`, for a file that controls a security device."""
+        ControlsAsked until `controls`, for a file that controls a security device, or whose document has actions that
+        its tiles' settings do not show."""
         if len(text.encode()) > MAX_YAML:
             raise vol.Invalid(f"a screen file is at most {MAX_YAML // 1024} KB")
         # Plain YAML: HA's loader would honour !include, !secret and !env_var, and put files into a design.
@@ -376,7 +379,11 @@ class DesignStore:
             raise vol.Invalid(f"not YAML: {err}") from err
         from .asking import guarded  # asking reads modules that read this one
 
-        if not controls and (devices := guarded(self.hass, spec)):
+        more: list[str] = []
+        if isinstance(spec, dict) and "document" in spec:
+            spec = DESIGN_SCHEMA({"name": name, "spec": spec})["spec"]
+            more = await documents.async_read(self.hass, spec)
+        if not controls and (devices := sorted({*guarded(self.hass, spec), *more})):
             raise ControlsAsked(devices)
         found, without = picture_sources.written_in(spec, bool(pictures))
         if found and pictures is None:

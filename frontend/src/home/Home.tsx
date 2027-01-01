@@ -6,9 +6,8 @@ import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
 import { boardById, boardOfPanel, boardOfScreen, shownOn } from "../model/boards";
-import type { CompilerInfo } from "../compile/index";
 import { localCompile } from "../model/layout";
-import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { RenderedThumb } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
@@ -39,13 +38,13 @@ function drawKey(design: Design, hass: ReturnType<typeof useApp>["hass"]): strin
 }
 
 /** A design's card: its first screen as the panel draws it (the renderer the integration ships). */
-function Thumb({ design, board, info }: { design: Design; board: Board; info: CompilerInfo | null | undefined }) {
+function Thumb({ design, board }: { design: Design; board: Board }) {
   const { hass, api } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const box = useCardThumb(ref);
   return (
     <div class="dthumb" ref={ref}>
-      <RenderedThumb api={api} board={board} design={design} hass={hass} info={info} px={thumbScale(board, box)} label={design.name} light={lightGlass(design, board)} />
+      <RenderedThumb api={api} board={board} design={design} hass={hass} px={thumbScale(board, box)} label={design.name} light={lightGlass(design, board)} />
     </div>
   );
 }
@@ -57,7 +56,6 @@ const lightGlass = (d: Design, board: ReturnType<typeof boardById>): boolean => 
 /** The Designs page. `toPanels`: opened as /panels (a repair's link, a bookmark), so it starts at the Panels section. */
 export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; onAtPanels?: () => void; onUpdates?: (count: number) => void } = {}) {
   const { api, t, navigate, toast, hass, boards } = useApp();
-  const info = useDrawInfo(api);
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
   // What the broker shows that is not added: waiting ones are listed with the added ones, the rest below them.
@@ -190,7 +188,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <HomeUpdates panels={panels} onCount={onUpdates} />
           <div class="grid-d">
             {designs.map((d) => (
-              <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
+              <DesignCard design={d} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
                 onDashboard={api.kind === "mock" ? undefined : () => setOnDash(designCard(d))}
                 onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
                 onShare={api.sharePublish ? () => setSharing({ kind: "design", id: d.id }) : undefined}
@@ -198,7 +196,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
             ))}
             {files.map((f) => (
-              <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels} info={info}
+              <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels}
                 onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
                 onAsk={editor.canAsk(f.file, files) ? () => editor.ask(f.file) : undefined}
                 onDashboard={api.kind === "mock" ? undefined : () => setOnDash(fileCard(f))}
@@ -254,8 +252,8 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   );
 }
 
-function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
-  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
+function DesignCard({ design: d, panels, onInstall, onShowOn, onDashboard, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
+  design: Design; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
   const { off: shareOff } = useSharing();
@@ -271,7 +269,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
   return (
     <div class="card dcard">
       <button class="open" onClick={() => navigate(`/design/${d.id}`)} aria-label={t("design.open_name", { name: d.name })}>
-        <Thumb design={d} board={b} info={info} />
+        <Thumb design={d} board={b} />
         <div class="dmeta">
           <b>{d.name}</b>
           <span class="muted">{b.name}</span>

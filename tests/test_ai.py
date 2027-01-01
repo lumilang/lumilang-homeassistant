@@ -20,6 +20,7 @@ try:
 except ImportError:  # HA before 2026.9
     from voluptuous_openapi import convert as to_openapi
 
+from custom_components.lumilang import document as documents
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.const import CONF_LUMILANG_MCP, DOMAIN
 from custom_components.lumilang.lumilang import state_keys
@@ -317,6 +318,19 @@ async def test_apply_a_spec_and_a_document(hass, ai, mqtt_mock):
 async def test_apply_refuses_what_is_not_exposed(hass, ai, mqtt_mock, args, why):
     with pytest.raises((HomeAssistantError, vol.Invalid), match=why):
         await call(hass, "apply_screen", panel="disp-b2", **args)
+    assert not published(mqtt_mock, "dn/lumilang/doc")
+
+
+@pytest.mark.parametrize("key", ["document", "parts", "screens", "places", "frame", "grouped"])
+@pytest.mark.parametrize("tool", ["apply_screen", "render_document"])
+async def test_a_spec_from_an_assistant_has_tiles_and_no_saved_document(hass, ai, mqtt_mock, tool, key):
+    """What a saved design holds beside its tiles is taken as it is, so it comes from Home Assistant alone."""
+    tiles = {"layout": "flow", "tiles": ["light.kitchen"]}
+    saved = await documents.async_settled(hass, tiles)
+    with pytest.raises(HomeAssistantError, match="has tiles or pages"):
+        await call(hass, tool, panel="disp-b2", spec=saved)
+    with pytest.raises(HomeAssistantError, match=key):
+        await call(hass, tool, panel="disp-b2", spec={**tiles, key: saved.get(key, True)})
     assert not published(mqtt_mock, "dn/lumilang/doc")
 
 

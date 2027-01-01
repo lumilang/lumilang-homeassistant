@@ -143,20 +143,5 @@ export function randomSeedFor(d: Draft): string {
 export const fresh = (): VariantDraft => ({ seed: DEFAULT.seed, direction: DEFAULT.direction, overrides: {} });
 export const DEFAULT_MODE = DEFAULT.mode as Mode;
 
-/** themes.py `message`: a variant's message, or for a YAML theme not derived yet its seed, mode and overrides. */
-function messageOf(m: Mode, v: NonNullable<CustomTheme["variants"][Mode]>): ThemeMessage {
-  if (v.message) return v.message;
-  return { seed: v.seed, mode: m, ...(Object.keys(v.overrides).length && m !== "night" ? { colors: v.overrides } : {}) };
-}
-
-/** themes.py `by_mode`: every theme's message and shown colours by mode, by id (designs/compiler's `themes.custom`). */
-export function byMode(themes: CustomTheme[]): Record<string, Record<string, { message: ThemeMessage; shown: ThemeMessage; variant: VariantDraft }>> {
-  return Object.fromEntries(themes.map((x) => [x.id, Object.fromEntries(Object.entries(x.variants).map(([m, v]) => {
-    const message = messageOf(m as Mode, v!);
-    const variant = { seed: v!.seed, direction: v!.direction ?? "", overrides: v!.overrides };
-    return [m, { message, shown: v!.shown ? { ...message, colors: v!.shown } : message, variant }];
-  }))]));
-}
-
 /** A theme the editor's glass can wear light or dark. */
 export const paired = (x?: CustomTheme) => !!x?.variants.dark && !!x.variants.light;

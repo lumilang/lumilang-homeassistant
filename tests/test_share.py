@@ -135,6 +135,17 @@ async def test_an_older_service_and_a_missing_thing_say_so(hass, store_env, desi
     assert gone["error"]["code"] == "no_panel"
 
 
+async def test_sharing_a_document_says_what_of_it_stays(hass, store_env):
+    """@req HA-311"""
+    store_env.link()
+    spec = {"layout": "flow", "grouped": True, "tiles": [{"tile": "clock"}]}
+    made = await hass.data[DESIGNS].async_create({"name": "K", "spec": spec})
+    assert "by_hand" not in (await store_env.ws("assist/ports", source=_source(made)))["result"]["left_out"]
+    hass.data[DESIGNS]._designs[made["id"]]["spec"]["document"]["root"]["background"] = "#123456"
+    left = (await store_env.ws("assist/ports", source=_source(made)))["result"]["left_out"]
+    assert {"by_hand", "grouped"} <= {*left}
+
+
 async def _share_design(hass, store_env, design):
     """The design as the fake store holds it for whoever has the link."""
     got = (await store_env.ws("assist/ports", source=_source(design)))["result"]

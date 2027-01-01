@@ -64,12 +64,15 @@ export function boardById(all: Board[], id: string | null | undefined): Board {
   return all.find((b) => b.id === id) ?? all.find((b) => b.id === recommended(all)) ?? all[0];
 }
 
-/** `ticked` is the panel put on last, which goes before the others. `board` as a panel showing design `designId` announces it: a catalogue board names no features, the panel does (mdi
- * icons, themes), and its glass (size, dpi, shape) is the one it draws on: the editor draws on that glass too. The
- * catalogue board is the fallback for a design no panel shows. */
-export function shownOn(board: Board, panels: Panel[], designId: string | undefined, ticked?: string): Board {
+/** The panels that show design `designId` on a glass of another size than `board`, the one it was designed for. */
+export const otherSizes = (board: Board, panels: Panel[], designId: string | undefined): Panel[] =>
+  panels.filter((p) => designId && p.design_id === designId && p.display?.w && p.display.h && !sameGlass(p.display, board));
+
+/** `board`, the one a design was made for, as a panel of that size showing it announces it: a catalogue board names no
+ * features, the panel does (mdi icons, themes), and the dpi it draws at. `view`: a panel of another size to see it on. */
+export function shownOn(board: Board, panels: Panel[], designId: string | undefined, view?: string): Board {
   const on = designId ? panels.filter((p) => p.design_id === designId && p.display?.w && p.display.h) : [];
-  const d = (on.find((p) => p.panel_id === ticked) ?? on[0])?.display;
+  const d = (on.find((p) => p.panel_id === view) ?? on.find((p) => sameGlass(p.display!, board)))?.display;
   return d ? onGlass(board, d) : board;
 }
 

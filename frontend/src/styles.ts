@@ -336,6 +336,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .seg button + button { border-left: 1px solid var(--divider-color); }
 .seg button[aria-pressed="true"] { background: var(--df-sel); color: var(--primary-color); }
 .seg button svg { width: 18px; height: 18px; }
+.seg.view { min-width: 0; max-width: 100%; } .seg.view button { min-width: 0; flex: 0 1 auto; } .seg.view span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
 .checks { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer; color: var(--secondary-text-color); font-size: 13px; height: 34px; padding: 0 10px; border-radius: 17px; }
 .checks:hover { background: var(--df-hover); }
 .checks svg { width: 18px; height: 18px; }

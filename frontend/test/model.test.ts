@@ -228,7 +228,7 @@ describe("the board as the design's panel announces it", () => {
     const own = shownOn(B("dlc35010r"), [at(168)], "d1");
     expect([own.w, own.h, own.dpi, own.shape, own.touch, own.nodes]).toEqual([480, 320, 168, "rect", true, 200]);
     expect(own.mm).toBeUndefined(); // millimetres follow its dpi, not the catalogue's
-    expect([shownOn(B("dlc35010r"), [at(165, 800)], "d1").w]).toEqual([800]);
+    expect([shownOn(B("dlc35010r"), [at(165, 800)], "d1").w, shownOn(B("dlc35010r"), [at(165, 800)], "d1", at(165, 800).panel_id).w]).toEqual([480, 800]);
   });
   it("names a panel's own board only where that is the glass it announces, else a glass of what it announces", () => {
     expect(boardOfPanel(panel("d1", 480, []), FALLBACK_BOARDS)).toBe("dlc35010r");

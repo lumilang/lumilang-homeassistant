@@ -290,6 +290,9 @@ export function Canvas(p: CanvasProps) {
       }
     }
     const local = (lt: LaidTile) => lt.index - p.firstIndex;
+    // Dropped on a tile of its own page, whichever half of it: it takes that tile's place, and the others close up.
+    const from = (p.slots?.from ?? -1) - p.firstIndex;
+    if (under && from >= 0 && from < (p.design.pages[p.page]?.tiles.length ?? 0)) return { page: p.page, i: local(under.lt) + (from < local(under.lt) ? 1 : 0), over: under.lt.index };
     if (!placed.length) return { page: p.page, i: p.design.pages[p.page]?.tiles.length ?? 0 };
     // The tile nearest the pointer, and which side of it.
     const near = under ?? placed.reduce((best, cur) => {
