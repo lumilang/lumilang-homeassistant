@@ -27,6 +27,7 @@ import yaml
 
 from . import display as displays, legacy, messages, picture_sources
 from .const import DOMAIN
+from .design_changes import changes
 from .files import FILES
 from .library import LIBRARY
 from .messages import KeyedError
@@ -379,8 +380,9 @@ class DesignStore:
                 "pages": len(pages_of(v["spec"])),
                 "tiles": sum(len(p.get("tiles") or []) for p in pages_of(v["spec"])),
                 "room": "area" in v["spec"],
+                **({"changes": changes(before, v, pages_of, self._tile_name)} if before else {}),
             }
-            for v in reversed(entry["versions"])
+            for before, v in reversed([*zip([None, *entry["versions"]], entry["versions"], strict=False)])
         ]
         kept = len(versions)
         return {
@@ -390,6 +392,11 @@ class DesignStore:
             "max": HISTORY_MAX,
             "dropped": max(0, entry["saves"] - kept),
         }
+
+    def _tile_name(self, tile: dict[str, Any]) -> str:
+        entity = str(tile.get("entity") or "")
+        state = self.hass.states.get(entity) if entity else None
+        return tile.get("name") or (state.name if state else entity or str(tile.get("tile") or ""))
 
     async def async_version(self, design_id: str, rev: int) -> dict[str, Any]:
         """One saved version's fields (name, board, area_id, spec)."""

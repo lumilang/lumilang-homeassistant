@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.repairs import DOMAIN as REPAIRS
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -157,3 +158,16 @@ async def test_the_only_entity_of_its_kind_is_replaced_by_any_other(hass, mqtt_m
     assert (await (await client.post(fix, json={"entity_id": "light.pantry"})).json())["type"] == "create_entry"
     await hass.async_block_till_done()
     assert panel.screen["spec"] == {"tiles": [{"entity": "light.pantry"}]} and _issues(hass) == {}
+
+
+@pytest.mark.parametrize("why", ["render", "too_large", "no_memory", "parse"])
+async def test_a_refused_screen_may_say_so_on_the_panel(hass, mqtt_mock, panel_entry, why):  # @req HA-312
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": "doc", "why": why, "bytes": 0})
+    await hass.async_block_till_done()
+    (issue,) = _issues(hass).values()
+    for language in ("en", "de"):
+        said = await async_get_translations(hass, language, "issues", [DOMAIN])
+        text = said[f"component.{DOMAIN}.issues.{issue.translation_key}.description"]
+        assert "This screen could not be shown" in text
+    if why == "render":  # a design made for newer firmware, too: memory is not the reason it gave
+        assert issue.translation_key == "screen_refused"

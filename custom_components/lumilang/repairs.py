@@ -55,7 +55,6 @@ REFUSAL_KIND = {
     "too_deep": "limit",
     "slots": "limit",
     "no_memory": "memory",
-    "render": "memory",
     "parse": "unreadable",
     "dropped": "incomplete",
     "resubscribe": "incomplete",

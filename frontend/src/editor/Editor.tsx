@@ -327,10 +327,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return () => { window.removeEventListener("pagehide", keepDraft); endName.current?.(); gone.current = true; leave.guard = null; keepDraft(); };
   }, []);
 
+  const [ticked, setTicked] = useState<string>(); // the panel put on the design last: the glass drawn is its
   /** The design's board as its own panel announces it, so the glass here draws what that panel draws. */
-  const boardOf = (d: Design) => shownOn(boardById(boards, d.board), panels, d.id);
+  const boardOf = (d: Design) => shownOn(boardById(boards, d.board), panels, d.id, ticked);
   // One object while its inputs hold: shownOn makes a new one, and the glass and the local compile key on it.
-  const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels]);
+  const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels, ticked]);
   // A custom theme's saved version is part of what is drawn: a save of the theme draws the glass again.
   const keyOf = (d: Design) => {
     const own = idOf(d.theme);
@@ -1156,7 +1157,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const d = cur.current!;
     const add = ids.filter((x) => !d.panels.includes(x)), drop = d.panels.filter((x) => !ids.includes(x));
     try {
-      if (add.length) await api.assign(d.id, add);
+      if (add.length) { await api.assign(d.id, add); setTicked(add.at(-1)); }
       if (drop.length) await api.unassign(drop);
       setD({ ...cur.current!, panels: ids });
       // A panel shows one display: ticking it here takes it from the one it showed, which the user is told.
