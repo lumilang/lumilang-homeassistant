@@ -641,7 +641,7 @@ def page_names(titles: list[str | None], fallback: str) -> list[str]:
 def _pages(spec: dict[str, Any]) -> list[dict[str, Any]]:
     if "pages" in spec:
         return spec["pages"]
-    if "document" in spec:
+    if "document" in spec and "tiles" not in spec:
         return documents.pages(spec)
     return [{"title": spec.get("title"), "tiles": spec.get("tiles", [])}]
 

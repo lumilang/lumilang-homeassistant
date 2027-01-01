@@ -582,12 +582,12 @@ def pages_of(spec: dict[str, Any]) -> list[dict[str, Any]]:
     """A spec's pages, however it is written (`tiles` is one untitled page; a room screen has none)."""
     if "pages" in spec:
         return spec["pages"]
-    if "document" in spec:
-        return documents.pages(spec)
     if "tiles" in spec:
         return (
             [{"title": spec.get("title"), "tiles": spec["tiles"]}] if spec.get("title") else [{"tiles": spec["tiles"]}]
         )
+    if "document" in spec:
+        return documents.pages(spec)
     return []
 
 

@@ -105,6 +105,7 @@ def _taken(document: dict[str, Any], tid: str, part: dict[str, Any]) -> Tile:
         for c in layer["root"]["children"]
         if re.match(rf"{tid}\D", str(c.get("id")))
     ]
+    node = {k: v for k, v in node.items() if k != "height"}  # a drawing alone on its page: the page's, not its own
     return Tile(node, part["bindings"], part["actions"], part["rows"], sheets, part["state"], size=part["size"])
 
 
@@ -194,7 +195,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
         ]
     every = [t for _, ts in screens for t in ts]
     specs._apart(every)
-    document = _document(spec, [(s, ts) for s, ts in screens], ctx, (old or {}), [t for t in every if id(t) in kept])
+    document = _document(spec, screens, parts, ctx, old or {}, [t for t in every if id(t) in kept])
     for t in every:
         tid = t.node["id"]
         part = parts[tid]
@@ -226,6 +227,7 @@ def _fit(t: Tile) -> None:
 def _document(
     spec: dict[str, Any],
     screens: list[tuple[dict[str, Any], list[Tile]]],
+    parts: dict[str, dict[str, Any]],
     ctx: specs.Context,
     old: dict[str, Any],
     kept: list[Tile],
@@ -238,8 +240,12 @@ def _document(
     kids = [specs._head(base, lay, titles, n > 1)]
     for k, (_, tiles) in enumerate(screens):
         grid = {"type": "row", "width": "fill", "height": "fill", "gap": f"{GAP_MM:g}mm", "scroll": "y", **COLUMNS}
-        empty = spec.get("empty") or ctx.texts["empty"]
-        grid = grid | {"children": [t.node for t in tiles]} if tiles else specs._content([], base, "grid", empty)[0]
+        grid["children"] = [t.node for t in tiles]
+        if not tiles:
+            grid = specs._content([], base, "grid", spec.get("empty") or ctx.texts["empty"])[0]
+        elif len(tiles) == 1 and (parts[tiles[0].node["id"]]["tile"].get("node") or {}).get("height") == "fill":
+            tiles[0].node["height"] = "fill"  # a whole screen drawn by an AI or a person
+            grid = {k: grid[k] for k in ("width", "height", "children")} | {"type": "col"}
         kids.append({**grid, **ASIDE, "id": f"grid{k}"} | ({"hidden": specs._on_page(k)} if n > 1 else {}))
     kids.append(specs._foot(base, specs._paged_dots(n) if n > 1 else None))
     kids = [{**k, **ASIDE, "width": "fill", "height": BANDS[k["id"]]} if k["id"] in BANDS else k for k in kids]
@@ -315,7 +321,7 @@ def show(
     spec: dict[str, Any], display: Display, ctx: specs.Context, page: int, design_page: int | None
 ) -> dict[str, Any]:
     """The saved document as a screen, as `compile_spec` answers; the caller puts the look's colours in."""
-    if "document" not in spec or "pages" in spec or display.card:
+    if "document" not in spec or "pages" in spec or "tiles" in spec or display.card:
         spec = settle(spec, ctx, bool(display.card))
     document, parts, n = spec["document"], spec["parts"], len(spec["screens"])
     starts = [k for k, s in enumerate(spec["screens"]) if not s.get("more")]

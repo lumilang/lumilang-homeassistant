@@ -293,3 +293,17 @@ async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeA
     await hass.async_block_till_done()
     with pytest.raises(SpecError, match="software too old for this design"):
         await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})
+
+
+async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neighbour(hass: HomeAssistant) -> None:
+    drawn = {
+        "tile": "lumilang",
+        "node": {"type": "col", "height": "fill", "children": [{"type": "label", "text": "A"}]},
+    }
+    alone = await _settled(hass, {"layout": "flow", "tiles": [drawn]})
+    page = documents._grids(alone["document"])[0]
+    assert page["type"] == "col" and page["children"][0]["height"] == "fill"
+    both = await _settled(hass, {"layout": "flow", "tiles": [drawn, "light.desk"]}, alone)
+    page = documents._grids(both["document"])[0]
+    assert page["columns"] == 1 and "height" not in page["children"][0]
+    assert both["parts"]["t0"] == alone["parts"]["t0"]
