@@ -13,6 +13,7 @@ import asyncio
 import base64
 from collections.abc import Callable
 import json
+from pathlib import Path
 import re
 import secrets
 from typing import Any
@@ -126,7 +127,7 @@ class Talks:
         draft = await self.hass.data[DRAFTS].async_get(of)
         turns: list[Turn] = []
         for step in (draft or {}).get("steps", []):
-            if "answer" not in step:  # the ready card it started from
+            if "answer" not in step or not step["wish"]:  # the ready card it started from; words that were deleted
                 continue
             if turns and turns[-1]["wish"] == step["wish"]:  # a device put in another's place by hand is no request
                 turns.pop()
@@ -195,7 +196,7 @@ class Talks:
         async with self._lock:
             if (entry := self._index.get(talk_id)) is None:
                 return
-            self.hass.data[DRAFTS].forget({*entry["of"], *entry["drawn"]})
+            await self.hass.data[DRAFTS].async_forget({*entry["of"], *entry["drawn"]})
             entry["drawn"] = []
             await self._file(talk_id).async_remove()
             self._keep()
@@ -205,6 +206,21 @@ class Talks:
             if self._index.pop(talk_id, None) is not None:
                 await self._file(talk_id).async_remove()
                 await self._store.async_save({"talks": self._index})
+
+    async def async_wipe(self) -> None:
+        """LumiLang leaves Home Assistant: every conversation goes, also one the index does not name."""
+        begin = f"{DOMAIN}.ai_talk."
+
+        def kept() -> set[str]:
+            folder = Path(self.hass.config.path(".storage"))
+            return {f.name.removeprefix(begin) for f in folder.glob(f"{begin}*")}
+
+        async with self._lock:
+            talks = self._index.keys() | await self.hass.async_add_executor_job(kept)
+            self._index = {}
+            for talk_id in talks:
+                await self._file(talk_id).async_remove()
+            await self._store.async_remove()
 
     async def async_gone(self, design_id: str) -> None:
         """The person deleted a design: what was said about it goes with it, unless another kept one came from it."""
@@ -226,6 +242,15 @@ class Talks:
                 await self.async_remove(talk_id)
         if self._index:
             self._keep()
+
+
+async def async_wipe(hass: HomeAssistant) -> None:
+    """LumiLang's last entry was removed: the conversations go, and the requests the drawings remember. An entry can be
+    removed while LumiLang is not running (disabled, or its setup failed)."""
+    from .draft import DRAFTS, Drafts
+
+    await (hass.data.get(TALKS) or Talks(hass)).async_wipe()
+    await (hass.data.get(DRAFTS) or Drafts(hass)).async_forget()
 
 
 # --- the commands -------------------------------------------------------------------------

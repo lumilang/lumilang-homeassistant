@@ -94,8 +94,8 @@ ones that came to nothing, and each version, which you can look at and go back t
 Assistant can read it.
 
 Photos go only to the AI you set up. They are made smaller in your browser, without the place and the camera's data; Home
-Assistant deletes its file as soon as the AI has answered. The conversation keeps small pictures of them until you
-delete it or the design; it is not part of a design you share, export or publish, but it is in Home Assistant's backups.
+Assistant deletes its file as soon as the AI has answered, or at its next start if it was interrupted. The conversation
+keeps small pictures of them until you delete it or the design, or remove LumiLang from Home Assistant; it is not part of a design you share, export or publish, but it is in Home Assistant's backups.
 
 ## 4. Use a plan you already pay for
 

@@ -94,8 +94,8 @@ Karte, die Antworten, auch die Anfragen, aus denen nichts wurde, und jede Versio
 zurückgehen. Lesen kann es, wer dieses Home Assistant verwaltet.
 
 Fotos gehen nur an die KI, die du eingerichtet hast. Sie werden in deinem Browser verkleinert, ohne Ort und Kameradaten;
-Home Assistant löscht seine Datei, sobald die KI geantwortet hat. Das Gespräch behält kleine Bilder davon, bis du es oder
-das Design löschst. Es gehört nicht zu einem Design, das du teilst, exportierst oder veröffentlichst, steht aber in den
+Home Assistant löscht seine Datei, sobald die KI geantwortet hat, oder beim nächsten Start, wenn es unterbrochen wurde.
+Das Gespräch behält kleine Bilder davon, bis du es oder das Design löschst oder LumiLang aus Home Assistant entfernst. Es gehört nicht zu einem Design, das du teilst, exportierst oder veröffentlichst, steht aber in den
 Backups von Home Assistant.
 
 ## 4. Einen Tarif nutzen, den du schon zahlst

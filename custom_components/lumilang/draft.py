@@ -1460,13 +1460,14 @@ class Drafts:
             if isinstance(t, dict) and isinstance(t.get("made"), dict)
         }
 
-    @callback
-    def forget(self, draft_ids: set[str]) -> None:
-        """The words of the requests that led to these, deleted with their conversation.  @req HA-321"""
-        for draft_id in draft_ids & self._drafts.keys():
+    async def async_forget(self, draft_ids: set[str] | None = None) -> None:
+        """The words of the requests that led to these, or to all, deleted with their conversation.  @req HA-321"""
+        await self._load()
+        for draft_id in self._drafts.keys() if draft_ids is None else draft_ids & self._drafts.keys():
             steps = self._drafts[draft_id]["steps"]
             self._drafts[draft_id]["steps"] = [s | {"wish": ""} if "wish" in s else s for s in steps]
-        self._store.async_delay_save(lambda: self._drafts, 1)
+        if self._drafts:
+            await self._store.async_save(self._drafts)
 
     async def async_put(
         self,

@@ -15,6 +15,7 @@ import base64
 import contextlib
 import copy
 from dataclasses import dataclass, field
+import hashlib
 import json
 import logging
 import os
@@ -44,6 +45,7 @@ CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 PATHS = re.compile(r"/(root(/[^/]*)*|title|note)")
 STALE_S = 600
 FILE_PREFIX = "lumilang-look-"
+RUN = secrets.token_hex(4)  # this run of Home Assistant, in the name of every file it writes
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 BLIND_AFTER = 2  # one misread code is a slip, two in a row say the assistant does not see the picture
 
@@ -80,11 +82,20 @@ def looks(hass: HomeAssistant) -> Looks:
     return hass.data.setdefault(LOOKS, Looks())
 
 
-def _remove_stale() -> None:
-    """A picture left by a run that was stopped: removed when it is older than a call can take."""
+def _own(hass: HomeAssistant) -> str:
+    """How the files of this Home Assistant begin; another one on the same computer has another configuration folder."""
+    return f"{FILE_PREFIX}{hashlib.sha256(hass.config.config_dir.encode()).hexdigest()[:12]}-"
+
+
+def _remove_stale(own: str) -> None:
+    """A picture left by a run that was stopped: this Home Assistant's own at once, as no call of that run is left; one
+    of another or of an earlier release when it is older than a call can take."""
     for old in Path(tempfile.gettempdir()).glob(f"{FILE_PREFIX}*"):
         with contextlib.suppress(OSError):
-            if time.time() - old.stat().st_mtime > STALE_S:
+            if old.name.startswith(own):
+                if not old.name.startswith(f"{own}{RUN}-"):
+                    old.unlink()
+            elif time.time() - old.stat().st_mtime > STALE_S:
                 old.unlink()
 
 
@@ -92,7 +103,7 @@ def _remove_stale() -> None:
 def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_look)
     looks(hass)
-    hass.async_add_executor_job(_remove_stale)
+    hass.async_add_executor_job(_remove_stale, _own(hass))
 
 
 def _set_by_a_key(root: Any) -> set[str]:
@@ -347,7 +358,7 @@ class Picture:
 
     async def __aenter__(self) -> dict[str, str]:
         def write() -> Path:
-            fd, name = tempfile.mkstemp(prefix=FILE_PREFIX, suffix=f".{self.kind}")  # mode 600
+            fd, name = tempfile.mkstemp(prefix=f"{_own(self.hass)}{RUN}-", suffix=f".{self.kind}")  # mode 600
             with os.fdopen(fd, "wb") as out:
                 out.write(self.data)
             return Path(name)

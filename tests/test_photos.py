@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from homeassistant.components import media_source
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
@@ -235,3 +236,21 @@ async def test_a_bad_photo_is_refused_and_only_an_administrator_asks(home, accou
     assert got["conversation.claude"]["id"].startswith("ai_task.") and got["light.sofa"] is None
     hass_admin_user.groups = []
     assert (await _ask(client, ai))["error"]["code"] == "unauthorized" and not ai.asked
+
+
+async def test_a_photo_a_crash_left_is_gone_at_the_next_start_however_soon(hass):
+    folder, own = Path(tempfile.gettempdir()), draft_look._own(hass)
+    left = folder / f"{own}0ld0ld0l-abc.jpeg"  # written seconds ago by the run that crashed
+    other = folder / f"{draft_look.FILE_PREFIX}another-home.jpeg"  # a Home Assistant beside this one may be using it
+    try:
+        async with draft_look.Picture(hass, jpeg(), "jpeg"):
+            in_use = [p for p in _left() if p.name.startswith(f"{own}{draft_look.RUN}-")]
+            for path in (left, other):
+                path.write_bytes(jpeg())
+            assert await async_setup_component(hass, DOMAIN, {})
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert not left.exists() and other.exists()
+            assert len(in_use) == 1 and in_use[0].exists()
+    finally:
+        left.unlink(missing_ok=True)
+        other.unlink(missing_ok=True)

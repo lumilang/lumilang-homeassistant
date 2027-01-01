@@ -514,7 +514,10 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """A removed panel's broker login goes with it, at once, its adoption claim and stored screen are forgotten;
-    unlinking revokes."""
+    unlinking revokes. With the last entry LumiLang is gone, and so is what was said to the AI (HA-321)."""
+    others = hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+    if all(other.entry_id == entry.entry_id for other in others):
+        await talks.async_wipe(hass)
     if is_hub(entry):
         return
     if account.is_account(entry):

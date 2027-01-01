@@ -3,10 +3,12 @@ with the design, and no reason for an older or a newer release to read anything 
 
 import base64
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant.helpers.storage import Store
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import draft, talks
 from custom_components.lumilang.const import DOMAIN
@@ -179,3 +181,41 @@ async def test_the_file_is_private(home, say):  # noqa: F811
     with patch.object(Store, "__init__", autospec=True, side_effect=Store.__init__) as made:
         home.data[TALKS]._file("0" * 16)
     assert made.call_args.kwargs["private"] is True
+
+
+@pytest.mark.parametrize("running", [True, False])
+async def test_removing_lumilang_deletes_every_conversation(home, asking, say, hass_storage, running):  # noqa: F811
+    of = await _design(home)
+    await _asked(say, of, "a secret wish", pages=PAGES)
+    made = (await asking(Ai(answer()), wish="a secret card"))[-1]["made"]["screen"]
+    assert (await say("talk/get", of=made))["turns"]
+    await home.data[TALKS]._store.async_save({"talks": home.data[TALKS]._index})
+    await home.data[draft.DRAFTS]._store.async_save(home.data[draft.DRAFTS]._drafts)
+    await Store(home, 1, f"{DOMAIN}.ai_talk.{'a' * 16}").async_save({"turns": []})  # one the index lost
+    for key in hass_storage:  # the tests keep storage in memory: the names as they are on the disk
+        await home.async_add_executor_job(Path(home.config.path(".storage", key)).touch)
+    MockConfigEntry(domain=DOMAIN, data={"kind": "hub"}, title="Another").add_to_hass(home)
+    other, last = home.config_entries.async_entries(DOMAIN)
+
+    def kept():
+        return [k for k, v in hass_storage.items() if k.startswith(f"{DOMAIN}.ai_talk") or "secret" in json.dumps(v)]
+
+    await home.config_entries.async_remove(other.entry_id)
+    assert len(kept()) == 5  # the index, three conversations, the drawings: LumiLang is still there
+    if not running:
+        for key in (TALKS, draft.DRAFTS):
+            home.data.pop(key)
+    await home.config_entries.async_remove(last.entry_id)
+    await home.async_block_till_done()
+    assert not kept()
+    if running:
+        assert (await say("talk/get", of=of))["turns"] == [] == (await say("talk/get", of=made))["turns"]
+
+
+async def test_clearing_before_the_drawings_are_read_loses_none(home, asking):  # noqa: F811
+    made = (await asking(Ai(answer()), wish="a lamp"))[-1]["made"]["screen"]
+    old = home.data[draft.DRAFTS]
+    await old._store.async_save(old._drafts)
+    again = draft.Drafts(home)
+    await again.async_forget({made})
+    assert made in again._drafts and again._drafts[made]["steps"][-1]["wish"] == ""
