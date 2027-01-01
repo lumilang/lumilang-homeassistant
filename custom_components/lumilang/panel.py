@@ -149,7 +149,7 @@ from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
 from .transport import LEVEL, Transport, read_announce, read_message
 from .waits import WAITED, Waits, asks_change, key as busy_key
-from .write_out import Order, WriteOutError, async_write_out, needs_writing
+from .write_out import Order, WriteOutError, async_write_out, needs_writing, press_as_tap
 
 _LOGGER = logging.getLogger(__name__)
 # The frontend's hass.data keys, by value: importing it would make it a dependency.
@@ -2145,7 +2145,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if not (refresh or automatic):
             self.asks.end_notice()
         shown, stands = self.screen, self._order.start(refresh or automatic)
-        doc = await async_write_out(self.hass, source)
+        doc = press_as_tap(await async_write_out(self.hass, source))
         if doc is not source:
             check_document(doc)
         why = None

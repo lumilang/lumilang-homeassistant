@@ -113,6 +113,23 @@ def trend_before(value: Any) -> Any:
     return value if out == value else out
 
 
+def press_as_tap(value: Any) -> Any:
+    """`value` with an action under `on.press`, which no panel runs, under `on.tap`, as the website reads it; one
+    beside a tap stays. The same object where there is none: what the panel is sent changes, never the kept document."""
+    if isinstance(value, list):
+        items = [press_as_tap(item) for item in value]
+        return value if all(new is old for new, old in zip(items, value, strict=True)) else items
+    if not isinstance(value, dict):
+        return value
+    out = {key: press_as_tap(item) for key, item in value.items()}
+    on = out.get("on")
+    if "type" in out and isinstance(on, dict) and "tap" not in on:
+        press = on.get("press")
+        if isinstance(press, str) or (isinstance(press, dict) and ("set" in press or "emit" in press)):
+            out["on"] = {("tap" if key == "press" else key): action for key, action in on.items()}
+    return value if all(out[key] is value[key] for key in value) else out
+
+
 @lru_cache(maxsize=8)
 def written_text(text: str) -> str:
     """The document `text` written out, as JSON. In an executor: it takes a tenth of a second and more."""
