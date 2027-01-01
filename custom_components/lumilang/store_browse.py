@@ -255,23 +255,6 @@ async def ws_item(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/store/ratings",
-        vol.Required("item"): str,
-        vol.Optional("cursor"): vol.All(str, vol.Length(max=200)),
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_ratings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A further page of an item's ratings."""
-    try:
-        connection.send_result(msg["id"], await _need(hass).async_ratings(msg["item"], msg.get("cursor")))
-    except StoreError as err:
-        _send(connection, msg["id"], err)
-
-
-@websocket_api.websocket_command(
-    {
         vol.Required("type"): f"{DOMAIN}/store/rate",
         vol.Required("item"): vol.All(str, vol.Match(_UUID)),
         vol.Required("stars"): vol.All(int, vol.Range(min=1, max=5)),
@@ -483,7 +466,6 @@ def async_setup(hass: HomeAssistant) -> None:
         ws_list,
         ws_picks,
         ws_item,
-        ws_ratings,
         ws_rate,
         ws_unrate,
         ws_ports,

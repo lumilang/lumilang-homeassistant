@@ -169,45 +169,10 @@ def test_a_part_counts_only_where_the_tile_draws_it():
 # --- automatic wiring ---------------------------------------------------------------------------
 
 
-def test_an_entity_is_wired_part_by_part():
-    kitchen = Entity("light.kitchen", "Kitchen", attributes={"supported_color_modes": ["hs"]})
-    wired = wiring.wire_entity(kitchen)
-    assert (wired["tile"], wired["kind"], wired["size"]) == ({"entity": "light.kitchen"}, "light", "1x1")
-    assert [(p["input"], p["type"], p["service"]) for p in wired["parts"]] == [("on", ONOFF, "light.turn_on")]
-    player = Entity("media_player.tv", "TV", attributes={"supported_features": 1 | 4})
-    wired = wiring.wire_entity(player)
-    assert (wired["kind"], wired["size"], [p["input"] for p in wired["parts"]]) == ("media", "2x1", ["play"])
-
-
 def test_an_entity_lacking_its_domains_tile_gets_one_that_fits():
-    """A climate without a setpoint would draw a setpoint that does nothing: it is wired as a sensor."""
+    """A climate without a setpoint would draw a setpoint that does nothing: it is a sensor."""
     fan_only = Entity("climate.fan", "Fan", attributes={"supported_features": 8, "fan_modes": ["low"]})
-    wired = wiring.wire_entity(fan_only)
-    assert wired["tile"] == {"entity": "climate.fan", "tile": "sensor"} and wired["parts"][0]["type"] == VALUE
-
-
-def test_a_script_with_fields_runs_with_them():
-    fields = {
-        "minutes": {"required": True, "default": 20},
-        "room": {"required": True},
-        "note": {"selector": {"text": {}}},
-    }
-    wired = wiring.wire_entity(Entity("script.nap", "Nap"), script={"service": "script.nap", "fields": fields})
-    assert wired["tile"] == {"entity": "script.nap", "data": {"minutes": 20}}  # HA-25: the defaults, as constants
-    assert wired["unfilled"] == ["room"]
-    assert "data" not in wiring.wire_entity(Entity("script.plain", "Plain"))["tile"]
-
-
-def test_a_service_is_a_button_on_the_entity_it_acts_on():
-    lamp = Entity("light.lamp", "Lamp")
-    wired = wiring.wire_service("light.turn_on", lamp, {"brightness_pct": 40}, {"brightness_pct": {}})
-    step = {"action": "light.turn_on", "target": {"entity_id": "light.lamp"}, "data": {"brightness_pct": 40}}
-    assert wired["tile"] == {"entity": "light.lamp", "tile": "button", "tap": [step]} and "unfilled" not in wired
-    assert wiring.wire_service("notify.x", lamp, {}, {"message": {"required": True}})["unfilled"] == ["message"]
-    with pytest.raises(wiring.WireError, match="no service"):
-        wiring.wire_service("light.nope", lamp, {}, None)
-    with pytest.raises(wiring.WireError, match="needs an entity"):
-        wiring.wire_service("light.turn_on", None, {}, {})
+    assert wiring.as_tile(fan_only, wiring.kind_for(fan_only)) == {"entity": "climate.fan", "tile": "sensor"}
 
 
 # --- the type checker -------------------------------------------------------------------------

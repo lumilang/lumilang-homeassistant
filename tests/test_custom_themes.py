@@ -358,7 +358,7 @@ async def ok(client, **msg):
 
 async def test_ws_create_list_update_duplicate_delete(hass, ws):
     made = await ok(ws, type=f"{T}/create", **_theme())
-    names = [t["name"] for t in (await ok(ws, type=f"{T}/list"))["themes"]]
+    names = [t["name"] for t in hass.data[THEMES].list()]
     assert names == ["Day and night", "Harbour", "Sunset"]  # YAML's and the editor's, by name
     assert (await ok(ws, type=f"{T}/update", theme_id=made["id"], name="Dusk"))["name"] == "Dusk"
     copy = await ok(ws, type=f"{T}/duplicate", theme_id=made["id"])

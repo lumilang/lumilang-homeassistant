@@ -90,14 +90,12 @@ from .spec import (
     HOLDS,
     PAGE_KEY,
     PAGE_VERBS,
-    ROOM_ORDER,
     SCROLLING,
     SIZED_ICONS,
     SPEC_SCHEMA,
     SYSTEM_PREFIX,
     Grid,
     SpecError,
-    area_entities,
     async_context,
     async_texts,
     candidate,
@@ -112,7 +110,6 @@ from .tiles import KINDS, NO_ENTITY, SIZES, Entity, states_as_while
 from .transport import read_message
 from .wiring import (
     TYPES,
-    WireError,
     World,
     check,
     dimmable,
@@ -120,8 +117,6 @@ from .wiring import (
     inputs_table,
     kind_for,
     offers,
-    wire_entity,
-    wire_service,
 )
 from .write_out import WriteOutError, async_write_out
 
@@ -883,13 +878,6 @@ def _theme_fields(msg: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in msg.items() if k not in ("id", "type", "theme_id")}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/themes/list"})
-@websocket_api.require_admin
-@callback
-def ws_themes_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"themes": hass.data[THEMES].list()})
-
-
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/themes/subscribe"})
 @websocket_api.require_admin
 @callback
@@ -1151,10 +1139,6 @@ async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConne
 # --- wiring ---------------------------------------------------------------------------------
 
 
-async def async_service_fields(hass: HomeAssistant, service: str) -> dict[str, Any] | None:
-    return service_fields(hass, await async_get_all_descriptions(hass), service)
-
-
 async def async_world(hass: HomeAssistant, pages: int) -> World:
     """What the type checker reads from HA now (wiring.World)."""  # @req HA-5
     descriptions = await async_get_all_descriptions(hass)
@@ -1170,74 +1154,6 @@ async def async_world(hass: HomeAssistant, pages: int) -> World:
         lambda entity_id: script_service(hass, reg.async_get(entity_id)),
         pages,
     )
-
-
-def _device_entities(hass: HomeAssistant, device_id: str) -> list[str]:
-    """A device's entities a tile can show: by ROOM_ORDER, then the rest; only `candidate`s."""
-    found = []
-    device = dr.async_get(hass).async_get(device_id)
-    for e in er.async_entries_for_device(er.async_get(hass), device_id):
-        if not candidate(hass, e, device):
-            continue
-        found.append((ROOM_ORDER.index(e.domain) if e.domain in ROOM_ORDER else len(ROOM_ORDER), e.entity_id))
-    return [entity_id for _, entity_id in sorted(found)]
-
-
-async def async_wire(hass: HomeAssistant, pick: dict[str, Any]) -> list[dict[str, Any]]:
-    """What the person picked as tiles, each wired (wiring.wire_entity); raises WireError."""  # @req HA-5
-    unit = str(hass.config.units.temperature_unit)
-    reg = er.async_get(hass)
-
-    def entity(entity_id: str) -> Entity:
-        if (st := hass.states.get(entity_id)) is None:
-            raise WireError(f"no entity {entity_id}")
-        return Entity.of(st)
-
-    if "service" in pick:
-        target = entity(pick["entity_id"]) if "entity_id" in pick else None
-        fields = await async_service_fields(hass, pick["service"])
-        return [wire_service(pick["service"], target, pick.get("data") or {}, fields)]
-    if "entity_id" in pick:
-        ids = [pick["entity_id"]]
-    elif "device_id" in pick:
-        if dr.async_get(hass).async_get(pick["device_id"]) is None:
-            raise WireError(f"no device {pick['device_id']}")
-        ids = _device_entities(hass, pick["device_id"])
-    else:
-        if ar.async_get(hass).async_get_area(pick["area_id"]) is None:
-            raise WireError(f"no area {pick['area_id']}")
-        ids = area_entities(hass, pick["area_id"])
-    # A device's or room's entity without a state yet is left out; one picked by name is an error.
-    shown = [e for e in ids if e == pick.get("entity_id") or hass.states.get(e)]
-    return [wire_entity(entity(e), unit, script_service(hass, reg.async_get(e))) for e in shown]
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/designs/wire",
-        vol.Optional("entity_id"): str,
-        vol.Optional("device_id"): str,
-        vol.Optional("area_id"): str,
-        vol.Optional("service"): str,
-        vol.Optional("data"): dict,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_wire(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """What the person picked (an entity, script or scene, a device, an area, or a service), as tiles to add, each
-    with its kind, size and every part wired to what fills it."""  # @req HA-5
-    where = [k for k in ("entity_id", "device_id", "area_id") if k in msg]
-    if not (where in ([], ["entity_id"]) if "service" in msg else len(where) == 1):
-        why = "pick one: entity_id, device_id, area_id, or a service (with the entity_id it acts on)"
-        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, why)
-        return
-    try:
-        tiles = await async_wire(hass, msg)
-    except WireError as err:
-        send_translated(connection, msg["id"], websocket_api.ERR_NOT_FOUND, err)
-        return
-    connection.send_result(msg["id"], {"tiles": tiles})
 
 
 # --- boards and palette ---------------------------------------------------------------------
@@ -1895,7 +1811,6 @@ async def ws_try_emit(hass: HomeAssistant, connection: websocket_api.ActiveConne
 
 
 COMMANDS = (
-    ws_themes_list,
     ws_themes_subscribe,
     ws_themes_create,
     ws_themes_update,
@@ -1921,7 +1836,6 @@ COMMANDS = (
     ws_pictures,
     ws_boards,
     ws_palette,
-    ws_wire,
     ws_panels,
     ws_panels_subscribe,
     ws_assign,

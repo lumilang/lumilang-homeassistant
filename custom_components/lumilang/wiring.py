@@ -317,11 +317,7 @@ def offers_table() -> dict[str, Any]:
     }
 
 
-# --- automatic wiring -------------------------------------------------------------------------
-
-
-class WireError(ValueError):
-    """A pick that cannot become a tile: nothing on it to show, or no such thing."""
+# --- an entity as a tile -----------------------------------------------------------------------
 
 
 def as_tile(entity: Entity, kind: str) -> dict[str, Any]:
@@ -334,13 +330,6 @@ def unfilled(fields: dict[str, Any], data: dict[str, Any]) -> list[str]:
     return [k for k, f in fields.items() if isinstance(f, dict) and f.get("required") and k not in data]
 
 
-def _script_data(offer: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
-    """A script with fields: each field's default as the tile's `data`; the required fields with none."""
-    fields = offer.get("fields") or {}
-    data = {k: f["default"] for k, f in fields.items() if isinstance(f, dict) and "default" in f}
-    return data, unfilled(fields, data)
-
-
 def script_problems(tile: dict[str, Any], script: dict[str, Any]) -> list[tuple[str, str]]:
     """A script tile's `field` and `data` against the script's fields: [(status, message)]."""  # @req HA-25
     eid, fields = tile["entity"], script.get("fields") or {}
@@ -351,47 +340,6 @@ def script_problems(tile: dict[str, Any], script: dict[str, Any]) -> list[tuple[
     if need := unfilled(fields, {**data, **({name: 0} if name else {})}):
         out.append((MISMATCH, f"{eid} runs without {', '.join(need)}"))
     return out
-
-
-def wire_entity(entity: Entity, temp_unit: str = "°C", script: dict[str, Any] | None = None) -> dict[str, Any]:
-    """An entity as a tile, every part wired: `tile` (the spec's), `kind`, `size`, and `parts`, each drawn input
-    with the offer that fills it ({input, type, part, service?, attribute?, ...})."""
-    found = offers(entity, temp_unit, script)
-    kind = kind_for(entity)
-    size = default_size(kind, entity)
-    tile = as_tile(entity, kind)
-    parts, missing = [], []
-    for inp in KIND_INPUTS[kind]:
-        offer = next((o for o in found if o["type"] == inp.type and inp.part in (None, o["part"])), None)
-        if offer is None or not drawn(inp, size):
-            continue
-        if inp.type == RUN:
-            data, missing = _script_data(offer)
-            if data:
-                tile["data"] = data
-        parts.append({"input": inp.name, **offer})
-    return _wired(tile, kind, size, parts, missing)
-
-
-def wire_service(
-    service: str, entity: Entity | None, data: dict[str, Any], fields: dict[str, Any] | None
-) -> dict[str, Any]:
-    """A service call as a button showing the entity it acts on: `fields` are the service's (None: no such
-    service); the required ones `data` leaves out are listed as `unfilled`."""
-    if fields is None:
-        raise WireError(f"no service {service}")
-    if entity is None:
-        raise WireError(f"{service} needs an entity to act on: its tile shows that entity")
-    step: dict[str, Any] = {"action": service, "target": {"entity_id": entity.entity_id}}
-    if data:
-        step["data"] = data
-    tile = {"entity": entity.entity_id, "tile": "button", "tap": [step]}
-    part = {"input": "run", "type": RUN, "part": "run", "service": service, "fields": fields}
-    return _wired(tile, "button", "1x1", [part], unfilled(fields, data))
-
-
-def _wired(tile: dict[str, Any], kind: str, size: str, parts: list, missing: list[str]) -> dict[str, Any]:
-    return {"tile": tile, "kind": kind, "size": size, "parts": parts} | ({"unfilled": missing} if missing else {})
 
 
 # --- the type checker -------------------------------------------------------------------------

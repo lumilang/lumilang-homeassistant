@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.lumilang import display as displays
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.spec import area_entities, async_context, compile_spec, expand
-from custom_components.lumilang.websocket import _device_entities, palette
+from custom_components.lumilang.websocket import palette
 
 from .conftest import ANNOUNCE, published
 from .pages import shown
@@ -175,7 +175,6 @@ async def test_a_panels_own_entities_are_never_tile_candidates(hass):
     near = {revert.entity_id, screen}
     assert near.isdisjoint(area_entities(hass, kitchen))
     assert near.isdisjoint(e["entity_id"] for e in palette(hass))
-    assert _device_entities(hass, panel.id) == []
     assert set(ids.values()) <= set(area_entities(hass, kitchen))
 
 

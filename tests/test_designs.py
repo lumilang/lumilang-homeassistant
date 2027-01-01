@@ -10,15 +10,14 @@ from pathlib import Path
 import random
 from unittest.mock import patch
 
-from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, EntityCategory
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
-from homeassistant.helpers.service import async_set_service_schema
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util.file import WriteError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant_custom_component.common import async_mock_service
 import voluptuous as vol
 
 from custom_components.lumilang import websocket
@@ -1050,57 +1049,6 @@ async def test_compiler_context_for_the_editors_own_compiler(hass, ws) -> None:
 
 
 # --- wiring (HA-5) --------------------------------------------------------------------------
-
-
-async def test_wire_what_the_person_picks(hass, ws):
-    """An entity, a device, an area, a script with fields and a service: each becomes wired tiles."""  # @req HA-5
-    area = ar.async_get(hass).async_create("Hall")
-    entry = MockConfigEntry(domain="test")
-    entry.add_to_hass(hass)
-    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "d1")})
-    reg = er.async_get(hass)
-    for domain, uid, state, attrs in (
-        ("sensor", "t", "20", {"unit_of_measurement": "°C"}),
-        ("light", "l", "on", {"supported_color_modes": ["brightness"]}),
-        ("climate", "c", "off", {"supported_features": 0}),
-    ):
-        e = reg.async_get_or_create(domain, "test", uid, device_id=device.id, suggested_object_id=f"hall_{uid}")
-        reg.async_update_entity(e.entity_id, area_id=area.id)
-        hass.states.async_set(e.entity_id, state, attrs)
-    hidden = reg.async_get_or_create("switch", "test", "h", device_id=device.id, entity_category=EntityCategory.CONFIG)
-    hass.states.async_set(hidden.entity_id, "on")
-
-    one = await ok(ws, type=f"{T}/wire", entity_id="light.kitchen")
-    assert [(t["tile"], t["kind"]) for t in one["tiles"]] == [({"entity": "light.kitchen"}, "light")]
-    by_device = await ok(ws, type=f"{T}/wire", device_id=device.id)
-    assert [t["tile"] for t in by_device["tiles"]] == [
-        {"entity": "light.hall_l"},
-        {"entity": "climate.hall_c", "tile": "sensor"},  # no setpoint: a climate tile would do nothing
-        {"entity": "sensor.hall_t"},
-    ]
-    by_area = await ok(ws, type=f"{T}/wire", area_id=area.id)
-    assert [t["tile"]["entity"] for t in by_area["tiles"]] == ["light.hall_l", "climate.hall_c", "sensor.hall_t"]
-
-    async_mock_service(hass, "script", "nap")
-    async_set_service_schema(hass, "script", "nap", {"fields": {"minutes": {"required": True, "default": 5}}})
-    reg.async_get_or_create("script", "script", "nap", suggested_object_id="nap")
-    hass.states.async_set("script.nap", "off", {"friendly_name": "Nap"})
-    nap = (await ok(ws, type=f"{T}/wire", entity_id="script.nap"))["tiles"][0]
-    assert nap["tile"] == {"entity": "script.nap", "data": {"minutes": 5}}  # HA-25: its tile runs it by its service
-
-    async_mock_service(hass, "light", "turn_on")
-    async_set_service_schema(hass, "light", "turn_on", {"fields": {"adv": {"fields": {"flash": {"required": True}}}}})
-    call_ = (await ok(ws, type=f"{T}/wire", service="light.turn_on", entity_id="light.kitchen"))["tiles"][0]
-    assert call_["tile"]["tile"] == "button" and call_["unfilled"] == ["flash"]  # a section's fields count
-
-    for bad in (
-        {"entity_id": "light.nope"},
-        {"area_id": "nowhere"},
-        {"service": "light.nope", "entity_id": "light.kitchen"},
-    ):
-        assert (await call(ws, type=f"{T}/wire", **bad))["error"]["code"] == "not_found"
-    two = await call(ws, type=f"{T}/wire", entity_id="light.kitchen", area_id=area.id)
-    assert two["error"]["code"] == "invalid_format"
 
 
 async def test_a_room_screen_wires_each_entity(hass, ws):
