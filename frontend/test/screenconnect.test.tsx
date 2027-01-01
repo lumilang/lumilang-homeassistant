@@ -484,10 +484,17 @@ describe("The list by page (HA-145)", () => {
     expect(valueChoices(translator("de"), hass, need).map((c) => c.now!())).toEqual(["nicht erreichbar", "21,3 °C"]);
   });
 
-  it("says a camera's state in Home Assistant's own words", () => {  // @req HA-145
+  it("says a camera's state in Home Assistant's own words", async () => {  // @req HA-145
     const cam = { entity_id: "camera.hof", state: "streaming", attributes: { friendly_name: "Hof" } };
     const hass: any = { language: "de", states: { "camera.hof": cam }, formatEntityState: (s: any) => ({ streaming: "Überträgt" } as any)[s.state] };
     expect(valueChoices(translator("de"), hass, { key: "pic", direction: "in", domain: "camera", candidates: [] } as any)[0].now!()).toBe("Überträgt");
+    // And on the line once it is connected; a word of the screen's own stays as it is.
+    for (const [shows, said] of [["streaming", "Überträgt"], ["Läuft", "Läuft"]]) {
+      const api: any = { connectCheck: vi.fn(async () => ({ ...answer({ values: { pic: "camera.hof" }, controls: {} }), values: { pic: shows }, buttons: [], needs: [{ key: "pic", direction: "in", domain: "*", required: false, safety: false, picked: true, near: "Hof", candidates: [] }] })), connectScreen: vi.fn() };
+      render(<App.Provider value={{ api, t: translator("de"), toast, hass, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+      await waitFor(() => expect(document.querySelector('[data-row="pic"] .val')!.textContent).toBe(said));
+      cleanup();
+    }
   });
 
   it("suggests the id of a file as words for its name", async () => {  // @req HA-145

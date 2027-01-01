@@ -16,7 +16,7 @@ import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
 import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo, type Off } from "./connectPlaces";
 import { OffArrow, PartsOverlay, points } from "./ConnectParts";
-import { nameFrom, Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, shownValue, valueChoices, words, toLine } from "./ConnectPickers";
+import { nameFrom, Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, saidOf, shownValue, valueChoices, words, toLine } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { Pager, pagerRoom } from "../ui/Pager";
 import { useAskPictures } from "../ui/AskPictures";
@@ -322,8 +322,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const spec = mapping?.values[n.key];
     const fit = fitText(spec);
     const shows = check?.values[n.key];
-    const title = needTitle(n), entity = entityOf(spec), have = hass?.states[entity]?.attributes?.unit_of_measurement;
-    const value = shows === undefined || shows === null ? "" : `${shownValue(shows, hass?.language).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
+    const title = needTitle(n), entity = entityOf(spec), st = hass?.states[entity], have = st?.attributes?.unit_of_measurement;
+    const value = shows === undefined || shows === null ? "" : `${(st && shows === st.state ? saidOf(hass!, st) : shownValue(shows, hass?.language)).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
     const share = have === "%" && n.unit && n.unit !== "%" && typeof spec === "object" && spec.scale?.length === 4;
     return row(n.key, title, entity ? nameOf(entity) : n.own_source ? t("connect.own_source") : "", value, () => (
       <div class="crow-body" data-port={n.key}>

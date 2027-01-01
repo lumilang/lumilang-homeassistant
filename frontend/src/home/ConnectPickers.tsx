@@ -81,8 +81,14 @@ export function shownValue(value: unknown, language?: string): string {
 /** What an entity says now, in the person's language; one that is away says so, and no unit after it. */
 function nowOf(t: T, hass: Hass, s: Hass["states"][string]): string {
   if (s.state === "unavailable" || s.state === "unknown") return t("connect.away");
-  const unit = s.attributes.unit_of_measurement, plain = shownValue(s.state, hass.language);
-  return `${(plain === s.state && !unit && hass.formatEntityState?.(s)) || plain}`.slice(0, 24) + (unit ? ` ${unit}` : "");
+  const unit = s.attributes.unit_of_measurement;
+  return saidOf(hass, s).slice(0, 24) + (unit ? ` ${unit}` : "");
+}
+
+/** An entity's state without its unit: a number as the tiles write it, a word in Home Assistant's own translation. */
+export function saidOf(hass: Hass, s: Hass["states"][string]): string {
+  const plain = shownValue(s.state, hass.language);
+  return (plain === s.state && !s.attributes.unit_of_measurement && hass.formatEntityState?.(s)) || plain;
 }
 
 /** Every entity a value could be read from: Home Assistant's best first, then the rest by name. */
