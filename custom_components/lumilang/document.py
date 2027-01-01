@@ -63,8 +63,9 @@ ROW_MM, GAP_MM = 12.0, 2.0
 CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
 CARD_ROW = CHIP_MM + 2 * specs.TILE_PAD  # mm: a card's row holds a tile's icon, as high as its two lines of text
 READS = 8  # the most state keys LumiLang reads in one value; past it a layer's `hidden` would say that it is open
-# What a panel's parsed document may hold of a design's pages, 8 B a value: 13 KB on an S3 (nodes > 100), a C3's half.
-TREE_VALUES = {True: 1_600, False: 800}
+# What a panel's parsed document may hold of a design's pages: on one of few nodes (no extra memory) about a page of a
+# design, so that its settings and an update still have room beside it (HA-311.md, "measured").
+TREE_VALUES = {True: 1_600, False: 550}
 PLACE = ("at", "width", "height", "hidden", "when")  # a tile's keys that are its place
 
 

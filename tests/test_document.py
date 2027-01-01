@@ -553,7 +553,7 @@ async def test_a_panel_short_of_memory_gets_a_page_at_a_time_that_looks_the_same
         screen = (await _screens(hass, saved, page=n))["c3"]
         cut = documents.one_page(screen, board)
         check_document(cut["document"])
-        assert specs._values(cut["document"]) <= documents.TREE_VALUES[True]
+        assert specs._values(cut["document"]) < specs._values(screen["document"]) / 3
         assert cut["document"]["on"]["swipe"]["left"] == {"emit": "page.next"}
         shown = {k["id"]: k for g in documents._grids(cut["document"]) for k in g["children"]}
         full = {k["id"]: k for g in documents._grids(screen["document"]) for k in g["children"]}
@@ -567,7 +567,7 @@ async def test_a_panel_short_of_memory_gets_a_page_at_a_time_that_looks_the_same
 async def test_a_dashboard_card_has_as_many_rows_as_it_is_high(hass: HomeAssistant) -> None:  # @req HA-110 @req HA-50
     light, heating = {"entity": "light.ceiling", "size": "2x1"}, {"entity": "climate.living", "size": "2x1"}
     await _screens(hass, SPEC)
-    for high, kind, tiles, drawn in (
+    for high, kind, tiles, looks in (
         (64, "one", [light], ["dimmer_row"]),  # its slider beside its name
         (64, "one", [heating], ["info"]),  # no room for its keys: what it says
         (130, "one", [light], ["card_dimmer"]),
@@ -578,7 +578,7 @@ async def test_a_dashboard_card_has_as_many_rows_as_it_is_high(hass: HomeAssista
         screen = compile_spec(spec, card, await async_context(hass, spec))
         shown = {p["index"] for p in screen["placed"][0]}
         nodes = [n for g in documents._grids(screen["document"]) for n in g["children"]]
-        assert [n["type"] for n in nodes if int(n["id"][1:]) in shown] == drawn
+        assert [n["type"] for n in nodes if int(n["id"][1:]) in shown] == looks
         check_document(screen["document"])
 
 

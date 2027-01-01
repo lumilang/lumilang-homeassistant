@@ -74,8 +74,9 @@ async function screens(page, n) {
   for (let i = 0; i < 40 && (await where()).join() !== "0,0"; i++) await page.locator(S("section.center")).press("PageUp");
   for (let k = 0; ; k++) {
     if (k > 0) {
+      const was = (await where()).join();
       await page.locator(S("section.center")).press("PageDown");
-      await page.waitForTimeout(80);
+      for (let i = 0; i < 40 && (await where()).join() === was; i++) await page.waitForTimeout(50);
       if ((await where())[0] !== 0) break;
     }
     await page.waitForFunction(() => { // the glass has turned to the screen the editor shows

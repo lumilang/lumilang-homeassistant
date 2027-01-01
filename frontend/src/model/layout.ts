@@ -123,8 +123,11 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
 /** The screen with its tiles at their own sizes, before they grew on a filled page: what a drop is worked out on. */
 export const seated = (laid: LaidPage): LaidPage => ({ ...laid, tiles: laid.tiles.map((t) => (t.seat ? { ...t, span: t.seat[0], rows: t.seat[1] } : t)) });
 
-/** Whether a page's tiles are placed in cells: not where it is in groups under headings. */
-export const placesFreely = (laid: LaidPage, board: Board) => !laid.rows || laid.rows <= roomOf(board).rows;
+/** Whether a page's tiles are placed in cells: not where it is in groups under headings, nor where it is one tile. */
+export const placesFreely = (laid: LaidPage, board: Board) => {
+  const { columns, rows } = roomOf(board);
+  return columns * rows > 1 && (!laid.rows || laid.rows <= rows);
+};
 
 /** The cells with no tile. */
 export function freeCells(laid: LaidPage, columns: number, rows: number): { col: number; row: number }[] {
