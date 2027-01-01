@@ -19,7 +19,7 @@ from custom_components.lumilang.trying import TRYING
 from custom_components.lumilang.websocket import TRIES
 
 from .test_card import home, limit  # noqa: F401
-from .test_card_press import NODE, WAYS, _ways, verbs
+from .test_card_press import KEY, NODE, WAYS, _ways, verbs
 
 T = f"{DOMAIN}/designs"
 SOFA = {"action": "light.turn_on", "target": {"entity_id": "light.sofa"}}
@@ -457,3 +457,12 @@ async def test_one_device_or_an_own_script_does_not_ask(home: HomeAssistant, tri
     await tried.tap()
     assert await tried.get("ran")
     assert len(lit) == 3 and not [e for e in tried.early if "ask" in e]
+
+
+async def test_a_press_is_tried_as_a_tap(home: HomeAssistant, tried: Try) -> None:  # noqa: F811
+    node = {**NODE, "children": [{**KEY, "on": {"press": KEY["on"]["tap"]}}]}
+    tile = {"tile": "lumilang", "node": node, "bindings": {}, "actions": {"go": [SOFA]}}
+    design = {"header": "none", "theme": "ha", "pages": [{"layout": "focus", "tiles": [tile]}]}
+    assert (await tried.send("try", design=design))["success"]
+    doc = (await tried.until(lambda e: e.get("leaf") == "dn/lumilang/doc"))["payload"]
+    assert '"tap"' in doc and '"press"' not in doc

@@ -64,7 +64,7 @@ class _Document:
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         async with self._writing:
-            document = await async_write_out(self.hass, self.document)
+            document = press_as_tap(await async_write_out(self.hass, self.document))
         if self.closed:
             return
         display = board_display(board_ref(self.ref))
