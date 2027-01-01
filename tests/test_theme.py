@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from custom_components.lumilang import theme as looks
-from custom_components.lumilang.const import CONF_THEME, DOMAIN
+from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.repairs import THEME_WALKED
 
 from .conftest import fire, published
@@ -184,17 +184,6 @@ async def test_a_panel_that_answers_gets_tokens_one_that_never_did_gets_hex(hass
     doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
     assert doc["classes"]["tile"]["background-color"] == "surface-1"
     assert doc["classes"]["tone_light"] == {"background-color": "light"}
-
-
-@pytest.mark.parametrize(
-    ("minor", "before", "after"), [(1, "ha_dark", "ha"), (1, "panel", "panel"), (2, "ha_dark", "ha_dark")]
-)
-async def test_the_old_default_look_follows_ha(hass, mqtt_mock, entry, minor, before, after):
-    entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(entry, options={CONF_THEME: before}, minor_version=minor)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    assert entry.options[CONF_THEME] == after and entry.minor_version == 3
 
 
 @pytest.mark.parametrize("mode", ["dark", "light"])

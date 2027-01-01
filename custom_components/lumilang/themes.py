@@ -36,13 +36,12 @@ from .messages import KeyedError
 
 _LOGGER = logging.getLogger(__name__)
 THEMES: HassKey[ThemeStore] = HassKey(f"{DOMAIN}_themes")
-STORE_VERSION = 2  # 2: a theme is variants by mode (v1: one seed, direction, mode, overrides, message)
+STORE_VERSION = 2
 MAX_NAME = 60
 MAX_THEMES = 100
 FIELDS = ("name", "variants", "pin")
 PAIR = ("dark", "light")
 SUN = "sun.sun"
-PIN_V1 = "3cf26f96b6bef04eee0dd738b504fc0324e53f09"  # the lumilang-theme a v1 theme's message was derived with
 MAX_STYLED = 64  # a look's colours kept, by what they derive from (styles.py); the oldest go first
 
 
@@ -201,21 +200,12 @@ def _yaml_theme(name: str, conf: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-class _Store(Store[dict[str, Any]]):
-    async def _async_migrate_func(self, old_major: int, old_minor: int, old_data: dict[str, Any]) -> dict[str, Any]:
-        if old_major > STORE_VERSION:
-            raise NotImplementedError(f"themes stored by a newer release ({old_major}.{old_minor})")
-        if old_major == 1:
-            return {"themes": {i: _from_v1(t) for i, t in old_data.get("themes", {}).items()}, "derived": {}}
-        return old_data
-
-
 class ThemeStore:
     """Every custom theme by id: the editor's, persisted in .storage, and HA's YAML; who to tell when one changes."""
 
     def __init__(self, hass: HomeAssistant, in_use: Callable[[str], list[str]] = lambda _look: []) -> None:
         self.hass = hass
-        self._store = _Store(hass, STORE_VERSION, f"{DOMAIN}.themes")
+        self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.themes")
         self._themes: dict[str, dict[str, Any]] = {}
         self._yaml: dict[str, dict[str, Any]] = {}
         self._derived: dict[
@@ -489,13 +479,3 @@ def _message(mode: str, v: dict[str, Any]) -> dict[str, Any]:
 def _shown(mode: str, v: dict[str, Any]) -> dict[str, Any]:
     msg = _message(mode, v)
     return {**msg, "colors": v["shown"]} if v.get("shown") else msg
-
-
-def _from_v1(theme: dict[str, Any]) -> dict[str, Any]:
-    """A v1 theme (one mode): its one variant, at the pin its message was derived with; `shown` is the message's colours
-    (at night, which sends none, the editor derives it again at its next load: the pin is left unknown)."""
-    mode = theme["mode"]
-    colors = theme["message"].get("colors")
-    variant = {k: theme[k] for k in ("seed", "direction", "overrides", "message")} | {"shown": colors or {}}
-    keep = {k: theme[k] for k in ("id", "name", "rev", "created", "updated")}
-    return keep | {"variants": {mode: variant}, "pin": PIN_V1 if colors else "0" * 40}

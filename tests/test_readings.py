@@ -14,7 +14,6 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import pytest
 
 from custom_components.lumilang import readings
-from custom_components.lumilang.const import DOMAIN
 
 from .conftest import fire
 
@@ -154,38 +153,6 @@ async def test_a_panel_that_sent_readings_reloads_and_is_removed(hass, online):
     await _send(hass, {"temp_c": 20.0})
     assert _state(hass, "temperature") == "20.0"
     assert await hass.config_entries.async_remove(online.entry_id)
-
-
-async def test_an_update_keeps_what_a_panel_measures_and_drops_what_it_never_did(hass, mqtt_mock, entry):
-    """Before 1.3 one up/env message, whatever it held, added both climate entities."""
-    entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(entry, minor_version=2)
-    registry = er.async_get(hass)
-    old = {
-        key: registry.async_get_or_create(
-            "sensor", DOMAIN, f"disp-b2_{key}", config_entry=entry, suggested_object_id=f"kitchen_panel_{key}"
-        )
-        for key in ("temperature", "humidity", "last_seen")
-    }
-    registry.async_update_entity(old["temperature"].entity_id, new_entity_id="sensor.my_own_id", name="Cooker")
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    assert entry.minor_version == 3
-    fire(hass, "up/status", "online", retain=True)
-    await _send(hass, {"temp_c": 21.5}, retain=True)
-    back = registry.async_get("sensor.my_own_id")
-    assert back is not None and (back.id, back.unique_id, back.name) == (
-        old["temperature"].id,
-        "disp-b2_temperature",
-        "Cooker",
-    )
-    assert hass.states.get("sensor.my_own_id").state == "21.5"
-    assert registry.async_get(old["humidity"].entity_id) is None
-    assert registry.async_get(old["last_seen"].entity_id).id == old["last_seen"].id
-
-    assert await hass.config_entries.async_reload(entry.entry_id)  # once: a later start takes nothing away
-    await hass.async_block_till_done()
-    assert registry.async_get("sensor.my_own_id") is not None
 
 
 async def test_a_reading_first_sent_in_a_room_gets_the_id_its_siblings_have(hass, online):

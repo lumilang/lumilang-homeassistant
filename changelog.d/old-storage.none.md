@@ -1,0 +1,1 @@
+- Settings stored by versions before 0.3.0, the first public one, are no longer converted. The calendar screen sends its picture names of 0.4.8 and later only.

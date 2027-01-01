@@ -251,7 +251,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
     """One config entry per panel, and one for a linked account."""
 
     VERSION = 1
-    MINOR_VERSION = 3  # what each step changed: async_migrate_entry
+    MINOR_VERSION = 3
 
     def __init__(self) -> None:
         self._announce: dict[str, Any] = {}

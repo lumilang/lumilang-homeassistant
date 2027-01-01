@@ -14,7 +14,6 @@ from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, Se
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
-    entity_registry as er,
     issue_registry as ir,
     llm,
 )
@@ -77,7 +76,6 @@ from .const import (
     CONF_DESIGN,
     CONF_KIND,
     CONF_LOGIN,
-    CONF_LUMILANG_MCP,
     CONF_PANEL_ID,
     CONF_THEME,
     CONF_TRANSPORT,
@@ -380,41 +378,12 @@ def _async_hub(hass: HomeAssistant) -> None:
     )
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """1.1 → 1.2: `ha_dark` was only the default look before UI-61; such a panel now follows HA's theme.
-
-    1.2 → 1.3 (HA-96): every panel with a sensor got a temperature and a humidity, unknown for good on one that measures
-    only light. Both go; the panel's next up/env brings back what it sends, and Home Assistant restores its entity id,
-    name, area and history."""
-    if entry.version > 1:
-        return False
-    if entry.minor_version < 2:
-        options = dict(entry.options)
-        if options.get(CONF_THEME) == "ha_dark":
-            options[CONF_THEME] = "ha"
-        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
-    if entry.minor_version < 3:
-        registry = er.async_get(hass)
-        climate = {f"{entry.data.get(CONF_PANEL_ID)}_{key}" for key in ("temperature", "humidity")}
-        for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-            if entity.unique_id in climate:
-                registry.async_remove(entity.entity_id)
-        hass.config_entries.async_update_entry(entry, minor_version=3)
-    return True
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> bool:
     """Connect one panel, or keep the linked account's grant alive."""
     if is_hub(entry):
         return True  # the page and the panels' broker are this component's own setup, which ran before this
     if account.is_account(entry):
         return await account.async_setup_entry(hass, entry)
-    if CONF_LUMILANG_MCP in entry.options:
-        # 0.1's per-panel LumiLang MCP server is now one setting for every panel.
-        options = dict(entry.options)
-        if (url := options.pop(CONF_LUMILANG_MCP)) and not hass.data[SETTINGS].data.get(CONF_LUMILANG_MCP):
-            await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: url})
-        hass.config_entries.async_update_entry(entry, options=options)
     transport: Any
     kind = entry.data.get(CONF_TRANSPORT, TRANSPORT_HA)
     if kind == TRANSPORT_VIRTUAL:

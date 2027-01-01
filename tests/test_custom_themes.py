@@ -24,7 +24,6 @@ from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.spec import SPEC_SCHEMA
 from custom_components.lumilang.themes import (
     OVERRIDES,
-    PIN_V1,
     THEME_SCHEMA,
     THEMES,
     ThemeError,
@@ -209,23 +208,6 @@ async def test_store_round_trip(hass, hass_storage):
     assert again.get(made["id"]) == made
     assert again.message(made["id"]) == DARK[0]["message"]
     assert hass_storage[f"{DOMAIN}.themes"]["version"] == 2
-
-
-async def test_a_v1_theme_is_read_as_one_variant_at_its_pin(hass, hass_storage):
-    case = DARK[0]
-    v1 = {"id": "t0000beef", "name": "Old", **case["theme"], "message": case["message"], "rev": 3}
-    v1 |= {"created": "x", "updated": "x"}
-    hass_storage[f"{DOMAIN}.themes"] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": "k",
-        "data": {"themes": {v1["id"]: v1}},
-    }
-    store = ThemeStore(hass)
-    await store.async_load()
-    got = store.get("t0000beef")
-    assert got["pin"] == PIN_V1 and got["variants"]["dark"]["message"] == case["message"]
-    assert got["variants"]["dark"]["shown"] == case["message"]["colors"]
 
 
 def test_an_override_names_a_contract_token_in_kebab_case_and_reads_a_snake_one_so(caplog):

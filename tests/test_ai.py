@@ -338,20 +338,6 @@ async def test_one_mcp_server_for_every_panel_set_in_the_settings(hass, ai, hass
         assert hass_storage[f"{DOMAIN}.settings"]["data"].get(CONF_LUMILANG_MCP) == want
 
 
-async def test_a_panels_old_mcp_option_moves_to_the_shared_setting(hass, mqtt_mock, announce):
-    old = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id="old",
-        data={"panel_id": "old", "transport": "ha_mqtt", "announce": {**announce, "id": "old"}},
-        options={CONF_LUMILANG_MCP: MCP, "theme": "ha_light"},
-    )
-    old.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(old.entry_id)
-    await hass.async_block_till_done()
-    assert old.options == {"theme": "ha_light"}
-    assert hass.data[SETTINGS].data[CONF_LUMILANG_MCP] == MCP
-
-
 async def test_revert_puts_back_what_the_ai_replaced(hass, ai, mqtt_mock):
     panel = ai.runtime_data
     button = "button.kitchen_panel_revert_last_ai_change"
