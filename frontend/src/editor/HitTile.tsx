@@ -65,7 +65,7 @@ export function HitTile(p: HitTileProps) {
       onFocus={(e) => p.onHover((e.currentTarget as HTMLElement).matches(":focus-visible"), true)}
       onBlur={() => p.onHover(false, true)}
     >
-      {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
+      {/* The renderer draws the grip on the corner; this is its hit area: 44 px, less on a small tile, which a drag that starts on it moves. */}
       {p.selected && (!p.clipped || sizing) && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
       {sizing && <span class={`size-note${sizing.left ? "" : " right"}`} role="status">{sizing.tag}</span>}
       {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a

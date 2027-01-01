@@ -3153,5 +3153,11 @@
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
+  },
+  "exceptions.tile_by_hand.message": {
+    "sha": "9558c7db37d8",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
   }
 }

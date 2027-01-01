@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, ShareSource } from "../api/types";
+import type { Board, ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, ShareSource } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById, boardOfPanel, boardOfScreen } from "../model/boards";
+import { boardById, boardOfPanel, boardOfScreen, shownOn } from "../model/boards";
 import type { CompilerInfo } from "../compile/index";
 import { localCompile } from "../model/layout";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
@@ -39,9 +39,8 @@ function drawKey(design: Design, hass: ReturnType<typeof useApp>["hass"]): strin
 }
 
 /** A design's card: its first screen as the panel draws it (the renderer the integration ships). */
-function Thumb({ design, info }: { design: Design; info: CompilerInfo | null | undefined }) {
-  const { hass, api, boards } = useApp();
-  const board = boardById(boards, design.board);
+function Thumb({ design, board, info }: { design: Design; board: Board; info: CompilerInfo | null | undefined }) {
+  const { hass, api } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const box = useCardThumb(ref);
   return (
@@ -262,7 +261,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
   const { off: shareOff } = useSharing();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
   const mine = panels.filter((p) => p.design_id === d.id);
-  const b = boardById(boards, d.board);
+  const b = shownOn(boardById(boards, d.board), panels, d.id); // as the editor draws it
   const key = drawKey(d, hass);
   // A panel on another board shows the design reflowed: say so when that splits it into pages.
   const adapted = useMemo(() => mine
@@ -272,7 +271,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
   return (
     <div class="card dcard">
       <button class="open" onClick={() => navigate(`/design/${d.id}`)} aria-label={t("design.open_name", { name: d.name })}>
-        <Thumb design={d} info={info} />
+        <Thumb design={d} board={b} info={info} />
         <div class="dmeta">
           <b>{d.name}</b>
           <span class="muted">{b.name}</span>
