@@ -52,9 +52,10 @@ a grid of more is laid out as one row). Past either, the page goes on to the nex
 ### flow (a new design's, HA-311)
 
 - **For** everyone: one design for every screen size. It holds for all pages of a design, so a page has no layout of its own.
-- **Shows** a page of tiles that scrolls when it is higher than the screen. The panel finds the columns: one on a small or
-  upright screen, two, or three on one wider than 100 mm. Tiles keep their order; a sensor's number is large.
-- **Moving:** a vertical drag scrolls, edge swipes turn pages, taps run tiles.
+- **Shows** lines of tiles that fill the screen, on as few pages as hold them in their order. The document says for each
+  size class how many columns (one on a small or upright screen, two, up to four on one wider than 100 mm), how high the
+  lines and which page; the panel takes its class's.
+- **Moving:** edge swipes turn pages, taps run tiles.
 - **Saved** as the LumiLang document itself (`document.py`): a tile is made once, when it is added, its settings change or
   its device does, and a tile changed by hand is never made again. The editor asks the integration for the picture.
 - **Converts** a saved design when it is chosen for it; the design as it was stays in its history for good.

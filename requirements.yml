@@ -1466,7 +1466,7 @@ requirements:
     text: requirements/HA-310.md
 
   - id: HA-311
-    title: "A new design is one document that every touch screen draws, with its readings larger"
+    title: "A new design is one document that every touch screen draws"
     status: next
     kind: capability
     projects: [ha]
