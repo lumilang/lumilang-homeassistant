@@ -128,7 +128,7 @@ describe("marks in a scroller", () => {
       }
     });
   }
-  for (const kind of SCROLLING.filter((l) => l !== "flow")) { // flow: flow.test.ts
+  for (const kind of SCROLLING) {
     it(`wraps each tile of a ${kind} in the tiles' own scroller, and draws no second one`, () => {
       const b: any = { id: "dlc35010r", name: "x", color: "rgb565", ...D.boards.dlc35010r };
       const d: any = { id: "k", name: "K", rev: 1, panels: [], board: "dlc35010r", layout: kind, pages: [{ tiles: ENTITIES.slice(0, 5).map((entity) => ({ entity })) }] };

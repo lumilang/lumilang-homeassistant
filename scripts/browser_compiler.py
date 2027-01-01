@@ -29,6 +29,7 @@ from custom_components.lumilang import (  # noqa: E402
     alarm_panel,
     daylight,
     display as displays,
+    document as documents,
     forecast,
     history,
     icons,
@@ -230,6 +231,7 @@ def data() -> dict[str, Any]:
                 "SEG_CLASSES",
             )
         },
+        "document": {"SHAPES": documents.SHAPES},
         "library": {"CAPS": sorted(library.CAPS), "PREFIX": library.PREFIX},
         "styles": styles.tables(),
         "boards": {k: d.as_dict() for k, d in displays.BOARDS.items()},

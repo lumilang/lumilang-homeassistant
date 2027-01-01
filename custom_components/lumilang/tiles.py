@@ -326,7 +326,6 @@ class Build:
     dpi: int = 160
     room_mm: float = 0.0  # a focus page: the height between its bands, which its one tile fills
     card: bool = False  # on a dashboard card (HA-110): Home Assistant asks what a panel's own sheet would
-    flow: bool = False  # in the one document for every screen (document.py): larger readings, what the heating does
     row_mm: float = 12.0  # the grid's row, and the gap between rows: what a picture's frame has to fill (HA-170)
     gap_mm: float = 2.0
 
@@ -606,15 +605,6 @@ def _texts(
     if state:
         kids.append({"type": "label", "class": "big" if reading else "state", "width": "fill", "text": bottom or _TXT})
     return {"type": "col", "width": "fill", "justify": "center", "gap": "0.5mm", "children": kids}
-
-
-def _value() -> dict[str, Any]:
-    """`_texts` of a reading whose unit has a key of its own (`_unit_apart`)."""
-    texts = _texts(reading=True, wraps=True)
-    name, value = texts["children"]
-    large = {**value, "width": "hug", "class": pick(cmp("unit", "!=", ""), "value", "big")}
-    unit = {"type": "label", "class": "name", "text": "{unit}", "hidden": check("unit", "==", "")}
-    return {**texts, "min-height": 64, "gap": 0, "children": [name, _row(large, unit, width="fill", gap="1mm")]}
 
 
 def _row(*children: dict[str, Any], **props: Any) -> dict[str, Any]:
@@ -1789,8 +1779,6 @@ COMPONENTS: dict[str, dict[str, Any]] = {
     },
     # A value that leads the tile: a sensor's, the weather's temperature (its name and sky above), the time.
     "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
-    # The number in the largest face, its unit small beside it; a word or a long number as `reading`.  @req HA-311
-    "value": {"params": _NAMED, "root": _tile(_chip(toned=False), _value())},
     "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
     "weather": {
         "params": _NAMED,
@@ -2609,18 +2597,6 @@ def _big_fits(b: Build) -> bool:
     return int(b.size[-1]) > 1 or ROW_INNER_MM * b.dpi / 25.4 >= READING_PX
 
 
-def _unit_apart(b: Build, reading: str) -> dict[str, Any]:
-    """A reading's bindings with its unit in a key of its own, which is empty where the value is a word or too long to
-    be written large."""
-    parts = (
-        f"{{% set t %}}{reading}{{% endset %}}{{% set t = t | trim %}}"
-        "{% set n = (t | regex_findall('^[-0-9.,]+') or [''])[0] %}{% set large = 0 < n | length < 7 %}"
-    )
-    unit = f"{parts}{{{{ t[n | length:] | trim if large }}}}"
-    value = f"{parts}{{{{ n if large and n != t else t }}}}"
-    return {b.key("txt"): {"template": value, "as": "string"}, b.key("unit"): {"template": unit, "as": "string"}}
-
-
 def sensor(b: Build, span: int) -> Tile:
     e = b.entity
     bindings = {b.key("txt"): _reading(b)}
@@ -2646,8 +2622,6 @@ def sensor(b: Build, span: int) -> Tile:
     if _numeric(e):
         if e.domain in TONE:
             return _add(Tile(_instance(b, "reading_toned"), bindings), _tone(b))
-        if b.flow:
-            return Tile(_instance(b, "value"), _unit_apart(b, bindings[b.key("txt")]["template"]))
         return Tile(_instance(b, "reading" if _big_fits(b) else "readout"), bindings)
     if e.domain in TONE:
         return _add(Tile(_instance(b, "info"), bindings), _tone(b))
@@ -2799,9 +2773,6 @@ def climate(b: Build, span: int) -> Tile:
     modes_attribute, mode_service, mode_field = THERMOSTATS[domain]
     labels = b.labels(domain, None)
     mode = _jinja_map(labels, f"states('{e}')")
-    if b.flow:  # what it does now, where it heats or cools; else its mode
-        doing = {a: b.texts[a] for a in ("heating", "cooling")}
-        mode = f"{json.dumps(doing, ensure_ascii=False)}.get(state_attr('{e}', 'hvac_action'), {mode})"
     lo, hi = attrs.get("min_temp", 7), attrs.get("max_temp", 35)
     plain = (b.plain or b.page) and b.touch
     shape = "thermostat_more" if plain else "climate" if b.touch else "thermostat"

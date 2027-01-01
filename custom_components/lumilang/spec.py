@@ -209,7 +209,7 @@ AREA_THIS = "this"
 # `flow` is the design saved as one LumiLang document for every touch screen (document.py), for all its pages.
 # Unchosen is `grid`, and a round or narrow glass is `focus` whatever is chosen but `bedside`.
 LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
-SCROLLING = ("scroll", "carousel", "list", "sections", "flow")
+SCROLLING = ("scroll", "carousel", "list", "sections")
 FILLS = ("focus", "bedside")  # a page of these is one tile, or the time, filling the room: one cell
 KEYS = ("light", "toggle", "button")  # on a focus page, one key the size of the glass whatever their size  @req HA-46
 # A bedside page (HA-47): its time is seven-segment digits in `shapes` groups (UI-59), each segment placed in % of its
@@ -376,11 +376,13 @@ PART_SCHEMA = vol.Schema(
         **{vol.Required(k): dict for k in ("bindings", "actions", "state")},
         vol.Required("rows"): int,
         vol.Required("size"): cv.string,
+        vol.Required("span"): int,
+        vol.Required("room"): dict,  # the heights its page gives it
         vol.Required("facts"): vol.Any(None, list),
         vol.Required("mark"): cv.string,
     }
 )
-SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string, vol.Optional("more"): True})
+SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string})
 
 
 def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
@@ -426,6 +428,7 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("document"): dict,
             vol.Optional("parts"): {cv.string: PART_SCHEMA},
             vol.Optional("screens"): vol.All([SCREEN_SCHEMA], vol.Length(min=1)),
+            vol.Optional("grouped"): True,  # of a document: its tiles in groups under headings, as `sections` has them
             vol.Optional("empty"): cv.string,
             # Somebody else made these tiles: of the web addresses their pictures name, only these are used. @req HA-287
             vol.Optional("pictures"): [cv.string],
@@ -744,7 +747,9 @@ def pick(asked: str | None, grid: Grid, display: Display) -> tuple[str, str | No
         why = "round" if display.shape == "round" else "narrow"
         return "focus", why if asked not in (None, "grid", "focus", documents.LAYOUT) else None
     if asked in SCROLLING and not display.touch:
-        return "grid", None if asked == documents.LAYOUT else "touch"  # nothing to drag: it pages, and rotates
+        return "grid", "touch"  # nothing to drag: it pages, and rotates
+    if asked == documents.LAYOUT and not display.touch:
+        return "grid", None
     if asked == "split" and not grid.lead():
         return "grid", "narrow"  # one column: nothing goes beside the first tile
     return asked or "grid", None
@@ -952,7 +957,6 @@ def _tile(
     room: float = 0.0,  # mm between the bands: what a focus page's energy tile fills
     plain: bool = False,  # its one-row form, whose tap does what it does: a bedside page's round key
     card: bool = False,  # on a dashboard card (HA-110)
-    flowing: bool = False,  # in one document for every screen (document.py)
 ) -> Tile:
     kind, fill = tile.get("tile"), 0.0
     if kind == "lumilang":
@@ -1018,7 +1022,6 @@ def _tile(
         row_mm=grid.row_mm,
         gap_mm=GAP,
         card=card,
-        flow=flowing,
     )
     built = make(b, span)
     short = False
@@ -1031,7 +1034,7 @@ def _tile(
     while not grid.focus:  # a focus page is one tile, as tall as the glass
         # Two columns (a 3.5"): a 2x1 featured tile puts its feature beside its name, one row tall; and any
         # two-row tile does, rather than lose its feature, where the glass shows fewer rows than it needs.
-        one_row = touch and grid.columns == 2 and b.size == "2x1" and not card and not flowing
+        one_row = touch and grid.columns == 2 and b.size == "2x1" and not card
         if (one_row or built.rows > rows_fit) and built.rows == 2 and built.node.get("type") in ROWS:
             if not _beside(built.node["type"], b.width_mm) and not b.plain:  # its keys would leave no name
                 b.size, b.plain = "1x1", True
@@ -1126,7 +1129,6 @@ def _two_lines(rows: int, dpi: int, name: str = "", width_mm: float = math.inf) 
 
 
 READING_TYPES = (
-    "value",
     "reading",
     "reading_toned",
 )  # tiles.py: a sensor's tile, whose name wraps only to be read in full (HA-211)
@@ -2019,9 +2021,10 @@ def _part(title: str | None, part: int) -> str:
     return title if part == 1 else f"{title} ({part})"
 
 
-def _turn(step: int, pages: int) -> dict[str, Any]:
-    """A swipe's page, written on the panel: page.show reports it (`from` the key), so HA learns it with no reply."""
-    last, k = pages - 1, SHOWN
+def _turn(step: int, last: int | str) -> dict[str, Any]:
+    """A swipe's page, written on the panel: page.show reports it (`from` the key), so HA learns it with no reply.
+    `last`: the last page, or the state key that holds it."""
+    k = SHOWN
     to = f"{k} >= {last} ? 0 : {k} + 1" if step > 0 else f"{k} <= 0 ? {last} : {k} - 1"
     return {"set": {PAGE_KEY: calc(to)}, "emit": PAGE_VERBS[2]}
 
@@ -2338,7 +2341,7 @@ def _paged_document(
     tiles = [t for _, ts, _ in pages for t in ts]
     # An edge swipe sets the page on the panel (display-fleet #1447, swipe_set) and only reports it (page.show from the
     # key), never a step: no round trip. Firmware from before #1447 ignores the `set` and does not turn.
-    swipe = touch and {"left": _turn(1, n), "right": _turn(-1, n)}
+    swipe = touch and {"left": _turn(1, n - 1), "right": _turn(-1, n - 1)}
     doc = _shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib, banded=not bare)
     doc = doc if bare else _timed(doc, lay)
     return {**doc, "shared": [PAGE_KEY]} if shared else doc

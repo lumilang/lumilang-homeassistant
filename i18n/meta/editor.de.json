@@ -1949,12 +1949,12 @@
     "by": "legacy"
   },
   "layout.flow": {
-    "sha": "c41e0eaa1fd4",
+    "sha": "67b6de1e6294",
     "review": "machine",
     "by": "legacy"
   },
   "layout.flow_hint": {
-    "sha": "6eb720bc9759",
+    "sha": "75d1b3df7807",
     "review": "machine",
     "by": "claude-opus-5-6"
   },

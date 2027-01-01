@@ -8,8 +8,11 @@ import { compileDesign } from "../src/compile/index";
 import { marked, type MarkSpec } from "../src/editor/marks";
 import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import * as ops from "../src/model/design";
-import { gridFor, kindsOf, localCompile, pickLayout } from "../src/model/layout";
+import { arrange, gridFor, gridOfRows, kindsOf, localCompile, pickLayout } from "../src/model/layout";
 import { fakeHass } from "./fixtures";
+import { readFileSync } from "node:fs";
+
+const ARRANGED = JSON.parse(readFileSync(new URL("../../tests/fixtures/arranged.json", import.meta.url), "utf8")); // tests/test_document.py writes it
 
 const B = (id: string) => boardById(FALLBACK_BOARDS, id);
 const hass = fakeHass();
@@ -20,9 +23,13 @@ const design = (n = 3): Design => ({
 const names = (d: Design) => d.pages.map((p) => p.tiles.map((t) => t.entity));
 
 describe("a design that is one document", () => {
-  it("keeps every tile of a page on one screen, whatever the number", () => {
+  it("pages by the screen's size class, as the integration does", () => {
+    for (const { mm: [wMm, hMm], sizes, columns, pages } of ARRANGED) {
+      expect(arrange(sizes.map(([span, rows]: number[]) => ({ span, rows })), { wMm, hMm })).toEqual({ columns, pages });
+    }
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
-    for (const b of ["dlc35010r", "esp32_8048s070c"]) expect(localCompile(many, B(b), hass).layout.map((l) => [l.layout, l.tiles.length])).toEqual([["flow", 14]]);
+    expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.layout, l.columns, l.tiles.length])))
+      .toEqual([[["flow", 2, 6], ["flow", 2, 6], ["flow", 2, 2]], [["flow", 3, 14]]]);
   });
   it("adds, moves, resizes and removes a tile and sends one to a second page", () => {
     let d = ops.addTile(design(2), 0, 1, { entity: "switch.coffee" });
@@ -47,14 +54,16 @@ describe("a design that is one document", () => {
   it("is put together by the integration, not by the browser", () => {
     expect(() => compileDesign(design(), B("dlc35010r"), {} as any, hass as any, 0, undefined)).toThrow("integration");
   });
-  it("marks a wide tile as wide as the panel makes it, by the panel's own size class", () => {
-    const b = B("dlc35010r"), g = gridFor(b, undefined, "flow", false), laid = localCompile(design(), b, hass).layout[0];
-    const when = { regular: { span: 2 }, wide: { span: 2 }, portrait: { span: 1 } };
-    const doc = { root: { type: "col", children: [{ type: "row", id: "grid", scroll: "y", columns: 1, children: [
-      { type: "slider", id: "t0", when, "min-height": "12mm" }, { type: "value", id: "t1" }, { type: "climate", id: "t2", when, "min-height": "26mm" }] }] } };
+  it("marks each tile where the panel's own page has it", () => {
+    const b = B("dlc35010r"), laid = localCompile(design(), b, hass).layout[1], g = gridOfRows(gridFor(b, undefined, "flow", false), undefined, laid.columns);
+    const on = (k: number) => `{floor(page) != ${k}}`, room = { height: "64%", "min-height": "26mm" };
+    const doc = { root: { type: "col", children: [{ type: "row", id: "grid0", scroll: "y", columns: 2, children: [
+      { type: "slider", id: "t0", span: 2, hidden: on(0), ...room }, { type: "reading", id: "t1", span: 1, hidden: on(0), ...room }, { type: "climate", id: "t2", span: 2, hidden: on(1), ...room }] },
+      { type: "row", id: "grid1", hidden: "{floor(page) < 2 || floor(page) >= 3}", children: [] }] } };
     const spec: MarkSpec = { columns: g.columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 25.4 / b.dpi, free: false, focus: false, layout: "flow", first: 0, n: 3, cells: true, selected: 0, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null,
       colours: { primary: "#1", onPrimary: "#1", hover: "#1", warning: "#1", error: "#1", info: "#1", line: "#1", muted: "#1", bg: "#1" } };
-    const kids = (marked(doc, laid, spec, 0) as any).root.children[0].children;
-    expect(kids.slice(0, 3).map((k: any) => [k.id, k.when, k.children[0].id, "when" in k.children[0]])).toEqual([["w0", when, "t0", false], ["w1", undefined, "t1", false], ["w2", when, "t2", false]]);
+    const kids = (marked(doc, laid, spec, 0) as any).root.children;
+    expect(kids.map((k: any) => k.id)).toEqual(["grid"]);
+    expect(kids[0].children.map(({ id, span, height }: any) => [id, span, height])).toEqual([["w2", 2, "64%"]]); // the line is full: no "+"
   });
 });

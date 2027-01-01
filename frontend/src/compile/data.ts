@@ -11,6 +11,7 @@ export const D = tables as unknown as {
   vector: Obj;
   looks: Obj;
   spec: Obj;
+  document: { SHAPES: Record<string, [number, number]> };
   library: { CAPS: string[]; PREFIX: string };
   boards: Obj;
   paper: string[];

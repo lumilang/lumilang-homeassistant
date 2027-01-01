@@ -1779,7 +1779,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await screen.findByLabelText("Rename design");
     const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect([...top.options].map((o) => [o.value, o.textContent])).toEqual([["", "Grid, in pages"], ["flow", "One page that scrolls, for every screen size"], ["scroll", "Scrolling grid"], ["carousel", "Carousel"], ["hero", "A large first tile above a grid"], ["list", "A scrolling list"], ["split", "A tall first tile beside a grid"], ["sections", "Sections with headings"], ["bedside", "A bedside clock over round keys"]]);
+    expect([...top.options].map((o) => [o.value, o.textContent])).toEqual([["", "Grid, in pages"], ["flow", "One design for every screen size"], ["scroll", "Scrolling grid"], ["carousel", "Carousel"], ["hero", "A large first tile above a grid"], ["list", "A scrolling list"], ["split", "A tall first tile beside a grid"], ["sections", "Sections with headings"], ["bedside", "A bedside clock over round keys"]]);
     fireEvent.change(top, { target: { value: "carousel" } });
     await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-d-layout")!.value).toBe("carousel"));
     const page = document.querySelector<HTMLSelectElement>("#df-p-layout")!;

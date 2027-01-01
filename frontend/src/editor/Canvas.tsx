@@ -192,9 +192,9 @@ export function Canvas(p: CanvasProps) {
     measure();
     return () => ro.disconnect();
   }, []);
-  const { layout: kind, rows: filled } = p.drawn?.laid ?? p.laid;
+  const { layout: kind, rows: filled, columns } = p.drawn?.laid ?? p.laid;
   const scrolls = !!kind && SCROLLING.includes(kind);
-  const g = gridOfRows(gridFor(p.board, p.design.header, kind, p.titled), filled);
+  const g = gridOfRows(gridFor(p.board, p.design.header, kind, p.titled), filled, columns);
   const free = placesFreely(kind, g.focus); // a grid page: any free cell is a place, its tiles keep their order
   const paper = isPaper(p.board);
   // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
@@ -268,7 +268,7 @@ export function Canvas(p: CanvasProps) {
   const more = !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
   const unseen = p.mode !== "edit";
   // A scroller has one "+", after its last tile.
-  const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : scrolls ? pageLen : insertAt(laid, p.firstIndex, pageLen, cell));
+  const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : scrolls || g.flow ? pageLen : insertAt(laid, p.firstIndex, pageLen, cell));
   // Hit testing for drags: a free cell under the pointer, else the insertion point between tiles (order is what is
   // being chosen).
   const hit = (x: number, y: number): DropTarget | null => {

@@ -630,7 +630,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   shownLaid.current = laid;
   // The glass as the page shown lays it out (an explicit focus is a one-column glass, a scroller a grid of one page).
-  const g = gridOfRows(gridFor(board, design.header, laid.layout, titled), laid.rows);
+  const g = gridOfRows(gridFor(board, design.header, laid.layout, titled), laid.rows, laid.columns);
   // A grid page places its tiles in cells: a "+" or a drop gives the tile that cell (HA-50).
   const free = placesFreely(laid.layout, g.focus);
   freeRef.current = free;
@@ -649,6 +649,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         ? t("finding.one_row", { name: nameOf(tile) })
         : t("finding.shortened", { name: nameOf(tile), size: f.size.replace("x", "×"), fitted: f.fitted.replace("x", "×") });
     }
+    if (f.code === "more_controls") return t("finding.more", { name: nameOf(tile), what: (f.what ?? []).map((x) => t(`finding.more.${x}` as Key)).join(", ") });
     const layoutName = (l?: string | null) => t(`layout.${l ?? "grid"}` as Key);
     if (f.code === "layout_fallback" && f.why) return t(`finding.layout_${f.why}` as Key, { layout: layoutName(f.layout), to: layoutName(f.to) });
     if (f.code === "layout_budget") return t("finding.layout_budget", { layout: layoutName(f.layout), tiles: String(f.tiles), pages: String(f.pages) });
@@ -1426,6 +1427,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onChangeEntity={(anchor) => sel != null && choose(sel, anchor)}
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
+            onMove={design.layout !== "flow" || sel == null ? undefined : (step) => {
+              const at = fromFlat(design, sel)!, i = at.i + step;
+              if (i >= 0 && i < design.pages[at.page].tiles.length) moveTo(sel, { page: at.page, i: step > 0 ? i + 1 : i });
+            }}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
             clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
             onSize={() => setSizeOpen(true)}
