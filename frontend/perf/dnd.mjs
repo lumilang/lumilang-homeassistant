@@ -294,6 +294,33 @@ try {
     assert.equal((await at(small))[0], pages, "the editor shows the page the drop made");
     assert.match(await small.locator(S(".glass .tile.hit")).first().getAttribute("aria-label"), /Coffee machine/);
   });
+
+  // A warning's note comes with an answer and leaves by itself: a glass that moved for it would move under a finger.
+  // On a phone too, where a long sentence must not make the note reach up over the glass's area.
+  for (const [width, height] of [[1440, 900], [360, 740]]) {
+    const warned = await browser.newPage({ viewport: { width, height } });
+    await warned.goto(`http://127.0.0.1:${server.address().port}/?store=1`);
+    await warned.locator(S(".hero .acts .btn.big")).first().waitFor({ timeout: 60000 });
+    const made = await warned.evaluate(async () => {
+      const d = await window.__api.createDesign({ name: "Warned", board: "esp32_8048s070c" });
+      await window.__api.updateDesign(d.id, d.rev, { ...d, pages: [{ tiles: [{ entity: "light.gone_from_the_upstairs_guest_bathroom_ceiling" }] }] });
+      return d.id;
+    });
+    await warned.goto(`http://127.0.0.1:${server.address().port}/?store=1&path=${encodeURIComponent(`/design/${made}`)}`);
+    await check(`a new warning's note neither moves nor covers the glass, ${width} px wide`, async () => {
+      await warned.locator(S(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
+      await warned.locator(S(".alert.fresh")).waitFor();
+      const shown = await warned.locator(S(".glass")).boundingBox();
+      const note = await warned.locator(S(".alert.fresh")).boundingBox(), stage = await warned.locator(S(".stage")).boundingBox();
+      await warned.screenshot({ path: join(OUT, `dnd-warning-${width}.png`) });
+      assert.ok(note.y >= stage.y + stage.height - 1, `the note starts at ${note.y}, over the glass's area, which ends at ${stage.y + stage.height}`);
+      assert.ok(note.height <= 80, `the note is ${note.height} px high: more than two lines of it`);
+      await warned.locator(S(".alert.fresh .icb")).click();
+      await warned.locator(S(".alert.fresh")).waitFor({ state: "detached" });
+      assert.deepEqual(await warned.locator(S(".glass")).boundingBox(), shown);
+    });
+    await warned.close();
+  }
 } finally {
   await browser.close();
   server.close();

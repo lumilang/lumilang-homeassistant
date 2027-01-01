@@ -1369,6 +1369,17 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               {ai.line}
             </>)}
           </AiLine>
+          {/* A new warning comes and goes by itself: it lies over what is under the glass, and the glass never moves for it. */}
+          {mode === "edit" && fresh.length > 0 && (
+            <div class="freshslot">
+              <div class="alert warn fresh" role="status">
+                <Icon name="alert-circle-outline" />
+                <span class="grow">{t("editor.new_warnings", { n: fresh.length, text: humanFinding(fresh[0]) })}</span>
+                <button class="btn text" onClick={() => { setShowFindings(true); setFresh([]); }}>{t("editor.show_issues")}</button>
+                <button class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={() => setFresh([])}><Icon name="close" /></button>
+              </div>
+            </div>
+          )}
           <div class="under">
             <div class="seg" role="group" aria-label={t("editor.mode")}>
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
@@ -1382,14 +1393,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <span class="lbl">{t("editor.one_to_one")}</span>
             </label>
           </div>
-          {mode === "edit" && fresh.length > 0 && (
-            <div class="alert warn fresh" role="status">
-              <Icon name="alert-circle-outline" />
-              <span class="grow">{t("editor.new_warnings", { n: fresh.length, text: humanFinding(fresh[0]) })}</span>
-              <button class="btn text" onClick={() => { setShowFindings(true); setFresh([]); }}>{t("editor.show_issues")}</button>
-              <button class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={() => setFresh([])}><Icon name="close" /></button>
-            </div>
-          )}
           {!blank && noTiles && <div class="alert err" role="alert" style={{ margin: "0 12px 10px" }}><Icon name="alert-circle-outline" />{t("preview.no_tiles")}</div>}
           {showFindings && (
             <div class="findings" style={{ padding: "0 16px 12px", maxWidth: 640, margin: "0 auto", width: "100%" }}>
