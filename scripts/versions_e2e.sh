@@ -62,7 +62,13 @@ panel_of() { # a released firmware's panel for Linux, built once; it loads a lib
     mv "$work/built" "$folder/panel"
   fi
 }
-build() { (cd "$1" && python3 plugin/host/live_panel.py --out "$2") > "$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }; }
+pinned() { (cd "$1" && FETCHDEP_CACHE=$cache/sources python3 tools/fetchdep.py "$2"); }
+build() {
+  LVGL_DIR=$(pinned "$1" lumilang-engine/host/deps/lvgl.json)
+  CJSON_DIR=$(pinned "$1" plugin/plugins/samsung-proto/deps/cjson.json)
+  export LVGL_DIR CJSON_DIR FETCHDEP_CACHE=$cache/sources
+  (cd "$1" && env -u IDF_PATH python3 plugin/host/live_panel.py --out "$2") > "$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+}
 integration_of() { # a released integration, as HACS installs it
   local out=$cache/integrations/$1
   if [ ! -d "$out" ]; then

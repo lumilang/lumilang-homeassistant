@@ -3,18 +3,18 @@
     python scripts/versions_e2e.py --workdir DIR --panel NAME=EXE --plugin NAME=FOLDER
         [--before-panel NAME=EXE] [--before-plugin NAME=FOLDER] [--ha-port 8123]
 
-EXE is the firmware's panel for Linux (`python3 plugin/host/live_panel.py --out EXE` in a firmware checkout) and FOLDER a
-checkout of this repository, or anything that holds its custom_components/lumilang. $HASS_BIN is the Home Assistant to run.
+EXE is the firmware's panel for Linux (`python3 plugin/host/live_panel.py --out EXE` in a firmware checkout) and FOLDER
+a checkout of this repository, or anything that holds its custom_components/lumilang. $HASS_BIN is the Home Assistant.
 
 From nothing, always: the panel shows six digits, is added by them, shows its first screen, a tap switches the light, a
 value changed in Home Assistant is drawn, and all of that again after a restart of each side. The picture is judged, not
 only the panel's word: the tile's own box changes when the light does, and changes back.
 
-With a `--before-...`, then: a pair of the earlier version goes on after that side alone was updated, with the same login
-and no code asked for.
+With a `--before-...`, then: a pair of the earlier version goes on after that side alone was updated, with the login it
+had and no code asked for.
 
-Each check prints one line with the contract it is about. One that fails names that contract and both versions, and makes
-the exit code 1. What the Linux panel cannot show: the chip's own TLS and flash layout, its memory, Wi-Fi, an update
+Each check prints one line with the contract it is about. One that fails names that contract and both versions, and the
+exit code is 1. What the Linux panel cannot show: the chip's own TLS and flash layout, its memory, Wi-Fi, an update
 written to flash.  @req HA-313
 """
 
@@ -32,8 +32,8 @@ from typing import Any
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lan_e2e import House, LivePanel  # noqa: E402
-from local_e2e import HAError, hall_with_light, say, since, wait_for  # noqa: E402
+from lan_e2e import House, LivePanel
+from local_e2e import HAError, hall_with_light, say, since, wait_for
 
 LIGHT = "switch.hall_light"
 
@@ -136,16 +136,16 @@ class Case:
         self.check("home-panel", f"{when}: the screen came with the light's state", state, 10)
         first = self.settled()
         self.toggled(lambda: self.panel.tap(self.tile), f"{when}, a tap", "home-panel")
-        again = self.toggled(
-            lambda: self.home.ha.call("switch.toggle", entity_id=LIGHT), f"{when}, a value from Home Assistant", "home-panel"
-        )
+        switch = lambda: self.home.ha.call("switch.toggle", entity_id=LIGHT)  # noqa: E731
+        again = self.toggled(switch, f"{when}, a value from Home Assistant", "home-panel")
         self.check("document", f"{when}: switched back, the tile looks as it did", lambda: again == first, 1)
 
     def restarts(self) -> None:
         connects = self.panel.connects()
         self.home.stop()
         self.home.start()
-        self.check("home-panel", "the panel is back after Home Assistant's restart", lambda: self.panel.connects() > connects, 120)
+        back = lambda: self.panel.connects() > connects  # noqa: E731
+        self.check("home-panel", "the panel is back after Home Assistant's restart", back, 120)
         self.works("after Home Assistant's restart")
         self.panel.restart()
         self.check("home-panel", "the panel is back after its own restart", self.panel.connects, 60)
@@ -159,7 +159,8 @@ class Case:
             self.home.stop()
             self.use_plugin(plugin)
             self.home.start()
-            self.check("home-panel", "the panel is back after the integration's update", lambda: self.panel.connects() > connects, 120)
+            back = lambda: self.panel.connects() > connects  # noqa: E731
+            self.check("home-panel", "the panel is back after the integration's update", back, 120)
         if panel:
             self.panel_is = panel
             self.panel.exe = str(panel[1])
@@ -195,7 +196,8 @@ def run(title: str, case: Case, story: Callable[[Case], None]) -> str:
         log = case.work / "live-21" / "panel.log"
         if log.exists():
             say("the panel's last lines:\n" + "\n".join(log.read_text(errors="replace").splitlines()[-15:]))
-        return str(err) if isinstance(err, Broken) else f"panel {case.panel_is[0]} with integration {case.plugin_is[0]}: {err}"
+        both = f"panel {case.panel_is[0]} with integration {case.plugin_is[0]}"
+        return str(err) if isinstance(err, Broken) else f"{both}: {err}"
     finally:
         case.stop()
         say(f"== {title}: {since(start)}")
