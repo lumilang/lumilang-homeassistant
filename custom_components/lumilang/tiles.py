@@ -1293,7 +1293,7 @@ _PRESENCE["children"].append(
             "class": "state",
             "text": "{since}",
             "max-lines": 1,
-            "when": {"compact": {"hidden": True}},
+            "when": {"compact": {"hidden": True}, "round": {"hidden": True}},
         },
         width="fill",
     )
@@ -2931,7 +2931,8 @@ def _climate_page(b: Build, t: Tile, modes: list[str], labels: dict[str, str], s
             kids.append({"type": "row", "width": "fill", "gap": "1.5mm", "children": keys})
         else:
             t.bindings[k("mode")] = _state_text(b)  # a thermostat's state is its mode
-            kids.append(_press(f"{b.tid}_mode", read(k("mode")), {"set": {k("sheet"): 1}}))
+            key = _press(f"{b.tid}_mode", read(k("mode")), {"set": {k("sheet"): 1}})
+            kids.append(key | {"when": {"round": {"hidden": True}}})  # no room: the temperature opens the sheet too
     t.node = _tile(*kids, tall=True, id=b.tid, align="center", justify="center", gap="1.5mm")
     return t
 
@@ -3473,7 +3474,7 @@ def _weather_page(b: Build, bindings: dict[str, Any], n: int) -> Tile:
         "default": "",
     }
     head = _row(
-        {**_chip(icon=read(k("sky")), toned=False), "when": {"round": {"hidden": True}}},  # its height is the days'
+        _chip(icon=read(k("sky")), toned=False),
         {
             "type": "label",
             "class": "name",
@@ -3493,15 +3494,17 @@ def _weather_page(b: Build, bindings: dict[str, Any], n: int) -> Tile:
         f"{{{{ state_attr('{e}', 'temperature_unit') or {b.temp_unit!r} }}}}{{% endif %}}"
     }
     reading = _row(
-        {"type": "label", "style": {"font": "display", "color": "fg"}, "text": read(k("now"))},
+        {"type": "label", "style": {"font": "display", "color": "fg"}, "text": read(k("now"))}
+        | {"when": {"round": {"style": {"font": "title", "color": "fg"}}}},
         {"type": "label", "class": "big", "text": read(k("unit"))},
         align="start",
         width="hug",
         gap="0.5mm",
     )
     detail = {"type": "label", "class": "state", "text": read(k("detail"))}
+    head["when"] = {"round": {"hidden": True}}  # its height is the days'
     node = _tile(head, reading, detail, barless(_bound(_WEEK, b, n)), tall=True, id=b.tid, align="center", gap="1.5mm")
-    return Tile(node, bindings)
+    return Tile(node | {"when": {**node.get("when", {}), "round": {"gap": 0}}}, bindings)
 
 
 def barless(node: Any) -> Any:
