@@ -6,7 +6,6 @@ import asyncio
 import copy
 from dataclasses import replace
 import json
-import math
 import os
 from pathlib import Path
 import random
@@ -113,9 +112,9 @@ async def _drawn_from(hass: HomeAssistant, out: str) -> None:
 
 
 PAGES = {  # the tiles of each page, by their place in the design
-    **dict.fromkeys(("c3", "small"), [[0], [1, 2], [3], [4], [5, 6], [7]]),
+    **{name: [[0], [1, 2], [3], [4], [5, 6], [7]] for name in ("c3", "small")},
     "three": [[0, 1, 2, 3], [4], [5, 6, 7]],
-    **dict.fromkeys(("seven", "tab5", "upright", "wall"), [[0, 1, 2, 3, 4], [5, 6, 7]]),
+    **{name: [[0, 1, 2, 3, 4], [5, 6, 7]] for name in ("seven", "tab5", "upright", "wall")},
 }
 
 
@@ -130,7 +129,9 @@ async def test_every_screen_gets_its_own_places_of_one_document(hass: HomeAssist
     for name, screen in screens.items():
         document = screen["document"]
         check_document(document)
-        assert not re.search(rf'"({"|".join(documents.SHAPES.keys() - {"portrait"})})": ', json.dumps(document["root"])), name
+        assert not re.search(
+            rf'"({"|".join(documents.SHAPES.keys() - {"portrait"})})": ', json.dumps(document["root"])
+        ), name
         assert screen["bindings"] == first["bindings"] and screen["actions"] == first["actions"]
         pages[name] = [[t["index"] for t in page] for page in screen["placed"]]
         assert screen["local"] and screen["state"]["last"] == screen["pages"] - 1  # the panel turns them itself
@@ -174,8 +175,15 @@ def test_every_tile_stands_in_cells_of_its_own_on_one_page(shape: str) -> None:
 def test_a_tile_keeps_the_cell_it_was_given_and_the_others_go_around_it() -> None:  # @req HA-50
     small, wide = (1, 1, 0), (2, 2, 1)
     at = lambda *a, **k: [(p.page, p.col, p.row, p.span, p.rows) for p in documents.arrange(*a, **k)]  # noqa: E731
-    assert at([small, small, wide], "4x6", [[2, 3], None, [1, 1]]) == [(0, 2, 3, 1, 1), (0, 0, 0, 1, 1), (0, 1, 1, 2, 2)]
-    assert at([small, small], "4x6", [[1, 1], [1, 1]]) == [(0, 1, 1, 1, 1), (0, 0, 0, 1, 1)]  # taken: the first free one
+    assert at([small, small, wide], "4x6", [[2, 3], None, [1, 1]]) == [
+        (0, 2, 3, 1, 1),
+        (0, 0, 0, 1, 1),
+        (0, 1, 1, 2, 2),
+    ]
+    assert at([small, small], "4x6", [[1, 1], [1, 1]]) == [
+        (0, 1, 1, 1, 1),
+        (0, 0, 0, 1, 1),
+    ]  # taken: the first free one
     assert at([small], "regular", [[3, 5]]) == [(0, 0, 0, 1, 1)]  # a smaller screen has no such cell
     # filled: as many rows as the tiles take, each grown to the right, then down, over what is free
     assert at([wide, small, small], "4x6", fill=True) == [(0, 0, 0, 2, 2), (0, 2, 0, 1, 2), (0, 3, 0, 1, 2)]
@@ -195,7 +203,9 @@ def test_the_editor_arranges_as_the_document() -> None:
             cells = [rng.choice([None, None, [rng.randint(0, 3), rng.randint(0, 3)]]) for _ in sizes]
             places = documents.arrange(sizes, shape, cells, fill := n % 2 == 1)
             said = [[p.page, p.col, p.row, p.span, p.rows, p.of, *p.seat] for p in places]
-            cases.append({"mm": mm, "round": shape == "round", "sizes": sizes, "at": cells, "fill": fill, "places": said})
+            cases.append(
+                {"mm": mm, "round": shape == "round", "sizes": sizes, "at": cells, "fill": fill, "places": said}
+            )
     said = json.dumps(cases) + "\n"
     path = Path(__file__).parent / "fixtures/arranged.json"
     if os.environ.get("WRITE"):

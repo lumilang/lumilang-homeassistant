@@ -53,7 +53,8 @@ MOST_VALUES = 5_100  # a document's, parsed: what a C3 and a 3.5" board without 
 # first, which a node names in its `when`; what differs on another stands beside the document.
 SHAPES = {"compact": (1, 2), "regular": (2, 3), "wide": (3, 4), "portrait": (1, 4)}
 ROOMY = {
-    f"{c}x{r}": (c, r) for c, r in ((1, 1), (1, 3), (1, 6), (1, 7), (2, 1), (2, 2), (2, 4), (2, 10), (3, 15), (4, 6), (4, 7), (6, 9))
+    f"{c}x{r}": (c, r)
+    for c, r in ((1, 1), (1, 3), (1, 6), (1, 7), (2, 1), (2, 2), (2, 4), (2, 10), (3, 15), (4, 6), (4, 7), (6, 9))
 }
 ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, and with no room for the bands
 SHAPES |= ROOMY
