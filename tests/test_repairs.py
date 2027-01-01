@@ -61,9 +61,9 @@ async def test_a_refused_screen_raises_a_repair_with_the_reason(hass, panel_entr
     assert _issues(hass) == {}
 
 
-def _short(hass, what: str) -> None:
+def _short(hass, what: str, why: str = "no_memory", **more: str) -> None:
     figures = {"asked": 700, "free": 16812, "largest": 8704, "reserve": 23384, "lowest": 1912}
-    fire(hass, "up/lumilang/report", {"t": "refused", "what": what, "why": "no_memory", "bytes": 0, **figures})
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": what, "why": why, "bytes": 0, **figures, **more})
 
 
 @pytest.mark.parametrize(("what", "key"), [("settings", "settings"), ("clock-faces", "app")])
@@ -88,10 +88,13 @@ async def test_a_screen_of_the_panels_own_is_named_and_its_repair_ends_when_it_o
     assert hass.states.get("sensor.kitchen_panel_screen").state == "ha_1"
 
 
-@pytest.mark.parametrize("what", ["settings", "doc"])
-async def test_a_restart_ends_the_repair_for_memory(hass, panel_entry, freezer, what):
+@pytest.mark.parametrize(
+    ("what", "more"), [("settings", {}), ("doc", {}), ("doc", {"why": "render", "err": "ESP_ERR_NO_MEM"})]
+)
+async def test_a_restart_ends_the_repair_for_memory(hass, panel_entry, freezer, caplog, what, more):
     """@req HA-302"""
-    _short(hass, what)
+    _short(hass, what, **more)
+    assert " ".join(more.values()) in caplog.text  # the repair does not say the code: the log does
     freezer.tick(60)
     fire(hass, "up/health", {"up_ms": 3_000_000})  # still the run that refused it
     fire(hass, "up/health", {"up_ms": 1000}, retain=True)  # an old one the broker kept says nothing of now
