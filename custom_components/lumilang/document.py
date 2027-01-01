@@ -82,7 +82,8 @@ def _larger_classes(shape: str, few: bool) -> dict[str, dict[str, str]]:
 # A number a tile is about stands apart from its words: the panel's large digits are digits alone, and where a line is
 # short it is the words that go. What the tile's `txt` reads, as two keys: component -> key -> what it is of that text.
 READING = {
-    "num": r"{{ t | regex_findall('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])') | join }}" "\u2060",  # so that "20.50" stays a text, not 20.5
+    "num": r"{{ t | regex_findall('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])') | join }}"
+    "\u2060",  # so that "20.50" stays a text, not 20.5
     "unit": r"{{ t | regex_replace('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])', '') | trim }}",
 }
 SPLIT = {
@@ -384,9 +385,7 @@ def _facts(ctx: specs.Context, tile: dict[str, Any], titles: list[str | None]) -
     return [e.name, e.icon, e.device_class, e.made_for]
 
 
-def settle(
-    spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list[str] | None = None
-) -> dict[str, Any]:
+def settle(spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list[str] | None = None) -> dict[str, Any]:
     """`spec`, its `pages` now in its document: a tile it has is moved, a new one made, one no longer there dropped.
     `card`: the mm of a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost` gets
     the name of each tile changed by hand that is not taken over, and "" for a change around the tiles."""

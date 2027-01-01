@@ -74,7 +74,6 @@ from .tiles import (
     Build,
     Entity,
     Tile,
-    as_mdi,
     default_kind,
     default_size,
     marked,

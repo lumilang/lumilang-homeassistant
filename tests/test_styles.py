@@ -91,7 +91,9 @@ def test_material_lights_the_whole_tile_and_recolours_its_text():
     tile = doc["components"]["tile"]["root"]
     names = [n for n in _walk(tile) if n.get("class") in ("name", "state")]
     assert names and all(n["checked"] == tile["checked"] for n in names)
-    assert {"state": "checked", "background-color": "accent-container"}.items() <= doc["classes"]["tile"]["while"][0].items()
+    assert {"state": "checked", "background-color": "accent-container"}.items() <= doc["classes"]["tile"]["while"][
+        0
+    ].items()
     assert doc["classes"]["tile"]["border-radius"] == styles.RADIUS
 
 

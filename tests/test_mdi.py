@@ -74,7 +74,10 @@ def test_an_mdi_icon_is_tinted_as_the_glyph_was_coloured():
     assert classes["lit"]["tint"] == "bg"  # a lit glyph: the ground's colour on the state's circle
     chips = [i for i in _images(doc) if "glyph" in (i.get("class") or [])]
     assert chips and all(i["alt"] for i in chips)
-    assert not any(n.get("type") == "label" and "glyph" in (isinstance(n.get("class"), list) and n["class"] or []) for n in _nodes(doc))
+    assert not any(
+        n.get("type") == "label" and "glyph" in ((isinstance(n.get("class"), list) and n["class"]) or [])
+        for n in _nodes(doc)
+    )
 
 
 def test_weather_maps_its_condition_to_mdi():

@@ -297,10 +297,6 @@ async def test_groups_keep_their_headings_and_the_editor_its_order(hass: HomeAss
     assert [t["index"] for t in shown["placed"][0]] == [0, 2, 1]
 
 
-
-
-
-
 async def _settled(hass: HomeAssistant, spec: dict[str, Any], before: dict[str, Any] | None = None) -> dict[str, Any]:
     await _screens(hass, SPEC)
     return await documents.async_settled(hass, spec, before)
@@ -413,7 +409,10 @@ async def test_saved_designs_become_documents_and_what_they_were_again(
         return answer["result"]
 
     def bare(pages: list[dict[str, Any]]) -> list[Any]:
-        return [{k: v for k, v in p.items() if k not in ("layout", "fill")} | {"tiles": [_bare(t) for t in p["tiles"]]} for p in pages]
+        return [
+            {k: v for k, v in p.items() if k not in ("layout", "fill")} | {"tiles": [_bare(t) for t in p["tiles"]]}
+            for p in pages
+        ]
 
     for design_id, was in stored["data"]["designs"].items():
         before = store.get(design_id)

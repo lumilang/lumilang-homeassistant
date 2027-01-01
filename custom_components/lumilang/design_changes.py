@@ -16,7 +16,16 @@ SAID = {
 }
 TILES = ("pages", "tiles", "title")  # compared tile by tile
 Tiles = list[tuple[int, dict[str, Any]]]  # each tile with the number of its page
-UNSAID = (*TILES, "library", "document", "parts", "screens", "places", "grouped", "frame")  # from "document" on: `pages_of`'s own source
+UNSAID = (
+    *TILES,
+    "library",
+    "document",
+    "parts",
+    "screens",
+    "places",
+    "grouped",
+    "frame",
+)  # from "document" on: `pages_of`'s own source
 
 
 def _device(tile: dict[str, Any], uid: bool) -> Any:

@@ -34,9 +34,7 @@ def test_board_catalogue_fixture_is_the_boards_a_design_can_target() -> None:
 def _answer(spec: dict, glass: displays.Display, page: int = 0) -> dict:
     full, ctx = SPEC_SCHEMA(spec), context(None)
     screen = compile_spec(full, glass, ctx, None, page, looks.message(None, "dark"))
-    return layout(
-        screen | {"full": full, "ctx": ctx, "display": glass}, STATES.__contains__
-    )
+    return layout(screen | {"full": full, "ctx": ctx, "display": glass}, STATES.__contains__)
 
 
 def test_the_page_tests_read_what_the_integration_answers() -> None:

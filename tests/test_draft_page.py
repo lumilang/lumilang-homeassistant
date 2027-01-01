@@ -2,7 +2,6 @@
 locks and checks in code, short names.  @req HA-257"""
 
 import json
-import math
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,7 +12,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.display import BOARDS, Display
 
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 

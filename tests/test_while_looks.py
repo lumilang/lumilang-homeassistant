@@ -6,7 +6,6 @@ its log), so a screen stays up with no pressed or checked look: the rewrite is w
 
 from __future__ import annotations
 
-from dataclasses import replace
 import json
 import logging
 from pathlib import Path
@@ -16,7 +15,7 @@ import pytest
 
 from custom_components.lumilang import display as displays
 from custom_components.lumilang.spec import compile_spec
-from custom_components.lumilang.tiles import BUSY_LOOKS, CLASSES, WHILE_CAP, WHILE_CLASSES, states_as_while, waited
+from custom_components.lumilang.tiles import BUSY_LOOKS, CLASSES, WHILE_CAP, WHILE_CLASSES, states_as_while
 
 from .conftest import ANNOUNCE, fire, published
 from .test_spec import CTX, MIXED
@@ -130,5 +129,3 @@ async def test_a_document_is_rewritten_for_a_panel_that_announces_while(hass, mq
     fire(hass, "up/announce", announce)  # the firmware went back: `states` again
     await hass.async_block_till_done()
     assert json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0]) == doc
-
-

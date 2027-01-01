@@ -6,7 +6,6 @@ from dataclasses import replace
 import json
 import os
 from pathlib import Path
-import re
 
 import pytest
 import voluptuous as vol
@@ -152,8 +151,6 @@ def _node(doc: dict, nid: str) -> dict:
     return next(n for n in _walk(doc["root"]) if n.get("id") == nid)
 
 
-
-
 @pytest.mark.parametrize("size", SIZES)
 async def test_mixed_spec_compiles_at_every_size(hass, size):
     screen = compile_spec({"title": "Home", "tiles": MIXED}, SIZES[size], CTX)
@@ -212,8 +209,6 @@ def _name_labels(screen: dict, tid: str) -> list[dict]:
 
     walk(doc["components"][node["type"]]["root"])
     return found
-
-
 
 
 def test_a_long_compound_keeps_one_line_where_two_short_words_wrap():
@@ -289,8 +284,6 @@ def test_every_touch_panel_turns_its_pages_on_a_swipe_itself():
     new = compile_spec(spec, displays.Display(480, 320, 165, nodes=200), CTX)["document"]["on"]["swipe"]
     assert new["left"] == {"set": {"page": "{floor(page) >= last ? 0 : floor(page) + 1}"}, "emit": "page.show"}
     assert new["right"] == {"set": {"page": "{floor(page) <= 0 ? last : floor(page) - 1}"}, "emit": "page.show"}
-
-
 
 
 def test_a_small_round_glass_shows_one_tile_per_page():
@@ -375,8 +368,6 @@ def test_lumilang_tile_passes_through():
     assert dead == [{"part": "control", "name": "hi.tap", "index": 0}]
 
 
-
-
 async def test_context_reads_names_and_translated_states(hass):
     hass.states.async_set("light.kitchen", "on", {"friendly_name": "Kitchen light", "icon": "mdi:ceiling-light"})
     ctx = await async_context(hass, SPEC_SCHEMA({"tiles": ["light.kitchen", "light.gone"]}))
@@ -450,8 +441,6 @@ def test_each_gap_has_its_control(entity):
     _ok(screen)
     assert _node(screen["document"], "t0")["type"] == component
     assert set(screen["actions"]) == {f"t0.{v}" for v in verbs}
-
-
 
 
 GESTURES = ("tap", "hold", "change", "drag-end")

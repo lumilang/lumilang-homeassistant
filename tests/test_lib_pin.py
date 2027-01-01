@@ -6,19 +6,16 @@ it and checks that copy; scripts/lib_pin_check.py --refresh writes it)."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 import hashlib
-import json
 import logging
 from pathlib import Path
 
 from homeassistant.helpers import issue_registry as ir
 
-from custom_components.lumilang import display as displays, library
+from custom_components.lumilang import library
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 from custom_components.lumilang.library import (
-    CAPS,
     ISSUE,
     LIB_HA_SHA256,
     LIB_HA_VERSION,
@@ -26,8 +23,6 @@ from custom_components.lumilang.library import (
     Library,
     async_start,
 )
-from custom_components.lumilang.spec import Context, compile_spec
-from custom_components.lumilang.tiles import Entity
 
 COPY = Path(__file__).parent.parent / "custom_components" / "lumilang" / "vendor"
 PINNED = COPY / f"ha-{LIB_HA_VERSION}.lib.json"

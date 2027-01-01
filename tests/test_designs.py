@@ -332,9 +332,7 @@ async def test_a_design_saved_before_history_keeps_the_version_its_first_save_re
 async def test_copy_layout_takes_the_tiles_and_keeps_name_board_and_look(hass):
     store = DesignStore(hass)
     await store.async_load()
-    source = await store.async_create(
-        {"name": "Hall", "spec": {"pages": PAGES, "theme": "ha_light", "title": "Hall"}}
-    )
+    source = await store.async_create({"name": "Hall", "spec": {"pages": PAGES, "theme": "ha_light", "title": "Hall"}})
     target = await store.async_create(
         {"name": "Kitchen", "board": "dlc35010r", "spec": {"pages": [{"tiles": []}], "theme": "ha_dark"}}
     )

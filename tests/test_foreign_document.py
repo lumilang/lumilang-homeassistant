@@ -180,5 +180,3 @@ async def test_the_placeholder_wraps_on_every_glass(hass):
         screen = compile_spec(full, glass, await async_context(hass, full))
         (note,) = [n for n in labels(screen["document"]["root"]) if "Pick a room" in str(n.get("text"))]
         assert note["width"] == "fill" and note["max-lines"] > 1  # the surface's width, not the compiled glass's
-
-

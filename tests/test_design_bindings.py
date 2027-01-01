@@ -137,11 +137,15 @@ async def test_a_save_takes_the_persons_pick(hass):
     yaml = await store.async_update(
         made["id"], {"spec": {"tiles": [{"entity": "sensor.yaml_only", "uid": "hue:p1"}]}}, saved["rev"]
     )
-    assert pages_of(yaml["spec"])[0]["tiles"] == [{"entity": "sensor.yaml_only"}]  # no unique id: by its id, the old uid gone
+    assert pages_of(yaml["spec"])[0]["tiles"] == [
+        {"entity": "sensor.yaml_only"}
+    ]  # no unique id: by its id, the old uid gone
     stale = await store.async_update(
         made["id"], {"spec": {"tiles": [{"entity": "light.renamed_away", "uid": "hue:k1"}]}}, yaml["rev"]
     )
-    assert pages_of(stale["spec"])[0]["tiles"] == [{"entity": "light.kitchen", "uid": "hue:k1"}]  # a stale id saved back
+    assert pages_of(stale["spec"])[0]["tiles"] == [
+        {"entity": "light.kitchen", "uid": "hue:k1"}
+    ]  # a stale id saved back
 
 
 def test_migrate_steps_and_refuses_a_newer_format():

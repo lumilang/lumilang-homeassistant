@@ -4,7 +4,6 @@ title (HA-211): the five tiles of one printer no longer all begin with the print
 from __future__ import annotations
 
 import dataclasses
-import math
 import re
 from typing import Any
 

@@ -17,7 +17,6 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.lumilang import icons, spec, tiles
 from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
-from custom_components.lumilang.display import Display
 
 from .conftest import ANNOUNCE, fire, published, said
 

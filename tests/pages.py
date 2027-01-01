@@ -26,7 +26,7 @@ def shown(screen: dict[str, Any], display: Display, page: int | None = None) -> 
 
     def truth(text: str) -> bool:
         said = text.replace("||", " or ").replace("&&", " and ")
-        return bool(eval(said, {"__builtins__": {}, "floor": int}, dict(state)))  # noqa: S307  our own compiler's
+        return bool(eval(said, {"__builtins__": {}, "floor": int}, dict(state)))
 
     def walk(node: Any) -> Any:
         if isinstance(node, list):
