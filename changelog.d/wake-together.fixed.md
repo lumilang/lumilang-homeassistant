@@ -1,0 +1,1 @@
+- Two *Wake by* switches of a sleeping panel set at the same moment are both kept. On older Home Assistant versions one of them was lost.
