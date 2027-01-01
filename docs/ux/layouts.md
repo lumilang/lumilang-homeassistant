@@ -59,7 +59,7 @@ a grid of more is laid out as one row). Past either, the page goes on to the nex
   lines and which page; the panel takes its class's.
 - **Moving:** edge swipes turn pages, taps run tiles.
 - **Saved** as the LumiLang document itself (`document.py`): a tile is made once, when it is added, its settings change or
-  its device does, and a tile changed by hand is never made again. The editor asks the integration for the picture.
+  its device does; what was changed by hand in one that must be made again is named before saving. The editor asks the integration for the picture.
 - **Converts** a saved design when it is chosen for it; the design as it was stays in its history for good.
 - **Falls back** to what grid shows without touch and on a round or narrow glass.
 
