@@ -137,6 +137,7 @@ HEADERS = ("status", "title", "none")  # the line over the tiles: the panel's ow
 TILE_PAD = 1.5  # mm: the `tile` class's padding
 MAX_DOTS = 8  # past it the dots become "3 / 9"
 SIZED_ICONS = frozenset(vector_icons.sized(COMPONENTS))  # the tiles' own symbols drawn at another size than 24 px
+MAX_SHEETS = 3  # the layers a panel shows, one of LumiLang's 4 left for an alert
 PAGE_VERBS = ("page.next", "page.prev", "page.show")
 # The panel firmware's own verbs (restart, Wi-Fi, OTA, navigation): Home Assistant implements none of them, so a
 # `sys.` emit is dropped and counted, never fired as an event or run as an action (display-fleet SEC-20).
@@ -147,6 +148,7 @@ PAGE_KEY = "page"  # the local state key a document of every page shows its page
 SHOWN = f"floor({PAGE_KEY})"
 ROTATE_S = 10  # a panel without touch shows each page this long
 AREA_THIS = "this"
+KEYS = ("light", "toggle", "button")  # alone on a filled page, one key its size whatever theirs  @req HA-46
 BEDSIDE = {"tile": "clock", "size": "2x2"}
 # What a spec may still say of how its tiles were laid out before every design was one document; `flow` says that it is.
 LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
@@ -261,12 +263,11 @@ PART_SCHEMA = vol.Schema(
         **{vol.Required(k): int for k in ("rows", "low")},
         vol.Required("size"): cv.string,
         vol.Required("span"): int,
-        vol.Required("room"): dict,  # the heights its page gives it
         vol.Required("facts"): vol.Any(None, list),
         vol.Required("mark"): cv.string,
     }
 )
-SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string})
+SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string, vol.Optional("fill"): bool})
 
 
 def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
@@ -282,17 +283,20 @@ def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _one_form(spec: dict[str, Any]) -> dict[str, Any]:
     """A spec from before every screen was one document (HA-311): its tiles and pages stay, a bedside page gets the
-    large clock that made it one, a design all in groups keeps their headings, and where tiles stood on one size of
-    screen is let go."""
+    large clock that made it one, a design all in groups keeps their headings, and a grid page its tiles' cells and
+    whether it is filled."""
     pages, were = [], spec.get("pages", [spec] if "tiles" in spec else [])
     if were and all((page.get("layout") or spec.get("layout")) == "sections" for page in were):
         spec = {**spec, "grouped": True}
     for page in were:
         kind, tiles = page.get("layout") or spec.get("layout"), page["tiles"]
+        if kind != documents.LAYOUT:  # a clock was as large as its words until then
+            tiles = [{**t, "size": "2x1"} if t.get("tile") == "clock" and t.get("size") == "2x2" else t for t in tiles]
         if kind == "bedside" and not any(t.get("tile") == "clock" for t in tiles):
             tiles = [dict(BEDSIDE), *tiles]
-        tiles = [{k: v for k, v in t.items() if k != "at"} for t in tiles]
-        pages.append({**{k: v for k, v in page.items() if k not in ("layout", "fill")}, "tiles": tiles})
+        gone = {"layout"} if kind in (None, "grid", documents.LAYOUT) else {"layout", "fill", "at"}
+        tiles = [{k: v for k, v in t.items() if k not in gone} for t in tiles]
+        pages.append({**{k: v for k, v in page.items() if k not in gone}, "tiles": tiles})
     now = {"pages": pages} if "pages" in spec else {"tiles": pages[0]["tiles"]} if pages else {}
     return {**spec, **now, "layout": documents.LAYOUT}
 
@@ -771,6 +775,8 @@ def _tile(
         kind = ALIASES.get(kind, kind)
         make = BUILDERS[kind]
     size = tile.get("size") or default_size(kind, entity)
+    if cell.whole and kind in KEYS:
+        size = "1x1"
     span = min(int(size[0]), cell.columns)
     b = Build(
         tid=tid,
@@ -897,30 +903,6 @@ def _own_names(
 
 def _span(tile: Tile) -> int:
     return int(tile.node.get("span", 1))
-
-
-def _dense(tiles: list[Tile], columns: int) -> list[Tile]:
-    """Spec order, except that a tile that fits a line's gap moves up into it (CSS grid's dense)."""
-    out, pending, free = [], list(tiles), columns
-    span = {id(t): min(_span(t), columns) for t in tiles}  # a 3x3 tile is a whole line
-    while pending:
-        pick = next((t for t in pending if span[id(t)] <= free), None)
-        if pick is None:
-            free = columns
-            continue
-        pending.remove(pick)
-        out.append(pick)
-        free = free - span[id(pick)] or columns
-    return out
-
-
-def _still(v: Any) -> Any:
-    """A tree with nothing to touch: no handlers, no drags, no buttons."""
-    if isinstance(v, list):
-        return [_still(x) for x in v if not (isinstance(x, dict) and x.get("type") == "button")]
-    if isinstance(v, dict):
-        return {k: _still(x) for k, x in v.items() if k not in ("on", "drag")}
-    return v
 
 
 def _heading(text: str, columns: int) -> dict[str, Any]:

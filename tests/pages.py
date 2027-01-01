@@ -14,7 +14,7 @@ _PAGED = re.compile(r"^\{[floor()pagest\d\s<>=!&|+?'_:dtn]+\}$")
 
 def shown(screen: dict[str, Any], display: Display, page: int | None = None) -> dict[str, Any]:
     """The document of `screen` (compile_spec's for `display`) at `page`, its own where none is given."""
-    shape = size_class(*display.mm, display.shape)
+    shape = size_class(display)
     state = {"page": screen["page"] if page is None else page, "last": screen["pages"] - 1}
 
     def value(v: Any) -> Any:

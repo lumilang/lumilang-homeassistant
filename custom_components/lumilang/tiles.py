@@ -280,7 +280,7 @@ class Tile:
     size: str | None = None  # the size the spec asked for (or the entity's default), before a grid clamps it
     short: bool = False  # made smaller than asked: as asked it was taller than the glass shows at once
     fitted: str | None = None  # the size it's shown at when `short`
-    low: int = 0  # in a document, its rows where a page is short of room; 0: always as many
+    low: int = 0  # its rows where a page has two columns, its slider or keys beside its name; 0: always as many
     cut: bool = False  # its name is longer than the room it is given: the glass would end it in an ellipsis (HA-211)
 
 
@@ -692,8 +692,7 @@ def _setpoint(op: str) -> dict[str, Any]:
 
 _NAMED = {"name": None, "icon": None, "lines": 1, "say": "{txt}"}
 _RANGE = {"lo": 0, "hi": 100, "step": 1}
-_CLIMATE = {**_NAMED, "step": 0.5, "lo": 7, "hi": 35, "now": "{now}"}
-_PARTED = {"num": "{num}", "unit": "{unit}", "none": 0}
+_CLIMATE = {**_NAMED, "step": 0.5, "lo": 7, "hi": 35}
 # A name on two lines of `label` (14 px) over the state's line of `label`, with the 0.5 mm between them.
 NAME_TWO_LINES_PX = 52
 # The `label` role's size on the glass (lumilang SPEC.md font roles), and a wide glyph's advance as a share of it: a
@@ -1749,8 +1748,8 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "root": _featured(_chip(), _keys(_key("pp", "{pp}", "pp"), _key("cancel", "x", "cancel"))),
     },
     # A value that leads the tile: a sensor's, the weather's temperature (its name and sky above), the time.
-    "reading": {"params": _NAMED | _PARTED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
-    "reading_toned": {"params": _NAMED | _PARTED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
+    "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
+    "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
     "weather": {
         "params": _NAMED,
         "root": _tile(_chip(icon="{sky}", toned=False), _texts(top=_TITLE, reading=True)),

@@ -114,7 +114,7 @@
     { "if": "!numeric toned", "with": ["tone"], "node": { "type": "info" } },
     { "if": "numeric", "with": ["reading"] },
     { "if": "numeric !history !own !trend",
-      "node": { "type": "reading", "num": "{<<tid>>.num}", "unit": "{<<tid>>.unit}", "none": "{<<tid>>.num == ''}" } },
+      "node": { "type": "reading" } },
     { "if": "numeric toned !history !own !trend", "with": ["tone"], "node": { "type": "reading_toned" } },
     { "if": "numeric own", "with": ["tone"] },
     { "if": "own", "node": { "type": "tile" },
@@ -132,7 +132,7 @@
   ],
   "climate": [
     { "rows": 2, "with": ["tone", "sheet"],
-      "node": { "type": "climate", "step": "<<step>>", "lo": "<<a.min_temp|7>>", "hi": "<<a.max_temp|35>>", "now": "{<<tid>>.cur == '' ? '' : '{<<tid>>.cur} <<unit>> ·'}" },
+      "node": { "type": "climate", "step": "<<step>>", "lo": "<<a.min_temp|7>>", "hi": "<<a.max_temp|35>>", "say": "{<<tid>>.mode}{<<tid>>.cur == '' ? '' : ' · {<<tid>>.cur} <<unit>>'}" },
       "bind": {
         "sp": { "entity_id": "<<id>>", "attribute": "temperature", "as": "number", "default": 20 },
         "cur": { "entity_id": "<<id>>", "attribute": "current_temperature", "as": "reading", "decimal": "<<t.decimal>>", "default": "" },
@@ -146,7 +146,7 @@
       ] } },
     { "if": "choice", "with": ["choose"] },
     { "if": "card", "rows": 2, "state": { "unit": " <<unit>>" },
-      "node": { "type": "card_climate", "say": "{<<tid>>.mode}{<<tid>>.cur == '' ? '' : ' · {<<tid>>.cur} <<unit>>'}", "label": "<<t.target>>",
+      "node": { "type": "card_climate", "label": "<<t.target>>",
         "l_low": "<<t.heats_to>>", "l_high": "<<t.cools_to>>", "narrow": "<<narrow>>", "digits": "<<digits>>" },
       "bind": {
         "two": { "template": "{{ 0 }}", "as": "number", "default": 0 },

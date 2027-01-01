@@ -470,12 +470,12 @@ async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neig
         "tile": "lumilang",
         "node": {"type": "col", "height": "fill", "children": [{"type": "label", "text": "A"}]},
     }
-    alone = await _settled(hass, {"layout": "flow", "tiles": [drawn]})
+    alone = await _settled(hass, {"layout": "flow", "pages": [{"fill": True, "tiles": [drawn]}]})
     page = documents._grids(alone["document"])[0]
-    assert page["children"][0]["height"] == "100%"
+    assert page["children"][0]["height"] == "100.00%"
     both = await _settled(hass, {"layout": "flow", "tiles": [drawn, "light.desk"]}, alone)
     page = documents._grids(both["document"])[0]
-    assert page["children"][0]["height"] != "100%" and both["parts"]["t0"]["mark"] == alone["parts"]["t0"]["mark"]
+    assert page["children"][0]["height"] != "100.00%" and both["parts"]["t0"]["mark"] == alone["parts"]["t0"]["mark"]
 
 
 async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssistant) -> None:

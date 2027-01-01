@@ -414,20 +414,6 @@ async def async_compile(
     }
 
 
-def _placed(page: list[dict[str, Any]], columns: int, where: list[tuple[int, int]]) -> list[dict[str, Any]]:
-    """A page's tiles as the panel lays them: lines fill left to right, a line as tall as its tallest tile."""
-    tiles, col, row, line = [], 0, 0, 0
-    for placed in page:
-        span, idx = min(placed["span"], columns), placed["index"]
-        if col + span > columns:
-            col, row, line = 0, row + line, 0
-        at = {"index": idx, "page": where[idx][0], "page_index": where[idx][1], "col": col, "row": row, "span": span}
-        size = {"size": placed["size"] or "1x1", "shown_size": f"{span}x{placed['rows']}"}
-        tiles.append({**at, "rows": placed["rows"], **size})
-        col, line = col + span, max(line, placed["rows"])
-    return tiles
-
-
 async def async_layout(
     hass: HomeAssistant,
     spec: dict[str, Any],
@@ -474,17 +460,21 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
     ]
     where = [(p, i) for p, i, _ in tiles]
     layout, big = [], []
-    for n, page_placed in enumerate(screen["placed"]):
-        placed = _placed(page_placed, screen["columns"][n], where)
+    for n, placed in enumerate(screen["placed"]):
+        page = {"page": n, "title": screen["titles"][n], "tiles": [], "columns": screen["columns"]}
+        page |= {"shape": screen["shape"], "rows": placed[0]["of"]} if placed else {"shape": screen["shape"]}
         for t in placed:
-            t["entity"] = tiles[t["index"]][2].get("entity")
-        for t in page_placed:
+            p, i, tile = tiles[t["index"]]
             if how := t.get("too_big"):
                 said = "taller than the screen: swipe it" if how == "scroll" else "bigger than the screen: it is cut"
                 at = {"index": t["index"], "page": n, "message": f"this drawing is {said}"}
                 big.append({"severity": "warning", "code": f"drawing_{how}"} | at)
-        page = {"page": n, "title": screen["titles"][n], "tiles": placed, "columns": screen["columns"][n]}
-        layout.append(page | {"shape": screen["shape"]})
+            at = {k: t[k] for k in ("index", "col", "row", "span", "rows", "size")}
+            page["tiles"].append(
+                at
+                | {"page": p, "page_index": i, "entity": tile.get("entity"), "shown_size": f"{t['span']}x{t['rows']}"}
+            )
+        layout.append(page)
     return {
         "pages": screen["pages"],
         "layout": layout,
