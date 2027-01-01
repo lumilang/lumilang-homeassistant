@@ -49,32 +49,14 @@ LAYOUT = "flow"
 OWN = ("document", "parts", "screens", "places")  # a spec's keys that are this module's
 KEPT = (*OWN, "grouped", "frame")  # all of them: also whether groups have headings, and the mark around the tiles
 MOST_VALUES = 5_100  # a document's, parsed: what a C3 and a 3.5" board without extra memory hold (HA-311.md)
-# LumiLang's size classes, a later one winning: the most
-# columns, the mm a page's rows have on its smallest board, and those of a line of one row.
-# The first is a tile's own place, the others are its `when`.
-SHAPES = {"compact": (1, 26.0, 12), "regular": (2, 40.0, 12), "wide": (4, 54.0, 12), "portrait": (1, 40.0, 12)}
-# LumiLang has no class of its own for a 7" screen and larger: what differs there stands beside the document.
-ROOMY = {"large": (4, 82.0, 14), "upright": (2, 124.0, 12)}
-ROOMY["huge"] = ROOMY["large"]  # arranged as a large one, everything in it HUGE times as big
-# A tile a page: inside a circle, and on a screen with no room for the bands.
-ROOMY["round"] = ROOMY["tiny"] = (1, 25.0, 12)
-HUGE = 1.8
+# The grid of a page by size class: its columns and rows, as many as the screen has room for. LumiLang's own classes
+# first, which a node names in its `when`; what differs on another stands beside the document.
+SHAPES = {"compact": (1, 2), "regular": (2, 3), "wide": (3, 4), "portrait": (1, 4)}
+ROOMY = {f"{c}x{r}": (c, r) for c, r in ((1, 1), (1, 3), (1, 6), (2, 2), (2, 4), (2, 10), (4, 6), (4, 7), (6, 9))}
+ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, and with no room for the bands
 SHAPES |= ROOMY
 ROW_MM, GAP_MM = 12.0, 2.0
-HEIGHTS = {"height", "min-height", "max-height"}
-PLACE = ("span", "hidden", "when")  # a tile's keys that are its place, as its height is while nobody changed that
-WHOLE = ("weather.", "climate.", "clock")  # what has a form of its own where it is alone, its number large
-GROWS = 1.5  # how far a line may grow past its mm: a page of few tiles ends above the screen's foot
-FEW = {1: 1.8, 2: 2.5, 3: 2.0}  # on a large screen further, the fewer lines its page has
-
-
-def _larger_classes(shape: str, few: bool) -> dict[str, dict[str, str]]:
-    """What tiles look like on a large screen, which is read from further away; `few`: no page has more than two
-    lines, so there is room for more."""
-    k = (HUGE if shape == "huge" else 1) * (1.3 if few else 1)
-    chip, glyph = ({"width": f"{k * mm:.1f}mm", "height": f"{k * mm:.1f}mm"} for mm in (9.5, 5.5))
-    state, line = {"font": "title" if k > 1 else "body"}, {"height": 26 if k > 1 else 20}
-    return {"chip": chip, "glyph": glyph, "feature": chip, "name": {"font": "body"}, "state": state, "line": line}
+PLACE = ("at", "width", "height", "hidden", "when")  # a tile's keys that are its place
 
 
 # A number a tile is about stands apart from its words: the panel's large digits are digits alone, and where a line is
@@ -113,7 +95,6 @@ def _apart(v: Any, target: str = "") -> Any:
 
 
 PAGED = "floor(page)"  # in a document that pages on some size class
-GRID_ROWS = 16  # the most rows LumiLang takes in one grid, hidden ones counted
 LAST = "last"  # the state key with the number of the last page, which differs by size class
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
 BANDS = {"head": "5.5mm", "dots": "3.5mm"}
@@ -134,24 +115,14 @@ MADE_ON = Display(800, 480, 160, nodes=32767, caps=CAPS)
 
 
 def size_class(width_mm: float, height_mm: float, shape: str = "rect") -> str:
-    """The places a screen takes: its size class's, or another's that fit its room better."""
+    """The class of a screen: the largest grid it has room for."""  # @req HA-50
     if shape == "round":
         return "round"
     if height_mm < 20:
         return "tiny"
-    if height_mm > width_mm:
-        return "portrait" if width_mm < 72 else "upright" if height_mm >= 135 else "regular"
-    return (
-        "huge"
-        if width_mm > 200 and height_mm >= 150
-        else "large"
-        if width_mm > 100 and height_mm >= 80
-        else "wide"
-        if width_mm > 100 and height_mm >= 62
-        else "regular"
-        if height_mm >= 48
-        else "compact"
-    )
+    columns, rows = max(1, int((width_mm - 3) // 34)), max(1, int((height_mm - 7) // 14))
+    fits = {k: c * r for k, (c, r) in SHAPES.items() if c <= columns and r <= rows and k not in ("round", "tiny")}
+    return max(fits, key=lambda k: fits[k])
 
 
 def room(display: Display, header: str | None = None) -> tuple[float, float]:
@@ -161,84 +132,70 @@ def room(display: Display, header: str | None = None) -> tuple[float, float]:
     return (wide * 0.795, high * 0.69) if display.shape == "round" else (wide - 5.0, high - bands - 0.5)
 
 
-@dataclass(frozen=True)
+@dataclass
 class Place:
-    """Where one size class shows a tile: its page of the design's page, its columns, and its line's mm of the page."""
+    """Where one size class shows a tile: its page of the design's page, and its cells there, in units of a row (of half
+    a row where the page has headings)."""
 
     page: int
+    col: int
+    row: int
     span: int
-    rows: int  # one where a tile's slider or keys stand beside its name
-    line_mm: float
-    page_mm: float  # of all the page's lines
-    lines: int
+    rows: int
 
 
-def _tall(rows: float) -> float:
-    """The mm of a line; a heading's is of no rows."""
-    return rows * ROW_MM + (rows - 1) * GAP_MM if rows else specs.SECTION_H
-
-
-def _packed(sizes: list[tuple[int, float]], columns: int, room: float, skip: bool) -> list[list[list[int]]]:
-    """Pages of lines of tiles, as the panel's grid lays them; a heading has its own line and stays with the tile after
-    it. `skip`: a tile that does not fit is passed over for a later one that does."""
-    pages, left = [], list(range(len(sizes)))
-    while left:
-        lines: list[list[int]] = []
-        free, above, line = 0, 0.0, 0.0
-        for i in list(left):
-            span, tall = sizes[i]
-            beside = span <= free
-            more = max(tall - line, 0) if beside else tall + GAP_MM * bool(lines)
-            headed = len(lines) == 1 and line == specs.SECTION_H
-            if lines and above + more > room and not headed:
-                if skip:
-                    continue
-                break
-            above += more
-            line, free = max(line, tall) if beside else tall, (free if beside else columns) - span
-            lines = [*lines[:-1], [*lines[-1], i]] if beside else [*lines, [i]]
-            left.remove(i)
-        if left and len(lines) > 1 and sizes[lines[-1][0]][1] == specs.SECTION_H:
-            left[:0] = lines.pop()
-        pages.append(lines)
-    return pages
-
-
-def arrange(sizes: list[tuple[int, int, int]], shape: str) -> tuple[int, list[Place]]:
-    """A design page on one size class, from each tile's columns, rows and the rows it has where two columns hold it in
-    one line: the grid's columns, and the tiles' places. As few pages as can be, in order if that takes no more, the
-    first of them full; then controls below the name before beside it, and side by side before one above the other."""
-    most, room, row = SHAPES[shape]
-    scale = HUGE if shape == "huge" else 1
-    several = sum(rows > 0 for _, rows, _ in sizes) != 1  # an empty page has places for more than one
-    headed = not all(rows for _, rows, _ in sizes)
-    tries = []
-    for n in range(2, most + 1) if most > 1 and several else [1]:
-        for low in (False, True) if several else (False,):
-            shown = [
-                (min(span, n) if rows else n, flat if low and (flat > 1 or min(span, n) > 1) else rows)
-                for span, rows, flat in sizes
-            ]
-            tall = [(span, min(row if rows == 1 else _tall(rows), room)) for span, rows in shown]
-            for skip in (False,) if headed else (False, True):
-                pages = _packed(tall, n, room, skip)
-                full = sum(map(len, pages[0])) if pages else 0
-                tries.append(((len(pages), skip, -full, low, sum(map(len, pages)), n), shown, tall, pages))
-    (*_, columns), shown, tall, pages = min(tries, key=lambda t: t[0])
+def arrange(
+    sizes: list[tuple[int, int, int]], shape: str, cells: list[Any] | None = None, fill: bool = False
+) -> list[Place]:
+    """The places of a design page's tiles on one size class, from each tile's columns, rows (none: a heading) and the
+    rows two columns hold it in. A tile with a cell of its own keeps it where that is free; each other one takes the
+    first free cells in reading order, on the first page that has them. `fill`: the page's rows are those its tiles
+    take, and each tile grows right, then down, over the cells left free."""  # @req HA-50
+    columns, lines = SHAPES[shape]
+    unit = 1 if all(rows for _, rows, _ in sizes) else 2
+    lines *= unit
+    taken: set[tuple[int, int, int]] = set()
     out: dict[int, Place] = {}
-    for k, lines in enumerate(pages):
-        mm = [max(tall[i][1] for i in x) for x in lines]
-        for line, high in zip(lines, mm, strict=True):
-            out |= {i: Place(k, *shown[i], high * scale, sum(mm) * scale, len(lines)) for i in line}
-    return columns, [out[i] for i in range(len(sizes))]
+
+    def held(p: Place) -> set[tuple[int, int, int]]:
+        return {(p.page, p.col + x, p.row + y) for x in range(p.span) for y in range(p.rows)}
+
+    def take(i: int, page: int, col: int, row: int) -> bool:
+        span, rows, low = sizes[i]
+        high = min(low if low and columns == 2 else rows, lines // unit) * unit
+        p = Place(page, col, row, min(span, columns) if rows else columns, high or 1)
+        if col + p.span > columns or row + p.rows > lines or held(p) & taken:
+            return False
+        taken.update(held(p))
+        out[i] = p
+        return True
+
+    for i, cell in enumerate(cells or []):
+        if cell:
+            take(i, 0, *cell)
+    first = (0, 0)  # the page and row under the last heading
+    for i in (i for i in range(len(sizes)) if i not in out):
+        if not sizes[i][1]:  # a heading stands under all before it, with room for a tile below
+            page = max((p for p, *_ in taken), default=0)
+            row = max((r + 1 for p, _, r in taken if p == page), default=0)
+            first = (page, row) if row + 1 + unit <= lines else (page + 1, 0)
+        free = ((p, c, r) for p in count(first[0]) for r in range(lines) for c in range(columns) if (p, r) >= first)
+        next(at for at in free if take(i, *at))
+    if fill:
+        for i in sorted(out, key=lambda i: (out[i].page, out[i].row, out[i].col)):
+            p = out[i]
+            last = max(q.row + q.rows for q in out.values() if q.page == p.page)
+            while p.col + p.span < columns and not taken & (new := held(replace(p, col=p.col + p.span, span=1))):
+                taken |= new
+                p.span += 1
+            while p.row + p.rows < last and not taken & (new := held(replace(p, row=p.row + p.rows, rows=1))):
+                taken |= new
+                p.rows += 1
+    return [out[i] for i in range(len(sizes))]
 
 
-def starts(sizes: list[list[tuple[int, int, int]]], shape: str) -> list[int]:
-    """The page each design page starts at on a size class, and after them the number of pages."""
-    out = [0]
-    for page in sizes:
-        out.append(out[-1] + max([p.page + 1 for p in arrange(page, shape)[1]], default=1))
-    return out
+def pages_in(places: list[Place]) -> int:
+    return max((p.page + 1 for p in places), default=1)
 
 
 class Cell:
@@ -250,7 +207,7 @@ class Cell:
         return self.wide_mm if span > 1 else self.column_mm
 
     def tall(self, rows: int) -> float:
-        return _tall(rows)
+        return rows * (ROW_MM + GAP_MM) - GAP_MM
 
 
 class Whole(Cell):
