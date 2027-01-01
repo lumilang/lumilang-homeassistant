@@ -31,6 +31,10 @@
  },
  "document": {
   "classes": {
+   "big": {
+    "color": "fg",
+    "font": "title"
+   },
    "chip": {
     "background-color": "surface-2",
     "border-radius": "12mm",

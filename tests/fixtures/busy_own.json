@@ -1,6 +1,10 @@
 {
  "document": {
   "classes": {
+   "big": {
+    "color": "#e1e1e1",
+    "font": "title"
+   },
    "chip": {
     "background-color": "#2a2a2a",
     "border-radius": "12mm",
