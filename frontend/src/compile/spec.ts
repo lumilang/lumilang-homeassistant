@@ -669,9 +669,9 @@ function turn(by: number, pages: number): Obj {
   return { set: { [PAGE_KEY]: calc(to) }, emit: "page.show" };
 }
 /** The page `turn`'s set writes from `page`, as the panel's system layer does on a swipe (the editor's glass is that
- * layer); null for any other action. */
-export function turnedTo(act: Obj | undefined, page: number): number | null {
-  const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec(act?.set?.[PAGE_KEY] ?? "");
+ * layer); null for any other action. `last`: the last page, where the screen's state says it. */
+export function turnedTo(act: Obj | undefined, page: number, last = 0): number | null {
+  const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec((act?.set?.[PAGE_KEY] ?? "").replaceAll("last", String(last)));
   if (!m) return null;
   const k = Math.floor(page);
   return m[1] === ">=" ? (k >= +m[2] ? +m[3] : k + 1) : k <= +m[2] ? +m[3] : k - 1;

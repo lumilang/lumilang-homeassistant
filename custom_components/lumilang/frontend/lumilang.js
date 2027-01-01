@@ -140,7 +140,10 @@ function heard(session, leaf, text) {
         session.iconsHeld = links?.iconsHeld(v);
         session.hold?.pictures?.();
     }
-    else if (typeof v?.page === "number") screen.page = v.page;
+    else {
+        if (typeof v?.page === "number") screen.page = v.page;
+        if (typeof v?.last === "number") screen.last = v.last;
+    }
 }
 
 /* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has
@@ -192,7 +195,7 @@ export function swipeEnd(s, x, at) {
 export function swipeTurn(session, panel, dir, emit) {
     const screen = session.screen, act = screen.doc.on.swipe[dir];
     const verb = typeof act === "string" ? act : act?.emit;
-    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec(act?.set?.page ?? "");
+    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec((act?.set?.page ?? "").replaceAll("last", screen.last));
     let said = {};
     if (m) {
         const k = Math.floor(screen.page);

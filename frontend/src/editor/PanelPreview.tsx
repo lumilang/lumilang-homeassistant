@@ -296,6 +296,7 @@ export function PanelPreview(p: PreviewProps) {
   const stroke = useRef<(Press & { id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean }) | null>(null);
   const sessionRef = useRef<TrySession | null>(null);
   const pageNow = useRef(0); // Try it: the page key the panel holds, as HA's state and the glass's own swipes left it
+  const lastPage = useRef(0); // and the number of the last page, where the state says it
   const key = !p.session ? p.board.id : "start" in p.session ? `${p.session.name}${p.board.id}` : "entry" in p.session ? `${p.session.entry}${p.board.id}` : JSON.stringify([p.session.design.pages, p.session.design.theme, p.session.design.look, p.session.page, p.board.id]);
   const [phase, setPhase] = useState<Phase>({ s: "loading", step: "bundle" });
   // The 2x renderer was there and failed: the glass is the 1x one's, and says so in a corner.
@@ -362,7 +363,7 @@ export function PanelPreview(p: PreviewProps) {
       // A screen that is only looked at asks no address for its icons (the renderer's icon store is the page's, whoever drew first).
       if (leaf === "lumilang/doc" && !p.pictures && payload.includes('"provider"')) try { payload = JSON.stringify(withoutIconAddress(JSON.parse(payload))); } catch { /* the renderer reports it */ }
       if (leaf === "lumilang/state" || leaf === "lumilang/patch") {
-        try { const v = JSON.parse(payload)?.page; if (typeof v === "number") pageNow.current = Math.floor(v); } catch { /* the renderer reports it */ }
+        try { const v = JSON.parse(payload); if (typeof v?.page === "number") pageNow.current = Math.floor(v.page); if (typeof v?.last === "number") lastPage.current = v.last; } catch { /* the renderer reports it */ }
       }
       if (leaf === "lumilang/patch") patches.push(payload);
       else { kept.delete(leaf); kept.set(leaf, payload); if (leaf === "lumilang/state") patches = []; }
@@ -665,7 +666,7 @@ export function PanelPreview(p: PreviewProps) {
     const verb = typeof act === "string" ? act : act?.emit;
     if (typeof verb !== "string") return false; // not claimed: the system's own back, nothing the editor shows
     // Try it: the swipe's `set` is the panel's own write, and its emit reports it, as on the panel (no round trip).
-    const to = p.session ? turnedTo(act, pageNow.current) : null;
+    const to = p.session ? turnedTo(act, pageNow.current, lastPage.current) : null;
     if (to !== null) { pageNow.current = to; live.current?.send("lumilang/patch", JSON.stringify({ page: to })); }
     const said = to !== null ? { from: "page", value: to } : {};
     // A swipe that sets the page itself reports it as page.show: a step, by its direction. Before the emit: the session's answer names
