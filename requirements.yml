@@ -1468,7 +1468,7 @@ requirements:
   - id: HA-313
     title: "A change is tried with the last released version of the other side before it is merged, from nothing and over an update"
     status: done
-    kind: process
+    kind: constraint
     projects: [ha]
     depends_on: [HA-109]
     text: requirements/HA-313.md
