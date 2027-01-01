@@ -1,0 +1,1 @@
+- A new warning in the screen editor no longer moves the glass, so a tile is where you reach for it.

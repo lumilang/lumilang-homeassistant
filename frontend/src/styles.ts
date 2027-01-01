@@ -404,7 +404,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .insp .wired li svg { width: 18px; height: 18px; color: var(--warning-color); }
 .insp .wired li.ok svg { color: var(--success-color); }
 .insp .wired small { grid-column: 2; color: var(--secondary-text-color); }
-.alert.fresh { margin: 0 12px 10px; align-items: center; }
+.freshslot { position: relative; height: 0; flex: none; z-index: 6; }
+.alert.fresh { position: absolute; left: 12px; right: 12px; bottom: 0; align-items: center; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); box-shadow: var(--df-shadow); }
 .insp h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--secondary-text-color); margin: 24px 0 10px; }
 .insp h3:first-child { margin-top: 0; }
 .dev { display: flex; align-items: center; gap: 12px; }
