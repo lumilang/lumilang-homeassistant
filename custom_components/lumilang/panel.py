@@ -1671,7 +1671,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             name = self.config_entry.title
             raise SpecError(await messages.async_text(self.hass, "panel_too_old", panel=name))
         self._drawn_mode = mode
-        screen = documents.one_page(screen, self.display)
         return await picture_sources.async_held_screen(self.hass, spec, screen)
 
     async def _async_restore(

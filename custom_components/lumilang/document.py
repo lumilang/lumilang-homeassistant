@@ -94,7 +94,8 @@ def _apart(v: Any, target: str = "") -> Any:
         if not target:
             number = {**line, "class": "count", "text": {"param": "num"}, "hidden": {"param": "none"}}
             words = {**line, "class": "unit", "text-overflow": "ellipsis", "text": {"param": "unit"}}
-            return {"type": "row", "class": "reading", "width": "fill", "align": "end", "children": [number, words]}
+            row = {"type": "row", "class": "reading", "width": "fill", "align": "end", "wrap": True}
+            return {**row, "children": [number, words]}  # a unit is whole, beside or beneath: MWh is never MW
         kids = [{**line, "class": "state", "text": text} for text in ({"param": "now"}, "{mode}")]
         return {"type": "row", "class": "line", "width": "fill", "gap": "1mm", "wrap": True, "children": kids}
     if v.get("class") == "big" and target:
@@ -112,8 +113,7 @@ def _apart(v: Any, target: str = "") -> Any:
 
 
 PAGED = "floor(page)"  # in a document that pages on some size class
-# What a panel's parsed document may hold, 8 B a value: 13 KB above the reserve on an S3 (nodes > 100), a C3's half.
-TREE_VALUES = {True: 1_600, False: 800}
+GRID_ROWS = 16  # the most rows LumiLang takes in one grid, hidden ones counted
 LAST = "last"  # the state key with the number of the last page, which differs by size class
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
 BANDS = {"head": "5.5mm", "dots": "3.5mm"}
@@ -631,7 +631,7 @@ def _document(
         "count": TILE_CLASSES["big"],
         "line": {"height": 20},
     }
-    classes |= {"unit": {**TILE_CLASSES["big"], "width": "fill"}, "reading": {"gap": "1mm"}}
+    classes |= {"unit": {**TILE_CLASSES["big"], "max-width": "100%"}, "reading": {"gap": "1mm"}}
     large = [arrange(size, "large") for size in sizes]
     few = all(p.lines <= 2 for _, places in large for p in places)
     for shape in ("large", "huge"):
@@ -841,6 +841,29 @@ def _too_big(tile: dict[str, Any], display: Display, header: str | None) -> dict
     return {"too_big": "cut"} if h > high or w > wide else {}
 
 
+def _lines(sizes: list[tuple[int, int, int]], columns: int) -> int:
+    """The rows LumiLang counts in a grid of these."""
+    rows, at = 1, 0
+    for span, *_ in sizes:
+        if at and at + span > columns:
+            rows, at = rows + 1, 0
+        at += span
+    return rows
+
+
+def _in_parts(grid: dict[str, Any], sizes: list[tuple[int, int, int]], on: list[int], columns: int) -> Iterator[Any]:
+    """A grid too long for LumiLang as several of whole pages; `on`: the page each child is on."""
+    first, last = min(on), max(on)
+    for page in range(first, last + 1):
+        more = [x for x, p in zip(sizes, on, strict=True) if first <= p <= page + 1]
+        if page < last and _lines(more, columns) <= GRID_ROWS:
+            continue
+        kids = [k for k, p in zip(grid["children"], on, strict=True) if first <= p <= page]
+        hidden = calc(f"{specs.SHOWN} < {first} || {specs.SHOWN} >= {page + 1}")
+        yield {**grid, "id": f"{grid['id']}_{first}", "hidden": hidden, "children": kids}
+        first = page + 1
+
+
 def show(
     spec: dict[str, Any], display: Display, ctx: specs.Context, page: int, design_page: int | None
 ) -> dict[str, Any]:
@@ -861,7 +884,10 @@ def show(
         page = begin[max(0, min(design_page, len(begin) - 1))]
     page = max(0, min(page, n - 1))
     wide, high = display.mm
-    if shape != ("portrait" if high > wide else "wide" if wide > 100 else "regular" if high >= 42 else "compact"):
+    long = any(_lines(size, SHAPES[shape][0]) > GRID_ROWS for size in sizes)
+    if long or shape != (
+        "portrait" if high > wide else "wide" if wide > 100 else "regular" if high >= 42 else "compact"
+    ):
         document = resolved(document, display, spec["places"])  # the panel would take the places of its own class
     if n > 1 and STATE_STAMP_CAP in display.caps:
         document = {**document, "shared": [specs.PAGE_KEY]}
@@ -883,16 +909,24 @@ def show(
     placed: list[list[dict[str, Any]]] = [[] for _ in range(n)]
     titles: list[str | None] = [None] * n
     columns = [1] * n
+    grids = iter(_grids(document))
+    apart: dict[str, list[dict[str, Any]]] = {}
     for first, last, screen, kids, size in zip(begin, [*begin[1:], n], spec["screens"], nodes, sizes, strict=True):
         for k in range(first, last):
             titles[k] = specs._part(screen.get("title"), k - first + 1) if last - first > 1 else screen.get("title")
         wide, places = arrange(size, shape)
+        grid = next(grids)
         columns[first:last] = [wide] * (last - first)
+        if long and _lines(size, wide) > GRID_ROWS:
+            apart[grid["id"]] = list(_in_parts(grid, size, [first + p.page for p in places], wide))
         for node, place in zip(kids, places, strict=True):
             if (tid := node.get("id")) in parts:
                 entry = {"index": index[tid], "span": place.span, "rows": place.rows}
                 entry |= {"size": parts[tid]["size"]} | _too_big(parts[tid]["tile"], display, spec.get("header"))
                 placed[first + place.page].append(entry)
+    if apart:
+        kids = [g for k in document["root"]["children"] for g in apart.get(str(k.get("id")), [k])]
+        document = {**document, "root": {**document["root"], "children": kids}}
     return out | {
         "document": document,
         "nodes": sorted((k for p in nodes for k in p if k.get("id") in index), key=lambda k: index[k["id"]]),
@@ -908,35 +942,3 @@ def show(
         "lost": lost,
         **({"local": True} if n > 1 else {}),
     }
-
-
-def one_page(screen: dict[str, Any], display: Display) -> dict[str, Any]:
-    """The screen as it is where the panel can hold every page; else the document with the page shown alone, and Home
-    Assistant sends the next one when it is asked for: nothing in it is laid out or worded anew."""  # @req HA-13
-    most, document, n = TREE_VALUES[display.nodes > 100], screen["document"], screen["page"]
-    if screen["pages"] < 2 or specs._values(document) <= most:
-        return screen
-    document = deepcopy(resolved(document, display))
-    here = {screen["ids"][t["index"]] for t in screen["placed"][n]}
-    gone = set(screen["ids"]) - here
-    on = f"grid{sum(first <= n for first in screen['starts']) - 1}"
-    document["root"]["children"] = [
-        k for k in document["root"]["children"] if k.get("id") == on or k not in _grids(document)
-    ]
-    for grid in _grids(document):
-        grid["children"] = [k for k in grid["children"] if k.get("id") not in gone]
-    for layer in document.pop("layers", []):
-        kids = layer["root"]["children"]
-        layer["root"]["children"] = left = [k for k in kids if re.split(r"(?<=\d)\D", str(k.get("id")))[0] not in gone]
-        if left:
-            shut = {} if left == kids else {"hidden": calc(" && ".join(f"({k['hidden'][1:-1]})" for k in left))}
-            document.setdefault("layers", []).append(layer | shut)
-    document.pop("shared", None)
-    if swipe := document.get("on", {}).get("swipe"):
-        turns = zip(("left", "right"), specs.PAGE_VERBS, strict=False)
-        swipe |= {way: {"emit": verb} for way, verb in turns if swipe.get(way, {}).get("emit") == specs.PAGE_VERBS[2]}
-    for part in ("components", "components", "classes"):  # a component may hold another
-        said = json.dumps([document["root"], document.get("layers"), list(document.get("components", {}).values())])
-        document[part] = {k: v for k, v in document.get(part, {}).items() if f'"{k}"' in said or f"'{k}'" in said}
-    mine = {key: {k: v for k, v in screen[key].items() if k.split(".")[0] not in gone} for key in ("bindings", "state")}
-    return {k: v for k, v in screen.items() if k != "local"} | mine | {"document": document}

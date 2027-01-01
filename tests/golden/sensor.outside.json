@@ -79,7 +79,7 @@
    "unit": {
     "color": "fg",
     "font": "title",
-    "width": "fill"
+    "max-width": "100%"
    }
   },
   "components": {
@@ -170,7 +170,8 @@
          ],
          "class": "reading",
          "type": "row",
-         "width": "fill"
+         "width": "fill",
+         "wrap": true
         }
        ],
        "gap": "0.5mm",

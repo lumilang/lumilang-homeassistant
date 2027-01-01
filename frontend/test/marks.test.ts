@@ -83,6 +83,8 @@ describe("a document of every page", () => {
     expect(one.root.children.map((k: any) => k.id).filter(Boolean)).toEqual(["head", "grid", "dots"]);
     expect(one.root.children[0].children.map((k: any) => k.text)).toEqual(["B"]);
     const at = (n: number, regular: number) => ({ id: `t${n}`, hidden: `{floor(page) != ${n}}`, when: { regular: { hidden: `{floor(page) != ${regular}}`, height: "30%" } } });
+    const parts = [["0", "{floor(page) < 0 || floor(page) >= 2}"], ["2", "{floor(page) < 2 || floor(page) >= 4}"]].map(([k, hidden]) => ({ id: `grid0_${k}`, hidden, children: [{ id: `t${k}`, hidden: `{floor(page) != ${k}}` }] }));
+    expect(onePage({ root: { children: parts } }, 2).root.children).toEqual([{ id: "grid", children: [{ id: "t2" }] }]); // a long design page is several grids
     const sized = onePage({ root: { children: [{ id: "grid0", children: [at(1, 0), at(3, 1)] }] } }, 1, "regular");
     expect(sized.root.children[0].children).toEqual([{ id: "t3", height: "30%", when: {} }]); // its place on this glass
     const row = onePage({ root: { type: "dimmer", when: { regular: { type: "row", span: 2 } } } }, 0, "regular").root;

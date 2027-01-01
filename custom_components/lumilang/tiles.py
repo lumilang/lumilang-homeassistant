@@ -987,8 +987,13 @@ def _history_head(headline: bool = False) -> dict[str, Any]:
         "padding": 0,
         "children": [
             _row(
-                # A narrow or round glass gives the name and reading the chip's width.
-                {**_chip(toned=False), "when": {"compact": {"hidden": True}, "round": {"hidden": True}}},
+                # Its size is the header's, whatever a large screen makes of the other chips; a narrow or round glass
+                # gives its width to the name and reading.
+                {
+                    **_chip(toned=False),
+                    **{k: CLASSES["chip"][k] for k in ("width", "height")},
+                    "when": {"compact": {"hidden": True}, "round": {"hidden": True}},
+                },
                 texts,
                 width="fill",
                 height="fill",

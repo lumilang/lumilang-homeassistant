@@ -114,7 +114,7 @@ export function onePage(doc: Obj, page: number, shape = ""): Obj {
     const { hidden, ...rest } = n;
     const out: Obj = k === null ? n : rest;
     if (k !== null && out.type === "col" && out.id === undefined && Array.isArray(out.children)) return out.children;
-    const named = /^grid\d+$/.test(out.id) ? { ...out, id: "grid" } : out;
+    const named = /^grid\d\w*$/.test(out.id) ? { ...out, id: "grid" } : out;
     return [out.children ? { ...named, children: out.children.flatMap(walk) } : named];
   };
   return doc?.root ? { ...doc, root: walk(doc.root)[0] } : doc;

@@ -27,7 +27,7 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
   pair((o, t) => !!t.entity && o.entity === t.entity); // the same device in another size
   // A tile's parts are named by its place in the design (`t3`, `t3.on`): everywhere the new place, a removed one's out of the way.
   const s: Screen = JSON.parse(JSON.stringify(was).replace(/\bt(\d+)(?=[._"\\])/g, (_, k) => `t${to.get(+k) ?? 1000 + +k}`));
-  const doc = s.document as Obj, all: Obj[] = (doc?.root?.children ?? []).filter((k: Obj) => /^grid\d*$/.test(k.id)).flatMap((k: Obj) => k.children ?? []);
+  const doc = s.document as Obj, all: Obj[] = (doc?.root?.children ?? []).filter((k: Obj) => /^grid\w*$/.test(k.id)).flatMap((k: Obj) => k.children ?? []);
   const nodes = new Map(all.map((n) => [n.id, atShape(n, shape)]));
   const on = (n: number) => { const page = onePage(doc, n, shape); return { page, grid: page?.root?.children?.find((k: Obj) => k.id === "grid") as Obj | undefined }; };
   const own = on(laid.page), { page, grid } = own.grid ? own : on(was.page); // a page it has none of yet: the frame of the one shown

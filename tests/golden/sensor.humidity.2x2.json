@@ -354,6 +354,7 @@
            "class": [
             "chip"
            ],
+           "height": "7.5mm",
            "justify": "center",
            "type": "col",
            "when": {
@@ -374,7 +375,8 @@
              "duration": 150,
              "state": "{busy == 2}"
             }
-           ]
+           ],
+           "width": "7.5mm"
           },
           {
            "children": [
