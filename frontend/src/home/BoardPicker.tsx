@@ -39,10 +39,12 @@ function Sample({ board }: { board: Board }) {
   const { hass, t, api } = useApp();
   const sample = useMemo(() => sampleDesign(t), [t]);
   const drawHass = useMemo(() => ({ ...hass, states: { ...sample.states, ...hass.states } }), [hass, sample]);
+  // Home Assistant draws it, and has none of them: they go along (HA-57).
+  const shown = useMemo(() => ({ states: Object.fromEntries(Object.entries(sample.states).map(([id, { state, attributes }]) => [id, { state, attributes }])) }), [sample]);
   // In the look a new display starts in (Setup's styleFor), so the sample is what Finish would show.
   const theme = styleFor(hass);
   const design = useMemo(() => ({ ...sample.design, board: board.id, theme }), [sample, board.id, theme]);
-  return <RenderedThumb api={api} board={board} design={design} hass={drawHass} px={thumbScale(board)} light={hass.themes?.darkMode === false} />;
+  return <RenderedThumb api={api} board={board} design={design} hass={drawHass} sample={shown} px={thumbScale(board)} light={hass.themes?.darkMode === false} />;
 }
 
 const CUSTOM = "custom";

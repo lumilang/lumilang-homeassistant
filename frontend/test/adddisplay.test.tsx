@@ -54,6 +54,15 @@ describe("which display (HA-57)", () => {
     expect(w("dlc35010r")).toBeGreaterThan(150);
   }, 20000);
 
+  it("sends the samples' demo devices along: Home Assistant has none of them, and would say each is missing", async () => {
+    const api = nativeApi(), compile = vi.spyOn(api, "compile");
+    await open(api);
+    await waitFor(() => expect(compile.mock.calls.some(([d]) => d.id === "sample")).toBe(true), { timeout: 5000 });
+    for (const [d, , opts] of compile.mock.calls.filter(([d]) => d.id === "sample")) {
+      for (const tile of d.pages[0].tiles) expect((opts?.sample?.states as Record<string, { state: string }>)[tile.entity!]?.state).toBeTruthy();
+    }
+  });
+
   it("draws the samples in the look a new display starts in: light while Home Assistant is light", async () => {
     const api = nativeApi();
     const compile = vi.spyOn(api, "compile");

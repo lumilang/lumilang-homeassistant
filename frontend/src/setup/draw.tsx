@@ -156,12 +156,12 @@ export function GlassShot({ board, px, drawn, label, light }: { board: Board; px
  * Displays cards, the board picker's samples and Compare. Drawn once it is near the view, again when what it shows
  * changes. An empty design is drawn too: the panel's own "nothing to show yet" is what its glass shows.
  */
-export function RenderedThumb({ api, board, design, hass, px, label, light, page = 0 }: {
-  api: Api; board: Board; design: Design; hass: Hass; px: number; label?: string; light?: boolean; page?: number;
+export function RenderedThumb({ api, board, design, hass, px, label, light, page = 0, sample }: {
+  api: Api; board: Board; design: Design; hass: Hass; px: number; label?: string; light?: boolean; page?: number; /** Devices Home Assistant does not have. */ sample?: Sample;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const compiler = useMemo(() => compilerOf(api, board, hass), [api, board.id, board.w, board.h, board.dpi, board.shape]);
+  const compiler = useMemo(() => compilerOf(api, board, hass, undefined, sample), [api, board.id, board.w, board.h, board.dpi, board.shape]);
   const key = JSON.stringify([design.pages, design.theme, design.look, design.header, design.title, board.id, page]);
   const [shot, setShot] = useState<{ key: string; s: Shot | null } | null>(null);
   useLayoutEffect(() => {
