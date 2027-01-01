@@ -67,7 +67,7 @@ build() {
   LVGL_DIR=$(pinned "$1" lumilang-engine/host/deps/lvgl.json)
   CJSON_DIR=$(pinned "$1" plugin/plugins/samsung-proto/deps/cjson.json)
   export LVGL_DIR CJSON_DIR FETCHDEP_CACHE=$cache/sources
-  (cd "$1" && env -u IDF_PATH python3 plugin/host/live_panel.py --out "$2") > "$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+  (cd "$1" && env -u IDF_PATH PATH="$cache/ha-$ha/bin:$PATH" python3 plugin/host/live_panel.py --out "$2") > "$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 }
 integration_of() { # a released integration, as HACS installs it
   local out=$cache/integrations/$1
