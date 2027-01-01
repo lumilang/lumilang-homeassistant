@@ -158,10 +158,6 @@ class Places:
         dev = self.devs.async_get(ent.device_id) if ent.device_id else None
         return dev.area_id if dev else None
 
-    def device_area(self, device_id: str | None) -> str | None:
-        dev = self.devs.async_get(device_id) if device_id else None
-        return dev.area_id if dev else None
-
     def name(self, area_id: str | None) -> str | None:
         area = self.areas.async_get_area(area_id) if area_id else None
         return area.name if area else None
