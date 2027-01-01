@@ -475,7 +475,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     try { localStorage.setItem(seenKey(design.id), JSON.stringify(Object.fromEntries(warned.map((f) => [warnKey(f), f.message])))); } catch { /* storage blocked */ }
     if (news.length) setFresh(news);
   }, [design?.id, warnedNow]);
-  useEffect(() => { if (!fresh.length) return; const id = setTimeout(() => setFresh([]), 8000); return () => clearTimeout(id); }, [fresh]);
+  // An AI's draft waits for Keep or Undo first: the note would lie over them on a phone.
+  const undecided = design ? [drafted, changeDrafted].some((d) => d && d === ops.serialize(design)) : false;
+  // Only what is still so: undoing the draft takes its warnings with it.
+  const news = fresh.filter((f) => warned.some((w) => warnKey(w) === warnKey(f) && w.message === f.message));
+  const noteShown = mode === "edit" && news.length > 0 && !undecided;
+  useEffect(() => { if (!noteShown) return; const id = setTimeout(() => setFresh([]), 8000); return () => clearTimeout(id); }, [fresh, noteShown]);
 
   // Undo, redo and save from anywhere in the editor that isn't a text field (the latest handlers, via `keys`).
   const keys = useRef<{ undo: () => void; redo: () => void; save: () => void }>({ undo() {}, redo() {}, save() {} });
@@ -1245,6 +1250,15 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             </>)}
           </AiLine>
           <div class="under">
+            {/* Over the line above, never in the column: it goes by itself after 8 s, and the design would jump under the finger (HA-13). */}
+            {noteShown && (
+              <div class="alert warn fresh" role="status">
+                <Icon name="alert-circle-outline" />
+                <span class="grow">{t("editor.new_warnings", { n: news.length, text: humanFinding(news[0]) })}</span>
+                <button class="btn text" onClick={() => { setShowFindings(true); setFresh([]); }}>{t("editor.show_issues")}</button>
+                <button class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={() => setFresh([])}><Icon name="close" /></button>
+              </div>
+            )}
             <div class="seg" role="group" aria-label={t("editor.mode")}>
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
               <button aria-pressed={mode === "try"} onClick={startTry}><Icon name="gesture-tap" />{t("editor.mode.try")}</button>
@@ -1257,14 +1271,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <span class="lbl">{t("editor.one_to_one")}</span>
             </label>
           </div>
-          {mode === "edit" && fresh.some((f) => warned.includes(f) || warned.some((w) => warnKey(w) === warnKey(f))) && (
-            <div class="alert warn fresh" role="status">
-              <Icon name="alert-circle-outline" />
-              <span class="grow">{t("editor.new_warnings", { n: fresh.length, text: humanFinding(fresh[0]) })}</span>
-              <button class="btn text" onClick={() => { setShowFindings(true); setFresh([]); }}>{t("editor.show_issues")}</button>
-              <button class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={() => setFresh([])}><Icon name="close" /></button>
-            </div>
-          )}
           {!blank && noTiles && <div class="alert err" role="alert" style={{ margin: "0 12px 10px" }}><Icon name="alert-circle-outline" />{t("preview.no_tiles")}</div>}
           {showFindings && (
             <div class="findings" style={{ padding: "0 16px 12px", maxWidth: 640, margin: "0 auto", width: "100%" }}>

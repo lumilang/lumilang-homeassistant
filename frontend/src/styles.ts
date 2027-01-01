@@ -330,7 +330,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
 .stage { --pb: 24px; flex: 1; display: grid; place-items: safe center; padding: 24px 6px var(--pb); min-height: 150px; overflow: auto; position: relative; }
-.under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
+.under { position: relative; display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
 .seg button + button { border-left: 1px solid var(--divider-color); }
@@ -407,7 +407,12 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .insp .wired li svg { width: 18px; height: 18px; color: var(--warning-color); }
 .insp .wired li.ok svg { color: var(--success-color); }
 .insp .wired small { grid-column: 2; color: var(--secondary-text-color); }
-.alert.fresh { margin: 0 12px 10px; align-items: center; }
+.alert.fresh { position: absolute; inset: auto 12px 100%; z-index: 3; align-items: center; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+@media (max-width: 700px) { /* over the mode keys and the AI line, never up to the add keys; the list has the whole sentence */
+  .alert.fresh { bottom: 4px; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; }
+  .alert.fresh .grow { flex: 1 1 calc(100% - 90px); min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .alert.fresh .btn { order: 1; margin-left: auto; min-height: 36px; }
+}
 .insp h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--secondary-text-color); margin: 24px 0 10px; }
 .insp h3:first-child { margin-top: 0; }
 .dev { display: flex; align-items: center; gap: 12px; }

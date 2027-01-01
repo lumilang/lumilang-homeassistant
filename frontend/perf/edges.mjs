@@ -25,6 +25,7 @@ export const CASES = {
   first: "first tile on an empty design",
   row: "a tile that starts a new row",
   overflow: "a tile that overflows to a new page, swiped to",
+  note: "a new warning's note, coming and going, leaves the glass where it is (HA-13)",
   add_page: "the new page after the last, swiped to and back",
   drag_turn: "a sideways drag inside the glass turns the screen (UI-98)",
   empty: "an empty page",
@@ -209,8 +210,23 @@ for (const board of process.argv.includes("--merge") ? [] : boards) {
   // Overflow: devices added until the page goes on to another screen, which the glass then turns to.
   await attempt(board, "overflow", async () => {
     let s = await still(page);
-    for (let n = 0; n < 40 && s.screens < 2 && s.screen === 0; n++) s = await add(page, "switch.coffee");
+    // The room for the glass, not the glass: with a second screen the page keys come, and the glass itself gets smaller for them.
+    const room = () => page.locator(S(".stage")).boundingBox();
+    let was = await room();
+    for (let n = 0; n < 40 && s.screens < 2 && s.screen === 0; n++) { was = await room(); s = await add(page, "switch.coffee"); }
     if (s.screens < 2) throw new Error(`${s.total} tiles and no continuation`);
+    // The note goes by itself after 8 s: a glass that moves then takes the tile from under a finger about to press it.
+    await attempt(board, "note", async () => {
+      const note = page.locator(S(".alert.fresh")), close = note.getByRole("button", { name: "Close" });
+      if (!(await note.count())) return na(board, "note", "no new warning here");
+      const came = await room(), before = await glassBox(page);
+      if (was.y !== came.y || was.height !== came.height) throw new Error(`the room for the glass went from ${was.height} to ${came.height} px as the note came`);
+      await close.click({ timeout: 2000 }).catch(() => {}); // gone by itself meanwhile: the same thing
+      await note.waitFor({ state: "detached" });
+      const after = await glassBox(page);
+      if (before.y !== after.y || before.height !== after.height) throw new Error(`the glass moved from ${before.y} to ${after.y} px as the note went`);
+      ok(board, "note", "the note came and went, the glass stayed");
+    });
     const back = s.screen;
     if (back !== 0) { const r = await turn(t, page, "prev"); s = r.after; }
     const total = s.total, first = s.tiles;
