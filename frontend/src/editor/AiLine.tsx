@@ -110,7 +110,7 @@ export function AiLine({ name, board, filled, placed = [], free, drafted, opens,
         {/* Where the window is low the quiet line below goes, and its way stays here, one key by the star. */}
         {!none && onOwn && <button type="button" class="icb own-mini" aria-label={t("ai.own_connect")} title={`${t("ai.own_ask")} ${t("ai.own_connect")}`} onClick={onOwn}><Icon name="link-variant" /></button>}
         {!none && <PhotoKey photos={photos} small disabled={busy} />}
-        {!!talk?.turns.length && onTalk && <button type="button" class="icb" aria-label={t("talk.title")} title={t("talk.title")} onClick={onTalk}><Icon name="forum-outline" /></button>}
+        {!!talk?.turns.length && onTalk && <button type="button" class="icb talk-key" aria-label={t("talk.title")} title={t("talk.title")} onClick={onTalk}><Icon name="forum-outline" /></button>}
         <button type="submit" class="btn" aria-label={busy ? t("ai.drafting") : t("ailine.send")} disabled={busy || none || !text.trim() || !agent || !photos.ready}>
           <Icon name="send" /><span>{busy ? t("ai.drafting") : t("ailine.send")}</span>
         </button>

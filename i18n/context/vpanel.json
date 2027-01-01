@@ -37,6 +37,7 @@
     "ed_add_ai": "A link to Home Assistant's integrations.",
     "ed_which_ai": "The label of a list of the home's AIs.",
     "ed_sends": "Shown beside the button before anything is sent; {name} is the AI.",
+    "ed_sends_photos": "As ed_sends, when photos are attached to the sentence; {name} is the AI.",
     "ed_stop": "A button that ends the drawing.",
     "ed_step_drawing": "Progress.",
     "ed_step_checking": "Progress.",

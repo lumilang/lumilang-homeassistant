@@ -207,7 +207,7 @@ async def _ask(client, ai, sees=True, **more):
 
 async def test_the_editors_request_reaches_the_ai_with_its_photos(home, account, ws):  # noqa: F811
     await with_media_sources(home)
-    client, page = await ws(), {"pages": [{"tiles": [{"entity": "light.sofa"}]}], "seen": "A \"remote\"."}
+    client, page = await ws(), {"pages": [{"tiles": [{"entity": "light.sofa"}]}], "seen": 'A "remote".'}
     ai = Eyes(page)
     got = (await _ask(client, ai))["result"]
     assert ai.got == [jpeg()] and ai.asked[0][1].startswith("A PAGE\n\n# The person's photos")

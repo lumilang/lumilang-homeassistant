@@ -199,7 +199,7 @@ export function defineEditor(fit, Card, { photos, talk }) {
                 pick.onchange = () => { this.agent = pick.value; this.held = false; clearTimeout(this.again); this.draw(); };   // what was held was the other AI's
                 act.append(pick);
             }
-            act.append(el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
+            act.append(el("p", { className: "lead", textContent: this.say(this.photos.length ? "ed_sends_photos" : "ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
             body.append(act);
             if (this.kept?.turns.length) {
                 const open = el("button", { type: "button", className: "link", textContent: this.say("ed_talk") });

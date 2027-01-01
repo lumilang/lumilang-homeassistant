@@ -15,8 +15,8 @@ from .test_ai_page import Agent, agent, mine  # noqa: F401 - fixtures
 from .test_usability import _home
 from .test_virtual_panel import chrome  # noqa: F401 - a fixture
 
-SEEN = "A sketch with one big lamp."
-LAMP = {"pages": [{"tiles": [{"entity": "light.kitchen", "size": "2x1"}]}], "note": "One big lamp.", "seen": SEEN}
+SEEN = "A sketch with one big fan."
+FAN = {"pages": [{"tiles": [{"entity": "fan.ceiling", "size": "2x1"}]}], "note": "One big fan.", "seen": SEEN}
 
 
 def _photo(page) -> bytes:
@@ -38,12 +38,11 @@ def test_a_photo_reaches_the_ai_and_the_conversation_is_kept(stack, ha, agent: A
         photo = _photo(page)
         assert b"GPS-52.1" in photo
         line = page.get_by_role("search", name="Ask the AI")
-        line.locator("input[type=file]").set_input_files(
-            {"name": "sketch.jpg", "mimeType": "image/jpeg", "buffer": photo}
-        )
+        sketch = {"name": "sketch.jpg", "mimeType": "image/jpeg", "buffer": photo}
+        line.locator("input[type=file]").set_input_files(sketch)
         page.get_by_role("img", name="Photo 1: sketch.jpg").wait_for()
         page.get_by_text("looks at the photos and answers").wait_for()  # Home Assistant hands pictures to AI tasks only
-        agent.answers(LAMP)
+        agent.answers(FAN)
         page.get_by_label("Tell the AI what to add").fill("a page of its own, like this sketch")
         line.get_by_role("button", name="Send").click()
         page.get_by_text(SEEN).first.wait_for(timeout=60_000)
@@ -59,18 +58,20 @@ def test_a_photo_reaches_the_ai_and_the_conversation_is_kept(stack, ha, agent: A
         assert where[1].startswith("lumilang-look-") and not stack.read(handed[0]["path"]), "the file stayed"
 
         # The second request is another version; the conversation has both after a reload, with the photo.
-        agent.answers({"pages": [{"tiles": [{"entity": "switch.coffee"}]}], "note": "The coffee machine."})
-        page.get_by_label("Tell the AI what to add").fill("another page with the coffee machine")
+        agent.answers({"pages": [{"tiles": [{"entity": "cover.blind"}]}], "note": "The blind."})
+        line.locator("input[type=file]").set_input_files(sketch)
+        page.get_by_role("img", name="Photo 1: sketch.jpg").wait_for()
+        page.get_by_label("Tell the AI what to add").fill("another page with the blind")
         line.get_by_role("button", name="Send").click()
         page.get_by_role("button", name="Conversation with your AI").first.wait_for()
         talk = lambda: ha.ws(type="lumilang/talk/get", of=mine)["turns"]  # noqa: E731
         turns = wait_for(lambda: len(t := talk()) == 2 and t[1]["state"] == "made" and t, "both requests kept", 30)
-        assert [t["said"] for t in turns] == ["One big lamp.", "The coffee machine."] and len(turns[0]["photos"]) == 1
+        assert [t["said"] for t in turns] == ["One big fan.", "The blind."] and len(turns[0]["photos"]) == 1
         page.reload()
         page.get_by_role("button", name="Conversation with your AI").first.click()
         sheet = page.get_by_role("dialog", name="Conversation with your AI")
         sheet.get_by_text("like this sketch").wait_for()
-        assert sheet.get_by_role("img", name="Photo 1").count() == 1
+        assert sheet.get_by_role("img", name="Photo 1").count() == 2
         sheet.get_by_role("button", name="Look at version 1").click()
         page.get_by_role("button", name="Go back to this version").click()
         page.get_by_text("Your design is as in version 1 again").first.wait_for()

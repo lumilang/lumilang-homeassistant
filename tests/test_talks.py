@@ -59,7 +59,8 @@ async def test_every_turn_is_there_after_a_restart(home, say):  # noqa: F811
             ("a blind", "made", 2),
         ]
         first = got["turns"][0]
-        assert (first["said"], first["seen"], first["ai"], first["kind"]) == ("One lamp.", "A sketch.", "Claude", "page")
+        assert (first["said"], first["seen"]) == ("One lamp.", "A sketch.")
+        assert (first["ai"], first["kind"]) == ("Claude", "page")
         assert first["photos"] == [small] and "version" not in first and got["dropped"] == 0
     opened = await say("talk/open", **begun)
     assert opened == {"pages": PAGES, "header": "title"}
@@ -113,7 +114,8 @@ async def test_a_cleared_conversation_does_not_come_back_from_the_cards_own_step
     assert "PRIVATE WORDS" not in json.dumps(home.data[draft.DRAFTS]._drafts)
     assert (await say("draft/get", draft=first))["screen"] == first  # the card itself is as it was
     again = await _asked(say, first, "bigger")
-    assert [t["wish"] for t in (await say("talk/get", of=first))["turns"]] == ["bigger"] and again["talk"] == got["talk"]
+    assert [t["wish"] for t in (await say("talk/get", of=first))["turns"]] == ["bigger"]
+    assert again["talk"] == got["talk"]
 
 
 async def test_no_word_of_it_is_in_what_leaves_or_in_the_design(home, say, hass_storage):  # noqa: F811
@@ -168,7 +170,8 @@ async def test_only_an_administrator_reads_it(home, say, hass_admin_user):  # no
     of = await _design(home)
     begun = await _asked(say, of, "a lamp", pages=PAGES)
     hass_admin_user.groups = []
-    for command, more in (("get", {"of": of}), ("open", begun), ("clear", {"talk": begun["talk"]}), ("ask", {"of": of})):
+    talk = {"talk": begun["talk"]}
+    for command, more in (("get", {"of": of}), ("open", begun), ("clear", talk), ("ask", {"of": of})):
         assert (await say(f"talk/{command}", **more))["code"] == "unauthorized"
 
 
