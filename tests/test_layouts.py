@@ -48,7 +48,7 @@ def test_a_design_that_chooses_nothing_is_a_grid(board):
 
 
 @pytest.mark.parametrize("board", BOARDS)
-@pytest.mark.parametrize("kind", LAYOUTS)
+@pytest.mark.parametrize("kind", [x for x in LAYOUTS if x != "flow"])  # one document: what fits is the panel's to say
 def test_every_layout_compiles_on_every_board_within_its_node_budget(board, kind):
     display = displays.BOARDS[board]
     spec = {"layout": kind, "pages": [{"tiles": [*MIXED, {"entity": "cover.shade", "size": "2x2"}, *MANY]}]}

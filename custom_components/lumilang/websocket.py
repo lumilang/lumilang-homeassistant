@@ -36,8 +36,8 @@ import voluptuous as vol
 
 from . import (
     display as displays,
+    document as documents,
     drawn_for,
-    flow,
     kept_screen,
     messages,
     picture_sources,
@@ -410,8 +410,8 @@ async def async_compile(
     screen = compile_spec(full, display, ctx, None, page, colours, design_page)
     screen = await picture_sources.async_held_screen(hass, spec, screen)
     grid = Grid.for_display(display, full.get("header"))
-    if "flow" in screen.get("layouts", []):
-        grid = replace(grid, columns=flow.columns(*display.mm))
+    if documents.LAYOUT in screen.get("layouts", []):
+        grid = replace(grid, columns=documents.columns(*display.mm))
     return {
         **screen,
         "full": full,
@@ -558,7 +558,8 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
     tall = {
         i: t
         for i, (*_, tile) in enumerate(tiles)
-        if "flow" not in kinds and (t := size_fits(tile, screen["display"], screen["ctx"], full.get("header")))
+        if documents.LAYOUT not in kinds
+        and (t := size_fits(tile, screen["display"], screen["ctx"], full.get("header")))
     }
     return {
         "verdict": verdict,
@@ -1044,7 +1045,8 @@ def _spec_from(hass: HomeAssistant, msg: dict[str, Any]) -> tuple[dict[str, Any]
             raise DesignError("no_design", design_id=msg["design_id"])
         return design, design["spec"]
     edited = msg.get("design") or {}
-    return edited, spec_of(edited)
+    saved = hass.data[DESIGNS].get(edited.get("id") or "")
+    return edited, documents.beside(spec_of(edited), saved and saved["spec"])
 
 
 @websocket_api.websocket_command(

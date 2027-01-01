@@ -383,6 +383,7 @@
   "layout.sections": "Sections with headings",
   "layout.bedside": "A bedside clock over round keys",
   "layout.flow": "One page that scrolls, for every screen size",
+  "layout.flow_hint": "Saved as one design that every screen gets alike. What it was before stays under History.",
   "layout.bedside_hint": "The big clock belongs to this layout, not to a tile: to take it away, pick “{layout}”. Each device is a round key under it.",
   "layout.unsuited": "{layout} (not on this panel)",
   "layout.unsuited_touch": "{layout} (no touch here: shown as pages)",

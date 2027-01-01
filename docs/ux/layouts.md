@@ -55,7 +55,9 @@ a grid of more is laid out as one row). Past either, the page goes on to the nex
 - **Shows** a page of tiles that scrolls when it is higher than the screen. The panel finds the columns: one on a small or
   upright screen, two, or three on one wider than 100 mm. Tiles keep their order; a sensor's number is large.
 - **Moving:** a vertical drag scrolls, edge swipes turn pages, taps run tiles.
-- **Made** by the integration (`flow.py`) alone: the editor asks it for the picture after each edit.
+- **Saved** as the LumiLang document itself (`document.py`): a tile is made once, when it is added, its settings change or
+  its device does, and a tile changed by hand is never made again. The editor asks the integration for the picture.
+- **Converts** a saved design when it is chosen for it; the design as it was stays in its history for good.
 - **Falls back** to what grid shows without touch and on a round or narrow glass.
 
 ### grid

@@ -1,0 +1,237 @@
+{
+ "version": 1,
+ "minor_version": 3,
+ "key": "lumilang.designs",
+ "data": {
+  "designs": {
+   "d00000001": {
+    "id": "d00000001",
+    "name": "Tiles",
+    "board": "esp32_8048s070c",
+    "spec": {
+     "tiles": [
+      {
+       "entity": "light.kitchen",
+       "uid": "demo:u0"
+      },
+      {
+       "entity": "sensor.outside",
+       "name": "Terrace",
+       "uid": "demo:u4"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2",
+       "uid": "demo:u5"
+      }
+     ],
+     "theme": "ha_dark"
+    },
+    "area_id": null,
+    "format": 3,
+    "rev": 1,
+    "created": "2026-12-30T08:00:00+00:00",
+    "updated": "2026-12-30T08:00:00+00:00"
+   },
+   "d00000002": {
+    "id": "d00000002",
+    "name": "Pages",
+    "board": "esp32_8048s070c",
+    "spec": {
+     "header": "title",
+     "pages": [
+      {
+       "title": "Down",
+       "fill": true,
+       "tiles": [
+        {
+         "entity": "light.kitchen",
+         "size": "2x1",
+         "at": [
+          0,
+          1
+         ],
+         "uid": "demo:u0"
+        },
+        {
+         "entity": "switch.coffee",
+         "tap": [
+          {
+           "action": "light.turn_off",
+           "target": {
+            "entity_id": "light.kitchen"
+           }
+          }
+         ],
+         "uid": "demo:u1"
+        },
+        {
+         "tile": "page",
+         "page": 2
+        }
+       ]
+      },
+      {
+       "title": "Up",
+       "layout": "hero",
+       "tiles": [
+        {
+         "entity": "cover.blind",
+         "size": "2x2",
+         "uid": "demo:u6"
+        },
+        {
+         "tile": "clock"
+        }
+       ]
+      }
+     ]
+    },
+    "area_id": null,
+    "format": 3,
+    "rev": 1,
+    "created": "2026-12-30T08:00:00+00:00",
+    "updated": "2026-12-30T08:00:00+00:00"
+   },
+   "d00000003": {
+    "id": "d00000003",
+    "name": "Drawn by the AI",
+    "board": "esp32_8048s070c",
+    "spec": {
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+         {
+          "type": "label",
+          "id": "big",
+          "text": "{warm} °C"
+         },
+         {
+          "type": "button",
+          "id": "brew",
+          "text": "Brew",
+          "on": {
+           "tap": {
+            "emit": "brew.tap"
+           }
+          }
+         }
+        ]
+       },
+       "bindings": {
+        "warm": "sensor.outside"
+       },
+       "actions": {
+        "brew.tap": [
+         {
+          "action": "switch.turn_on",
+          "target": {
+           "entity_id": "switch.coffee"
+          }
+         }
+        ]
+       },
+       "made": {
+        "draft": "d0123456789abcdef"
+       }
+      }
+     ]
+    },
+    "area_id": null,
+    "format": 4,
+    "rev": 1,
+    "created": "2026-12-30T08:00:00+00:00",
+    "updated": "2026-12-30T08:00:00+00:00"
+   },
+   "d00000004": {
+    "id": "d00000004",
+    "name": "Imported",
+    "spec": {
+     "title": "Hall",
+     "layout": "sections",
+     "tiles": [
+      {
+       "entity": "light.kitchen",
+       "uid": "demo:u0"
+      },
+      {
+       "entity": "switch.coffee",
+       "hold": "none",
+       "uid": "demo:u1"
+      },
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "label",
+        "text": "{far}"
+       },
+       "bindings": {
+        "far": "sensor.outside"
+       }
+      }
+     ],
+     "pictures": []
+    },
+    "board": "esp32_8048s070c",
+    "area_id": null,
+    "format": 3,
+    "rev": 1,
+    "created": "2026-12-30T08:00:00+00:00",
+    "updated": "2026-12-30T08:00:00+00:00"
+   },
+   "d00000005": {
+    "id": "d00000005",
+    "name": "Camera",
+    "board": "esp32_8048s070c",
+    "spec": {
+     "look": "glass",
+     "tiles": [
+      {
+       "entity": "camera.garden",
+       "size": "2x2",
+       "uid": "demo:u3"
+      },
+      {
+       "entity": "sensor.outside",
+       "uid": "demo:u4"
+      }
+     ]
+    },
+    "area_id": null,
+    "format": 3,
+    "rev": 1,
+    "created": "2026-12-30T08:00:00+00:00",
+    "updated": "2026-12-30T08:00:00+00:00"
+   },
+   "d00000006": {
+    "id": "d00000006",
+    "name": "Locked",
+    "board": "esp32_8048s070c",
+    "spec": {
+     "tiles": [
+      {
+       "entity": "lock.door",
+       "uid": "demo:u2"
+      },
+      {
+       "entity": "light.kitchen",
+       "uid": "demo:u0"
+      }
+     ]
+    },
+    "area_id": null,
+    "format": 3,
+    "rev": 1,
+    "created": "2026-12-30T08:00:00+00:00",
+    "updated": "2026-12-30T08:00:00+00:00"
+   }
+  },
+  "seeded": false
+ }
+}

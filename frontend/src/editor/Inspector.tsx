@@ -266,6 +266,7 @@ export function Inspector(p: InspectorProps) {
         <div class="fld">
           <label for="df-d-layout">{t("layout.title")}</label>
           <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
+          {p.design.layout === "flow" && <span class="fine">{t("layout.flow_hint")}</span>}
           {p.design.layout === "bedside" && <span class="fine">{t("layout.bedside_hint", { layout: t("layout.grid") })}</span>}
         </div>
         {/* The time at the top is the header, not a tile: its setting stands beside the layout, never folded (HA-143). */}

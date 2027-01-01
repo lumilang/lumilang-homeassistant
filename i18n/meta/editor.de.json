@@ -1953,6 +1953,11 @@
     "review": "machine",
     "by": "legacy"
   },
+  "layout.flow_hint": {
+    "sha": "e31ade6ad6f9",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "layout.unsuited": {
     "sha": "2d161efdb1a0",
     "review": "machine",

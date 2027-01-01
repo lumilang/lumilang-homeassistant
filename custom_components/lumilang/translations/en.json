@@ -715,6 +715,9 @@
     "design_newer": {
       "message": "“{name}” was saved by a newer release (format {format}). Update the integration to open it."
     },
+    "panel_too_old": {
+      "message": "{panel} has software too old for this design. Update the panel, or choose another layout for the design."
+    },
     "no_theme": {
       "message": "There is no theme {theme_id}."
     },

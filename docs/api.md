@@ -36,7 +36,8 @@ state for the live preview comes from HA's own `subscribe_entities`.
   order, not coordinates.
 - `area_id`: the room the design is for (the palette opens there); `null` for none.
 - `format`: the stored design's format (HA-10), migrated forward a step at a time on load: 1 (no `format`) had
-  tiles by entity id alone; 2 binds a tile's entity by its registry unique id too (HA-5, below).
+  tiles by entity id alone; 2 binds a tile's entity by its registry unique id too (HA-5, below); 5 is saved as one
+  LumiLang document (layout `flow`, HA-311), whose `pages` here are read from it.
 - `title`, `theme`: the screen's header and look (spec.py). `panels`: the panel ids showing the design.
 - `layout`: how the pages are shown: `grid` (paged; left out, the same), `scroll` (one scrolling grid, no pages
   or dots), `carousel` (one horizontal strip that snaps to a tile), `focus` (one tile a screen, filling it: a

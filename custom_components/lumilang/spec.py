@@ -43,7 +43,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import energy, flow, history as histories, icons, legacy, styles, theme as looks, vector_icons
+from . import document as documents, energy, history as histories, icons, legacy, styles, theme as looks, vector_icons
 from .calls import scripts as script_services
 from .camera_feed import FITS
 from .const import DOMAIN, TEXTS_CATEGORY
@@ -206,7 +206,7 @@ AREA_THIS = "this"
 # `carousel` one strip that snaps to a tile, `focus` one tile a page, `hero` a 2x2 first tile across the glass above a
 # grid, `list` one scrolling column, `split` the first tile as tall as the page beside a grid, `sections` one scrolling
 # grid in groups under headings, `bedside` the panel's own time over up to three round keys (docs/ux/layouts.md).
-# `flow` is one document for every screen, in which the panel itself finds the columns (flow.py), for all its pages.
+# `flow` is the design saved as one LumiLang document for every touch screen (document.py), for all its pages.
 # Unchosen is `grid`, and a round or narrow glass is `focus` whatever is chosen but `bedside`.
 LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
 SCROLLING = ("scroll", "carousel", "list", "sections", "flow")
@@ -370,9 +370,25 @@ PAGE_SCHEMA = vol.Schema(
 )
 
 
+PART_SCHEMA = vol.Schema(
+    {
+        vol.Required("tile"): TILE_SCHEMA,
+        **{vol.Required(k): dict for k in ("bindings", "actions", "state")},
+        vol.Required("rows"): int,
+        vol.Required("size"): cv.string,
+        vol.Required("facts"): vol.Any(None, list),
+        vol.Required("mark"): cv.string,
+    }
+)
+SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string, vol.Optional("more"): True})
+
+
 def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
-    if sum(k in spec for k in ("tiles", "pages", "area")) != 1:
-        raise vol.Invalid("a spec has one of tiles, pages or area")
+    saved = sum(k in spec for k in documents.OWN)
+    if saved not in (0, 3) or sum(k in spec for k in ("tiles", "pages", "area")) not in ({0, 1} if saved else {1}):
+        raise vol.Invalid("a spec has one of tiles, pages or area, or a document with its parts and screens")
+    if saved:
+        documents.check(spec)
     return spec
 
 
@@ -406,6 +422,10 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("tiles"): [TILE_SCHEMA],
             vol.Optional("pages"): vol.All([PAGE_SCHEMA], vol.Length(min=1)),
             vol.Optional("area"): cv.string,
+            # A design saved as its document: what each tile in it is fed by and does, and its pages.  @req HA-311
+            vol.Optional("document"): dict,
+            vol.Optional("parts"): {cv.string: PART_SCHEMA},
+            vol.Optional("screens"): vol.All([SCREEN_SCHEMA], vol.Length(min=1)),
             vol.Optional("empty"): cv.string,
             # Somebody else made these tiles: of the web addresses their pictures name, only these are used. @req HA-287
             vol.Optional("pictures"): [cv.string],
@@ -500,6 +520,8 @@ def _devices_of(hass: HomeAssistant, entities: dict[str, Entity]) -> None:
         if entry is not None and entry.device_id and (device := devices.async_get(entry.device_id)) is not None:
             entity.device_id = device.id
             entity.device = device.name_by_user or device.name
+        if entry is not None:
+            entity.made_for = [dict(entry.capabilities or {}), entry.supported_features]
 
 
 async def _async_state_names(hass: HomeAssistant, entities: dict[str, Entity]) -> None:
@@ -619,6 +641,8 @@ def page_names(titles: list[str | None], fallback: str) -> list[str]:
 def _pages(spec: dict[str, Any]) -> list[dict[str, Any]]:
     if "pages" in spec:
         return spec["pages"]
+    if "document" in spec:
+        return documents.pages(spec)
     return [{"title": spec.get("title"), "tiles": spec.get("tiles", [])}]
 
 
@@ -718,9 +742,9 @@ def pick(asked: str | None, grid: Grid, display: Display) -> tuple[str, str | No
     """The layout a page gets on `display`, and why it is not the one asked for: `round`, `narrow` or `touch`."""
     if grid.focus and asked != "bedside":  # one tile a screen whatever else was asked, said to be lost
         why = "round" if display.shape == "round" else "narrow"
-        return "focus", why if asked not in (None, "grid", "focus", "flow") else None
+        return "focus", why if asked not in (None, "grid", "focus", documents.LAYOUT) else None
     if asked in SCROLLING and not display.touch:
-        return "grid", None if asked == "flow" else "touch"  # nothing to drag: it pages, and rotates
+        return "grid", None if asked == documents.LAYOUT else "touch"  # nothing to drag: it pages, and rotates
     if asked == "split" and not grid.lead():
         return "grid", "narrow"  # one column: nothing goes beside the first tile
     return asked or "grid", None
@@ -914,7 +938,7 @@ def _scrolled(node: dict[str, Any], high: float) -> None:
 def _tile(
     tile: dict[str, Any],
     tid: str,
-    grid: Grid | flow.Cell,
+    grid: Grid | documents.Cell,
     ctx: Context,
     titles: list[str | None],
     touch: bool = True,
@@ -928,7 +952,7 @@ def _tile(
     room: float = 0.0,  # mm between the bands: what a focus page's energy tile fills
     plain: bool = False,  # its one-row form, whose tap does what it does: a bedside page's round key
     card: bool = False,  # on a dashboard card (HA-110)
-    flowing: bool = False,  # one document for every screen (flow.py)
+    flowing: bool = False,  # in one document for every screen (document.py)
 ) -> Tile:
     kind, fill = tile.get("tile"), 0.0
     if kind == "lumilang":
@@ -1030,7 +1054,7 @@ def _tile(
     if takes_lines and _two_lines(rows, dpi, b.name, b.width_mm):
         built.node["lines"] = 2
     built.cut = _cut(b.name, _name_lines(built.node), b.width_mm, dpi)
-    if lib and not grid.focus and not flowing:  # the library's is as high as its text, never as its neighbour
+    if lib and not grid.focus:
         library_tile(kind, b, built, lib)
     if touch and kind in WAIT_KINDS and not isinstance(b.tap, list):
         built.state[b.key("busy")] = 0  # the wait for the tap's answer (waits.py); no touch, or its own tap: none
@@ -1581,9 +1605,16 @@ def compile_spec(
     """
     spec = SPEC_SCHEMA(spec)
     drawn = spec.get("look") or style or styles.STANDARD
+    worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     header = spec.get("header") or HEADERS[0]
     titled = titled or any(p.get("title") for p in _pages(spec))
     base = Grid.for_display(display, header, titled)
+    if pick(spec.get("layout"), base, display)[0] == documents.LAYOUT:  # a page's own layout does not count
+        screen = documents.show(spec, display, ctx, page, design_page)
+        document = _dressed(screen["document"], spec, display, ctx, screen["bindings"], drawn, mode, colours, True)
+        screen["document"] = looks.apply(document, worn, colours)
+        screen["dead"] = _dead(screen["document"], list(enumerate(screen.pop("nodes"))), screen)
+        return screen
     grids = {
         "grid": base,
         "scroll": base,
@@ -1594,9 +1625,7 @@ def compile_spec(
         "split": base,
         "sections": base,
         "bedside": base.focused(),
-        "flow": flow.Cell(),
     }
-    flowing = pick(spec.get("layout"), base, display)[0] == "flow"  # every page, whatever its own layout says
     mdi = icons.mdi_capable(display.caps)
     walled = drawn == styles.GLASS and not display.paper  # e-paper has no backdrop
     budget = display.nodes - CHROME[header] - (styles.BACKDROP_NODES if walled else 0)
@@ -1615,7 +1644,7 @@ def compile_spec(
     drawn_least: dict[int, dict[str, int]] = {}  # id(Tile) -> a drawing's least cells
     too_big: dict[int, str] = {}  # id(Tile) -> "scroll" or "cut": bigger than the whole glass
     for pi, p in enumerate(_pages(spec)):
-        kind = "flow" if flowing else pick(p.get("layout") or spec.get("layout"), base, display)[0]
+        kind = pick(p.get("layout") or spec.get("layout"), base, display)[0]
         if kind == "grid" and _lone(spec) and not display.card:  # a card is as low as its tile needs
             kind = "focus"
         grid = grids[kind]
@@ -1640,13 +1669,12 @@ def compile_spec(
                 titles,
                 display.touch,
                 mdi,
-                flow.DPI if flowing else display.dpi,
-                flow.Cell.rows if flowing else base.rows,
+                display.dpi,
+                base.rows,
                 lib_params,
                 big,
                 room,
                 card=bool(display.card),
-                flowing=flowing,
             )
 
         made = [build(k) for k in range(len(cells))] if kind != "bedside" else []
@@ -1720,8 +1748,6 @@ def compile_spec(
             dense = display.touch and kind != "sections"
             if kind == "bedside":  # its keys, a screen's worth at a time, each screen with the time
                 parts = [tiles_[k : k + bed.keys] for k in range(0, len(tiles_), bed.keys)] or [[]]
-            elif kind == "flow":
-                parts = flow.screens(tiles_, costs, (most, pool))
             elif kind == "grid":  # each tile in a cell: the cell it asks for, else the first free one
                 parts = _cells(tiles_, costs, grids[kind], (most, pool), lay)
             else:
@@ -1753,12 +1779,7 @@ def compile_spec(
             _filled(ts, grids["grid"], lay)
     for _, ts, k in pages:
         for t in ts if k != "bedside" else ():
-            seat = (
-                (flow.Cell().width(_span(t)), flow.Cell().tall(t.rows))
-                if flowing
-                else _seat_mm(t, k, grids[k], lay, ts)
-            )
-            settle_camera(t, *seat, display.mm, display.dpi)
+            settle_camera(t, *_seat_mm(t, k, grids[k], lay, ts), display.mm, display.dpi)
     every = [t for _, ts, _, _ in built for t in ts]
     for t in every:
         if t.goto is not None and display.touch:
@@ -1773,13 +1794,15 @@ def compile_spec(
     def inline(ts: list[Tile]) -> tuple[dict[str, Any], dict[str, Any]]:
         return lib.inline({t.node["type"] for t in ts if t.node["type"].startswith(LIB_PREFIX)}) if lib else ({}, {})
 
-    laid = [(t, ts if flowing else _order(ts, k, grids[k], lay), k) for t, ts, k in pages]
+    laid = [(t, _order(ts, k, grids[k], lay), k) for t, ts, k in pages]
     shown = [t for _, ts, _ in laid for t in ts]
     document, why = None, None
     if len(pages) > 1:
         document, why = _all_pages(doc_id, laid, grids, display, empty, strip, looks_while, inline(shown), lay)
         if document and ctx.outlines:  # an outline is more values than the image it stands for
-            held = _outlined(as_mdi(deepcopy(document)) if mdi else deepcopy(document), spec, display, ctx, shown)
+            held = _outlined(
+                as_mdi(deepcopy(document)) if mdi else deepcopy(document), spec, display, ctx, _bound(shown)
+            )
             if (values := _values(held)) > (most := TREE_VALUES[display.nodes > 100]):
                 document, why = None, f"every page together is {values} values to hold parsed; the panel keeps {most}"
     if document is None:
@@ -1788,7 +1811,7 @@ def compile_spec(
             doc_id + (f"_{page + 1}" if len(pages) > 1 else ""),
             title,
             shown,
-            base if flowing else grid,
+            grid,
             kind,
             len(pages),
             empty,
@@ -1802,19 +1825,7 @@ def compile_spec(
         document = _bedded(document, bed)
     elif any(t.node.get("type") == "clock" for t in shown):  # a clock tile reads the panel's time
         document = {**document, "globals": dict(CLOCK_GLOBALS)}
-    document = styles.apply(
-        marked(document, ctx.texts["decimal"]),
-        drawn,
-        mode or (colours or {}).get("mode") or "dark",
-        looks_while,
-        display.paper,
-        styles.SOFT_CAP in display.caps,
-    )
-    if mdi:
-        document = as_mdi(document)
-    document = _outlined(document, spec, display, ctx, shown)
-    # A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
-    worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
+    document = _dressed(document, spec, display, ctx, _bound(shown), drawn, mode, colours, looks_while)
     document = looks.apply(document, worn, colours)
     _apart(every)
     bindings: dict[str, Any] = {}
@@ -1825,15 +1836,9 @@ def compile_spec(
         state |= t.state
     for t in every:  # instance ids are unique across the pages: a tap from any of them is answered
         actions |= t.actions
-    # A part nothing answers or feeds is a warning (display-fleet HA-12), never a refusal (HA-13): on its tile.
-    handled, sent, comps = {*actions, *PAGE_VERBS}, {*bindings, *state}, document.get("components") or {}
-    sent |= {key for t in every for key in wait_keys(t.node)}  # a chip's wait look: unsent, it reads 0, no wait
-    dead = dead_parts(document, handled, sent)
-    for t in every if dead else []:
-        mine = {d["name"] for d in dead_parts({"root": t.node, "components": comps}, handled, sent)}
-        for d in dead:
-            if d["name"] in mine:
-                d.setdefault("index", index[id(t)])
+    dead = _dead(
+        document, [(index[id(t)], t.node) for t in every], {"bindings": bindings, "state": state, "actions": actions}
+    )
     screen = {
         "document": document,
         "bindings": bindings,
@@ -1884,8 +1889,46 @@ def compile_spec(
     return screen
 
 
+def _dead(document: dict[str, Any], tiles: list[tuple[int, dict[str, Any]]], screen: dict[str, Any]) -> list[Any]:
+    """A part nothing answers or feeds is a warning (display-fleet HA-12), never a refusal (HA-13): on its tile."""
+    handled, sent = {*screen["actions"], *PAGE_VERBS}, {*screen["bindings"], *screen["state"]}
+    comps = document.get("components") or {}
+    sent |= {key for _, node in tiles for key in wait_keys(node)}  # a chip's wait look: unsent, it reads 0, no wait
+    dead = dead_parts(document, handled, sent)
+    for index, node in tiles if dead else []:
+        mine = {d["name"] for d in dead_parts({"root": node, "components": comps}, handled, sent)}
+        for d in dead:
+            if d["name"] in mine:
+                d.setdefault("index", index)
+    return dead
+
+
+def _bound(tiles: list[Tile]) -> dict[str, Any]:
+    return {k: b for t in tiles for k, b in t.bindings.items()}
+
+
+def _dressed(
+    document: dict[str, Any],
+    spec: dict[str, Any],
+    display: Display,
+    ctx: Context,
+    bindings: dict[str, Any],
+    drawn: str,
+    mode: str | None,
+    colours: dict[str, Any] | None,
+    looks_while: bool,
+) -> dict[str, Any]:
+    """`document` in the look `drawn`, its icons as the panel draws them."""
+    mode = mode or (colours or {}).get("mode") or "dark"
+    soft = styles.SOFT_CAP in display.caps
+    document = styles.apply(marked(document, ctx.texts["decimal"]), drawn, mode, looks_while, display.paper, soft)
+    if icons.mdi_capable(display.caps):
+        document = as_mdi(document)
+    return _outlined(document, spec, display, ctx, bindings)
+
+
 def _outlined(
-    document: dict[str, Any], spec: dict[str, Any], display: Display, ctx: Context, shown: list[Tile]
+    document: dict[str, Any], spec: dict[str, Any], display: Display, ctx: Context, bindings: dict[str, Any]
 ) -> dict[str, Any]:
     """`document` with its icons as outlines where the panel's bitmap is no match; one that finds no room is what its
     entity had before outlines were."""  # @req HA-280
@@ -1894,7 +1937,6 @@ def _outlined(
         e = ctx.entity(t["entity"])
         icon = t.get("icon") or e.icon
         near[icons.mdi_name(icon)] = icons.pick_mdi(icon, e.domain, e.device_class).removeprefix("mdi:")
-    bindings = {k: b for t in shown for k, b in t.bindings.items()}
     return vector_icons.draw(document, ctx.outlines, display.dpi, display.nodes > 100, near, bindings)
 
 
@@ -1914,7 +1956,7 @@ def _all_pages(
     if len(focus) > 1:  # a tile's component is stacked on a focus page and not elsewhere: one name, two shapes
         return None, "focus pages beside others"
     sheets = sum(len(t.layers) for _, ts, _ in pages for t in ts)
-    if sheets > MAX_SHEETS and pages[0][2] != "flow":  # flow.py opens them all in one
+    if sheets > MAX_SHEETS:
         return None, f"{sheets} sheets across the pages; a document takes {MAX_SHEETS}"
     grid = grids["focus" if focus.pop() else "grid"]
     shared = STATE_STAMP_CAP in display.caps
@@ -2070,8 +2112,6 @@ def _content(
     lay = lay or Lay()
     if kind == "bedside":
         return [_bedside(tiles, lay, grid_id)]
-    if kind == "flow" and tiles:
-        return [flow.page(grid_id, [t.node for t in tiles])]
     width = _mm(grid.width(grid.columns))
     if tiles and id(tiles[0]) in lay.leads:
         lead, beside = tiles[0], grid.beside()
@@ -2255,7 +2295,7 @@ def _document(
         doc["root"]["style"] = ground
         if lay.header != "none":
             doc["classes"]["status"]["color"] = _ink(ground)
-    return _timed(flow.settled(doc) if kind == "flow" else doc, lay)
+    return _timed(doc, lay)
 
 
 def pushed(page: int, before: Any) -> float:
@@ -2301,5 +2341,4 @@ def _paged_document(
     swipe = touch and {"left": _turn(1, n), "right": _turn(-1, n)}
     doc = _shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib, banded=not bare)
     doc = doc if bare else _timed(doc, lay)
-    doc = flow.settled(doc) if pages[0][2] == "flow" else doc
     return {**doc, "shared": [PAGE_KEY]} if shared else doc

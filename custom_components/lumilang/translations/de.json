@@ -712,6 +712,9 @@
     "design_newer": {
       "message": "„{name}“ wurde von einer neueren Version gespeichert (Format {format}). Aktualisiere die Integration, um es zu öffnen."
     },
+    "panel_too_old": {
+      "message": "{panel} hat eine zu alte Software für dieses Design. Aktualisiere das Panel oder wähle für das Design ein anderes Layout."
+    },
     "no_theme": {
       "message": "Es gibt kein Farbschema {theme_id}."
     },
