@@ -198,7 +198,7 @@
      "children": [
       {
        "at": [
-        24.29,
+        24.43,
         15.0
        ],
        "height": "30.00%",
@@ -208,7 +208,7 @@
        "lines": 2,
        "name": "Page 1",
        "type": "action",
-       "width": "48.57%"
+       "width": "48.29%"
       }
      ],
      "height": "fill",

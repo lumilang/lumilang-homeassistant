@@ -730,8 +730,10 @@
        "lines": 1,
        "lo": 7,
        "name": null,
+       "now": "",
        "say": "{txt}",
-       "step": 0.5
+       "step": 0.5,
+       "unit": ""
       },
       "root": {
        "children": [
@@ -1596,7 +1598,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -1607,7 +1609,7 @@
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -1626,7 +1628,7 @@
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "height": "22.22%",
@@ -1637,9 +1639,11 @@
          "lines": 2,
          "lo": 7,
          "name": "Living",
+         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
+         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -1648,11 +1652,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          24.29,
+          24.43,
           62.96
          ],
          "height": "22.22%",
@@ -1663,11 +1667,11 @@
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -1685,7 +1689,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
@@ -1703,22 +1707,22 @@
         },
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
-         "lines": 2,
+         "lines": 1,
          "name": "Outside",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
          "type": "reading",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_light",
@@ -1739,11 +1743,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_shade",
@@ -1757,11 +1761,11 @@
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
          "tilt_text": "Tilt",
          "type": "blind",
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           62.96
          ],
          "height": "22.22%",
@@ -1780,11 +1784,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -1803,11 +1807,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -1829,7 +1833,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         }
        ],
        "height": "fill",
@@ -1844,7 +1848,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -1854,7 +1858,7 @@
          "lines": 2,
          "name": "Evening",
          "type": "action",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -2694,8 +2698,10 @@
        "lines": 1,
        "lo": 7,
        "name": null,
+       "now": "",
        "say": "{txt}",
-       "step": 0.5
+       "step": 0.5,
+       "unit": ""
       },
       "root": {
        "children": [
@@ -3560,7 +3566,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -3571,7 +3577,7 @@
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -3590,7 +3596,7 @@
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "height": "22.22%",
@@ -3601,9 +3607,11 @@
          "lines": 2,
          "lo": 7,
          "name": "Living",
+         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
+         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -3612,11 +3620,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          24.29,
+          24.43,
           62.96
          ],
          "height": "22.22%",
@@ -3627,11 +3635,11 @@
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -3649,7 +3657,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
@@ -3667,22 +3675,22 @@
         },
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
-         "lines": 2,
+         "lines": 1,
          "name": "Outside",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
          "type": "reading",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_light",
@@ -3703,11 +3711,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_shade",
@@ -3721,11 +3729,11 @@
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
          "tilt_text": "Tilt",
          "type": "blind",
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           62.96
          ],
          "height": "22.22%",
@@ -3744,11 +3752,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -3767,11 +3775,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -3793,7 +3801,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         }
        ],
        "height": "fill",
@@ -3808,7 +3816,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -3818,7 +3826,7 @@
          "lines": 2,
          "name": "Evening",
          "type": "action",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -4658,8 +4666,10 @@
        "lines": 1,
        "lo": 7,
        "name": null,
+       "now": "",
        "say": "{txt}",
-       "step": 0.5
+       "step": 0.5,
+       "unit": ""
       },
       "root": {
        "children": [
@@ -5524,7 +5534,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -5535,7 +5545,7 @@
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -5554,7 +5564,7 @@
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "height": "22.22%",
@@ -5565,9 +5575,11 @@
          "lines": 2,
          "lo": 7,
          "name": "Living",
+         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
+         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -5576,11 +5588,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          24.29,
+          24.43,
           62.96
          ],
          "height": "22.22%",
@@ -5591,11 +5603,11 @@
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -5613,7 +5625,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
@@ -5631,22 +5643,22 @@
         },
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
-         "lines": 2,
+         "lines": 1,
          "name": "Outside",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
          "type": "reading",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_light",
@@ -5667,11 +5679,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_shade",
@@ -5685,11 +5697,11 @@
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
          "tilt_text": "Tilt",
          "type": "blind",
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           62.96
          ],
          "height": "22.22%",
@@ -5708,11 +5720,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -5731,11 +5743,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -5757,7 +5769,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         }
        ],
        "height": "fill",
@@ -5772,7 +5784,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -5782,7 +5794,7 @@
          "lines": 2,
          "name": "Evening",
          "type": "action",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -6622,8 +6634,10 @@
        "lines": 1,
        "lo": 7,
        "name": null,
+       "now": "",
        "say": "{txt}",
-       "step": 0.5
+       "step": 0.5,
+       "unit": ""
       },
       "root": {
        "children": [
@@ -7488,7 +7502,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -7499,7 +7513,7 @@
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
@@ -7518,7 +7532,7 @@
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "height": "22.22%",
@@ -7529,9 +7543,11 @@
          "lines": 2,
          "lo": 7,
          "name": "Living",
+         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
+         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -7540,11 +7556,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          24.29,
+          24.43,
           62.96
          ],
          "height": "22.22%",
@@ -7555,11 +7571,11 @@
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -7577,7 +7593,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
@@ -7595,22 +7611,22 @@
         },
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
-         "lines": 2,
+         "lines": 1,
          "name": "Outside",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
          "type": "reading",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_light",
@@ -7631,11 +7647,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           37.04
          ],
          "fill": "fill_shade",
@@ -7649,11 +7665,11 @@
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
          "tilt_text": "Tilt",
          "type": "blind",
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           62.96
          ],
          "height": "22.22%",
@@ -7672,11 +7688,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -7695,11 +7711,11 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         },
         {
          "at": [
-          49.79,
+          49.93,
           88.89
          ],
          "height": "22.22%",
@@ -7721,7 +7737,7 @@
            "type": "row"
           }
          },
-         "width": "99.57%"
+         "width": "99.29%"
         }
        ],
        "height": "fill",
@@ -7736,7 +7752,7 @@
        "children": [
         {
          "at": [
-          24.29,
+          24.43,
           11.11
          ],
          "height": "22.22%",
@@ -7746,7 +7762,7 @@
          "lines": 2,
          "name": "Evening",
          "type": "action",
-         "width": "48.57%"
+         "width": "48.29%"
         },
         {
          "at": [

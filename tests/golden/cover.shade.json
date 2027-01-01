@@ -436,7 +436,7 @@
      "children": [
       {
        "at": [
-        49.79,
+        49.93,
         50.0
        ],
        "fill": "fill_shade",
@@ -450,7 +450,7 @@
        "say": "{t0.word}{t0.tone > 0 ? ' · {round(t0.lvl)}%' : ''}",
        "tilt_text": "Tilt",
        "type": "blind",
-       "width": "99.57%"
+       "width": "99.29%"
       }
      ],
      "height": "fill",

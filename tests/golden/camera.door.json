@@ -370,7 +370,7 @@
      "children": [
       {
        "at": [
-        49.79,
+        49.93,
         50.0
        ],
        "height": "100.00%",
@@ -380,7 +380,7 @@
        "lines": 2,
        "name": "Door camera",
        "type": "camera_card",
-       "width": "99.57%"
+       "width": "99.29%"
       }
      ],
      "height": "fill",

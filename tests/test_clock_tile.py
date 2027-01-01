@@ -49,8 +49,8 @@ def test_an_old_bedside_page_is_a_large_clock_over_its_keys(board):  # @req HA-4
     _ok(screen)
     used = {name.removesuffix("_l") for name in screen["document"]["components"]}
     assert screen["document"]["globals"] == CLOCK_GLOBALS and used & {"clock_large", "clock_large_key"}
-    new = {"layout": "flow", "header": "none"}
-    new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *keys]}]
+    new, small = {"layout": "flow", "header": "none"}, [{"entity": e, "size": "1x1"} for e in keys]
+    new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *small]}]
     assert compile_spec(new, displays.BOARDS[board], CTX)["document"] == screen["document"]
 
 

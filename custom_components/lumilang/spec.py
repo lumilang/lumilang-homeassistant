@@ -295,7 +295,7 @@ def _one_form(spec: dict[str, Any]) -> dict[str, Any]:
         if kind != documents.LAYOUT:  # a clock was as large as its words until then
             tiles = [{**t, "size": "2x1"} if t.get("tile") == "clock" and t.get("size") == "2x2" else t for t in tiles]
         if kind == "bedside":
-            tiles = [{k: v for k, v in t.items() if k != "size"} for t in tiles if t.get("tile") != "clock"]
+            tiles = [{**t, "size": "1x1"} for t in tiles if t.get("tile") != "clock"]
             page, tiles = {**page, "keys": True}, [dict(BEDSIDE), *tiles]
             spec = {"header": HEADERS[2], **spec}  # the time is the page's own
         if kind == "focus" and len(tiles) == 1:  # one tile a screen: it fills it

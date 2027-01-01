@@ -222,7 +222,7 @@
      "children": [
       {
        "at": [
-        49.79,
+        49.93,
         15.0
        ],
        "height": "30.00%",
@@ -232,7 +232,7 @@
        "lines": 2,
        "name": "Home",
        "type": "weather",
-       "width": "99.57%"
+       "width": "99.29%"
       }
      ],
      "height": "fill",

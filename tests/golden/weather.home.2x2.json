@@ -645,7 +645,7 @@
      "children": [
       {
        "at": [
-        50.0,
+        49.93,
         50.0
        ],
        "height": "100.00%",
@@ -656,11 +656,11 @@
        "name": "Home",
        "shown": 6,
        "type": "week",
-       "width": "100.00%"
+       "width": "99.29%"
       },
       {
        "at": [
-        24.29,
+        24.43,
         15.0
        ],
        "height": "30.00%",
@@ -671,7 +671,7 @@
        "name": "Kitchen",
        "say": "{t1.on == 1 && t1.lvl > 0 ? '{round(t1.lvl / 2.55)}%' : ''}{t1.on == 1 && t1.lvl > 0 ? '' : t1.word}",
        "type": "tile",
-       "width": "48.57%"
+       "width": "48.29%"
       }
      ],
      "height": "fill",

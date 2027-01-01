@@ -391,7 +391,7 @@
      "children": [
       {
        "at": [
-        50.0,
+        49.93,
         50.0
        ],
        "height": "100.00%",
@@ -406,7 +406,7 @@
        "no_go": 0,
        "no_stop": 0,
        "type": "robot_card_keys",
-       "width": "100.00%"
+       "width": "99.29%"
       }
      ],
      "height": "fill",

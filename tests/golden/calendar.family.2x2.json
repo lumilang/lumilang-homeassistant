@@ -266,7 +266,7 @@
      "children": [
       {
        "at": [
-        50.0,
+        49.93,
         50.0
        ],
        "height": "100.00%",
@@ -277,7 +277,7 @@
        "name": "Family",
        "shown": 5,
        "type": "agenda",
-       "width": "100.00%"
+       "width": "99.29%"
       }
      ],
      "height": "fill",
