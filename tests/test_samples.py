@@ -10,8 +10,10 @@ from custom_components.lumilang.samples import SAMPLE, sampled
 async def test_a_sample_device_is_seen_by_the_picture_alone(hass: HomeAssistant) -> None:  # @req HA-58
     hass.states.async_set("light.own", "on")
     assert sampled(hass, None) is hass
-    states = {"light.demo": {"state": "off"}, "light.own": {"state": "off"}}
-    sample = {"states": states, "energy": {"solar": ["sensor.s"]}}
+    sample = {
+        "states": {"light.demo": {"state": "off"}, "light.own": {"state": "off"}},
+        "energy": {"solar": ["sensor.s"]},
+    }
     other, both = sampled(hass, SAMPLE(sample)), "{{ states('light.own') }} {{ states('light.demo') }}"
     assert Template(both, other).async_render() == "on off"  # what the house has is never replaced
     assert Template(both, hass).async_render() == "on unknown"
