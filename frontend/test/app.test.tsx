@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Api, Design, FoundPanel, Panel } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 import { FALLBACK_BOARDS, glassOf as glassOfId } from "../src/model/boards";

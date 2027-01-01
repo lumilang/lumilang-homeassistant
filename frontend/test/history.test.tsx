@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Api, Design } from "../src/api/types";
 import { readDraft, stashKey } from "../src/editor/Editor";
 import { fileName, nameOfFile } from "../src/home/DesignFiles";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import { wsApi } from "../src/api/ws";
 
 describe("the mock the page is tested on", () => {

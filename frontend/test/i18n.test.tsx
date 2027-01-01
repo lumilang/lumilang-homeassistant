@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DisplaysApp } from "../src/App";
 import { ApiError } from "../src/api/types";
 import { wsApi } from "../src/api/ws";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import { STRINGS, addCatalogue, pickLanguage, translator, type Key } from "../src/i18n";
 import { format, parse } from "../src/i18n/icu";
 import { CLOSE, OPEN, pseudo } from "../src/i18n/pseudo";

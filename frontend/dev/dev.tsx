@@ -3,8 +3,8 @@
  * ?account=in|none|lapsed: the account note; ?connect: the home offers Connect a screen; ?epaper: the home's first panel is an e-paper one. */
 import { render } from "preact";
 import { DisplaysApp } from "../src/App";
-import { mismatches, mockApi } from "../src/api/mock";
-import { mockStoreApi } from "../src/api/mockStore";
+import { mismatches, mockApi } from "./mock";
+import { mockStoreApi } from "./mockStore";
 import type { AssistEntry, Board } from "../src/api/types";
 import { FALLBACK_BOARDS } from "../src/model/boards";
 import { css } from "../src/styles";

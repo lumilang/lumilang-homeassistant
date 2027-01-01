@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/pre
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useState } from "preact/hooks";
 import { DisplaysApp } from "../src/App";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Design } from "../src/api/types";
 import { fakeHass } from "./fixtures";
 

@@ -8,7 +8,6 @@
   "home.empty.design": "Add a design",
   "home.empty.have": "I already have a panel",
   "home.no_panels": "No panels yet. Your designs are drawn in the browser until a panel shows one.",
-  "home.mock": "Designs are kept in this browser until the integration can store them.",
   "design.card.on": "On {panels}",
   "design.card.none": "Not on a panel yet",
   "design.card.adapted": "Adapted for {board}: {n} pages",

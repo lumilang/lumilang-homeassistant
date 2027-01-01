@@ -10,7 +10,7 @@ import { render } from "preact";
 import catalogue from "../../tests/fixtures/board_catalogue.json";
 import fx from "../../tests/fixtures/browser_compiler.json";
 import { DisplaysApp } from "../src/App";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Api, Board, CustomTheme, Design, Panel } from "../src/api/types";
 import { TOKENS } from "../src/vendor/lumilang-theme/theme.js";
 import { D } from "../src/compile/data";

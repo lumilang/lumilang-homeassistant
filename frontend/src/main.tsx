@@ -1,8 +1,7 @@
 import { render } from "preact";
 import { DisplaysApp } from "./App";
-import { mockApi } from "./api/mock";
 import type { Api } from "./api/types";
-import { hasDesignApi, wsApi } from "./api/ws";
+import { wsApi } from "./api/ws";
 import { leave } from "./context";
 import type { Hass } from "./hass";
 import { translator } from "./i18n";
@@ -19,7 +18,7 @@ export class DisplaysPanel extends HTMLElement {
   private _hass?: Hass;
   private _narrow = false;
   private _route: Route = { prefix: "/lumilang", path: "" };
-  private _api?: Promise<Api>;
+  private _api?: Api;
   private _root: ShadowRoot;
   private _screen: HTMLElement | null = null;
   private _raf = 0;
@@ -105,22 +104,20 @@ export class DisplaysPanel extends HTMLElement {
     if (screen.kind === "mirror") return this._showScreen("lumilang-card", screen.id);
     this._screen?.remove();
     this._screen = null;
-    this._api ??= hasDesignApi(hass).then((ok) => (ok ? wsApi(() => this._hass!) : mockApi({ hass: () => this._hass, store: localStorage, firstOpen: true })));
-    this._api.then((api) => {
-      const path = location.pathname.startsWith(this._route.prefix) ? location.pathname.slice(this._route.prefix.length) : this._route.path;
-      this._shown = location.pathname + location.search;
-      render(
-        <DisplaysApp
-          hass={this._hass!}
-          api={api}
-          narrow={this._narrow}
-          path={path}
-          navigate={this._navigate}
-          onMenu={() => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }))}
-        />,
-        this._root.lastElementChild as HTMLElement,
-      );
-    });
+    this._api ??= wsApi(() => this._hass!);
+    const path = location.pathname.startsWith(this._route.prefix) ? location.pathname.slice(this._route.prefix.length) : this._route.path;
+    this._shown = location.pathname + location.search;
+    render(
+      <DisplaysApp
+        hass={hass}
+        api={this._api}
+        narrow={this._narrow}
+        path={path}
+        navigate={this._navigate}
+        onMenu={() => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }))}
+      />,
+      this._root.lastElementChild as HTMLElement,
+    );
   }
 
   /** lumilang.js's elements, once defined (it loads beside this module, in either order). */

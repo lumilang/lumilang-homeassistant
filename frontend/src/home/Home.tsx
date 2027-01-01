@@ -152,7 +152,6 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const firstRun = designs.length === 0 && files.length === 0 && panels.length === 0 && waiting.length === 0;
   return (
     <div class="pad">
-      {api.kind === "mock" && <div class="alert" style={{ marginBottom: 16 }}><Icon name="information-outline" />{t("home.mock")}</div>}
       {remembered && (
         <div class="alert" style={{ marginBottom: 16, alignItems: "center" }}>
           <Icon name="tablet-dashboard" />

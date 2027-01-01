@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "preact/hooks";
 import { DisplaysApp } from "../src/App";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { AssistEntry } from "../src/api/types";
 import { arrived, FRESH_MS } from "../src/connect/arrivals";
 import { fakeHass } from "./fixtures";

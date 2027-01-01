@@ -1,7 +1,7 @@
 import { render } from "@testing-library/preact";
 import { vi } from "vitest";
 import type { ComponentChildren } from "preact";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Api } from "../src/api/types";
 import { App } from "../src/context";
 import { translator } from "../src/i18n";

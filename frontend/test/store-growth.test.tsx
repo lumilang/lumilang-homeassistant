@@ -2,7 +2,7 @@
  * photo, our pick and the starters. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sampleStore } from "../src/api/mockStore";
+import { sampleStore } from "../dev/mockStore";
 import { translator } from "../src/i18n";
 import { App } from "../src/context";
 import { Credit, OnPanels } from "../src/store/Credit";

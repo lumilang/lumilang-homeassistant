@@ -1,10 +1,10 @@
 /* The store's websocket commands (store/*, assist/save|check|ports) served from memory, as store.py and its fake store
  * answer them: the store page, the adopt and publish sheets and the document editor run in tests and `npm run dev`
  * without an integration. Ranking and the rating rules follow PLAN §3.3 (Bayesian score, needs a use, not your own). */
-import { docKeys, read, renameKeys } from "../compile/value";
-import type { Hass } from "../hass";
-import { clone } from "../util";
-import { ApiError, type AdoptFinding, type Api, type AssistEntry, type MyRating, type PortCandidate, type PublishPort, type ShareSource, type RatingRow, type StoreItem, type StorePort, type StoreShare, type StoreVersion } from "./types";
+import { docKeys, read, renameKeys } from "../src/compile/value";
+import type { Hass } from "../src/hass";
+import { clone } from "../src/util";
+import { ApiError, type AdoptFinding, type Api, type AssistEntry, type MyRating, type PortCandidate, type PublishPort, type ShareSource, type RatingRow, type StoreItem, type StorePort, type StoreShare, type StoreVersion } from "../src/api/types";
 
 /** One item as the mock keeps it: the list row, its versions, documents and ports by version, ratings. */
 export interface MockItem {

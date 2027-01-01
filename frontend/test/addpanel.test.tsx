@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Api, Design, Fleet, FoundPanel, Reach } from "../src/api/types";
 import { HELP_AFTER } from "../src/home/AddPanel";
 import { fakeHass } from "./fixtures";

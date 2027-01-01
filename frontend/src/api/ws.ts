@@ -267,13 +267,3 @@ export function wsApi(hass: () => Hass): Api {
     },
   };
 }
-
-/** Whether the integration answers the design commands (a release without them gets the mock). */
-export async function hasDesignApi(hass: Hass): Promise<boolean> {
-  try {
-    await hass.callWS({ type: T + "boards/list" });
-    return true;
-  } catch (e: any) {
-    return e?.code !== "unknown_command";
-  }
-}

@@ -1,4 +1,4 @@
-import { mockApi } from "../src/api/mock";
+import { mockApi } from "../dev/mock";
 import type { Api } from "../src/api/types";
 import { FALLBACK_BOARDS, boardById } from "../src/model/boards";
 import { gridFor, landingCells, tileBox, type Box } from "../src/model/layout";

@@ -377,7 +377,7 @@ USER_ERRORS = {
 # Not scanned: texts for an AI model (ai.py's tools), and a document's validation detail for its author (LumiLang,
 # spec and expression errors), English like Home Assistant's own schema errors.
 EXEMPT_PY = {"ai.py", "lumilang.py", "lumilangopt.py", "spec.py", "wiring.py", "library.py", "designs_compile.py"}
-EXEMPT_TS = ("src/vendor/", "src/i18n/", "src/api/mock.ts", "src/api/mockStore.ts")
+EXEMPT_TS = ("src/vendor/", "src/i18n/")
 KEY = re.compile(r"^[a-z][a-z0-9_]*$")
 SENTENCE = re.compile(r"^[A-Z][a-z']*(?:[ ,][^\s]+){2,}[.!?…]?$")
 

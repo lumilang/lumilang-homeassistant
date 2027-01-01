@@ -1,14 +1,14 @@
-import type { Hass } from "../hass";
-import { DEFAULT_BOARD, FALLBACK_BOARDS, boardById } from "../model/boards";
-import { freeName } from "../model/names";
-import { localCompile } from "../model/layout";
-import { clone } from "../util";
-import { lookOf } from "../compile/looks";
-import { D } from "../compile/data";
-import { domainOf, offersOf, tileSize, unmetInputs, type KindInput } from "../model/tiles";
-import { kindOf } from "../model/wiring";
+import type { Hass } from "../src/hass";
+import { DEFAULT_BOARD, FALLBACK_BOARDS, boardById } from "../src/model/boards";
+import { freeName } from "../src/model/names";
+import { localCompile } from "../src/model/layout";
+import { clone } from "../src/util";
+import { lookOf } from "../src/compile/looks";
+import { D } from "../src/compile/data";
+import { domainOf, offersOf, tileSize, unmetInputs, type KindInput } from "../src/model/tiles";
+import { kindOf } from "../src/model/wiring";
 import { mockStoreApi } from "./mockStore";
-import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type Reach, type FoundPanel, type Panel, type SetupData, type HomeSettings, type PanelLook, type PanelWake } from "./types";
+import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type Reach, type FoundPanel, type Panel, type SetupData, type HomeSettings, type PanelLook, type PanelWake } from "../src/api/types";
 
 /** wiring.py `check`'s mismatches, as designs/compile reports them: each drawn input of a tile its entity doesn't offer. */
 export function mismatches(design: Design, hass?: Hass): Finding[] {
