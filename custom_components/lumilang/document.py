@@ -100,7 +100,7 @@ def arrange(sizes: list[tuple[int, int]], shape: str) -> tuple[int, list[Place]]
     most, room = SHAPES[shape]
     counts = range(2, most + 1) if most > 1 and sum(rows > 0 for _, rows in sizes) > 1 else [1]
     tries = [(n, _packed(sizes, n, room)) for n in counts]
-    columns, pages = min(tries, key=lambda t: (len(t[1]), -sum(map(len, t[1][0])), t[0]))
+    columns, pages = min(tries, key=lambda t: (len(t[1]), -sum(map(len, t[1][0] if t[1] else [])), t[0]))
     out: dict[int, Place] = {}
     for k, lines in enumerate(pages):
         mm = [max(min(_tall(sizes[i][1]), room) for i in x) for x in lines]

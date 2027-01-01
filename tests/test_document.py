@@ -153,10 +153,10 @@ def test_the_editor_arranges_as_the_document() -> None:
     boards = {"compact": (48, 36), "regular": (74, 49), "wide": (150, 90), "portrait": (49, 74)}
     for shape, mm in boards.items():
         assert documents.size_class(*mm) == shape
-        for n in (1, 2, 3, 5, 8, 13, 20):
+        for n in (0, 1, 2, 3, 5, 8, 13, 20):
             sizes = [(rng.choice((1, 1, 2)), rng.choice((1, 1, 2, 3))) for _ in range(n)]
             columns, places = documents.arrange(sizes, shape)
-            pages = [[i for i, p in enumerate(places) if p.page == k] for k in range(places[-1].page + 1)]
+            pages = [[i for i, p in enumerate(places) if p.page == k] for k in sorted({p.page for p in places})]
             cases.append({"mm": mm, "sizes": sizes, "columns": columns, "pages": pages})
     said = json.dumps(cases) + "\n"
     path = Path(__file__).parent / "fixtures/arranged.json"
