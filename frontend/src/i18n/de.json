@@ -813,6 +813,8 @@
   "panels.unlink_body": "Home Assistant meldet sich ab und die Verknüpfung wird widerrufen. Die Panels laufen weiter.",
   "preview.off": "Vorschau auf {panel}",
   "preview.on": "Vorschau auf {panel} beenden",
+  "preview.off_picked": "Vorschau",
+  "preview.on_picked": "Beenden",
   "preview.option": "{panel} · {status}",
   "preview.offline": "{panel} ist nicht online ({status}), eine Vorschau erreicht es also nicht. Wähle ein Panel, das online ist, oder versuch es wieder, wenn es zurück ist.",
   "preview.hint": "Das Panel zeigt jede Änderung, bis du aufhörst oder speicherst; danach kommt sein eigener Bildschirm zurück.",

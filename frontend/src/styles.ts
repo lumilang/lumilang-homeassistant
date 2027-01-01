@@ -172,6 +172,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .empty-p { padding: 20px 16px; color: var(--secondary-text-color); }
 .live-preview select { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color); padding: 0 10px; font: inherit; }
 .live-preview { flex-wrap: wrap; justify-content: center; }
+.live-preview .btn .lbl { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-preview select { max-width: 220px; text-overflow: ellipsis; }
 .live-preview .live-refused { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; text-align: left; }
 .checks-card .check { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
 .checks-card .check:first-child { border-top: 0; }
@@ -608,6 +610,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .under { gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
   .checks .lbl { display: none; }
+  .live-preview .btn { padding: 0 12px; } .live-preview .btn .lbl { max-width: 190px; } .live-preview select { max-width: 150px; }
   .under .chk .lbl { font-size: 13px; line-height: 1.15; width: min-content; }
   .under .seg { flex: none; } .under .seg button { white-space: nowrap; }
   /* "Go to page 2" beside them: the two keys give up their icons before the row takes a second line from the design. */

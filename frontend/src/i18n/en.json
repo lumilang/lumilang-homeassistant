@@ -813,6 +813,8 @@
   "panels.unlink_body": "Home Assistant signs out and the link is revoked. Panels keep working.",
   "preview.off": "Preview on {panel}",
   "preview.on": "Stop the preview on {panel}",
+  "preview.off_picked": "Preview",
+  "preview.on_picked": "Stop",
   "preview.option": "{panel} · {status}",
   "preview.offline": "{panel} is not online ({status}), so a preview can't reach it. Pick an online panel, or try again once it is back.",
   "preview.hint": "The panel shows every edit until you stop or save; then its own screen comes back.",

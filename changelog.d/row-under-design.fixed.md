@@ -1,0 +1,1 @@
+- In the editor the row under the design takes two lines at most in a low window, also with panels to preview on. With several panels the button says *Preview* and the list beside it names the panel.

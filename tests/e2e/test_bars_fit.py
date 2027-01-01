@@ -10,7 +10,7 @@ import os
 from playwright.sync_api import Page
 import pytest
 
-from .fixtures import wait_for
+from .fixtures import Panel, wait_for
 from .test_usability import design, glass  # noqa: F401 - fixtures
 from .test_virtual_panel import chrome, open_page  # noqa: F401 - a fixture
 
@@ -175,5 +175,51 @@ def test_the_row_under_the_design_fits_with_a_page_tile_picked(stack, ha, chrome
             if row["out"] or (width == 1280 and row["high"] > 100):
                 cut.append((width, height, row))
         assert not cut
+    finally:
+        page.context.close()
+
+
+@pytest.fixture(params=[1, 2], ids=["one_panel", "two_panels"])
+def walls(request, stack, ha, glass, tmp_path) -> Iterator[int]:  # noqa: F811 - `glass` loads the integration
+    """Panels on the wall, which the editor offers for a preview; a browser panel is none."""
+    made = []
+    try:
+        for n, name in enumerate(["Panel im Wohnzimmer neben der Tür", "Panel in der Küche"][: request.param]):
+            (tmp_path / str(n)).mkdir()
+            made.append(Panel(stack, ha, tmp_path / str(n), f"e2e-wall{n}", name))
+            made[-1].accept_discovery()
+        yield request.param
+    finally:
+        for panel in made:
+            panel.close()
+            if panel.entry_id:
+                ha.rest("DELETE", f"/api/config/config_entries/entry/{panel.entry_id}")
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_row_under_the_design_fits_with_panels_to_preview_on(stack, chrome, walls, design, language):  # noqa: F811
+    """A second line, never a third, which a low window takes from the design; also while the preview runs.  @req HA-240"""
+    did = design("Two pages", [{"entity": "light.kitchen"}, {"tile": "page", "page": 2}], [{"entity": "light.kitchen"}])
+    page = open_page(chrome, stack, f"/lumilang/design/{did}", language)
+    found = []
+    try:
+        for on in (False, True):
+            page.set_viewport_size({"width": 1280, "height": 720})
+            page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+            if on:
+                page.locator(".live-preview button").click()
+                page.locator(".live-preview button[aria-pressed=true]").wait_for()
+            else:
+                page.locator(".glass .tile.hit").nth(1).click()
+            page.locator(".under > .btn.out").wait_for()
+            for width, height in [(1280, 720), (1366, 650), (1440, 760)]:
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(300)
+                high = page.locator(".under").bounding_box()["height"]
+                if shots := os.environ.get("BAR_SHOTS"):
+                    page.screenshot(path=f"{shots}/under-{language}-{walls}-{int(on)}-{width}.png")
+                if high > 100:
+                    found.append((on, width, height, high))
+        assert not found
     finally:
         page.context.close()
