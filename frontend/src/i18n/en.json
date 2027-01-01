@@ -1878,7 +1878,7 @@
   "talk.page_after": "Next page",
   "talk.clear": "Delete conversation",
   "talk.clear_title": "Delete this conversation?",
-  "talk.clear_body": "The requests, photos and earlier versions are deleted. Your design stays as it is. This cannot be undone.",
+  "talk.clear_body": "The requests, answers, photos and earlier versions are deleted. Your design stays as it is. This cannot be undone.",
   "talk.cleared": "The conversation is deleted.",
   "talk.not_kept": "This request could not be added to the conversation. Your AI is asked all the same.",
   "change.title": "Change with AI",

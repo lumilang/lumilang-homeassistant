@@ -1461,11 +1461,14 @@ class Drafts:
         }
 
     async def async_forget(self, draft_ids: set[str] | None = None) -> None:
-        """The words of the requests that led to these, or to all, deleted with their conversation.  @req HA-321"""
+        """The words of the requests that led to these, or to all, and the AI's note on each drawing, deleted with their
+        conversation; the drawings stay.  @req HA-321"""
         await self._load()
         for draft_id in self._drafts.keys() if draft_ids is None else draft_ids & self._drafts.keys():
-            steps = self._drafts[draft_id]["steps"]
-            self._drafts[draft_id]["steps"] = [s | {"wish": ""} if "wish" in s else s for s in steps]
+            self._drafts[draft_id]["steps"] = [
+                s | {"wish": ""} | ({"answer": s["answer"] | {"note": ""}} if "answer" in s else {})
+                for s in self._drafts[draft_id]["steps"]
+            ]
         if self._drafts:
             await self._store.async_save(self._drafts)
 

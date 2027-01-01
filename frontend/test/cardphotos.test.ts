@@ -89,4 +89,31 @@ describe("photos and the conversation in the card's editor", () => {
     expect(turns).toHaveLength(4);
     expect(asked.find((m) => m.type === "lumilang/talk/ask")).toMatchObject({ talk: "t", back: 1 });
   });
+
+  it("takes the AI's words off the card with the conversation, and leaves them where that failed", async () => {
+    const { el, root, key, say, answer, changed, turns } = await open();
+    say("a lamp");
+    key("Make it").click();
+    await settle();
+    answer[0]({ made: made("d1") });
+    await settle();
+    const card = changed.at(-1), call = el.h.callWS;
+    const clear = async (works: boolean) => {
+      el.h.callWS = async (m: any) => {
+        if (m.type !== "lumilang/talk/clear") return call(m);
+        if (!works) throw { code: "unknown_error" };
+        turns.length = 0;
+        return {};
+      };
+      key("Conversation with your AI").click();
+      key("Delete conversation").click();
+      key("Delete conversation").click();
+      await settle();
+    };
+    await clear(false);
+    expect(root.textContent).toContain("A lamp.");
+    await clear(true);
+    expect(root.textContent).not.toContain("A lamp.");
+    expect(changed.at(-1)).toEqual(card);
+  });
 });

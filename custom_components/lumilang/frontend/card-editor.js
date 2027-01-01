@@ -323,7 +323,8 @@ export function defineEditor(fit, Card, { photos, talk }) {
         }
 
         async clearTalk() {
-            await this.h.callWS({ type: "lumilang/talk/clear", talk: this.kept.talk }).catch(() => {});
+            const gone = await this.h.callWS({ type: "lumilang/talk/clear", talk: this.kept.talk }).then(() => true, () => false);
+            if (gone && this.drawn) Object.assign(this, { drawn: { ...this.drawn, note: "" }, hint: null });   // the AI's words on the card itself
             Object.assign(this, { clearing: false, talking: false, about: null, kept: null });
             this.draw();
             this.loadTalk();
