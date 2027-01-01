@@ -827,9 +827,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         async with self._wake_turn:  # all sources go in one list: the next starts from this one's
             off = [name for name in self.data.wake_off if name != source] + ([] if allowed else [source])
             payload = {"wake_off": off, **self.clock.tick().wire()}
-            await self.async_send(DN_POWER, json.dumps(payload), retain=True)
+            # Ours before it is sent: a send that fails goes out once the broker is back (_catch_up).
             self._update(wake_off=off)
             await self._async_save()
+            await self.async_send(DN_POWER, json.dumps(payload), retain=True)
 
     @property
     def sleeping(self) -> bool:
