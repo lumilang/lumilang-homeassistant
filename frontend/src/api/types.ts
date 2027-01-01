@@ -523,6 +523,8 @@ export interface ClaimReview {
   claim_id: string;
   source: "entry" | "link" | "token";
   name: string;
+  /** The name as the person wrote it, where a design gives `name`. */
+  title?: string | null;
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];

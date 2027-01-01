@@ -3591,6 +3591,16 @@
     "by": "claude-opus-5-5",
     "date": "2026-10-11"
   },
+  "preview.off_picked": {
+    "sha": "324b134f57c7",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "preview.on_picked": {
+    "sha": "cae7d57bc067",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "preview.offline": {
     "sha": "0437339969dd",
     "review": "machine",
@@ -4236,6 +4246,11 @@
     "sha": "eaa9322ca550",
     "review": "machine",
     "by": "claude"
+  },
+  "offer.camera": {
+    "sha": "600b71a0cec8",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   },
   "feature.robot": {
     "sha": "7b90d270b181",

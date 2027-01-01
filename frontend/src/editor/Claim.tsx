@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ClaimPad, ClaimResult, ClaimReview, ClaimSource, Panel } from "../api/types";
 import { useApp } from "../context";
+import { nameFrom } from "../home/ConnectPickers";
 import { screenName } from "../home/PanelRow";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
@@ -109,7 +110,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
   useEffect(() => { api.listPanels().then(setPanels).catch(() => {}); }, []);
   const shownOn = panels.filter((p) => p.file && review?.existing.includes(screenName(p.file))).map((p) => p.name).join(", ");
   useEffect(() => {
-    api.claimReview!(source).then((r) => { setReview(r); setName(r.named === false ? "" : r.name); /* no design behind it: the person names it */ setMode(r.same ? "replace" : "new"); }).catch((e) => setError(e.message));
+    api.claimReview!(source).then((r) => { setReview(r); setName(r.named === false ? "" : r.title ?? nameFrom(r.name)); /* no design behind it: the person names it */ setMode(r.same ? "replace" : "new"); }).catch((e) => setError(e.message));
   }, []);
   const apply = async () => {
     if (!review) return;

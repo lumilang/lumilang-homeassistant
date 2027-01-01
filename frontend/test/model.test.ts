@@ -6,7 +6,7 @@ import {
   EDGE_ZONE, TILE_PAD, designPageOf, flatIndex, freeCells, fromFlat, gridFor, insertAt, localCompile, movedUp, nameLines, pagesOf, sizeFits, tileBox,
 } from "../src/model/layout";
 import { resizeFate } from "../src/model/resize";
-import { defaultKind, defaultSize, features } from "../src/model/tiles";
+import { defaultKind, defaultSize, features, offer } from "../src/model/tiles";
 import { D } from "../src/compile/data";
 import { fakeHass } from "./fixtures";
 
@@ -141,6 +141,10 @@ describe("tile rules (tiles.py's)", () => {
     expect(features({ entity_id: "sun.sun", state: "above_horizon", attributes: {} }).map((f) => f.key)).toEqual(["arc"]);
     expect(features({ entity_id: "todo.shopping", state: "2", attributes: {} }).map((f) => f.key)).toEqual(["list"]);
   });
+  it("says of a camera that it shows its picture, not a reading", () => {  // @req HA-240
+    expect(offer({ entity_id: "camera.hof", state: "idle", attributes: {} } as never)).toEqual({ key: "offer.camera" });
+  });
+
   it("offers a vacuum's and a lawn mower's state card", () => {
     expect(features({ entity_id: "vacuum.robot", state: "docked", attributes: { supported_features: 8192 | 16 } }).map((f) => f.key)).toEqual(["robot"]);
     expect(features({ entity_id: "lawn_mower.mower", state: "mowing", attributes: {} }).map((f) => f.key)).toEqual(["robot"]);

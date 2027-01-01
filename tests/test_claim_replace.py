@@ -110,10 +110,15 @@ async def test_umlauts_are_written_out_and_a_screen_kept_before_stays_its_own(ha
     design = await hass.data[DESIGNS].async_create({"name": "K\u00fcche", "board": "dlc35010r", "spec": spec})
     await read(cloud, link, name="K\u00fcche")
     review = await review_of(ws, cloud, link, "first", screen="K\u00fcche")
-    assert review["name"] == "kueche" and review["existing"] == []
+    assert review["name"] == "kueche" and review["existing"] == [] and review["title"] == "K\u00fcche"
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="K che")  # as it was named before
     review = await review_of(ws, cloud, link, "second", screen="K\u00fcche")
     assert design["id"] and review["name"] == "k-che" and review["existing"] == ["k-che"] and review["same"] is True
+    assert review["title"] == "K\u00fcche"
+    review = await review_of(ws, cloud, link, "third", of="k-che")  # the kept screen itself, by its design's name
+    assert review["name"] == "k-che" and review["title"] == "K\u00fcche"
+    review = await review_of(ws, cloud, link, "abend new", of="abend")
+    assert review["name"] == "abend" and review["title"] is None  # no design behind it: the page writes it as words
 
 
 async def test_a_copy_saved_before_is_an_earlier_version_after_a_start(hass, ws, cloud, link):  # @req HA-82

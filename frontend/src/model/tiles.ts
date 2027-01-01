@@ -83,6 +83,7 @@ export function offer(st?: HassEntityState): { key: string; args?: Record<string
     case "button": case "input_button": return { key: "offer.button" };
     case "alarm_control_panel": return { key: "offer.alarm" };
     case "calendar": return { key: "offer.agenda" };
+    case "camera": return { key: "offer.camera" };
     case "person": return { key: "offer.presence" };
     case "sun": return { key: "offer.arc" };
     case "todo": return { key: "offer.list" };

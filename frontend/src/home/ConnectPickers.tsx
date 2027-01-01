@@ -12,6 +12,9 @@ export const words = (key: string): string => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
+/** A file's name or a design's id as a name to suggest: `living-room` → "Living room". */
+export const nameFrom = (id: string): string => words(id.replace(/-+/g, " "));
+
 /** A control's name in the person's language; the words of one the catalogue lacks. */
 export function controlLabel(t: T, control: string): string {
   const [name, ...word] = control.split(".");
