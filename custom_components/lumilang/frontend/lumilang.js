@@ -104,8 +104,7 @@ export function relay(conn, id, type, session) {
                     session.status = ev.status;   // a live view's state (virtual.py mirror_status)
                     session.hold.status?.(ev.status);
                 } else {
-                    heard(session, ev.leaf.slice(3), ev.payload);
-                    onMessage(ev.leaf.slice(3), ev.payload);
+                    for (const [leaf, text] of heard(session, ev.leaf.slice(3), ev.payload)) onMessage(leaf, text);
                 }
             }, { type, panel_id: id }, { resubscribe: false });
             onConnect();
@@ -128,19 +127,29 @@ export function relay(conn, id, type, session) {
     };
 }
 
-/* The document on the glass and the page it shows: what a swipe needs to know. */
-function heard(session, leaf, text) {
-    if (leaf !== "lumilang/doc" && leaf !== "lumilang/state" && leaf !== "lumilang/patch") return;
+/* The document on the glass and the page it shows: what a swipe needs to know. Returns the messages for the panel: HA
+ * repeats the page it last sent with every value, and only another one turns the page here, as on a board. @req HA-60 */
+export function heard(session, leaf, text) {
+    const pass = [[leaf, text]];
+    if (leaf !== "lumilang/doc" && leaf !== "lumilang/state" && leaf !== "lumilang/patch") return pass;
     let v = null;
-    try { v = text ? JSON.parse(text) : null; } catch { return; }
+    try { v = text ? JSON.parse(text) : null; } catch { return pass; }
     const screen = session.screen ??= { doc: null, page: 0 };
     if (leaf === "lumilang/doc") {
+        if (v && screen.doc && v.id !== screen.doc.id && screen.sent !== undefined) {   // another design: on the page HA sent for it
+            screen.page = screen.sent;
+            pass.push(["lumilang/patch", JSON.stringify({ page: screen.sent })]);
+        }
         screen.doc = v;
         session.gate?.of(text);   // not its id: another document can have the same
         session.iconsHeld = links?.iconsHeld(v);
         session.hold?.pictures?.();
     }
-    else if (typeof v?.page === "number") screen.page = v.page;
+    else if (typeof v?.page === "number") {
+        if (v.page === screen.sent) return [[leaf, JSON.stringify({ ...v, page: screen.page })]];
+        screen.page = screen.sent = v.page;
+    }
+    return pass;
 }
 
 /* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has

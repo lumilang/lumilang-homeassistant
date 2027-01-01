@@ -9,7 +9,7 @@ import { readPress, type Press } from "../src/editor/PanelPreview";
 
 // Under node_modules: Vite loads the bundle from there as it is.
 const dir = mkdtempSync(join(__dirname, "../node_modules/.swipe-"));
-let startPanel: any, wasm: WebAssembly.Module;
+let startPanel: any, heard: any, wasm: WebAssembly.Module;
 
 beforeAll(async () => {
   execFileSync("tar", ["-xzf", join(__dirname, "../../custom_components/lumilang/vendor/virtual-panel.tgz"), "-C", dir]);
@@ -17,7 +17,7 @@ beforeAll(async () => {
   wasm = await WebAssembly.compile(readFileSync(join(dir, "render.wasm")));
   customElements.define("home-assistant", class extends HTMLElement {});
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify(text)));
-  await import("../../custom_components/lumilang/frontend/lumilang.js" as string);
+  ({ heard } = (await import("../../custom_components/lumilang/frontend/lumilang.js" as string)) as any);
   await vi.waitFor(() => expect(customElements.get("lumilang-card")).toBeTruthy());
 });
 
@@ -61,7 +61,7 @@ async function glass(doc: object = DOC) {
   };
   const node = (id: string) => panel.tree().find((r: any) => r.name === id);
   const middle = (id: string) => { const n = node(id); return { x: n.x + n.w / 2, y: n.y + n.h / 2 }; };
-  return { panel, said, drag, node, middle, send, frames };
+  return { panel, session: card._session, said, drag, node, middle, send, frames };
 }
 
 const verbs = (said: { v: string }[]) => said.map((e) => e.v);
@@ -148,5 +148,40 @@ describe("a sideways drag on the real renderer", () => {
       g.panel.touch(200, y, false);
       await g.panel.frame(40);
     }
+  });
+
+  it("stays on the page through a tap and the values it changes", async () => {
+    const turn = (to: string) => ({ set: { page: `{${to}}` }, emit: "page.show" });
+    const button = (id: string, k: number) => ({ type: "button", id, width: "fill", height: "30mm", hidden: `{floor(page) != ${k}}`, text: "{lamp}", on: { tap: { emit: id } } });
+    const doc = { lumilang: 1, id: "d", on: { swipe: { left: turn("floor(page) >= 1 ? 0 : floor(page) + 1"), right: turn("floor(page) <= 0 ? 1 : floor(page) - 1") } },
+      root: { type: "col", id: "root", width: "fill", height: "fill", children: [button("one", 0), button("two", 1)] } };
+    const g = await glass(doc);
+    const sends = (leaf: string, v: object) => { for (const [l, text] of heard(g.session, leaf, JSON.stringify(v))) g.panel.receive(l, text); };
+    let lamp = 0;
+    const tap = async () => {
+      g.said.length = 0;
+      g.send("pointerdown", 240, 60);
+      g.send("pointerup", 240, 60);
+      await g.frames(4);
+      sends("lumilang/patch", { lamp: ++lamp });
+      sends("lumilang/state", { page, lamp }); // as HA keeps it: the page it sent last
+      await g.frames(4);
+      return verbs(g.said);
+    };
+    let page = 0;
+    sends("lumilang/state", { page, lamp });
+    await g.frames(3);
+    for (const on of ["two", "one", "two"]) {
+      await g.drag(400, 100, 60);
+      expect([await tap(), await tap()]).toEqual([[on], [on]]);
+    }
+    sends("lumilang/state", { page: page = 0.01, lamp }); // HA turns it
+    await g.frames(4);
+    expect([await tap(), await tap()]).toEqual([["one"], ["one"]]);
+    await g.drag(400, 100, 60);
+    sends("lumilang/state", { page, lamp });
+    sends("lumilang/doc", { ...doc, id: "e" }); // another design starts where HA says
+    await g.frames(4);
+    expect(await tap()).toEqual(["one"]);
   });
 });
