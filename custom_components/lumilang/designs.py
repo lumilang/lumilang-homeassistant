@@ -213,7 +213,7 @@ class DesignStore:
         spec: dict[str, Any] = {"pages": [{"tiles": [{"tile": "clock"}]}]}
         if theme in ("ha_light", "ha_dark"):
             spec["theme"] = theme
-        return await self.async_create({"name": name, "board": displays.RECOMMENDED, "spec": spec})
+        return await self.async_create({"name": name, "board": displays.RECOMMENDED, "spec": documents.started(spec)})
 
     def _data(self) -> dict[str, Any]:
         return {"designs": self._designs, "seeded": self._seeded}

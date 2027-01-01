@@ -163,6 +163,12 @@ export function newTile(entityId: string, st?: HassEntityState): Tile {
   return { entity: entityId, ...(kind !== own ? { tile: kind } : {}), size: defaultSize(kind, st) };
 }
 
+/** What changes as a tile takes `size`: a sensor made large draws no chart before it is asked for. */
+export const sizedAs = (t: Tile, size: Size, st: HassEntityState | undefined): Partial<Tile> => {
+  const parts = features(st).map((f) => f.key);
+  return size === "2x2" && t.size !== size && !t.features && parts.includes("history") ? { size, features: parts.filter((k) => k !== "history") } : { size };
+};
+
 export const sizeSpan = (s: Size): [number, number] => (s === "1x1" ? [1, 1] : s === "2x1" ? [2, 1] : [2, 2]);
 
 /** tiles.py's components that have a one-row twin (ROWS): their feature beside the name. */

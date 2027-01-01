@@ -14,7 +14,7 @@ import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
 import { designPageOf, flatIndex, fromFlat, gridFor, gridOfRows, localCompile, movedUp, pagesOf, placesFreely, seated, sizeFits, sizesGrid } from "../model/layout";
 import { resizeFate, type ResizeFate } from "../model/resize";
-import { domainOf, newTile, sizeSpan, tileSize } from "../model/tiles";
+import { domainOf, newTile, sizeSpan, sizedAs, tileSize } from "../model/tiles";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
@@ -852,7 +852,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const resize = (index: number, size: Size) => {
     const at = fromFlat(cur.current!, index);
     if (!at || tileSize(flat[index], hass.states[flat[index].entity ?? ""]) === size) return;
-    edit((d) => ops.resizeTile(d, at, size), t("editor.resized", { name: nameOf(flat[index]), size: size.replace("x", "×") }));
+    edit((d) => ops.updateTile(d, at, sizedAs(flat[index], size, hass.states[flat[index].entity ?? ""])), t("editor.resized", { name: nameOf(flat[index]), size: size.replace("x", "×") }));
   };
 
   /**
@@ -1435,6 +1435,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
             onSize={() => setSizeOpen(true)}
             page={page}
+            converting={!saved.includes('"layout":"flow"')}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
             onPageTitle={(title) => { if (title !== (design.pages[page]?.title ?? "")) edit((d) => ops.renamePage(d, page, title)); }}
             pageAsked={pageAsked}

@@ -38,8 +38,8 @@ export const TILE = "tile:";
 export const tileKind = (id: string): string | null => (id.startsWith(TILE) ? id.slice(TILE.length) : null);
 export const BUILTIN_STYLES = ["ha", "ha_light", "ha_dark", "panel"] as const;
 
-/** The layout a new design starts on: one document for every touch screen (HA-311); the grid where nothing scrolls, which
- * a round or narrow glass shows one tile a screen by itself (one tile at a time is no choice any more, HA-58). */
+/** The layout of a new design: one document for every touch screen (HA-311). Only a screen without touch and a round or
+ * narrow one, which the document has no form for yet, start on the grid. */
 export const naturalLayout = (board: Board): Layout => (board.touch && !gridFor(board, undefined, undefined, false).focus ? "flow" : "grid");
 
 /** The style a new design starts on: the one in Home Assistant's light or dark mode, else the one that follows it. */
@@ -47,7 +47,7 @@ export const styleFor = (hass: Pick<Hass, "themes">): string =>
   hass.themes?.darkMode === true ? "ha_dark" : hass.themes?.darkMode === false ? "ha_light" : DEFAULT_STYLE;
 
 export const initialChoice = (s: Start, board: Board, theme: string = DEFAULT_STYLE): Choice => ({
-  ...s, layout: s.from ? s.from.layout ?? "grid" : naturalLayout(board), theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
+  ...s, layout: naturalLayout(board), theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
   ...(s.from?.look ? { look: s.from.look } : {}),
 });
 
@@ -167,15 +167,15 @@ export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, l
  * shows anyway is left unset, as a design that chooses nothing; HA's look is the default and is left as created. */
 export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devices: string[] = c.picked): Design {
   const f = ALL_FEATURED.find((x) => x.id === c.start && readyFor(x, hass));
-  // Its pages fill the glass, each in its own layout; `flow` would hold for every page.
-  const layout = f?.pages && c.layout === "flow" ? "grid" : c.layout;
+  // The bedside clock has no form as a document yet: that design alone is still of pages with a layout each.
+  const layout = f?.layout === "bedside" ? "grid" : c.layout;
   const rooms = (d: Design) => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), d, hass, board, layout));
   const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, pages: devices.length || c.from ? rooms(base) : base.pages };
   if (c.from?.header) d.header = c.from.header;
   if (c.from?.pictures) d.pictures = c.from.pictures; // none allowed ([]) goes along too (HA-287)
   // A promoted design: its pages first, each in its own layout, then the devices added on pages of their own.
   if (f?.pages) {
-    const own = f.pages(hass, c.area_id, Object.keys(hass.states)).map((p) => (f.layout ? { ...p, layout: f.layout } : p));
+    const own = f.pages(hass, c.area_id, Object.keys(hass.states)).map((p) => (f.layout && layout !== "flow" ? { ...p, layout: f.layout } : p));
     d.pages = [...own, ...(devices.length ? rooms(base) : [])];
   }
   // A Clock tile shows the time: the line over the grid shows the page's title instead, so the time is not there twice.

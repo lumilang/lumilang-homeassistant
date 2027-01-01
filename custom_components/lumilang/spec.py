@@ -374,7 +374,7 @@ PART_SCHEMA = vol.Schema(
     {
         vol.Required("tile"): TILE_SCHEMA,
         **{vol.Required(k): dict for k in ("bindings", "actions", "state")},
-        vol.Required("rows"): int,
+        **{vol.Required(k): int for k in ("rows", "low")},
         vol.Required("size"): cv.string,
         vol.Required("span"): int,
         vol.Required("room"): dict,  # the heights its page gives it
@@ -387,8 +387,10 @@ SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string})
 
 def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
     saved = sum(k in spec for k in documents.OWN)
-    if saved not in (0, 3) or sum(k in spec for k in ("tiles", "pages", "area")) not in ({0, 1} if saved else {1}):
-        raise vol.Invalid("a spec has one of tiles, pages or area, or a document with its parts and screens")
+    if saved not in (0, len(documents.OWN)) or sum(k in spec for k in ("tiles", "pages", "area")) not in (
+        {0, 1} if saved else {1}
+    ):
+        raise vol.Invalid("a spec has one of tiles, pages or area, or a document with its parts, screens and places")
     if saved:
         documents.check(spec)
     return spec
@@ -428,6 +430,7 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("document"): dict,
             vol.Optional("parts"): {cv.string: PART_SCHEMA},
             vol.Optional("screens"): vol.All([SCREEN_SCHEMA], vol.Length(min=1)),
+            vol.Optional("places"): {cv.string: {cv.string: dict}},
             vol.Optional("grouped"): True,  # of a document: its tiles in groups under headings, as `sections` has them
             vol.Optional("empty"): cv.string,
             # Somebody else made these tiles: of the web addresses their pictures name, only these are used. @req HA-287

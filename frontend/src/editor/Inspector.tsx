@@ -13,7 +13,7 @@ import { friendlyName } from "../hass";
 import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
 import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
-import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
+import { defaultLooks, domainOf, features, newTile, sizeSpan, sizedAs, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import { useKeyboard } from "../ui/useKeyboard";
 import type { Obj } from "../compile/py";
@@ -207,6 +207,8 @@ export interface InspectorProps {
   /** The page shown, and its own layout choice (unset: the screen's). */
   page: number;
   onPageLayout: (layout: Layout | undefined) => void;
+  /** Just made one document, not saved yet: another layout can still be chosen. */
+  converting?: boolean;
   /** The page shown is the glass's (HA-60): its title and its deletion are here, not on a tab. */
   onPageTitle?: (title: string) => void;
   onPageDelete?: () => void;
@@ -275,12 +277,12 @@ export function Inspector(p: InspectorProps) {
           )}
         </div>
         {/* The layout decides what a page holds (a bedside clock is the layout's, not a tile): never folded away. */}
-        <div class="fld">
+        {(p.design.layout !== "flow" || p.converting) && <div class="fld">
           <label for="df-d-layout">{t("layout.title")}</label>
           <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
           {p.design.layout === "flow" && <span class="fine">{t("layout.flow_hint")}</span>}
           {p.design.layout === "bedside" && <span class="fine">{t("layout.bedside_hint", { layout: t("layout.grid") })}</span>}
-        </div>
+        </div>}
         {/* The time at the top is the header, not a tile: its setting stands beside the layout, never folded (HA-143). */}
         <div class="fld">
           <label for="df-d-header">{t("inspector.header")}</label>
@@ -412,7 +414,7 @@ export function Inspector(p: InspectorProps) {
       <div class="sizes" role="group" aria-label={t("inspector.size")}>
         {SIZES.map((s) => (
           <button aria-pressed={size === s} disabled={!fits(s) && size !== s} class={fits(s) ? undefined : "off"} title={why(s)}
-            aria-describedby={fits(s) ? undefined : wide(s) ? "df-why-wide" : `df-why-${s}`} onClick={() => fits(s) && p.onTile({ size: s })}>
+            aria-describedby={fits(s) ? undefined : wide(s) ? "df-why-wide" : `df-why-${s}`} onClick={() => fits(s) && p.onTile(sizedAs(tile, s, st))}>
             <SizePicto size={s} />
             {s.replace("x", "×")}
             {s === rec && fits(s) && <span class="rec">{t("inspector.recommended")}</span>}

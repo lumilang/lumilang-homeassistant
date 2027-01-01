@@ -66,7 +66,7 @@ export interface Tile {
  * document for every screen size, whose panel finds the columns itself (flow, for all pages of a design). */
 export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside" | "flow";
 export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow"];
-/** The layouts a person is offered ("one tile per page" read as one huge tile): `focus` is
+/** The layouts a design that is not one document yet is offered ("one tile per page" read as one huge tile): `focus` is
  * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
  * glass still shows one tile a screen by itself (HA-58). */
 export const OFFERED: Layout[] = ["flow", ...LAYOUTS.filter((l) => l !== "focus" && l !== "flow")];

@@ -95,25 +95,38 @@ export const gridOfRows = (g: Grid, rows?: number, columns?: number): Grid =>
   : rows && !g.focus ? { ...g, rows, rowMm: (g.roomMm - GAP * (rows - 1)) / rows } : g;
 
 const SHAPES = D.document.SHAPES;
-/** document.py `arrange` (`_packed`), for tiles without headings: the columns a page of them has on this board, and the
- * tiles of each of its screens. @req HA-311 */
-export function arrange(sizes: { span: number; rows: number }[], g: Pick<Grid, "wMm" | "hMm">): { columns: number; pages: number[][] } {
-  const [most, room] = SHAPES[g.hMm > g.wMm ? (g.wMm >= 72 ? "regular" : "portrait") : g.wMm > 100 && g.hMm >= 62 ? "wide" : g.hMm >= 48 ? "regular" : "compact"];
-  const packed = (columns: number) => {
+/** document.py `size_class`. */
+const sizeClass = ({ wMm: w, hMm: h }: Pick<Grid, "wMm" | "hMm">) =>
+  h > w ? (w < 72 ? "portrait" : h >= 135 ? "upright" : "regular") : w > 100 && h >= 62 ? (h >= 80 ? "large" : "wide") : h >= 48 ? "regular" : "compact";
+
+/** document.py `arrange` (`_packed`), for tiles without headings in the document's order: the columns a page of them has
+ * on this board, and the tiles of each of its screens, with the rows they have there. @req HA-311 */
+export function arrange(sizes: { span: number; rows: number; low?: number }[], g: Pick<Grid, "wMm" | "hMm">): { columns: number; pages: number[][]; rows: number[] } {
+  const [most, room, one] = SHAPES[sizeClass(g)], several = sizes.length > 1;
+  let best: { key: number[]; columns: number; pages: number[][]; rows: number[] } | null = null;
+  for (let n = several && most > 1 ? 2 : 1; n <= (several ? most : 1); n++) for (const low of several ? [0, 1] : [0]) for (const skip of [0, 1]) {
+    const rows = sizes.map((t) => (low && t.low && (t.low > 1 || Math.min(t.span, n) > 1) ? t.low : t.rows));
     const pages: number[][] = [];
-    let free = 0, line = 0, above = 0, lines = 0; // the last line's height, and that of the lines over it with their gaps
-    sizes.forEach((t, i) => {
-      const span = Math.min(t.span, columns), tall = Math.min(t.rows * ROW_H + (t.rows - 1) * GAP, room), beside = pages.length > 0 && span <= free;
-      const over = beside ? above : above + line + GAP, high = beside ? Math.max(line, tall) : tall;
-      if (pages.length && over + high <= room) { pages.at(-1)!.push(i); above = over; line = high; if (!beside) { free = columns; lines++; } }
-      else { pages.push([i]); above = 0; line = tall; free = columns; lines++; }
-      free -= span;
-    });
-    return { columns, pages, lines };
-  };
-  const tries = most === 1 || sizes.length < 2 ? [packed(1)] : Array.from({ length: most - 1 }, (_, k) => packed(k + 2));
-  const { columns, pages } = tries.reduce((a, b) => (b.pages.length - a.pages.length || (a.pages[0]?.length ?? 0) - (b.pages[0]?.length ?? 0) || b.lines - a.lines) < 0 ? b : a);
-  return { columns, pages };
+    let left = sizes.map((_, i) => i), lines = 0;
+    while (left.length) {
+      const page: number[] = [], over: number[] = [];
+      let free = 0, above = 0, line = 0, full = false;
+      for (const i of left) {
+        const span = Math.min(sizes[i].span, n), tall = Math.min(rows[i] === 1 ? one : rows[i] * ROW_H + (rows[i] - 1) * GAP, room), beside = span <= free;
+        const more = beside ? Math.max(tall - line, 0) : tall + (page.length ? GAP : 0);
+        if (full || (page.length && above + more > room)) { over.push(i); full ||= !skip; continue; }
+        if (!beside) lines++;
+        [above, line, free] = [above + more, beside ? Math.max(line, tall) : tall, (beside ? free : n) - span];
+        page.push(i);
+      }
+      pages.push(page);
+      left = over;
+    }
+    const key = [pages.length, skip, -(pages[0]?.length ?? 0), low, lines, n];
+    const less = best && key.map((v, k) => v - best!.key[k]).find((v) => v);
+    if (!best || less! < 0) best = { key, columns: n, pages, rows };
+  }
+  return best!;
 }
 
 /** The lines a tile's name may take (spec.py `_two_lines`): two on a taller tile, or where one row holds them. */
@@ -177,7 +190,7 @@ const narrow = (size: Size, columns: number): Size => (columns >= 2 ? size : "1x
 
 interface Piece {
   index: number; page: number; page_index: number; entity?: string;
-  span: number; rows: number; sheets: number; size: Size; shown: Size; short: boolean; fitted: Size;
+  span: number; rows: number; low?: number; sheets: number; size: Size; shown: Size; short: boolean; fitted: Size;
   /** A split page's first tile; a sections page's tile's group; a grid page's tile's cell asked for, and got. */
   lead?: boolean; group?: string; at?: [number, number]; cell?: [number, number];
 }
@@ -194,6 +207,12 @@ function dense(tiles: Piece[], columns: number): Piece[] {
     free = free - pick.span || columns;
   }
   return out;
+}
+
+/** A page of a document on `g`: its columns, and each screen's tiles as they are shown there. */
+function flowed(tiles: Piece[], g: Grid): { columns: number; screens: Piece[][] } {
+  const order = dense(tiles, 2), { columns, pages, rows } = arrange(order, g);
+  return { columns, screens: pages.map((ids) => ids.map((i) => ({ ...order[i], rows: rows[i] }))) };
 }
 
 /** spec.py `_fits`: whether the tiles' lines, each as tall as its tallest tile (a sections page's heading a line of its
@@ -323,10 +342,11 @@ function place(page: Piece[], g: Grid, kind: Layout = "grid"): LaidTile[] {
   return out;
 }
 
-/** A tile's shape as document.py makes it: for three columns and any height, a 2x2 three rows high. */
+/** A tile's shape as document.py makes it, for three columns and any height; `low`: its rows where a page is short of room. */
 function flowShape(t: Page["tiles"][number], st: Parameters<typeof shape>[1], g: Grid) {
-  const s = shape(t, st, { ...g, columns: 3, columnMm: 33 }, true, 99);
-  return t.size === "2x2" ? { ...s, rows: Math.max(s.rows, 3) } : s;
+  const made = { ...g, columns: 3, columnMm: 33 }, s = shape(t, st, made, true, 99), flat = shape(t, st, made, true, 1);
+  if (s.rows !== 2 || flat.rows !== 1 || flat.fitted !== s.fitted) return s;
+  return t.size === "2x2" ? { ...s, rows: 3, low: 2 } : { ...s, low: 1 };
 }
 
 /**
@@ -373,7 +393,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
       }
       if (s.short) findings.push({ severity: "warning", code: "shortened", index, page: pi, message: s.fitted, size, fitted: s.fitted });
       return {
-        index: index++, page: pi, page_index: ti, entity: t.entity, span, rows: gk.focus ? 1 : s.rows, sheets: s.sheets, size, shown, short: s.short, fitted: s.fitted,
+        index: index++, page: pi, page_index: ti, entity: t.entity, span, rows: gk.focus ? 1 : s.rows, ...("low" in s ? { low: s.low as number } : {}), sheets: s.sheets, size, shown, short: s.short, fitted: s.fitted,
         ...(lead ? { lead } : {}), ...(kinds[pi] === "sections" ? { group: sectionOf(t.entity) } : {}),
         ...(kinds[pi] === "grid" && !gk.focus && t.at ? { at: t.at } : {}),
       };
@@ -393,7 +413,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
     const gk = own(kinds[pi]), scrolls = SCROLLING.includes(kinds[pi]);
     const keys = kinds[pi] === "bedside" ? bedKeys(board) : 0; // a bedside page: a screen's keys at a time, each with the time
     const parts = keys ? Array.from({ length: Math.ceil(pieces[pi].length / keys) }, (_, j) => pieces[pi].slice(j * keys, (j + 1) * keys))
-      : gk.flow ? arrange(pieces[pi], gk).pages.map((ids) => ids.map((i) => pieces[pi][i]))
+      : gk.flow ? flowed(pieces[pi], gk).screens
       : kinds[pi] === "grid" && !gk.focus ? cells(pieces[pi], gk.columns, gk.rows)
       : paginate(pieces[pi], gk.columns, scrolls ? Infinity : room, gk.focus, dense && kinds[pi] !== "sections", kinds[pi], gk.rowMm);
     const fill = !!page.fill && kinds[pi] === "grid" && !gk.focus;
@@ -405,7 +425,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
   const natural: Layout = g.focus ? "focus" : "grid";
   const differs = pages.some(({ kind }) => kind !== natural);
   const layout: LaidPage[] = pages.map(({ title, chunk, kind, fill }, n) => {
-    const columns = kind === "flow" ? arrange(pieces[chunk[0]?.page] ?? [], g).columns : undefined;
+    const columns = kind === "flow" ? flowed(pieces[chunk[0]?.page] ?? [], g).columns : undefined;
     const tiles = place(chunk, ["focus", "bedside", "list", "flow"].includes(kind) ? gridOfRows(own(kind), undefined, columns) : drawn, kind);
     const grown = fill ? grow(tiles.map((t) => [t.col, t.row, t.span, t.rows]), g.columns) : null;
     return {

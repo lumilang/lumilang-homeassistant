@@ -300,6 +300,7 @@ class Tile:
     size: str | None = None  # the size the spec asked for (or the entity's default), before a grid clamps it
     short: bool = False  # made smaller than asked: as asked it was taller than the glass shows at once
     fitted: str | None = None  # the size it's shown at when `short`
+    low: int = 0  # in a document, its rows where a page is short of room; 0: always as many
     cut: bool = False  # its name is longer than the room it is given: the glass would end it in an ellipsis (HA-211)
 
 

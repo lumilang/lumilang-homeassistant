@@ -102,7 +102,7 @@ async def _drawn_from(hass: HomeAssistant, out: str) -> None:
 
 PAGES = {  # each size class turns what its screen has no room for onto a next page
     "c3": [[0], [1, 2], [3], [4], [5, 6], [7]],
-    "three": [[0, 1, 2], [3, 4], [5, 6, 7]],
+    "three": [[0, 1, 2, 3], [4], [5, 6, 7]],
 }
 TWO = [[0, 1, 2, 3, 4], [5, 6, 7]]
 
@@ -111,10 +111,12 @@ async def test_every_screen_gets_the_same_document(hass: HomeAssistant) -> None:
     if out := os.environ.get("FLOW_OUT"):
         await _drawn_from(hass, out)
     screens = await _screens(hass, SPEC)
-    first = screens["seven"]
-    small = screens["small"]
-    for name in ("small", "upright"):  # other places than those of its own size class fit it better
-        assert screens.pop(name)["document"] == documents.resolved(first["document"], BOARDS[name]) != first["document"]
+    first, small = screens["three"], screens["small"]
+    places = (await _settled(hass, SPEC))["places"]
+    for name in ("small", "upright", "seven", "wall"):  # LumiLang has no size class for their places
+        alone = screens.pop(name)["document"]
+        assert alone == documents.resolved(first["document"], BOARDS[name], places) != first["document"]
+        check_document(alone)
     assert [len(page) for page in small["placed"]] == [len(page) for page in PAGES["c3"]]
     for name, screen in screens.items():
         assert screen["document"] == first["document"], name
@@ -130,31 +132,38 @@ async def test_every_screen_gets_the_same_document(hass: HomeAssistant) -> None:
     assert all(key.endswith(".busy") for key in unfed)  # never sent for a reading: it has nothing to wait for
 
 
+# Columns, rows, and rows where the page is short of room: a switch, a lamp of each size, a chart, a high drawing.
+KINDS = ((1, 1, 1), (1, 1, 1), (2, 2, 1), (2, 3, 2), (2, 3, 3), (1, 2, 2))
+
+
 @pytest.mark.parametrize("shape", documents.SHAPES)
 def test_no_page_is_higher_than_its_screen_and_every_tile_is_on_one(shape: str) -> None:
     rng = random.Random(shape)
     for _ in range(300):
-        sizes = [(rng.choice((1, 2)), rng.choice((1, 1, 2, 3))) for _ in range(rng.randint(1, 20))]
+        sizes = [rng.choice(KINDS) for _ in range(rng.randint(1, 20))]
         for k in sorted(rng.sample(range(len(sizes)), rng.randint(0, 2) % len(sizes)), reverse=True):
-            sizes.insert(k, (1, 0))  # a heading
+            sizes.insert(k, (1, 0, 0))  # a heading
         columns, places = documents.arrange(sizes, shape)
-        most, room = documents.SHAPES[shape]
-        assert columns <= most and [p.page for p in places] == sorted(p.page for p in places)
+        most, room, _ = documents.SHAPES[shape]
+        headed = not all(rows for _, rows, _ in sizes)  # then in order; else a tile may fill a hole before it
+        assert columns <= most and (not headed or [p.page for p in places] == sorted(p.page for p in places))
+        assert all(len([p for p in places if p.page == k]) for k in range(max(p.page for p in places) + 1))
         for place in places:
             high = place.page_mm + documents.GAP_MM * (place.lines - 1)
             assert place.span <= columns and (high <= room or place.lines == 2)  # a high tile under its heading scrolls
-        for (_, rows), a, b in zip(sizes, places, places[1:], strict=False):
+        for (_, rows, _), a, b in zip(sizes, places, places[1:], strict=False):
             assert rows or a.page == b.page  # a heading is never alone at a page's end
 
 
 def test_the_editor_arranges_as_the_document() -> None:
     """The browser's copy (frontend/src/model/layout.ts `arrange`) is checked against the same file."""
     rng, cases = random.Random(1), []
-    boards = {"compact": (48, 36), "regular": (74, 49), "wide": (150, 90), "portrait": (49, 74)}
+    boards = {"compact": (48, 36), "regular": (74, 49), "wide": (110, 62), "large": (150, 90)}
+    boards |= {"upright": (92, 153), "portrait": (49, 74)}
     for shape, mm in boards.items():
         assert documents.size_class(*mm) == shape
         for n in (0, 1, 2, 3, 5, 8, 13, 20):
-            sizes = [(rng.choice((1, 1, 2)), rng.choice((1, 1, 2, 3))) for _ in range(n)]
+            sizes = [rng.choice(KINDS) for _ in range(n)]
             columns, places = documents.arrange(sizes, shape)
             pages = [[i for i, p in enumerate(places) if p.page == k] for k in sorted({p.page for p in places})]
             cases.append({"mm": mm, "sizes": sizes, "columns": columns, "pages": pages})
@@ -171,15 +180,9 @@ async def test_words_and_readings_are_those_of_the_grid(hass: HomeAssistant) -> 
 
 
 async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: HomeAssistant) -> None:
-    new = (await _screens(hass, SPEC))["seven"]["document"]["components"]
+    new = (await _screens(hass, SPEC))["three"]["document"]["components"]
     grid = (await _screens(hass, {**SPEC, "layout": "grid"}))["seven"]["document"]["components"]
-
-    def plain(v: Any) -> Any:  # without what a wide screen enlarges
-        if isinstance(v, dict):
-            return {k: plain(x) for k, x in v.items() if k != "when"}
-        return [plain(x) for x in v] if isinstance(v, list) else v
-
-    assert all(plain(new[k]) == plain(grid[k]) for k in ("dimmer", "climate"))
+    assert all(new[k] == grid[k] for k in ("dimmer", "climate"))
 
 
 async def test_the_sheets_of_many_tiles_are_one_layer(hass: HomeAssistant) -> None:
@@ -244,7 +247,7 @@ async def test_a_moved_tile_stays_and_a_new_one_is_made(hass: HomeAssistant) -> 
     saved["parts"]["t1"]["bindings"]["t1.txt"]["template"] = "meins"  # by hand
     _nodes(saved)["t1"]["min-height"] = "30mm"
     moved = await _settled(hass, {**SPEC, "pages": pages}, saved)
-    assert [k["id"] for k in documents._grids(moved["document"])[0]["children"]] == [f"t{n}" for n in range(5)]
+    assert sorted(k["id"] for k in documents._grids(moved["document"])[0]["children"]) == [f"t{n}" for n in range(5)]
     assert (
         _nodes(moved)["t3"]["min-height"] == "30mm"
         and moved["parts"]["t3"]["bindings"]["t3.txt"]["template"] == "meins"
@@ -395,13 +398,32 @@ async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssista
         await store.async_import_yaml("K", yaml.safe_dump(saved), pictures=True, controls=True)
 
 
-async def test_a_wide_screen_enlarges_what_is_in_a_tile_and_no_line_grows_without_end(hass: HomeAssistant) -> None:
-    doc = (await _screens(hass, SPEC))["seven"]["document"]
-    assert doc["classes"]["state"]["when"] == {"wide": {"font": "body"}} and "wide" in doc["classes"]["chip"]["when"]
-    keys = doc["components"]["climate"]["root"]["children"][1]
-    assert keys["when"]["wide"] == {"max-width": "50mm"}  # minus and plus stay near the number
-    tiles = [k for g in documents._grids(doc) for k in g["children"]]
-    assert all(k["max-height"] in ("18mm", "39mm") for k in tiles)
+async def test_a_large_screen_enlarges_what_is_in_a_tile_and_no_line_grows_without_end(hass: HomeAssistant) -> None:
+    screens = await _screens(hass, SPEC)
+    doc, small = screens["seven"]["document"], screens["three"]["document"]
+    assert (doc["classes"]["state"]["font"], small["classes"]["state"]["font"]) == ("body", "label")
+    keys = [d["components"]["climate"]["root"]["children"][1].get("max-width") for d in (doc, small)]
+    assert keys == ["50mm", None]  # minus and plus stay near the number
+    assert all(k["max-height"] in ("18mm", "21mm", "39mm") for g in documents._grids(doc) for k in g["children"])
+
+
+async def test_controls_stand_beside_the_name_where_that_saves_a_page(hass: HomeAssistant) -> None:
+    """Twelve tiles take as many pages as the grid did; three of them fit one page on a 3.5" screen."""
+    lamp, dial, plain = (
+        {"entity": "light.ceiling", "size": "2x1"},
+        {"entity": "climate.living", "size": "2x1"},
+        "sensor.outside",
+    )
+    for tiles in ([lamp, plain, dial], [lamp, dial, *[plain] * 6, lamp, dial, plain, plain]):
+        new, grid = [await _screens(hass, {"layout": k, "tiles": tiles}) for k in ("flow", "grid")]
+        for name in ("three", "small", "seven", "wall"):
+            assert new[name]["pages"] <= grid[name]["pages"], name
+    (lamp_node, *_), few = _nodes_of(new["three"]), (await _screens(hass, {"layout": "flow", "tiles": [lamp, plain]}))
+    assert lamp_node["when"]["regular"]["type"] == "row" and "type" not in _nodes_of(few["three"])[0]["when"]["regular"]
+
+
+def _nodes_of(screen: dict[str, Any]) -> list[dict[str, Any]]:
+    return documents._grids(screen["document"])[0]["children"]
 
 
 async def test_a_wide_screen_that_is_regular_too_undoes_what_regular_says(hass: HomeAssistant) -> None:

@@ -3,7 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Board, CustomTheme } from "../api/types";
-import { OFFERED, type Layout } from "../api/types";
+import type { Layout } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
@@ -170,7 +170,7 @@ function LookStep({ board, choice, onChoice, themes, snaps, info, mode }: { boar
       </div>
       <StoreCards board={board} snaps={snaps} />
       <h3 class="sect" id="df-setup-layout">{t("layout.title")}</h3>
-      <Radios label="df-setup-layout" items={OFFERED} value={choice.start ? (null as unknown as Layout) : choice.layout} onPick={(layout) => onChoice({ ...choice, layout, start: null })} render={(l) => {
+      <Radios label="df-setup-layout" items={[natural]} value={choice.start ? (null as unknown as Layout) : choice.layout} onPick={(layout) => onChoice({ ...choice, layout, start: null })} render={(l) => {
         const [to, why] = pickLayout(l, board);
         const hint = `setup.hint.${l}` in STRINGS.en ? t(`setup.hint.${l}` as Key) : "";
         return {
