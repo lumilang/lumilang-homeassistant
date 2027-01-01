@@ -136,18 +136,21 @@ export function heard(session, leaf, text) {
     try { v = text ? JSON.parse(text) : null; } catch { return pass; }
     const screen = session.screen ??= { doc: null, page: 0 };
     if (leaf === "lumilang/doc") {
-        if (v && screen.doc && v.id !== screen.doc.id && screen.sent !== undefined) {   // another design: on the page HA sent for it
+        if (text !== screen.text && screen.sent !== undefined) {   // other content, whatever its id: on the page HA sent for it
             screen.page = screen.sent;
-            pass.push(["lumilang/patch", JSON.stringify({ page: screen.sent })]);
+            if (v) pass.push(["lumilang/patch", JSON.stringify({ page: screen.sent })]);
         }
         screen.doc = v;
+        screen.text = text;
         session.gate?.of(text);   // not its id: another document can have the same
         session.iconsHeld = links?.iconsHeld(v);
         session.hold?.pictures?.();
     }
     else if (typeof v?.page === "number") {
         if (v.page === screen.sent) return [[leaf, JSON.stringify({ ...v, page: screen.page })]];
-        screen.page = screen.sent = v.page;
+        screen.page = v.page;
+        // A whole page and nothing else is a board without stamps turning itself (virtual.py `turned`): HA never sent it.
+        if (leaf !== "lumilang/patch" || v.page % 1 || Object.keys(v).length > 1) screen.sent = v.page;
     }
     return pass;
 }

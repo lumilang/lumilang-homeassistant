@@ -150,38 +150,66 @@ describe("a sideways drag on the real renderer", () => {
     }
   });
 
-  it("stays on the page through a tap and the values it changes", async () => {
-    const turn = (to: string) => ({ set: { page: `{${to}}` }, emit: "page.show" });
+  describe("the page a browser panel shows", () => {
     const button = (id: string, k: number) => ({ type: "button", id, width: "fill", height: "30mm", hidden: `{floor(page) != ${k}}`, text: "{lamp}", on: { tap: { emit: id } } });
-    const doc = { lumilang: 1, id: "d", on: { swipe: { left: turn("floor(page) >= 1 ? 0 : floor(page) + 1"), right: turn("floor(page) <= 0 ? 1 : floor(page) - 1") } },
-      root: { type: "col", id: "root", width: "fill", height: "fill", children: [button("one", 0), button("two", 1)] } };
-    const g = await glass(doc);
-    const sends = (leaf: string, v: object) => { for (const [l, text] of heard(g.session, leaf, JSON.stringify(v))) g.panel.receive(l, text); };
-    let lamp = 0;
-    const tap = async () => {
-      g.said.length = 0;
-      g.send("pointerdown", 240, 60);
-      g.send("pointerup", 240, 60);
-      await g.frames(4);
-      sends("lumilang/patch", { lamp: ++lamp });
-      sends("lumilang/state", { page, lamp }); // as HA keeps it: the page it sent last
-      await g.frames(4);
-      return verbs(g.said);
+    /** One design by its id, with as many pages as `names`. */
+    const pages = (...names: string[]) => {
+      const last = names.length - 1, turn = (to: string) => ({ set: { page: `{${to}}` }, emit: "page.show" });
+      return { lumilang: 1, id: "d", on: { swipe: { left: turn(`floor(page) >= ${last} ? 0 : floor(page) + 1`), right: turn(`floor(page) <= 0 ? ${last} : floor(page) - 1`) } },
+        root: { type: "col", id: "root", width: "fill", height: "fill", children: names.map(button) } };
     };
-    let page = 0;
-    sends("lumilang/state", { page, lamp });
-    await g.frames(3);
-    for (const on of ["two", "one", "two"]) {
-      await g.drag(400, 100, 60);
-      expect([await tap(), await tap()]).toEqual([[on], [on]]);
+    async function shown(doc: object) {
+      const g = await glass(doc);
+      const sends = async (leaf: string, v: object) => {
+        for (const [l, text] of heard(g.session, leaf, JSON.stringify(v))) g.panel.receive(l, text);
+        await g.frames(4);
+      };
+      let lamp = 0, page = 0;
+      /** The page HA sends, with every value: the one it sent last, as it keeps it. */
+      const state = (to = page) => sends("lumilang/state", { page: (page = to), lamp });
+      const tap = async () => {
+        g.said.length = 0;
+        g.send("pointerdown", 240, 60);
+        g.send("pointerup", 240, 60);
+        await g.frames(4);
+        await sends("lumilang/patch", { lamp: ++lamp });
+        await state();
+        return verbs(g.said);
+      };
+      await sends("lumilang/doc", doc);
+      await state();
+      return { tap, state, turned: (to: number) => sends("lumilang/patch", { page: to }), swipe: () => g.drag(400, 100, 60), show: async (next: object) => { await sends("lumilang/doc", next); await state(0); } };
     }
-    sends("lumilang/state", { page: page = 0.01, lamp }); // HA turns it
-    await g.frames(4);
-    expect([await tap(), await tap()]).toEqual([["one"], ["one"]]);
-    await g.drag(400, 100, 60);
-    sends("lumilang/state", { page, lamp });
-    sends("lumilang/doc", { ...doc, id: "e" }); // another design starts where HA says
-    await g.frames(4);
-    expect(await tap()).toEqual(["one"]);
+
+    it("stays through a tap and the values it changes, until Home Assistant turns it", async () => {
+      const g = await shown(pages("one", "two"));
+      for (const on of ["two", "one", "two"]) {
+        await g.swipe();
+        expect([await g.tap(), await g.tap()]).toEqual([[on], [on]]);
+      }
+      await g.state(0.01);
+      expect([await g.tap(), await g.tap()]).toEqual([["one"], ["one"]]);
+    });
+
+    it("stays on the page the board of a live view turned to, while Home Assistant repeats its own", async () => {
+      const g = await shown(pages("one", "two"));
+      await g.turned(1);
+      expect([await g.tap(), await g.tap()]).toEqual([["two"], ["two"]]);
+    });
+
+    it.each([
+      ["fewer pages than the one swiped to", ["one", "two"], "one"],
+      ["as many pages and other content", ["a", "b", "c"], "a"],
+      ["the same content", ["one", "two", "three"], "three"],
+    ])("a design sent again under its id with %s", async (_, names, on) => {
+      const g = await shown(pages("one", "two", "three"));
+      await g.swipe();
+      await g.swipe();
+      expect(await g.tap()).toEqual(["three"]);
+      await g.show(pages(...names));
+      expect([await g.tap(), await g.tap()]).toEqual([[on], [on]]);
+      await g.state(1); // an automation
+      expect(await g.tap()).toEqual([names[1]]);
+    });
   });
 });
