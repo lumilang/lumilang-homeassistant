@@ -33,6 +33,7 @@ from . import (
     cycle,
     discovery_lan,
     draft,
+    esphome_link,
     fingerprint,
     frontend,
     health,
@@ -355,6 +356,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await wslink.async_setup(hass)  # before install, which listens and revokes on it at once when HA already runs
     if (state := hass.data[wslink.WSLINK]).on:
         await seen.async_watch_link(hass, WsTransport(state.link))
+        await esphome_link.async_setup(hass, WsTransport(state.link))
     await install.async_setup(hass, (config.get(DOMAIN) or {}).get("install_page"))
     await discovery_lan.async_setup(hass)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(wslink.async_stop, hass))
