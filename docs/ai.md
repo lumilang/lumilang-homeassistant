@@ -75,6 +75,28 @@ button, or the key `a`) and choose the assistant at the top. For pictures there,
 *Displays → Settings → Design with Assist*, such as `https://lumilang.ai/mcp/anonymous`; it is one setting for every
 panel.
 
+### Photos and earlier requests
+
+<!-- @req HA-320 HA-321 -->
+
+Up to three photos can go with a request: a sketch of the screen, the controls of a device, a room, or a screen whose look
+you like. Press the picture key beside the field (on a phone it offers the camera and your pictures), paste a picture or
+drop one on the field. The AI uses a photo as an example; the photo itself does not become part of the design. In the
+editor the AI chooses and arranges ready tiles, so a photo decides what is shown and where; a drawn card and *Change with
+AI* can also follow the look of a screen on a photo.
+
+Home Assistant hands photos only to an AI task, so with photos the AI task of the same account answers in place of the
+conversation agent. LumiLang says before you send anything if an AI cannot take photos, and afterwards if the AI says it
+could not see them or does not say what it saw.
+
+**Conversation with your AI** (the speech-bubble key) shows every request for a design or a drawn card, the answers, the
+ones that came to nothing, and each version, which you can look at and go back to. Whoever administers this Home
+Assistant can read it.
+
+Photos go only to the AI you set up. They are made smaller in your browser, without the place and the camera's data; Home
+Assistant deletes its file as soon as the AI has answered. The conversation keeps small pictures of them until you
+delete it or the design; it is not part of a design you share, export or publish, but it is in Home Assistant's backups.
+
 ## 4. Use a plan you already pay for
 
 If you have a Claude plan, an assistant that can add an MCP server (a connector) designs through LumiLang's MCP server,

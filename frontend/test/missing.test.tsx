@@ -26,7 +26,7 @@ function open(answers: string[], devices: any[], more = 0, present?: any[]) {
     if (m.type === "lumilang/draft/ask") return { response: { speech: { plain: { speech: answers.shift() } } } };
     throw { code: "unknown_command", message: "Unknown command." };
   } };
-  render(<Ctx.Provider value={{ hass, t, api: {}, toast: (x: string) => toasts.push(x) } as unknown as AppCtx}><AiSheet name="Printer" board={{ w: 480, h: 320 } as any} filled={!!present} present={present} onDraft={(p) => drafts.push(p)} onClose={() => {}} /></Ctx.Provider>);
+  render(<Ctx.Provider value={{ hass, t, api: {}, toast: (x: string) => toasts.push(x) } as unknown as AppCtx}><AiSheet name="Printer" board={{ w: 480, h: 320 } as any} filled={!!present} present={present} onDraft={(p) => { drafts.push(p); }} onClose={() => {}} /></Ctx.Provider>);
   const of = (type: string) => sent.filter((m) => m.type === type);
   const wish = async () => {
     fireEvent.input(await screen.findByLabelText("What should it show?"), { target: { value: "printer with camera and arrow keys" } });

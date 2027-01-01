@@ -202,7 +202,36 @@
     "real_open": "In the question while the card is being edited: what really happens.",
     "real_unlock": "In the question while the card is being edited: what really happens.",
     "real_disarm": "In the question while the card is being edited: what really happens.",
-    "real_other": "In the question while the card is being edited: what really happens."
+    "real_other": "In the question while the card is being edited: what really happens.",
+    "ed_photos": "Link under the field where a person describes a card for their AI: opens the camera or gallery on a phone, the files on a computer. Up to three.",
+    "ed_photo": "Name of a small picture.",
+    "ed_photo_remove": "Key on a small picture, before sending.",
+    "ed_photos_many": "More photos were chosen than can go along.",
+    "ed_photos_kind": "A file the browser cannot read as a picture.",
+    "ed_photos_without": "Key beside “cannot be given photos”.",
+    "ed_blind": "Said before anything is sent.",
+    "ed_blind_other": "Said before anything is sent; both are names of AIs in Home Assistant.",
+    "ed_blind_use": "Key: chooses the AI that takes photos.",
+    "ai_blind": "The photos were sent, and the AI says it cannot look at pictures.",
+    "ed_seen": "{seen}: the AI's own sentence.",
+    "ed_unseen": "The AI drew a card, but left out the sentence it was asked for.",
+    "ed_talk": "Link to all requests for this card with their answers, and the heading over them.",
+    "ed_talk_ai": "Above an answer whose AI is not known by name.",
+    "ed_talk_none": "A request whose answer nobody received.",
+    "ed_talk_stopped": "The person pressed Stop.",
+    "ed_talk_made": "An answer without a sentence of its own.",
+    "ed_talk_look": "Key under an answer.",
+    "ed_talk_version": "Heading while one version is shown.",
+    "ed_talk_use": "Key under a version; the later ones stay in the conversation.",
+    "ed_talk_back": "An entry of its own in the conversation.",
+    "ed_talk_list": "Key while a version is shown.",
+    "ed_talk_close": "Key over the conversation.",
+    "ed_talk_lost": "In place of the key to an old version.",
+    "ed_talk_page": "A version made in the editor, which a card cannot show by itself.",
+    "ed_talk_dropped": "At the top of a very long conversation.",
+    "ed_talk_clear": "Key under the conversation.",
+    "ed_talk_sure": "Before deleting, with the two keys to delete and to keep.",
+    "ed_talk_keep": "Key beside the question."
   },
   "placeholders": {
     "address": "one or more web links",
@@ -223,6 +252,8 @@
     "h": "A height in pixels.",
     "percent": "The zoom, in percent.",
     "model": "an AI model's name",
-    "limit": "a number of tokens"
+    "limit": "a number of tokens",
+    "other": "the name of another of the person's AIs",
+    "seen": "the AI's own sentence on what the photos show"
   }
 }

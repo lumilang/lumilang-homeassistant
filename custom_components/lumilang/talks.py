@@ -188,6 +188,19 @@ class Talks:
         self._keep()
 
     async def async_clear(self, talk_id: str) -> None:
+        """The person deletes what was said. The empty conversation stays known, so that a drawn card's own steps do not
+        begin it anew; they lose the words of the requests too (the drawings stay, for one step back)."""
+        from .draft import DRAFTS
+
+        async with self._lock:
+            if (entry := self._index.get(talk_id)) is None:
+                return
+            self.hass.data[DRAFTS].forget({*entry["of"], *entry["drawn"]})
+            entry["drawn"] = []
+            await self._file(talk_id).async_remove()
+            self._keep()
+
+    async def async_remove(self, talk_id: str) -> None:
         async with self._lock:
             if self._index.pop(talk_id, None) is not None:
                 await self._file(talk_id).async_remove()
@@ -201,7 +214,7 @@ class Talks:
         if any(other in self.hass.data[DESIGNS] for other in self._index[talk_id]["of"]):
             self._keep()
         else:
-            await self.async_clear(talk_id)
+            await self.async_remove(talk_id)
 
     async def async_tidy(self, drafts: set[str], old: str) -> None:
         """Once a day: a conversation about nothing that is left goes a week (`old`) after its last turn."""
@@ -210,7 +223,7 @@ class Talks:
             if left := [of for of in entry["of"] if of in designs or of in drafts]:
                 entry["of"] = left
             elif entry["at"] < old:
-                await self.async_clear(talk_id)
+                await self.async_remove(talk_id)
         if self._index:
             self._keep()
 

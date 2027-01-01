@@ -1465,6 +1465,22 @@ requirements:
     depends_on: [HA-46, HA-110]
     text: requirements/HA-310.md
 
+  - id: HA-320
+    title: "A person shows their own AI what they mean with photos"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-117, HA-174, HA-185]
+    text: requirements/HA-320.md
+
+  - id: HA-321
+    title: "The whole conversation with the person's AI stays readable, and every version can be gone back to"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-117, HA-174, HA-185]
+    text: requirements/HA-321.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

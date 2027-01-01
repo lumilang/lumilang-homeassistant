@@ -7,15 +7,17 @@ import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { BadAnswer, type Bad, LimitDialog, LimitWarning, ModelHint, useLimit } from "./AiLimit";
 import { refusalSaid } from "./AiSheet";
+import { PhotoKey, PhotoRow, seenSaid, usePhotos } from "./Photos";
+import type { Talk } from "./Talk";
 import { MissingSheet, expose, type Found } from "./MissingSheet";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_cut_off: "change.failed.ai_cut_off", ai_unfinished: "change.failed.ai_unfinished", ai_poor: "change.failed.ai_poor", ai_nothing: "change.failed.ai_nothing", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_cut_off: "change.failed.ai_cut_off", ai_unfinished: "change.failed.ai_unfinished", ai_poor: "change.failed.ai_poor", ai_nothing: "change.failed.ai_nothing", ai_cannot: "change.failed.ai_cannot", ai_blind: "photos.blind", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
 /** Which way out goes with it. */
-const BAD = { ai_cut_off: "cut", ai_unfinished: "cut", ai_poor: "poor", ai_nothing: "poor", ai_cannot: "poor", ai_failed: "service" } as const;
+const BAD = { ai_cut_off: "cut", ai_unfinished: "cut", ai_poor: "poor", ai_nothing: "poor", ai_cannot: "poor", ai_failed: "service", ai_blind: "service" } as const;
 const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", camera: "change.nolook.camera", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", picture_bad: "change.nolook.picture_bad", failed: "change.nolook.failed", cut_off: "change.nolook.cut_off", look_slow: "change.nolook.look_slow", not_json: "change.nolook.not_json", no_code: "change.nolook.no_code", wrong_code: "change.nolook.wrong_code", cannot: "change.nolook.cannot", refused: "change.nolook.refused" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
@@ -54,7 +56,7 @@ export function SavedScreens({ current, onAdd, onClose }: { current: string; onA
 
 /** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
  * draft; nothing of the design is changed here. */
-export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string, limit?: string) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
+export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose, talk, onTalk }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; /** Gives the design as it is with the change in it. */ onDraft: (page: Page, told?: string, limit?: string) => Design | void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void; /** Keeps the request and its answer.  @req HA-321 */ talk?: Talk; onTalk?: () => void }) {
   const { t, hass, api } = useApp();
   const [known, setKnown] = useState<Agents | null>(null);
   const [agent, setAgent] = useState("");
@@ -72,7 +74,12 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const [said, setSaid] = useState<string | null>(null);
   const [bad, setBad] = useState<Bad | null>(null);  // what kind of bad answer is said: its way out goes with it
   const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
+  const photos = usePhotos(agent, known?.agents ?? null);
   const limit = useLimit(agent, bad === "cut" || !!steps);
+  /** This request's turn in the conversation, and what the AI says of its drawing and of the photos. */
+  const turn = useRef<ReturnType<Talk["begin"]> | null>(null);
+  const heard = useRef<{ said?: string; seen?: string | null }>({});
+  const end = (...how: Parameters<ReturnType<Talk["begin"]>>) => { void turn.current?.(...how); turn.current = null; };
   const field = useRef<HTMLTextAreaElement>(null);
   /** Whether what is told after the drawing is about the output limit, so that the note gets the agent and offers the steps. */
   const about = useRef(false);
@@ -92,21 +99,28 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     if (first.current) setGap({ found: { matches: [], absent: [] }, page: first.current });
     else if (missing?.matches.length) { setSaid(null); setGap({ found: missing }); return; }
     setBad(BAD[key as keyof typeof BAD] ?? null);
-    setSaid(key === "ai_failed" ? refusalSaid(vars, t) : t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
+    const why = key === "ai_failed" ? refusalSaid(vars, t) : t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars);
+    setSaid(why);
+    if (!first.current) end("failed", { said: why });
+    if (key === "ai_blind") photos.again();
   };
-  const toldNow = () => [told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
+  const toldNow = () => [photos.list.length ? seenSaid(heard.current.seen, t) : "", told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
   /** What the drawing lacks and the home may have; asked about once the drawing is there.  @req HA-292 */
   const lacks = useRef<(Found & { kinds?: string[] }) | null>(null);
   const [gap, setGap] = useState<{ found: Found; page?: Page } | null>(null);
   const first = useRef<Page | null>(null);  // the drawing there was before the devices were exposed: it stands if the next one fails
-  const over = (page: Page) => { if (about.current) onDraft(page, toldNow(), agent); else onDraft(page, toldNow()); onClose(); };
+  const over = (page: Page) => {
+    const now = about.current ? onDraft(page, toldNow(), agent) : onDraft(page, toldNow());
+    end("made", { ...heard.current, ...(now ? { pages: now.pages, header: now.header } : {}) });
+    onClose();
+  };
   const hand = (page: Page) => {
     const found = lacks.current;
     if (!first.current && found?.kinds?.length && (found.matches.length || found.absent.length)) setGap({ found, page }); else over(page);
   };
   const chosen = async (ids: string[] | null) => {
     const { page } = gap!;
-    if (!ids) { setGap(null); if (page) over(page); else setSaid(t("change.failed.ai_cannot")); return; }
+    if (!ids) { setGap(null); if (page) over(page); else { setSaid(t("change.failed.ai_cannot")); end("failed", { said: t("change.failed.ai_cannot") }); } return; }
     try { await expose(hass, ids); } catch { setSaid(t("missing.failed")); return; }
     first.current = page ?? null;
     setGap(null);
@@ -144,6 +158,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     setStep(mend ? "correcting" : "drawing");
     const asked = mend?.wish ?? wish.trim();
     const mine: { done?: boolean } = (run.current = {});
+    turn.current ??= talk?.begin(asked, known?.agents.find((a) => a.id === agent)?.name ?? "", photos.list) ?? null;
     try {
       const unsub = await hass.connection.subscribeMessage<any>(async (ev) => {
         if (mine.done) return;
@@ -162,6 +177,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           return finish(ev.looked.screen);
         }
         if (!ev.made) return;
+        heard.current = { said: ev.made.note || undefined, seen: ev.made.seen ?? (mend ? heard.current.seen : undefined) };
         scrolls.current = !!ev.made.scrolls;
         if (ev.made.missing?.kinds.length) lacks.current = ev.made.missing;
         if (ev.nolook) told.current = t(NOLOOK[ev.nolook as keyof typeof NOLOOK] ?? NOLOOK.no_pictures);
@@ -175,22 +191,23 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });
           if (got && "page" in got) { hand(got.page); } else { setBad("poor"); setSaid(t("change.failed.ai_poor")); }
         } catch { fail("ai_failed"); }
-      }, { type: "lumilang/draft/make", wish: asked, width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft: mend?.screen ?? draft, ...(mend ? { faults: mend.faults } : {}) }, { resubscribe: false });
+      }, { type: "lumilang/draft/make", wish: asked, width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft: mend?.screen ?? draft, ...(mend ? { faults: mend.faults } : {}), ...(photos.list.length ? { photos: photos.list.map((p) => p.full) } : {}) }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
     } catch (e: any) { console.warn("LumiLang: the AI could not be asked:", e?.message ?? e); fail("ai_failed"); }
   };
+  const leave = () => { stop(); end("stopped"); onClose(); };
   const send = () => { if (limit?.small) setSteps("held"); else void ask(); };
   const none = known !== null && known.agents.length === 0;
   const busy = step !== null;
   if (gap) return <MissingSheet found={gap.found} drawn={!!gap.page} said={said} onDone={chosen} />;
   return <>
-    <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
-      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t(busy ? "ai.cancel" : "ai.later")}</button>
+    <Dialog title={t("change.title")} onClose={leave} footer={<>
+      <button class="btn text" onClick={leave}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       {step === "looking" && latest.current && <button class="btn text" onClick={() => finish(latest.current!)}>{t("change.use")}</button>}
       {gone
         ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
-        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={send}>{busy ? t("change.working") : t("change.ask")}</button>}
+        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent || !photos.ready} onClick={send}>{busy ? t("change.working") : t("change.ask")}</button>}
     </>}>
       <p class="muted" style={{ marginTop: 0 }}>{t("change.body")}</p>
       {gone ? <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("change.failed.ai_gone")}</span></div> : none ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("change.no_agent")}</span></div> : (
@@ -205,9 +222,14 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           )}
           {!said && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <ModelHint limit={limit} />
-          <div class="fld">
+          <div class="fld" onPaste={photos.onPaste} onDragOver={photos.onDragOver} onDrop={photos.onDrop}>
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" ref={field} rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
+            <PhotoRow photos={photos} agent={agent} agents={known?.agents ?? null} onAgent={setAgent} busy={busy} />
+            <div class="photo-keys">
+              <PhotoKey photos={photos} disabled={busy} />
+              {!!talk?.turns.length && onTalk && <button type="button" class="btn text" disabled={busy} onClick={onTalk}><Icon name="forum-outline" />{t("talk.title")}</button>}
+            </div>
           </div>
           {step && <p class="fine" role="status">{step === "looking" && round ? t("change.step.looking", { n: round.round, of: round.of }) : t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
           {said && <BadAnswer key={agent} said={said} bad={bad} limit={limit} onOpen={() => setSteps(true)} onClose={() => setSaid(null)} />}

@@ -2,7 +2,8 @@
  * the card's dialog opens. The pictures are the cards themselves, drawn with this home's devices. */
 const PICTURED = ["lights", "blinds", "heating", "music", "room", "printer"];
 
-export function defineEditor(fit, Card) {
+/* `photos`, `talk`: photos.js and talk.js, which the editor has too. */
+export function defineEditor(fit, Card, { photos, talk }) {
     if (customElements.get("lumilang-card-editor")) return;
 
     customElements.define("lumilang-card-editor", class extends HTMLElement {
@@ -10,6 +11,7 @@ export function defineEditor(fit, Card) {
             super();
             this.attachShadow({ mode: "open" });
             this.find = "";
+            this.photos = [];   // beside the sentence, until it is sent (HA-320)
         }
 
         connectedCallback() { if (this.config) this.draw(); }
@@ -17,6 +19,7 @@ export function defineEditor(fit, Card) {
         /* The dialog closed: an AI that still draws for it stops. */
         disconnectedCallback() {
             this.unmake?.();
+            this.turn?.done("stopped");
             this.unmake = this.busy = this.run = null;
         }
 
@@ -57,7 +60,7 @@ export function defineEditor(fit, Card) {
         }
 
         /* A card's own keys go with the choice; where it stands on the dashboard stays. */
-        kept() {
+        rest() {
             const { screen, file, ready, entities, panel_id: _p, mirror: _m, page: _g, ...rest } = this.config;
             return rest;
         }
@@ -97,10 +100,20 @@ export function defineEditor(fit, Card) {
                     font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; }
                 .link:hover, .icon:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
                 .head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; } .head h3 { margin: 0; } .lead { color: var(--secondary-text-color); margin: 0 0 8px; }
+                .photos { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; margin: 8px 0; padding: 8px 8px 0 0; } .photos li { position: relative; }
+                .photos img, .pics img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--divider-color); }
+                .photos button { position: absolute; top: -20px; right: -20px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+                .photos button span { width: 24px; height: 24px; line-height: 22px; text-align: center; border-radius: 50%; border: 1px solid var(--divider-color); box-sizing: border-box; background: var(--card-background-color); color: var(--primary-text-color); font-size: 16px; }
+                .photos button:focus-visible span { outline: 2px solid var(--primary-color); }
+                .talk { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 16px; } .talk li { display: grid; gap: 8px; }
+                .talk .me, .talk .ai { max-width: 88%; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; display: grid; gap: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+                .talk .me { justify-self: end; background: color-mix(in srgb, var(--primary-color) 14%, transparent); } .talk .ai { justify-self: start; justify-items: start; background: var(--secondary-background-color); }
+                .talk small { color: var(--secondary-text-color); } .pics { display: flex; flex-wrap: wrap; gap: 6px; }
                 label.own { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; } label.own input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary-color); }
             </style><div class="body"></div>`;
             const body = this.shadowRoot.querySelector(".body");
             if (this.busy) return this.drawBusy(body);
+            if (this.talking) return this.drawTalk(body);
             if (chosen && !this.fresh) this.drawChosen(body, c); else this.drawChoice(body, c);
         }
 
@@ -148,13 +161,15 @@ export function defineEditor(fit, Card) {
                 body.append(el("p", { className: "lead", textContent: this.say("ed_no_ai") }), el("a", { className: "link", href: "/config/integrations/dashboard", target: "_blank", textContent: this.say("ed_add_ai") }));
                 return;
             }
-            const wish = el("textarea", { value: this.wish || "", maxLength: 1000 }), go = el("button", { type: "button", className: "go", textContent: this.say("ed_make"), disabled: !this.wish?.trim() });
+            const wish = el("textarea", { value: this.wish || "", maxLength: 1000 }), ready = () => !!this.wish?.trim() && this.canSee !== false && !this.adding;
+            const go = el("button", { type: "button", className: "go", textContent: this.say("ed_make"), disabled: !ready() });
             wish.setAttribute("aria-label", this.say(title));
-            wish.oninput = () => { this.wish = wish.value; go.disabled = !wish.value.trim(); };
-            wish.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && this.wish?.trim()) this.make(); };
+            wish.oninput = () => { this.wish = wish.value; go.disabled = !ready(); };
+            wish.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ready()) this.make(); };
             go.onclick = () => this.make();
             if (this.failed) body.append(el("div", { className: "said", role: "status", textContent: this.failed }));
             body.append(wish);
+            this.drawPhotos(body, wish);
             const typing = this.typing;
             if (typing) setTimeout(() => { wish.focus(); wish.setSelectionRange(...typing); });
             if (examples.length && !this.wish) body.append(el("div", { className: "eg" }, ...examples.map((text) => {
@@ -186,6 +201,132 @@ export function defineEditor(fit, Card) {
             }
             act.append(el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
             body.append(act);
+            if (this.kept?.turns.length) {
+                const open = el("button", { type: "button", className: "link", textContent: this.say("ed_talk") });
+                open.onclick = () => { this.talking = true; this.opened = null; this.draw(); this.shadowRoot.querySelector(".body button")?.focus(); };
+                body.append(open);
+            }
+        }
+
+        // --- photos beside the sentence (HA-320) -----------------------------------------------
+
+        get agentNow() { return this.agent || this.ai.preferred; }
+
+        /* Whether this AI can be given photos; null while that is unread, and with no photos. Without it nothing is sent. */
+        get canSee() {
+            if (!this.photos.length) return null;
+            return this.readers ? !!this.readers[this.agentNow] : false;
+        }
+
+        /* `again`: only who can be given photos is asked anew, as an answer has shown that one cannot. */
+        async addPhotos(files, again = false) {
+            if ((!files.length && !again) || this.adding) return;
+            this.adding = true;
+            const got = await photos.withFiles(this.photos, files);
+            Object.assign(this, { photos: got.photos, photoProblem: got.problem, adding: false });
+            if (this.photos.length) this.readers = await this.h.callWS({ type: "lumilang/draft/readers", agents: this.ai.agents.map((a) => a.id) }).catch(() => ({}));
+            if (!this.busy) this.draw();
+        }
+
+        drawPhotos(body, wish) {
+            const { el } = this, file = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+            const add = el("button", { type: "button", className: "link", textContent: this.say("ed_photos"), disabled: this.photos.length >= photos.MOST });
+            add.onclick = () => file.click();
+            file.onchange = () => this.addPhotos([...file.files]);
+            wish.onpaste = (e) => { const files = photos.filesOf(e.clipboardData); if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); this.addPhotos(files); } };
+            wish.ondragover = (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); };
+            wish.ondrop = (e) => { const files = photos.filesOf(e.dataTransfer); if (files.length) { e.preventDefault(); this.addPhotos(files); } };
+            if (this.photos.length) body.append(el("ul", { className: "photos" }, ...this.photos.map((p, i) => {
+                const gone = el("button", { type: "button", title: this.say("ed_photo_remove", { n: i + 1 }) }, el("span", { textContent: "×" }));
+                gone.setAttribute("aria-label", gone.title);
+                gone.onclick = () => { this.photos = this.photos.filter((x) => x !== p); this.photoProblem = null; this.draw(); this.shadowRoot.querySelector(".photos button, .addphoto")?.focus(); };
+                return el("li", {}, el("img", { src: photos.src(p.small), alt: this.say("ed_photo", { n: i + 1 }) }), gone);
+            })));
+            add.classList.add("addphoto");
+            body.append(add, file);
+            if (this.photoProblem) body.append(el("div", { className: "said", role: "alert", textContent: this.say(`ed_photos_${this.photoProblem}`) }));
+            if (this.canSee === false) {
+                const name = (id) => this.ai.agents.find((a) => a.id === id)?.name || id, other = this.ai.agents.find((a) => this.readers?.[a.id]);
+                const note = el("div", { className: "said", role: "alert" }, this.say(other ? "ed_blind_other" : "ed_blind", { name: name(this.agentNow), other: other?.name }), el("br"));
+                const key = (text, run) => { const b = el("button", { type: "button", className: "link", textContent: text }); b.onclick = () => { run(); this.draw(); }; note.append(b); };
+                if (other) key(this.say("ed_blind_use", { other: other.name }), () => { this.agent = other.id; this.held = false; });
+                key(this.say("ed_photos_without"), () => { this.photos = []; });
+                body.append(note);
+            }
+        }
+
+        // --- the conversation about this card (HA-321) -----------------------------------------
+
+        async loadTalk() {
+            const of = this.drawn && this.config.screen, at = this.about ? { talk: this.about } : {};
+            const got = of || this.about ? await this.h.callWS({ type: "lumilang/talk/get", ...(of ? { of } : {}), ...at }).catch(() => null) : null;
+            if (JSON.stringify(got) === JSON.stringify(this.kept ?? null)) return;
+            this.kept = got;
+            if (got?.talk) this.about = got.talk;
+            if (!this.busy && this.isConnected) this.draw();
+        }
+
+        drawTalk(body) {
+            const { el } = this, key = (text, run, name = "link") => { const b = el("button", { type: "button", className: name, textContent: text }); b.onclick = run; return b; };
+            if (this.opened) {
+                const { turn, draft, rows } = this.opened, card = document.createElement("lumilang-card"), box = el("div", { className: "now" }, card);
+                card.layout = "grid";
+                card.setConfig({ screen: draft });
+                card.hass = this.h;
+                box.style.height = `${64 * rows - 8}px`;
+                body.append(key(this.say("ed_talk_list"), () => { this.opened = null; this.draw(); this.shadowRoot.querySelector(`[data-turn="${turn.id}"]`)?.focus(); }), el("h3", { textContent: this.say("ed_talk_version", { n: turn.n }) }),
+                    el("p", { className: "lead", textContent: turn.wish }), box, el("div", { className: "act" }, key(this.say("ed_talk_use"), () => this.useVersion(), "go")));
+                return;
+            }
+            const when = (at) => (at ? new Date(at).toLocaleString(this.h.locale?.language, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+            body.append(key(this.say("ed_talk_close"), () => { this.talking = false; this.talkSaid = null; this.draw(); }), el("h3", { textContent: this.say("ed_talk") }));
+            if (this.talkSaid) body.append(el("div", { className: "said", role: "alert", textContent: this.talkSaid }));
+            const { turns, dropped } = this.kept ?? { turns: [] };
+            if (dropped) body.append(el("p", { className: "lead", textContent: this.say("ed_talk_dropped", { n: dropped }) }));
+            body.append(el("ol", { className: "talk" }, ...turns.map((x) => {
+                if (x.state === "back") return el("li", {}, el("small", { textContent: `${this.say("ed_talk_back", { n: x.back })} ${when(x.at)}` }));
+                const me = el("div", { className: "me" }), ai = el("div", { className: "ai" }, el("small", { textContent: x.ai || this.say("ed_talk_ai") }));
+                if (x.photos?.length) me.append(el("div", { className: "pics" }, ...x.photos.map((p, i) => el("img", { src: photos.src(p), alt: this.say("ed_photo", { n: i + 1 }) }))));
+                me.append(el("div", { textContent: x.wish }), el("small", { textContent: when(x.at) }));
+                ai.append(el("div", { textContent: x.state === "asked" ? this.say("ed_talk_none") : x.state === "stopped" ? this.say("ed_talk_stopped") : x.said || this.say(x.state === "made" ? "ed_talk_made" : "ai_cannot") }));
+                if (x.seen) ai.append(el("small", { textContent: this.say("ed_seen", { seen: x.seen }) }));
+                if (x.kind) {
+                    const look = key(this.say("ed_talk_look", { n: x.n }), () => this.openVersion(x));
+                    look.dataset.turn = x.id;
+                    ai.append(look);
+                } else if (x.state === "made") ai.append(el("small", { textContent: this.say("ed_talk_lost") }));
+                return el("li", {}, me, ai);
+            })));
+            if (!this.kept?.talk) return;
+            // Deleting asks once more in its own place: a dashboard dialog has no second window.
+            body.append(this.clearing ? el("div", { className: "said", role: "alert" }, this.say("ed_talk_sure"), el("br"), key(this.say("ed_talk_clear"), () => this.clearTalk()), " ", key(this.say("ed_talk_keep"), () => { this.clearing = false; this.draw(); }))
+                : key(this.say("ed_talk_clear"), () => { this.clearing = true; this.draw(); }));
+        }
+
+        /* An older version drawn here; the card stays as it is until the person goes back to it. */
+        async openVersion(turn) {
+            const got = await this.h.callWS({ type: "lumilang/talk/open", talk: this.kept.talk, turn: turn.id, ...(this.drawn ? { draft: this.config.screen } : {}) }).catch(() => null);
+            const made = got?.draft && await this.h.callWS({ type: "lumilang/draft/get", draft: got.draft }).catch(() => null);
+            this.talkSaid = made ? null : this.say(got?.pages ? "ed_talk_page" : "ed_talk_lost");
+            if (made) await this.look(made).catch(() => []);   // as high as its content
+            this.opened = made ? { turn, draft: made.screen, rows: made.rows, made } : null;
+            this.draw();
+            this.shadowRoot.querySelector(".body button")?.focus();
+        }
+
+        useVersion() {
+            const { turn, draft, rows, made } = this.opened;
+            talk.began((m) => this.h.callWS(m), { talk: this.kept.talk, back: turn.n }).talk.then(() => this.loadTalk());
+            Object.assign(this, { drawn: made, asked: draft, opened: null, talking: false, failed: null, hint: null, fresh: false });
+            const { colours: _c, ...rest } = this.rest();
+            this.change({ ...rest, screen: draft, grid_options: { ...rest.grid_options, columns: 12, rows } });
+        }
+
+        async clearTalk() {
+            await this.h.callWS({ type: "lumilang/talk/clear", talk: this.kept.talk }).catch(() => {});
+            Object.assign(this, { clearing: false, talking: false, about: null, kept: null });
+            this.draw();
+            this.loadTalk();
         }
 
         /* Asked once for each AI task, and every few seconds while Send waits for more; null while unread. Where Home
@@ -226,6 +367,7 @@ export function defineEditor(fit, Card) {
 
         stop() {
             this.unmake?.();
+            this.turn?.done("stopped").then(() => this.loadTalk());
             this.unmake = this.busy = null;
             this.draw();
         }
@@ -243,12 +385,17 @@ export function defineEditor(fit, Card) {
             this.failed = this.cut = null;
             this.busy = faults ? "correcting" : "drawing";
             this.draw();
-            const wish = faults?.wish ?? this.wish.trim(), run = this.run = {};
-            const end = (key, vars) => { this.unmake?.(); this.unmake = this.busy = null; this.failed = key && this.say(key, vars); this.cut = key === "ai_cut_off" || key === "ai_unfinished"; this.draw(); };
+            const wish = faults?.wish ?? this.wish.trim(), run = this.run = {}, shots = this.photos;
+            if (!faults) this.turn = talk.began((m) => this.h.callWS(m), { ...(chosen ? { of: chosen } : {}), ...(this.about ? { talk: this.about } : {}), wish, ai: this.ai.agents.find((a) => a.id === agent)?.name || agent,
+                ...(shots.length ? { photos: shots.map((p) => p.small) } : {}) });
+            const turn = this.turn;
+            turn.talk.then((id) => { if (id) this.about = id; });
+            const end = (key, vars) => { this.unmake?.(); this.unmake = this.busy = null; this.failed = key && this.say(key, vars); turn.done("failed", { said: this.failed }).then(() => this.loadTalk()); if (key === "ai_blind") this.addPhotos([], true); this.cut = key === "ai_cut_off" || key === "ai_unfinished"; this.draw(); };
             const off = this.h.connection.subscribeMessage(async (ev) => {
                 if (run !== this.run || !this.busy) return;
                 if (ev.step) { this.busy = ev.step; this.told.textContent = this.say(`ed_step_${ev.step}`); return; }
                 // A mending that fails leaves the drawing it was to mend, shown as a try that did not succeed.
+                if (ev.made && shots.length) ev.made.saw = ev.made.seen || faults?.saw || "";
                 if (ev.failed) return faults ? this.take(faults, "ed_flawed") : end(ev.failed, ev.with);
                 const bad = await this.checked(ev.made);
                 if (run !== this.run || !this.busy) return;
@@ -256,7 +403,7 @@ export function defineEditor(fit, Card) {
                 if (bad?.length && !ev.made.mended && !faults) return this.make({ ...ev.made, wish, faults: bad });
                 this.take(ev.made, bad ? bad.length > 0 && "ed_flawed" : "ed_unchecked");
             }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
-                ...(chosen ? { draft: chosen } : from ? { ready: this.config.ready, entities: this.config.entities ?? [], ...(this.place ? { grid_options: this.place } : {}) } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
+                ...(chosen ? { draft: chosen } : from ? { ready: this.config.ready, entities: this.config.entities ?? [], ...(this.place ? { grid_options: this.place } : {}) } : {}), ...(faults ? { faults: faults.faults } : {}), ...(shots.length ? { photos: shots.map((p) => p.full) } : {}) }, { resubscribe: false });
             this.unmake = () => off.then((f) => f()).catch(() => {});
             off.catch((e) => end("ai_failed", { reason: e?.message || String(e) }));
         }
@@ -277,8 +424,10 @@ export function defineEditor(fit, Card) {
             this.drawn = made;
             this.earlier = null;
             this.fresh = false;
-            this.hint = made.unshared?.length ? this.say("ed_unshared", { name: made.unshared.join(", ") }) : null;
-            const { colours: _c, ...rest } = this.kept();
+            this.hint = [made.saw ? this.say("ed_seen", { seen: made.saw }) : made.saw === "" && this.say("ed_unseen"), made.unshared?.length && this.say("ed_unshared", { name: made.unshared.join(", ") })].filter(Boolean).join(" ") || null;
+            this.photos = [];
+            this.turn?.done("made", { draft: made.screen, ...(made.note ? { said: made.note } : {}), ...(made.saw ? { seen: made.saw } : {}) }).then(() => this.loadTalk());
+            const { colours: _c, ...rest } = this.rest();
             this.change({ ...rest, screen: made.screen, grid_options: { ...rest.grid_options, columns: 12, rows: made.rows } });
             this.drawnOf(made.screen);
         }
@@ -321,14 +470,16 @@ export function defineEditor(fit, Card) {
             const made = await this.h.callWS({ type: "lumilang/draft/get", draft: screen, back }).catch(() => null);
             if (back) this.failed = this.hint = null;
             if (back && made?.ready) {   // the ready card this one was made from, as it was
-                const { ready, entities, grid_options } = made.ready, { grid_options: _g, colours: _c, ...rest } = this.kept();
+                const { ready, entities, grid_options } = made.ready, { grid_options: _g, colours: _c, ...rest } = this.rest();
                 this.drawn = this.asked = null;
+                this.loadTalk();
                 this.change({ ...rest, ready, entities, ...(grid_options ? { grid_options } : {}) });
                 return;
             }
             this.asked = made?.screen ?? screen;
             if (back && made) await this.look(made).catch(() => []);   // as high as this step's content, not the last one's
             this.drawn = made;
+            this.loadTalk();
             if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: made.rows } }); return; }
             this.draw();
         }
@@ -383,7 +534,7 @@ export function defineEditor(fit, Card) {
                 shot.append(whole);
             }
             const pick = el("button", { type: "button", className: "pick", disabled: !config }, shot, el("div", { className: "name", textContent: name }));
-            pick.onclick = () => { this.fresh = false; this.wish = ""; this.failed = null; this.change({ ...this.kept(), ...config }); };
+            pick.onclick = () => { this.fresh = false; this.about = this.kept = null; this.photos = []; this.wish = ""; this.failed = null; this.change({ ...this.rest(), ...config }); };
             return pick;
         }
 
@@ -392,7 +543,7 @@ export function defineEditor(fit, Card) {
             if (c.screen && this.asked !== c.screen) { this.asked = c.screen; this.drawn = null; this.drawnOf(c.screen); }
             const name = c.ready ? this.say(`ready_${c.ready}`) : this.drawn?.title || (c.file ? fit.fileName(c.file) : (this.mine || []).find((d) => d.config.screen === c.screen)?.name) || "";
             const again = el("button", { type: "button", className: "link", textContent: this.say("ed_another") });
-            again.onclick = () => { this.earlier = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
+            again.onclick = () => { this.earlier = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = this.about = this.kept = null; this.photos = []; const { colours: _c, grid_options: _o, ...rest } = this.rest(); this.config = rest; this.draw(); };
             body.append(el("div", { className: "head" }, el("h3", { textContent: name }), again));
             this.drawPreview(body, c);
             if (c.ready === "printer") this.drawPrinters(body, c);

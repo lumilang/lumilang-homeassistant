@@ -2,9 +2,11 @@
  * against a Haiku for drawing. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineEditor } from "../../custom_components/lumilang/frontend/card-editor.js";
+import * as photos from "../../custom_components/lumilang/frontend/photos.js";
+import * as talk from "../../custom_components/lumilang/frontend/talk.js";
 import texts from "../../custom_components/lumilang/frontend/text.json";
 
-defineEditor({ printersOf: async () => [], bestRoom: () => null, devicesFor: () => [] }, { offered: null, texts: async () => texts });
+defineEditor({ printersOf: async () => [], bestRoom: () => null, devicesFor: () => [] }, { offered: null, texts: async () => texts }, { photos, talk });
 
 const settle = async () => { for (let i = 0; i < 8; i++) await vi.advanceTimersByTimeAsync(0); };
 async function open(limit: (agent: string) => unknown, language = "en", agents = [{ id: "ai_task.one", name: "One" }]) {

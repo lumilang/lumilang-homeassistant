@@ -105,6 +105,17 @@ async def test_it_goes_with_its_design_and_can_be_cleared_alone(home, say, hass_
     assert (await say("talk/done", **b, state="made")) == {"kept": False}  # an answer that comes after that
 
 
+async def test_a_cleared_conversation_does_not_come_back_from_the_cards_own_steps(home, asking, say):  # noqa: F811
+    first = (await asking(Ai(answer()), "PRIVATE WORDS"))[-1]["made"]["screen"]
+    got = await say("talk/get", of=first)
+    await say("talk/clear", talk=got["talk"])
+    assert (await say("talk/get", of=first))["turns"] == []
+    assert "PRIVATE WORDS" not in json.dumps(home.data[draft.DRAFTS]._drafts)
+    assert (await say("draft/get", draft=first))["screen"] == first  # the card itself is as it was
+    again = await _asked(say, first, "bigger")
+    assert [t["wish"] for t in (await say("talk/get", of=first))["turns"]] == ["bigger"] and again["talk"] == got["talk"]
+
+
 async def test_no_word_of_it_is_in_what_leaves_or_in_the_design(home, say, hass_storage):  # noqa: F811
     of = await _design(home)
     await _asked(say, of, "SECRET WISH", said="SECRET ANSWER", pages=PAGES)
