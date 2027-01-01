@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 import contextlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -82,6 +82,7 @@ WORK_FACTOR = 2  # ... and all pictures together are made in at most half of one
 # REST_MOST s later: a new one is found soon after it is there, and one that never changes is hardly asked.
 REST_SHARE, REST_MOST = 1 / 4, 2.0
 LINK_REST = 1  # s from a picture to the next ask of a panel that opens a connection for each (`_Link.via`)
+DECODERS = 2  # source pictures decoded at a time: one may take 150 MB while it is
 BATTERY_PACE = 5.0  # s between the pictures of a camera on a battery, which wakes for each
 LEAST_SIDE = 8  # px: an integration without a picture may give a tiny blank one in its place
 FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
@@ -466,6 +467,26 @@ class CameraFeed:
         self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
         self.seen: dict[str, _Seen] = {}
         self.shapes: dict[str, _Shape] = {}
+        self.decoding = 0
+        self.turns: list[asyncio.Future[None]] = []  # who waits to decode
+
+    @contextlib.asynccontextmanager
+    async def _decoder(self) -> AsyncIterator[None]:
+        """One of the DECODERS places, the newest asker first: what is looked at now comes before what has waited."""
+        if self.decoding < DECODERS:
+            self.decoding += 1
+        else:
+            self.turns.append(turn := self.hass.loop.create_future())
+            await turn
+        try:
+            yield
+        finally:
+            waiting = [turn for turn in self.turns if not turn.done()]  # the rest were stopped
+            if waiting:
+                waiting.pop().set_result(None)
+            else:
+                self.decoding -= 1
+            self.turns = waiting
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -475,6 +496,10 @@ class CameraFeed:
         for slot in self.slots.values():  # only what somebody watches is held, however many cameras there are
             if slot.bodies and all(now - asked >= FORMAT_SECONDS for asked in slot.formats.values()):
                 slot.bodies = {}
+        watched = {key[0] for key, slot in self.slots.items() if slot.bodies or slot.task}
+        for entity, raw in self.raws.items():
+            if entity not in watched and raw.task is None:  # as for a panel that is offline
+                raw.data = None
         asked = {key[0] for key in self.slots}
         # An outage outlives the pause between two tries; one nobody asked about for long may have ended unseen.
         gone = {entity: now if entity in asked else at for entity, at in self.gone.items()}
@@ -679,7 +704,7 @@ class CameraFeed:
 
     async def _fetch(self, slot: Slot) -> None:
         """One snapshot, encoded in every format asked for; on failure the last frames stay."""
-        started, why = monotonic(), ""
+        started, waited, why = monotonic(), 0.0, ""
         try:
             async with asyncio.timeout(FETCH_SECONDS):
                 raw, made = await self._raw(slot)
@@ -687,12 +712,17 @@ class CameraFeed:
             if seen and self._live(slot.entity_id) and monotonic() - seen.since >= self._limit(slot):
                 raise Refused(NO_NEW_PICTURE)
             asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_SECONDS]
-            formats, began = tuple(sorted(asked or ["raw"])), monotonic()
+            formats, queued = tuple(sorted(asked or ["raw"])), monotonic()
+            began = queued
             alike = (s for s in self.slots.values() if s.key[:-1] == slot.key[:-1] and s.made == made)  # at any pace
             if same := next((s for s in alike if all(fmt in s.bodies for fmt in formats)), None):
                 slot.bodies = same.bodies
             else:
-                slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, slot.at, formats)
+                async with self._decoder():
+                    began = monotonic()
+                    waited = began - queued
+                    args = (raw, slot.box, slot.fit, slot.at, formats)
+                    slot.bodies = await self.hass.async_add_executor_job(_encode, *args)
             slot.made = made
             slot.work = monotonic() - began  # next to nothing for a picture that stands still
         except TimeoutError:
@@ -704,7 +734,7 @@ class CameraFeed:
         else:
             slot.error = None
         finally:
-            slot.took = monotonic() - started
+            slot.took = monotonic() - started - waited
             slot.failures = slot.failures + 1 if slot.error else 0
             if not slot.error:
                 slot.confirmed, slot.cost = monotonic(), slot.took
@@ -720,9 +750,12 @@ class CameraFeed:
         if slot.error:
             self._report(slot)
 
-    async def answer(self, token: str, query: Any, etags: set[str], via: Any = None) -> web.StreamResponse:
+    async def answer(
+        self, token: str, query: Any, etags: set[str], via: Any = None, hidden: bool = False
+    ) -> web.StreamResponse:
         """`via`: the connection it came over. An asker that closed the one before opens one for each picture, which
-        keeps a small panel busy: it is told to rest between two."""
+        keeps a small panel busy: it is told to rest between two. So is one whose own connection is `hidden` by a
+        proxy, unless its request says that it keeps it (`keep=1`)."""
         now = monotonic()
         self._prune(now)
         link = self.links.get(token)
@@ -734,7 +767,8 @@ class CameraFeed:
             box, fmt = _asked(query, link.box)
         except ValueError as err:
             return web.Response(status=HTTPStatus.BAD_REQUEST, text=str(err))
-        rest = link.rest if link.via not in (None, via) and link.via.transport is None else 0
+        closed = link.via not in (None, via) and link.via.transport is None
+        rest = link.rest if closed or (hidden and query.get("keep") != "1") else 0
         link.via = via
         slot = self._slot(link, box)
         if slot is None:
@@ -840,7 +874,9 @@ class CameraView(HomeAssistantView):
 
     async def get(self, request: web.Request, token: str) -> web.StreamResponse:
         etags = _etags(request.headers.get("If-None-Match", ""))
-        return await self.feed.answer(token, request.query, etags, request.protocol)
+        # A panel's requests name Espressif's client; a browser keeps its connection.
+        hidden = "X-Forwarded-For" in request.headers and request.headers.get("User-Agent", "").startswith("ESP32")
+        return await self.feed.answer(token, request.query, etags, request.protocol, hidden)
 
 
 def _etags(header: str) -> set[str]:

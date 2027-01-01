@@ -158,7 +158,10 @@ async def test_a_preview_gives_a_panel_short_of_memory_few_pictures(hass, saved,
     fire(hass, "up/health", {"up_ms": 50_000, "heap": 90_000})
     design = {"pages": [{"title": "Door", "tiles": ["camera.door"]}]}
     assert (await _start(await hass_ws_client(hass), design=design))["success"]
-    await hass.async_block_till_done()
+    for _ in range(500):  # the answer comes before the design is compiled and its camera has a link
+        if (feed := hass.data[DOMAIN].get("camera")) and feed.links:
+            break
+        await asyncio.sleep(0.01)
 
     def paces() -> set[float]:
         return {link.pace for link in hass.data[DOMAIN]["camera"].links.values()}
