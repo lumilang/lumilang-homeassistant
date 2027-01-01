@@ -422,10 +422,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .sizes button { flex: 1; border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: 10px; padding: 8px 4px 6px; cursor: pointer; display: grid; justify-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); position: relative; }
 .sizes button[aria-pressed="true"] { border-color: var(--primary-color); background: var(--df-sel); color: var(--primary-color); }
 .sizes button:disabled { opacity: .4; cursor: not-allowed; }
-.sizes button.off[aria-pressed="true"] { border-color: var(--warning-color); background: none; color: var(--secondary-text-color); cursor: default; }
 .sizes .rec { font-size: 10px; color: var(--primary-color); }
-.sizes .why { font-size: 10px; line-height: 1.25; text-align: center; color: var(--secondary-text-color); }
-.sizes button.off[aria-pressed="true"] .why { color: var(--warning-color); }
 .sizes i { display: grid; gap: 2px; }
 .sizes i b { display: block; background: currentColor; opacity: .55; border-radius: 2px; }
 .chk { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
@@ -555,7 +552,6 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .edit .tile.hit { background: none; border-color: transparent; cursor: grab; touch-action: none; }
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.stage.plain .tile.hit.refused { outline-color: var(--error-color); }
 .stage.plain .tile.hit.leaves { outline-color: var(--warning-color); }
 /* What a resize does, on the held tile's upper edge, so that it is seen whole; the glass does not cut it. */
 .glass:has(.size-note) { overflow: visible; }
@@ -563,7 +559,6 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .size-note { position: absolute; top: -26px; left: 4px; z-index: 6; width: max-content; padding: 4px 10px; border-radius: 14px; pointer-events: none; font-size: 13px; line-height: 20px; white-space: nowrap;
   background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .size-note.right { left: auto; right: 4px; }
-.tile.hit.refused .size-note { background: var(--error-color); }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .handle { position: absolute; right: 0; bottom: 0; width: min(44px, 34%); height: min(44px, 50%); cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of

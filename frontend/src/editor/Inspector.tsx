@@ -248,6 +248,7 @@ export function Inspector(p: InspectorProps) {
     return (
       <div>
         <h3>{t("inspector.design")}</h3>
+        {p.design.layout !== "flow" && <p class="fine">{t("layout.flow_hint")}</p>}
         {p.onSize && (
           <div class="fld">
             <span class="lbl">{t("size.title")}</span>
