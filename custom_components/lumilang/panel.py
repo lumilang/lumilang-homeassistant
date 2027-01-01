@@ -315,6 +315,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._state: dict[str, Any] = {}
         self._pending: dict[str, Any] = {}
         self._flush_unsub: Callable[[], None] | None = None
+        self._state_due = self._state_sending = False  # the retained state: changed since sent; being sent
         self.clock = stamps.Clock(stamps.HA)  # PRO-7: HA's Lamport clock, resumed from the store
         self.table = stamps.Table(stamps.HA)  # the newest stamp applied per shared key
         self._revision = 0  # `~r` of the last patch; a change sent no other way skips one, so the panel reads whole
@@ -2244,6 +2245,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._report_waiters.append((doc.get("id"), fut))
         if not held_back:
             await self.async_send(DN_STATE, self._state_json(), retain=True)
+            self._state_due = self._state_sending  # the last screen's, sent before, may be answered after this one
         if sends:
             self._screen_sent = await self.async_doc_payload(glass)
             await self.async_send(DN_DOC, self._screen_sent, retain=True)
@@ -2302,7 +2304,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self._rotate_unsub:
             self._rotate_unsub()
             self._rotate_unsub = None
-        self._pending = {}
+        self._pending, self._state_due = {}, False
         self._actions, self._controls, self._agreed, self._operated = {}, {}, {}, set()
         self._shapes = {}
         self._runs = None
@@ -2336,6 +2338,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # The retained state is the truth a reconnecting panel gets; the patch is the fast path. Both carry `~r`, one
         # past the last patch's: a live panel that took every patch since it last read a state whole skips this one.
         self._state.update(patch)
+        self._pending = {k: v for k, v in self._pending.items() if k not in patch}  # an older value still waiting
         head: dict[str, Any] = {}
         if self.stamped:
             self._revision += 1
@@ -2344,11 +2347,28 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             if not self.sleeping:  # a sleeper's radio is off: the patch would only be lost
                 wire = {**head, **patch, **(stamp.wire() if stamp else {})}
                 await self.async_send(DN_PATCH, json.dumps(wire), qos=0)
-            await self.async_send(DN_STATE, self._state_json(head), retain=True)
-            await self._async_send_rev()
         except HomeAssistantError as err:
             self._unsent.setdefault(DN_STATE, "")  # the patch failed first: the retained state is behind it too
             _LOGGER.warning("%s: patch not sent: %s", self.panel_id, err)
+            return
+        self._state_due = True
+        if not self._state_sending:
+            self.hass.async_create_task(self._send_state(), eager_start=True)
+
+    async def _send_state(self) -> None:
+        """The whole state and its revision, one send at a time: behind a slow broker the newest waits, not each."""
+        self._state_sending = True
+        try:
+            while self._state_due:
+                self._state_due = False
+                head = {stamps.WIRE_R: self._revision} if self.stamped else {}
+                try:
+                    await self.async_send(DN_STATE, self._state_json(head), retain=True)
+                    await self._async_send_rev()
+                except HomeAssistantError as err:
+                    _LOGGER.warning("%s: state not sent: %s", self.panel_id, err)
+        finally:
+            self._state_sending = False
 
     def diagnostics(self) -> dict[str, Any]:
         """What a support request needs: the glass, the screen and its hash, what is unresolved, open repairs."""
