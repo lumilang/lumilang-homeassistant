@@ -27,6 +27,7 @@ import yaml
 
 from . import display as displays, document as documents, legacy, messages, picture_sources
 from .const import DOMAIN
+from .design_changes import changes
 from .files import FILES
 from .library import LIBRARY
 from .messages import KeyedError
@@ -397,7 +398,7 @@ class DesignStore:
     async def async_history(self, design_id: str) -> dict[str, Any]:
         """The design's saved versions, newest first, as the editor lists them; `dropped`: saves no longer kept."""
         entry = await self._async_kept(design_id)
-        kept = len(entry["versions"])
+        kept, known = len(entry["versions"]), self._with_before(design_id, entry["versions"])
         versions = [
             {
                 "rev": v["rev"],
@@ -406,8 +407,9 @@ class DesignStore:
                 "pages": len(pages_of(v["spec"])),
                 "tiles": sum(len(p.get("tiles") or []) for p in pages_of(v["spec"])),
                 "room": "area" in v["spec"],
+                **({"changes": changes(before, v, pages_of, self._tile_name)} if before else {}),
             }
-            for v in reversed(self._with_before(design_id, entry["versions"]))
+            for before, v in reversed([*zip([None, *known], known, strict=False)])
         ]
         return {
             "versions": versions,
@@ -421,6 +423,11 @@ class DesignStore:
         """`versions`, oldest first, with what the design was before it became one document, where that was dropped."""
         before = self._require(design_id).get("before")
         return versions if before is None or any(v["rev"] == before["rev"] for v in versions) else [before, *versions]
+
+    def _tile_name(self, tile: dict[str, Any]) -> str:
+        entity = str(tile.get("entity") or "")
+        state = self.hass.states.get(entity) if entity else None
+        return tile.get("name") or (state.name if state else entity or str(tile.get("tile") or ""))
 
     async def async_version(self, design_id: str, rev: int) -> dict[str, Any]:
         """One saved version's fields (name, board, area_id, spec)."""

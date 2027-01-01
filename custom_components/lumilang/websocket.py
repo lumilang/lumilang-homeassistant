@@ -334,7 +334,10 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         # Deleting it removes its add-on login, which restarts the Mosquitto add-on (the built-in broker's does not).
         "broker_restart_on_delete": bool(panel.config_entry.data.get(CONF_LOGIN))
         and panel.config_entry.data.get(CONF_TRANSPORT) != TRANSPORT_WS,
-        "display": panel.display.as_dict(),
+        # None while nobody knows the glass: a guess would redraw the design for a panel it was just put on (HA-312).
+        "display": panel.display.as_dict()
+        if displays.known(announce, panel.config_entry.options.get(CONF_DISPLAY))
+        else None,
         "theme_tokens": list(panel.theme_tokens),  # its own contract's colour tokens, else lumilang-theme's
     }
 

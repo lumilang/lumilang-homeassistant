@@ -185,7 +185,7 @@ describe("start from (HA-58)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns())[0]?.rev).toBe(2));
     const [d] = await api.listDesigns();
-    expect(d.pages[0].layout).toBe("focus");
+    expect([d.layout, d.pages[0].layout]).toEqual(["flow", undefined]);
     expect(d.pages[0].tiles).toEqual([{ entity: "weather.home", size: "2x2" }]);
   });
 
