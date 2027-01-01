@@ -85,6 +85,8 @@ describe("a document of every page", () => {
     const at = (n: number, regular: number) => ({ id: `t${n}`, hidden: `{floor(page) != ${n}}`, when: { regular: { hidden: `{floor(page) != ${regular}}`, height: "30%" } } });
     const sized = onePage({ root: { children: [{ id: "grid0", children: [at(1, 0), at(3, 1)] }] } }, 1, "regular");
     expect(sized.root.children[0].children).toEqual([{ id: "t3", height: "30%", when: {} }]); // its place on this glass
+    const row = onePage({ root: { type: "dimmer", when: { regular: { type: "row", span: 2 } } } }, 0, "regular").root;
+    expect(row).toEqual({ type: "dimmer", span: 2, when: { regular: { type: "row" } } }); // a component keeps its name
     const other = { id: "x" };
     expect(onePage(other, 0)).toBe(other); // not a compiled screen: as it is
   });

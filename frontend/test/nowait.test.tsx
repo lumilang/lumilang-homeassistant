@@ -19,6 +19,8 @@ const tiles = () => [...document.querySelectorAll(".glass .tile.hit")] as HTMLEl
 
 beforeEach(() => {
   localStorage.clear();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} } as never);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const glass = (this as HTMLElement).classList?.contains("glass"), [x, y, w, h] = glass ? [100, 100, 592, 392] : [0, 0, 0, 0];
     return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y, toJSON() {} } as DOMRect;
@@ -26,14 +28,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-/** The editor open on two tiles, then Home Assistant `slow` (5 s an answer) or `gone`; `shown`: what the glass was last sent. */
-async function open(state: "slow" | "gone") {
+/** The editor open on two tiles, then Home Assistant as before, `slow` (5 s an answer) or `gone`; `shown`: what the glass was last sent. */
+async function open(state: "here" | "slow" | "gone") {
   const { sent } = await import(/* @vite-ignore */ `file://${__dirname}/fake-bundle/panel.js`);
   const base = nativeApi({ designs: [design] });
   let on = false;
   const late = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => {
     if (on && state === "gone") throw new Error("connection lost");
-    if (on) await new Promise((r) => setTimeout(r, 5000));
+    if (on && state === "slow") await new Promise((r) => setTimeout(r, 5000));
     return f(...a);
   };
   const api = { ...base, compile: late(base.compile) } as Api;
@@ -41,15 +43,20 @@ async function open(state: "slow" | "gone") {
   await waitFor(() => expect(tiles()).toHaveLength(2), { timeout: 10000 });
   await act(async () => {});
   on = true;
-  const shown = () => JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0].children.filter((k: any) => /^t\d+$/.test(k.id)).map((k: any) => [k.text, k.span]);
-  const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-  return { shown, soon };
+  // A tile is a `t` node in a `w` one, which the editor's marks give its width.
+  const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.span]] : page(k)));
+  const shown = () => page(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root);
+  const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // the 50 ms are the speed check's (perf/run.mjs)
+  const hold = async (i: number) => { fireEvent.keyDown(tiles()[i], { key: "Enter" }); await soon(); }; // picked up with the keys
+  return { shown, soon, hold };
 }
 
 describe("the editor shows an edit without an answer (HA-313)", () => {
-  for (const state of ["slow", "gone"] as const) {
-    it.fails(`a tile removed and brought back: Home Assistant ${state}`, async () => {
-      const { shown, soon } = await open(state);
+  for (const state of ["here", "slow", "gone"] as const) {
+    const check = state === "here" ? it : it.fails; // answered at once, the same steps pass today
+    check(`a tile removed and brought back: Home Assistant ${state}`, async () => {
+      const { shown, soon, hold } = await open(state);
+      await hold(1);
       fireEvent.keyDown(tiles()[1], { key: "Delete" });
       await soon();
       expect(shown()).toHaveLength(1);
@@ -57,14 +64,14 @@ describe("the editor shows an edit without an answer (HA-313)", () => {
       await soon();
       expect(shown()).toHaveLength(2);
     }, 20000);
-    it.fails(`a tile made larger with the keys: Home Assistant ${state}`, async () => {
-      const { shown, soon } = await open(state), was = shown();
-      fireEvent.click(tiles()[1]);
+    check(`a tile made another size with the keys: Home Assistant ${state}`, async () => {
+      const { shown, soon, hold } = await open(state), was = shown();
+      await hold(1);
       fireEvent.keyDown(tiles()[1], { key: "ArrowRight", shiftKey: true });
       await soon();
       expect(shown()).not.toEqual(was);
     }, 20000);
-    it.fails(`a page turned: Home Assistant ${state}`, async () => {
+    check(`a page turned: Home Assistant ${state}`, async () => {
       const { shown, soon } = await open(state);
       fireEvent.keyDown(document.querySelector("section.center")!, { key: "PageDown" });
       await soon();

@@ -100,7 +100,10 @@ export function onePage(doc: Obj, page: number, shape = ""): Obj {
   };
   const walk = (n: Obj): Obj[] => {
     if (!n || typeof n !== "object" || Array.isArray(n)) return [n];
-    if (n.when?.[shape]) n = { ...n, ...n.when[shape], when: { ...n.when, [shape]: undefined } };
+    if (n.when?.[shape]) { // its direction stays the panel's to settle: written here, it would take a component's name away
+      const { type, ...at } = n.when[shape];
+      n = { ...n, ...at, when: { ...n.when, [shape]: type && { type } } };
+    }
     const k = on(n);
     if (k !== null && k !== page) return [];
     const { hidden, ...rest } = n;
