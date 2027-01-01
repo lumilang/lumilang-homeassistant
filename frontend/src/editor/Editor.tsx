@@ -850,6 +850,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     select(flatIndex(next, to.page, i), true, index);
     setKeyMove((k) => (k == null ? null : flatIndex(next, to.page, i)));
   };
+  /** Moves a tile `step` places in its page's order; in a document, on until it is shown elsewhere: a wide tile stays where it was
+   * while smaller ones fill the line before it. */
+  const stepBy = (index: number, step: number) => {
+    const d = cur.current!, at = fromFlat(d, index)!, last = d.pages[at.page].tiles.length - 1;
+    const order = (x: Design) => { const all = x.pages.flatMap((p) => p.tiles); return JSON.stringify(localCompile(x, board, hass).layout.map((l) => l.tiles.map((k) => all[k.index]))); };
+    const was = order(d), to = (k: number) => ({ page: at.page, i: k > at.i ? k + 1 : k });
+    for (let k = Math.max(0, Math.min(last, at.i + step)); k >= 0 && k <= last && k !== at.i; k += Math.sign(step)) {
+      if (d.layout !== "flow" || order(ops.moveTile(d, at, to(k))) !== was) return moveTo(index, to(k));
+    }
+  };
   const resize = (index: number, size: Size) => {
     const at = fromFlat(cur.current!, index);
     if (!at || tileSize(flat[index], hass.states[flat[index].entity ?? ""]) === size) return;
@@ -1050,7 +1060,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const onTileKey = (index: number, e: KeyboardEvent) => {
     const at = fromFlat(design, index);
     if (!at) return;
-    const n = design.pages[at.page].tiles.length;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -g.columns, ArrowDown: g.columns }[e.key];
     if (sel !== index) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(index, true); setKeyMove(index); }
@@ -1105,8 +1114,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     }
     if (step) {
       e.preventDefault();
-      const to = Math.max(0, Math.min(n - 1, at.i + step));
-      if (to !== at.i) moveTo(index, { page: at.page, i: to > at.i ? to + 1 : to });
+      stepBy(index, step);
       return;
     }
     if (e.key === "PageDown" || e.key === "PageUp") {
@@ -1428,10 +1436,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onChangeEntity={(anchor) => sel != null && choose(sel, anchor)}
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
-            onMove={design.layout !== "flow" || sel == null ? undefined : (step) => {
-              const at = fromFlat(design, sel)!, i = at.i + step;
-              if (i >= 0 && i < design.pages[at.page].tiles.length) moveTo(sel, { page: at.page, i: step > 0 ? i + 1 : i });
-            }}
+            onMove={design.layout !== "flow" || sel == null ? undefined : (step) => stepBy(sel, step)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
             clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
             onSize={() => setSizeOpen(true)}
