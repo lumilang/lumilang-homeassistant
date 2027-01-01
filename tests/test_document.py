@@ -25,6 +25,7 @@ from custom_components.lumilang import (
     document as documents,
     library,
     picture_sources,
+    spec as specs,
     tiles as builders,
 )
 from custom_components.lumilang.bindings import async_values, parse_bindings
@@ -538,6 +539,29 @@ async def test_a_thermostat_alone_on_a_filled_page_is_large_and_is_made_again_be
     assert '"display"' in json.dumps(alone["document"]["root"])
     two = await _settled(hass, {"layout": "flow", "tiles": [*lone["tiles"], "sensor.outside"]}, alone)
     assert '"display"' not in json.dumps(two["document"]["root"])
+
+
+async def test_a_panel_short_of_memory_gets_a_page_at_a_time_that_looks_the_same(hass: HomeAssistant) -> None:
+    # @req HA-311 @req HA-13
+    board, tiles = BOARDS["c3"], [{"entity": e} for e in HOME] * 2
+    whole = {"layout": "flow", "pages": [{"tiles": tiles[:2]}]}
+    first = (await _screens(hass, await _settled(hass, whole)))["c3"]
+    assert documents.one_page(first, board) is first
+    saved, seen = await _settled(hass, {"layout": "flow", "pages": [{"tiles": tiles}]}), set()
+    pages = (await _screens(hass, saved))["c3"]["pages"]
+    for n in range(pages):
+        screen = (await _screens(hass, saved, page=n))["c3"]
+        cut = documents.one_page(screen, board)
+        check_document(cut["document"])
+        assert specs._values(cut["document"]) <= documents.TREE_VALUES[True]
+        assert cut["document"]["on"]["swipe"]["left"] == {"emit": "page.next"}
+        shown = {k["id"]: k for g in documents._grids(cut["document"]) for k in g["children"]}
+        full = {k["id"]: k for g in documents._grids(screen["document"]) for k in g["children"]}
+        assert len(shown) == len(screen["placed"][n])
+        assert all({**node, "hidden": None} == {**full[i], "hidden": None} for i, node in shown.items())
+        assert {k.split(".")[0] for k in cut["bindings"]} <= shown.keys()
+        seen |= shown.keys()
+    assert seen == set(screen["ids"])
 
 
 async def test_a_key_alone_on_a_filled_page_has_its_large_name_under_its_icon(hass: HomeAssistant) -> None:  # @req HA-46

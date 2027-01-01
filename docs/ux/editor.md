@@ -45,15 +45,16 @@ that as a move. There is no free positioning (FMT-1: the device lays out).
 ## The pages, per board
 
 From `document.py`: the page is the glass less its edge (2.5 mm), the header's band (5.5 mm) and the dots' band (3.5 mm);
-rows at least 12 mm high share it, 2 mm apart. Sizes are `1x1`, `2x1` (a line of two columns) and `2x2`. A tile's place is
-its place in the order; a later tile that fits a gap moves up into it. The header is the design's: the panel's time
-(default), the page title, or none.
+rows at least 12 mm high share it, 2 mm apart, in columns at least 32 mm wide, at most 6. Sizes are `1x1`, `2x1` (two
+columns, one row) and `2x2`. A tile sits in a cell (`at`, column and row), by a "+" cell, a drag, Move here in a free
+cell's picker, or arrows once picked up; one without a cell, or whose cell is taken, takes the first free one. A page with
+`fill` has no empty cell in the rows it uses. The header is the design's: the panel's time (default), the page title, or none.
 
-| Board | Glass | Columns, at most | Notes |
+| Board | Glass | Cells per page | Notes |
 |---|---|---|---|
-| ESP32-2432S024 (2.4") | 48.7 × 36.5 mm | 1 | |
-| Elecrow CrowPanel 3.5" (`dlc35010r`) | 73.9 × 49.3 mm | 2 | the default board for a new design |
-| ESP32-8048S070 (7") | 152.8 × 91.7 mm | 4 | |
+| ESP32-2432S024 (2.4") | 48.7 × 36.5 mm | 1 × 2 | one column; a 2×1 or 2×2 tile is shown narrower |
+| Elecrow CrowPanel 3.5" (`dlc35010r`) | 73.9 × 49.3 mm | 2 columns × 3 rows | the default board for a new design |
+| ESP32-8048S070 (7") | 152.8 × 91.7 mm | 4 columns × 6 rows | |
 | GC9A01 round 1.28" | 32 mm round | one tile a page | its keys are in the sheet its symbol opens |
 
 A page holding more tiles than its glass continues on an automatic next page. The design is one document with the columns,
@@ -233,9 +234,9 @@ theme from one colour or one press of Random; changing single colours is there f
   it is held over a place that place is marked (the cell, the tile or the bar) and the other tiles stay put: the screen
   is laid out once, on the drop. The place holds while the pointer shakes a few pixels, and changes only once the
   pointer is a quarter of a cell past the boundary. A note by the tile says the page it lands on, and "Page full: this
-  tile goes to page 2" when the page cannot take it. On a grid page the tile takes the cell (its own old cells count as
+  tile goes to page 2" when the page cannot take it. The tile takes the cell (its own old cells count as
   free, so a 2×2 moves one column over onto itself) and the tiles there give their cells up and flow on, to the next
-  screen if need be; on a flowing page it takes that place in the order. Nothing is saved until the drop, which lands
+  screen if need be; on a continuation screen it takes that place in the order. Nothing is saved until the drop, which lands
   where the note said; Escape or a drop off the glass changes nothing. Held at the glass's left or right edge for half a second, the page turns under it (again every 0.7 s while
   it stays), the edge lit; it is dropped on the page shown. A move is one undo step.
 - **Resize** by dragging the corner handle: it snaps between `1x1` → `2x1` →

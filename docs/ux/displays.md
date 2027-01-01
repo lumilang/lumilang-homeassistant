@@ -39,7 +39,7 @@ placing" except a tap on the palette, which appends.
 | HA-59 | A new design's widgets are added in the setup in order, without placing them | 3 |
 | HA-60 | Pages are the glass's, not Home Assistant's: no tabs, turned by dragging the glass, a tile dragged to the edge goes to the next page, an empty page is left out of Try it | 4 |
 | UI-98 | A paged screen turns by a sideways drag anywhere that follows the finger, and a control that owns the drag keeps it | 4 |
-| HA-61 | A tile dragged on the glass is drawn whole under the pointer, the place under it is marked and held | 5 |
+| HA-61 | A tile dragged on the glass is drawn whole under the pointer and the other tiles make room live; it may land on cells it covers itself | 5 |
 
 HA-48 (the two guided steps after the board) is superseded by HA-57..HA-59. HA-4 ("within and across pages") keeps
 its accepts with the page tabs replaced by the glass's edge (HA-60); HA-3's trailing page stays, as the page the glass
@@ -129,7 +129,9 @@ turns to after the last.
 - placement after the drop is the place that was marked and the page the note named;
 - on a few-ink glass (e-paper: black, white, red) places, bars and the lifted tile are outlines, never a see-through
   fill, which such a glass draws solid black (drag and drop showed black spots as drop zones);
-  checked at 400x300 and on a colour glass, light and dark.
+  checked at 400x300 and on a colour glass, light and dark;
+- a tile may be dropped on cells it covers itself;
+- a cell names a place on a page's first screen only (HA-50's `at`); on a continuation screen a drop sets the order.
 
 ## Decisions taken (defaults)
 
