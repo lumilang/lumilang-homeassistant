@@ -32,7 +32,13 @@ from custom_components.lumilang.designs import DESIGNS, ControlsAsked, PicturesA
 from custom_components.lumilang.lumilang import check_document, emit_verbs, state_keys
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
 from custom_components.lumilang.repairs import BindingsFlow
-from custom_components.lumilang.spec import SPEC_SCHEMA, SpecError, async_context, compile_spec
+from custom_components.lumilang.spec import (
+    SPEC_SCHEMA,
+    SpecError,
+    _values as specs_values,
+    async_context,
+    compile_spec,
+)
 
 from . import documents as drawn
 from .conftest import ANNOUNCE, fire
@@ -641,3 +647,27 @@ async def test_a_repair_says_that_a_change_by_hand_goes_before_it_does_it(hass: 
         assert (await flow._ask({"entity_id": "light.kitchen"}))["type"] == "create_entry"
     assert "Meins" not in json.dumps(store.get(design["id"])["spec"])
     assert "Meins" in json.dumps((await store.async_version(design["id"], 1))["spec"])
+
+
+async def test_a_panel_that_cannot_hold_every_page_gets_the_page_shown_alone(hass: HomeAssistant) -> None:
+    """Its chip keeps a parsed document of so many values; past it the next page is Home Assistant's to send.
+    @req HA-13"""
+    tiles = ["climate.living", "light.ceiling", "light.desk", "sensor.outside", "sensor.humidity"]
+    spec = {"pages": [{"title": "A", "tiles": tiles}, {"title": "B", "tiles": tiles * 2}]}
+    board, seen = BOARDS["c3"], []
+    for page in range(99):
+        whole = (await _screens(hass, spec, page=page))["c3"]
+        if page >= whole["pages"]:
+            break
+        alone = documents.one_page(whole, board)
+        assert specs_values(alone["document"]) < documents.TREE_VALUES[False] < specs_values(whole["document"])
+        assert "local" not in alone and alone["pages"] == whole["pages"]
+        check_document(alone["document"])
+        assert alone["document"]["on"]["swipe"] == {"left": {"emit": "page.next"}, "right": {"emit": "page.prev"}}
+        ids = [k["id"] for g in documents._grids(alone["document"]) for k in g["children"] if "id" in k]
+        assert ids == [whole["ids"][t["index"]] for t in whole["placed"][page]]
+        seen += ids
+        assert state_keys(alone["document"]) & set(whole["bindings"]) <= set(alone["bindings"])
+    assert sorted(seen) == sorted(whole["ids"])  # every tile is on one page
+    few = (await _screens(hass, {"pages": [{"tiles": ["sensor.outside"]}, {"tiles": ["sensor.humidity"]}]}))["c3"]
+    assert documents.one_page(few, board) is few and few["local"]

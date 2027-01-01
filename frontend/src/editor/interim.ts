@@ -7,12 +7,16 @@ import { atShape, onePage, type Obj } from "./marks";
 const flat = (d: Design): Tile[] => d.pages.flatMap((p) => p.tiles);
 const tall = (rows: number) => rows * ROW_H + (rows - 1) * GAP;
 
+/** spec.py `_still`: on a screen without touch nothing is there to press. */
+const still = (v: unknown): any => (Array.isArray(v) ? v.filter((x) => x?.type !== "button").map(still)
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "on" && k !== "drag").map(([k, x]) => [k, still(x)])) : v);
+
 /**
  * The page `laid` of the design `after` an edit, made in the browser from the screen on the glass (`was`, of the design
  * `before`): the same tiles at their new places and sizes, a removed one gone, a new one a frame with its name. It stands
  * until Home Assistant's own screen comes. Null where the screen has no page to take it from. @req HA-1
  */
-export function interim(was: Screen, before: Design, after: Design, laid: LaidPage, pages: number, shape: string, nameOf: (t: Tile) => string, make: (t: Tile, tid: string, icon?: string) => Made | null): Screen | null {
+export function interim(was: Screen, before: Design, after: Design, laid: LaidPage, pages: number, shape: string, touch: boolean, nameOf: (t: Tile) => string, make: (t: Tile, tid: string, icon?: string) => Made | null): Screen | null {
   const old = flat(before), now = flat(after), of = new Map<number, number>(), to = new Map<number, number>();
   const pair = (same: (a: Tile, b: Tile) => boolean) => now.forEach((t, i) => {
     const k = of.has(i) ? -1 : old.findIndex((o, j) => !to.has(j) && same(o, t));
@@ -45,9 +49,10 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
     return { ...node, span: t.span, ...(/%$/.test(node.height ?? "") ? { height: share } : {}) };
   });
   const root = { ...page.root, children: page.root.children.map((k: Obj) => (k === grid ? { ...grid, columns: laid.columns, children } : k)) };
+  const held = (v: Obj): Obj => (touch ? v : still(v));
   return { ...s, page: laid.page, state: { ...s.state, ...Object.assign({}, ...made.map((m) => m.state)), page: laid.page, last: pages - 1 }, document: {
-      ...page, root, layers: [...(page.layers ?? []), ...made.flatMap((m) => m.layers)],
+      ...page, root: held(root), ...(touch ? { layers: [...(page.layers ?? []), ...made.flatMap((m) => m.layers)] } : {}),
       classes: { ...D.kinds.classes, ...page.classes },
-      components: { ...Object.fromEntries([...used].filter((k) => k in D.kinds.components).map((k) => [k, D.kinds.components[k]])), ...page.components },
+      components: { ...held(Object.fromEntries([...used].filter((k) => k in D.kinds.components).map((k) => [k, D.kinds.components[k]]))), ...page.components },
     } };
 }

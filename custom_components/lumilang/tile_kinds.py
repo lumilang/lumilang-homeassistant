@@ -78,7 +78,9 @@ class _Maker:
             found = self.values.get(group)
             return found[int(key)] if key else found
         found = where.get(key)
-        return json.loads(default) if found is None and default else found
+        if default and not (tiles._is_num(found) or (group == "o" and found is not None)):
+            return json.loads(default)  # never a text a device reports: these numbers stand in templates
+        return found
 
     def percent(self, key: str) -> str:
         return self.b.texts["percent"].replace("{n}", f"{{round({key})}}")

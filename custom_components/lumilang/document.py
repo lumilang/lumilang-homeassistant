@@ -112,6 +112,8 @@ def _apart(v: Any, target: str = "") -> Any:
 
 
 PAGED = "floor(page)"  # in a document that pages on some size class
+# What a panel's parsed document may hold, 8 B a value: 13 KB above the reserve on an S3 (nodes > 100), a C3's half.
+TREE_VALUES = {True: 1_600, False: 800}
 LAST = "last"  # the state key with the number of the last page, which differs by size class
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
 BANDS = {"head": "5.5mm", "dots": "3.5mm"}
@@ -906,3 +908,35 @@ def show(
         "lost": lost,
         **({"local": True} if n > 1 else {}),
     }
+
+
+def one_page(screen: dict[str, Any], display: Display) -> dict[str, Any]:
+    """The screen as it is where the panel can hold every page; else the document with the page shown alone, and Home
+    Assistant sends the next one when it is asked for: nothing in it is laid out or worded anew."""  # @req HA-13
+    most, document, n = TREE_VALUES[display.nodes > 100], screen["document"], screen["page"]
+    if screen["pages"] < 2 or specs._values(document) <= most:
+        return screen
+    document = deepcopy(resolved(document, display))
+    here = {screen["ids"][t["index"]] for t in screen["placed"][n]}
+    gone = set(screen["ids"]) - here
+    on = f"grid{sum(first <= n for first in screen['starts']) - 1}"
+    document["root"]["children"] = [
+        k for k in document["root"]["children"] if k.get("id") == on or k not in _grids(document)
+    ]
+    for grid in _grids(document):
+        grid["children"] = [k for k in grid["children"] if k.get("id") not in gone]
+    for layer in document.pop("layers", []):
+        kids = layer["root"]["children"]
+        layer["root"]["children"] = left = [k for k in kids if re.split(r"(?<=\d)\D", str(k.get("id")))[0] not in gone]
+        if left:
+            shut = {} if left == kids else {"hidden": calc(" && ".join(f"({k['hidden'][1:-1]})" for k in left))}
+            document.setdefault("layers", []).append(layer | shut)
+    document.pop("shared", None)
+    if swipe := document.get("on", {}).get("swipe"):
+        turns = zip(("left", "right"), specs.PAGE_VERBS, strict=False)
+        swipe |= {way: {"emit": verb} for way, verb in turns if swipe.get(way, {}).get("emit") == specs.PAGE_VERBS[2]}
+    for part in ("components", "components", "classes"):  # a component may hold another
+        said = json.dumps([document["root"], document.get("layers"), list(document.get("components", {}).values())])
+        document[part] = {k: v for k, v in document.get(part, {}).items() if f'"{k}"' in said or f"'{k}'" in said}
+    mine = {key: {k: v for k, v in screen[key].items() if k.split(".")[0] not in gone} for key in ("bindings", "state")}
+    return {k: v for k, v in screen.items() if k != "local"} | mine | {"document": document}

@@ -37,7 +37,7 @@ class Maker {
     if (what === "places") return Object.fromEntries(this.values[arg].map((x: string, i: number) => [x, i]));
     const [path, or] = name.split("|"), [group, key] = path.split("."), where = ({ a: this.a, t: this.texts, o: this.t } as Obj)[group];
     if (!where) return key ? this.values[group][key] : this.values[group];
-    return where[key] ?? (or ? JSON.parse(or) : where[key]);
+    return or && typeof where[key] !== "number" ? JSON.parse(or) : where[key];
   }
 
   /** A number the panel itself changes, at the decimals of its step. */
