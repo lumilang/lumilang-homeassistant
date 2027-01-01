@@ -102,7 +102,7 @@ const sizeClass = ({ wMm: w, hMm: h }: Pick<Grid, "wMm" | "hMm">) =>
 /** document.py `arrange` (`_packed`), for tiles without headings in the document's order: the columns a page of them has
  * on this board, and the tiles of each of its screens, with the rows they have there. @req HA-311 */
 export function arrange(sizes: { span: number; rows: number; low?: number }[], g: Pick<Grid, "wMm" | "hMm">): { columns: number; pages: number[][]; rows: number[] } {
-  const [most, room, one] = SHAPES[sizeClass(g)], several = sizes.length > 1;
+  const [most, room, one] = SHAPES[sizeClass(g)], several = sizes.length !== 1;
   let best: { key: number[]; columns: number; pages: number[][]; rows: number[] } | null = null;
   for (let n = several && most > 1 ? 2 : 1; n <= (several ? most : 1); n++) for (const low of several ? [0, 1] : [0]) for (const skip of [0, 1]) {
     const rows = sizes.map((t) => (low && t.low && (t.low > 1 || Math.min(t.span, n) > 1) ? t.low : t.rows));
