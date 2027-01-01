@@ -43,6 +43,7 @@ from . import (
     draft_missing,
     draft_read,
     draft_refused,
+    photos,
     pictures,
     vector_icons,
 )
@@ -54,6 +55,7 @@ from .instructions import request_of, without_stamp
 from .lumilang import NODE_TYPES, LumiLangError, count_nodes, emit_verbs, state_keys
 from .outlines import async_outlines
 from .spec import HEADERS, PICKED, SPEC_SCHEMA, Grid, SpecError, _ink, _shown, drawn_size
+from .talks import TALKS
 from .theme import TINT_OPACITY
 
 _LOGGER = logging.getLogger(__name__)
@@ -421,6 +423,7 @@ def prompt(
     faults: list[str] | None = None,
     glass: dict[str, Any] | None = None,
     start: str = "",
+    shots: int = 0,
 ) -> str:
     used = _entities(card) if card else set()
     size = (
@@ -440,6 +443,8 @@ def prompt(
         parts.append(_data("faults", faults))
         whose = "The card above was your answer and has" if card else "Your answer had"
         parts.append(f"{whose} these faults. Answer with the whole object, mended.")
+    if shots:
+        parts.append(photos.rule(shots, language))
     parts.append(f"The person's wish: {json.dumps(wish, ensure_ascii=False)}")
     if start and not card and not faults:  # a new page; a change or a mending keeps the design there is
         parts.append(start)
@@ -1445,8 +1450,9 @@ class Drafts:
 
     def pointed(self) -> set[str]:
         """The drawn screens a tile of a design says it came from: their history is what "Change with AI" goes on from,
-        so it stays as long as the design holds the page, whatever happens to the saved screen.  @req HA-174"""
-        return {
+        so it stays as long as the design holds the page, whatever happens to the saved screen.  @req HA-174
+        Those a version in a conversation holds stay as well, for who goes back to it.  @req HA-321"""
+        return self.hass.data[TALKS].drawn() | {
             t["made"]["draft"]
             for design in self.hass.data[DESIGNS].list()
             for page in pages_of(design["spec"])
@@ -1497,6 +1503,8 @@ class Drafts:
         was = before if old.get("kept") else old.get("was")
         self._drafts[draft_id] = {"steps": steps, "at": dt_util.utcnow().isoformat()} | ({"was": was} if was else {})
         self._store.async_delay_save(lambda: self._drafts, 1)
+        if before:
+            self.hass.data[TALKS].follow(before, draft_id)
         return draft_id
 
     def replaced(self, draft_id: str) -> bool:
@@ -1565,6 +1573,7 @@ class Drafts:
             if d in designs or d in pointed or (not v.get("kept") and (not whole or d in named or v["at"] > old))
         }
         self._store.async_delay_save(lambda: self._drafts, 1)
+        await self.hass.data[TALKS].async_tidy(set(self._drafts), old)
 
     async def _replace(self, was: str | None, named: set[str]) -> None:
         """The kept screen a change took the place of goes from the list, unless a dashboard or a panel shows it or the
@@ -1792,15 +1801,15 @@ def _without_secrets(text: str) -> str:
     return SECRET.sub("***", text)
 
 
-async def _ask(
+async def _answer(
     hass: HomeAssistant,
     agent: str,
     instructions: str,
     context: Any,
     attachments: list[dict[str, str]] | None = None,
     limit: int = ANSWER_S,
-    wants: tuple[str, ...] = ("root", "cannot"),
-) -> dict[str, Any]:
+) -> Any:
+    """What the AI Task answers, unread; Failed where it gives nothing."""
     from homeassistant.components.ai_task import async_generate_data
 
     # Home Assistant 2026.2.0, the oldest this integration runs on, takes no `context`: the call fails with a TypeError.
@@ -1823,10 +1832,23 @@ async def _ask(
         if cut_off(err):
             raise Failed("ai_cut_off") from err
         raise Failed("ai_failed", **draft_refused.refusal(str(err))) from err
+    return result.data
+
+
+async def _ask(
+    hass: HomeAssistant,
+    agent: str,
+    instructions: str,
+    context: Any,
+    attachments: list[dict[str, str]] | None = None,
+    limit: int = ANSWER_S,
+    wants: tuple[str, ...] = ("root", "cannot"),
+) -> dict[str, Any]:
+    data = await _answer(hass, agent, instructions, context, attachments, limit)
     try:
-        return answer_of(result.data, wants)
+        return answer_of(data, wants)
     except Faults as err:
-        if isinstance(result.data, str) and unfinished(result.data):
+        if isinstance(data, str) and unfinished(data):
             raise Failed("ai_unfinished") from err  # asking again would be cut off the same way
         raise
 
@@ -1862,7 +1884,9 @@ async def async_make(
     if "ready" in msg and not card:  # the ready card itself is what the wish changes
         ready = {k: msg[k] for k in ("ready", "entities", "grid_options") if k in msg}
         card = starter(hass, msg["ready"], msg["entities"])
-    wish, language = msg["wish"], msg["language"]
+    wish, language, shots = msg["wish"], msg["language"], msg.get("photos") or []
+    if shots and photos.reader_of(hass, agent) is None:  # said before anything is sent: a photo is never left out
+        raise Failed("ai_blind")
     # A device the person connected by hand and does not share with the AI goes to it under another id and name.
     mine = list((card or {}).get("by_hand", []))
     secret = [e for e in mine if not async_should_expose(hass, ASSISTANT, e)]
@@ -1880,6 +1904,7 @@ async def async_make(
 
     first: tuple[dict[str, Any], dict[str, Any], int | None, int] | None = None  # a valid drawing that scrolls
     kinds: list[str] = []  # what the answer says is missing
+    seen: str | None = None  # what it says the photos show
     for turn in ("drawing", "correcting"):
         said({"step": "correcting" if faults else turn})
         # What is shared is read at each turn: it is what the AI is sent, and the only thing it may use.
@@ -1888,8 +1913,17 @@ async def async_make(
         try:
             sent = hidden({k: v for k, v in card.items() if k != "by_hand"}) if card else None
             wrong = [hidden({"text": f})["text"] for f in faults] if faults else None
-            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass, start)
-            answer = await _ask(hass, agent, asked, context)
+            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass, start, len(shots))
+            if shots:
+                async with photos.attached(hass, shots) as files:
+                    answer = await _ask(hass, agent, asked, context, attachments=files)
+                blind = str(answer.get("cannot")).lower() in ("photo", "photos")
+                photos.judged(hass, agent, blind)
+                if blind:
+                    raise Failed("ai_blind")
+                seen = photos.said_of(answer.pop("seen", None)) or seen
+            else:
+                answer = await _ask(hass, agent, asked, context)
             if "cannot" in answer:
                 raise Failed("ai_cannot", missing=draft_missing.find(hass, wish, [], set()))
             kinds = draft_missing.kinds_of(answer.pop("missing", None)) or kinds  # a mended answer may leave it out
@@ -1922,6 +1956,9 @@ async def async_make(
                 _LOGGER.debug("the second answer was not used (%r): the first drawing stands", err)
                 answer, spec, rows, _ = first
                 break
+            if shots and isinstance(err, Failed) and err.placeholders.get("why") == "pictures":
+                photos.judged(hass, agent, True)
+                raise Failed("ai_blind") from err
             if not isinstance(err, Faults):
                 raise
             _LOGGER.debug("a drawn screen has faults: %s", err)
@@ -1959,6 +1996,8 @@ async def async_make(
         if skipped:
             _LOGGER.debug("the AI was not asked to look at its drawing: %s", skipped)
     looking = bool(msg.get("look")) and skipped is None
+    if shots:  # the person reads what the AI took from them, or that it did not say
+        shown_as["seen"] = seen
     said(
         {
             "made": shown_as
@@ -2035,13 +2074,18 @@ def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         vol.Required("text"): vol.All(str, vol.Length(max=200_000)),
         vol.Required("agent_id"): str,
         vol.Optional("language"): vol.Any(None, str),
+        vol.Optional("photos", default=list): photos.PHOTOS,
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Home Assistant's `conversation/process` for the editor's request. There a provider's error text goes to the
-    browser as it is; here only its kind is told."""
+    browser as it is; here only its kind is told. With photos the AI Task of the same account is asked, as Home
+    Assistant hands a conversation agent none; `photos` then says what the AI saw, or that it is `blind`."""
+    if msg["photos"]:
+        connection.send_result(msg["id"], await _ask_photos(hass, connection.context(msg), msg))
+        return
     from homeassistant.components.conversation import async_converse
 
     try:
@@ -2068,6 +2112,28 @@ async def ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     else:
         response = {k: response[k] for k in ("response_type", "speech", "data") if k in response}
     connection.send_result(msg["id"], {"response": response})
+
+
+async def _ask_photos(hass: HomeAssistant, context: Any, msg: dict[str, Any]) -> dict[str, Any]:
+    """The editor's request with photos, answered in the form of a conversation agent's."""
+
+    def no(why: str | None) -> dict[str, Any]:
+        return {"response": {"response_type": "error", "data": {"code": "unknown"} | ({"why": why} if why else {})}}
+
+    if (reader := photos.reader_of(hass, msg["agent_id"])) is None:
+        return no("pictures")
+    asked = f"{msg['text']}\n\n{photos.rule(len(msg['photos']), msg.get('language') or 'en', tiles=True)}"
+    try:
+        async with photos.attached(hass, msg["photos"]) as files:
+            data = await _answer(hass, reader, asked, context, files)
+    except Failed as err:
+        if (why := err.placeholders.get("why")) == "pictures":
+            photos.judged(hass, reader, True)
+        return no({"ai_slow": "slow", "ai_cut_off": "cut"}.get(err.key, why))
+    text = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
+    saw = photos.seen_in(text)
+    photos.judged(hass, reader, saw["blind"])
+    return {"response": {"response_type": "action_done", "speech": {"plain": {"speech": text}}}, "photos": saw}
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/draft/limit", vol.Required("agent"): str})
@@ -2118,6 +2184,7 @@ def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         vol.Optional("entities", default=list): vol.All([vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+$")], vol.Length(max=12)),
         vol.Optional("grid_options"): {vol.In(("columns", "rows")): vol.Any(int, vol.In(("full", "auto")))},
         vol.Optional("faults"): vol.All([FAULT], vol.Length(min=1, max=12)),
+        vol.Optional("photos", default=list): photos.PHOTOS,
     }
 )
 @websocket_api.require_admin
@@ -2177,24 +2244,24 @@ async def ws_page(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     go on from it with "Change with AI". `null` where there is no such screen, `{faults}` where a device it needs is
     gone or no longer shared. The tiles are what `build` made: bindings and actions this module wrote. `pages` where the
     drawing has several, for the editor to measure each.  @req HA-174 @req HA-270"""
+    connection.send_result(msg["id"], await async_page(hass, msg["draft"]))
+
+
+async def async_page(hass: HomeAssistant, draft_id: str) -> dict[str, Any] | None:
+    """What `draft/page` answers for a drawn screen."""
     drafts = hass.data[DRAFTS]
-    draft = await drafts.async_get(msg["draft"])
+    draft = await drafts.async_get(draft_id)
     if draft is None:
-        connection.send_result(msg["id"], None)
-        return
+        return None
     try:
         page = drafts.spec(draft)["pages"][0]
     except Faults as err:
-        connection.send_result(msg["id"], {"faults": err.faults})
-        return
-    made = {"draft": msg["draft"], "at": draft["at"]}
+        return {"faults": err.faults}
+    made = {"draft": draft_id, "at": draft["at"]}
     step = draft["steps"][-1]
     out = {"title": title_of(step["answer"]), **{k: v for k, v in page.items() if k != "tiles"}}
     pages = draft_look.pages_of(step["answer"])
-    connection.send_result(
-        msg["id"],
-        {"page": out | {"tiles": [{**t, "made": made} for t in page["tiles"]]}} | ({"pages": pages} if pages else {}),
-    )
+    return {"page": out | {"tiles": [{**t, "made": made} for t in page["tiles"]]}} | ({"pages": pages} if pages else {})
 
 
 @websocket_api.websocket_command(
@@ -2251,7 +2318,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
     draft_look.async_setup(hass)
-    for command in (ws_agents, ws_ask, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
+    for command in (photos.ws_readers, ws_agents, ws_ask, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback

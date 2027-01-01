@@ -53,6 +53,7 @@ from . import (
     store_install,
     store_publish,
     store_shares,
+    talks,
     trying,
     virtual,
     wake,
@@ -216,6 +217,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.data[FILES].async_start()
     hass.data[DESIGNS] = DesignStore(hass)
     await hass.data[DESIGNS].async_load()
+    await talks.async_setup(hass)
     hass.data[THEMES] = ThemeStore(
         hass,
         lambda look: (

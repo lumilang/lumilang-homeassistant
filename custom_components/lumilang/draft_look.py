@@ -82,7 +82,7 @@ def looks(hass: HomeAssistant) -> Looks:
 
 def _remove_stale() -> None:
     """A picture left by a run that was stopped: removed when it is older than a call can take."""
-    for old in Path(tempfile.gettempdir()).glob(f"{FILE_PREFIX}*.png"):
+    for old in Path(tempfile.gettempdir()).glob(f"{FILE_PREFIX}*"):
         with contextlib.suppress(OSError):
             if time.time() - old.stat().st_mtime > STALE_S:
                 old.unlink()
@@ -340,21 +340,21 @@ def prompt(
 class Picture:
     """The picture for one call: a private file, and the media id the AI Task is handed it by; removed with `with`."""
 
-    def __init__(self, hass: HomeAssistant, data: bytes) -> None:
-        self.hass, self.data = hass, data
+    def __init__(self, hass: HomeAssistant, data: bytes, kind: str = "png") -> None:
+        self.hass, self.data, self.kind = hass, data, kind
         self.id = secrets.token_urlsafe(24)
         self.path: Path | None = None
 
     async def __aenter__(self) -> dict[str, str]:
         def write() -> Path:
-            fd, name = tempfile.mkstemp(prefix=FILE_PREFIX, suffix=".png")  # mode 600
+            fd, name = tempfile.mkstemp(prefix=FILE_PREFIX, suffix=f".{self.kind}")  # mode 600
             with os.fdopen(fd, "wb") as out:
                 out.write(self.data)
             return Path(name)
 
         self.path = await self.hass.async_add_executor_job(write)
         looks(self.hass).files[self.id] = self.path
-        return {"media_content_id": f"media-source://{DOMAIN}/{self.id}", "media_content_type": "image/png"}
+        return {"media_content_id": f"media-source://{DOMAIN}/{self.id}", "media_content_type": f"image/{self.kind}"}
 
     async def __aexit__(self, *_exc: object) -> None:
         looks(self.hass).files.pop(self.id, None)

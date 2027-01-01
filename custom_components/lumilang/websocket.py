@@ -109,6 +109,7 @@ from .spec import (
     pushed,
     size_fits,
 )
+from .talks import TALKS
 from .themes import THEMES, ThemeError, ThemeInUse, ThemeNotFound, styled as styled_colours
 from .tiles import KINDS, NO_ENTITY, SIZES, Entity, states_as_while
 from .transport import read_message
@@ -725,6 +726,7 @@ async def ws_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     except DesignError as err:
         _design_error(connection, msg["id"], err)
         return
+    await hass.data[TALKS].async_gone(msg["design_id"])  # @req HA-321
     connection.send_result(msg["id"])
 
 
