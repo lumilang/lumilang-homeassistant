@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 
 from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.exceptions import HomeAssistantError
+import pytest
 
 from .conftest import fire, published
 
@@ -63,3 +65,20 @@ async def test_a_name_that_is_no_wake_id_is_not_a_switch(hass, panel_entry):
     fire(hass, "up/power", {**POWER, "wake_allowed": ["prev", "Bad Name", 7, "toolongid"]}, retain=True)
     await hass.async_block_till_done()
     assert panel_entry.runtime_data.wake_sources == ["prev"]
+
+
+async def test_a_switch_whose_send_failed_shows_what_the_panel_gets_later(hass, panel_entry, mqtt_mock):  # @req HA-89
+    """The list goes out once the broker is back, so the switch must not go on showing the old state."""
+    fire(hass, "up/power", POWER, retain=True)
+    await hass.async_block_till_done()
+    publish = mqtt_mock.async_publish.side_effect
+    mqtt_mock.async_publish.side_effect = HomeAssistantError("no broker")
+    with pytest.raises(HomeAssistantError):  # the person is told that it did not go out
+        await hass.services.async_call("switch", "turn_off", {"entity_id": NEXT}, blocking=True)
+    assert hass.states.get(NEXT).state == STATE_OFF and hass.states.get(ACT).state == STATE_ON
+    mqtt_mock.async_publish.side_effect = publish
+    mqtt_mock.async_publish.reset_mock()
+    fire(hass, "up/status", "online")
+    await hass.async_block_till_done()
+    sent = [json.loads(payload)["wake_off"] for payload, _retained in published(mqtt_mock, "dn/config/power")]
+    assert sent == [["next"]] and hass.states.get(NEXT).state == STATE_OFF
