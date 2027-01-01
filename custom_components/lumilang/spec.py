@@ -365,6 +365,10 @@ class SpecError(ValueError):
     """A spec that cannot be compiled for this panel."""
 
 
+class PanelTooOld(SpecError):
+    """The panel's software cannot draw what this integration makes: what it showed stays until it is updated."""
+
+
 @dataclass
 class Context:
     """What the compiler reads from HA: entities as they are now, state names and glass texts in HA's language."""

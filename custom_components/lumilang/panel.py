@@ -137,6 +137,7 @@ from .spec import (
     ROTATE_S,
     SPEC_SCHEMA,
     SYSTEM_PREFIX,
+    PanelTooOld,
     SpecError,
     async_context,
     async_texts,
@@ -1669,7 +1670,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         old = self.data.last_seen and not self.display.caps >= documents.CAPS  # one never heard may be new enough
         if old:
             name = self.config_entry.title
-            raise SpecError(await messages.async_text(self.hass, "panel_too_old", panel=name))
+            raise PanelTooOld(await messages.async_text(self.hass, "panel_too_old", panel=name))
         self._drawn_mode = mode
         screen = documents.one_page(screen, self.display)
         return await picture_sources.async_held_screen(self.hass, spec, screen)
@@ -1687,6 +1688,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 if not screen.get("document") or needs_writing(screen["document"]):
                     raise
                 _LOGGER.warning("%s: the screen is shown as it was last written out: %s", self.panel_id, err)
+            except PanelTooOld as err:  # its old screen goes on, live, and keeps its design for when it is updated
+                if not screen.get("document"):
+                    raise
+                _LOGGER.warning("%s: the screen is shown as it was: %s", self.panel_id, err)  # @req HA-311
             rest = {k: v for k, v in screen.items() if k not in ("document", "bindings", "state", "actions", "file")}
             return await self._async_show_copy(screen, screen["document"], rest, previous, wait, automatic)
         except assistant_document.Refused:
@@ -1740,7 +1745,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if "studio_version" in screen:  # a studio screen stored before its addresses were asked
             marks.setdefault("pictures", [])
         state = screen.get("state") or {}
-        if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
+        if (
+            file and "assistant" not in marks and not extra.get("spec")
+        ):  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
             marks = {"assistant": True, "stopped": bool(actions) or len(own) < len(bindings)}
             bindings, actions = own, {}

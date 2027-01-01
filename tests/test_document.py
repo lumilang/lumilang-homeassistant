@@ -514,6 +514,32 @@ async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeA
     assert panel.screen == before  # what it showed stays
 
 
+async def test_a_restart_before_the_panels_update_keeps_its_old_screen_and_its_design(
+    hass: HomeAssistant, panel_entry: Any, mqtt_mock: Any
+) -> None:
+    """The integration is updated, and so restarted, before the panel's software is."""  # @req HA-311
+    panel = panel_entry.runtime_data
+    hass.states.async_set("light.desk", "off", {"friendly_name": "Desk"})
+    made = await hass.data[DESIGNS].async_create({"name": "K", "spec": {"tiles": ["light.desk"]}})
+    await panel.async_show_design(made["id"])
+    kept = panel.screen["document"]
+    fire(hass, "up/health", {"version": "0.2.0", "up_ms": 5000})
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(panel_entry.entry_id)
+    await hass.async_block_till_done()
+    panel = panel_entry.runtime_data
+    fire(hass, "up/health", {"version": "0.2.0", "up_ms": 9000})
+    await hass.async_block_till_done()
+    assert panel.design == made["id"] and panel.screen["document"] == kept
+    hass.states.async_set("light.desk", "on", {"friendly_name": "Desk"})
+    await hass.async_block_till_done()
+    assert (panel._state | panel._pending)["t0.on"] == 1  # the old screen still says what is
+    await hass.data[DESIGNS].async_update(made["id"], {"spec": {"tiles": ["light.desk", "switch.pump"]}})
+    fire(hass, "up/announce", ANNOUNCE)
+    await hass.async_block_till_done()
+    assert panel.design == made["id"] and "switch.pump" in json.dumps(panel.screen["bindings"])
+
+
 async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neighbour(hass: HomeAssistant) -> None:
     drawn = {
         "tile": "lumilang",
