@@ -180,7 +180,7 @@ def arrange(sizes: list[tuple[int, int, int]], shape: str) -> tuple[int, list[Pl
     first of them full; then controls below the name before beside it, and side by side before one above the other."""
     most, room, row = SHAPES[shape]
     scale = HUGE if shape == "huge" else 1
-    several = sum(rows > 0 for _, rows, _ in sizes) > 1
+    several = sum(rows > 0 for _, rows, _ in sizes) != 1  # an empty page has places for more than one
     headed = not all(rows for _, rows, _ in sizes)
     tries = []
     for n in range(2, most + 1) if most > 1 and several else [1]:

@@ -248,7 +248,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     if (plus && last) Object.assign(plus, { height: last.height, "min-height": last["min-height"], "max-height": last["max-height"] });
     if (plus && !(last && trailingCell(laid, s.columns, "flow").col === 0) && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
     const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-    return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, ...(empty ? { type: "row", columns: s.columns, gap: mm(GAP) } : {}), children: wrapped } : k)) } };
+    return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, ...(empty ? { type: "row", columns: s.columns, gap: mm(GAP), align: "start" } : {}), children: wrapped } : k)) } };
   }
 
   // A tile's node: in the grid, or in the grid beside a split page's first tile.
