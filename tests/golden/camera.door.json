@@ -5,7 +5,6 @@
    "camera": "camera.door",
    "fit": "cover",
    "height": 202,
-   "pace": 5.0,
    "width": 428
   },
   "t0.pic_on": {

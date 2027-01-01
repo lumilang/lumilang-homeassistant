@@ -49,6 +49,7 @@ async def test_a_camera_the_ai_may_know_is_shown_as_its_picture(camera, attribut
     )
     bound = built["bindings"]["cam"]
     assert (bound["camera"], bound["height"]) == ("camera.printer", 200)
+    assert "pace" not in bound  # as a tile's: as fast as the camera and the panel manage (HA-303)
     (picture,) = images(built["node"])
     assert (picture["src"], picture["fit"]) == ("{cam}", "cover")
     assert picture["hidden"] == "{cam == ''}"  # without a picture its name stands there, never an old or made-up one

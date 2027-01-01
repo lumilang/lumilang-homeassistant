@@ -1417,6 +1417,14 @@ requirements:
     depends_on: [HA-11]
     text: requirements/HA-302.md
 
+  - id: HA-303
+    title: "A camera's picture on a panel is as fresh as the camera, Home Assistant and the panel allow, and no design says how fast"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-170, PLG-95]
+    text: requirements/HA-303.md
+
   - id: HA-304
     title: "A design keeps its last 100 versions, without slowing a save or filling the backups"
     status: next

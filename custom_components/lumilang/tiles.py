@@ -3059,11 +3059,6 @@ def _cover(b: Build, mm: float) -> dict[str, Any]:
 
 # --- a camera ------------------------------------------------------------------------------
 
-# s between a tile's pictures at the least: a glance, up to four on a page, and a battery camera wakes once for each
-CAMERA_PACE = 5.0
-CAMERA_FULL_PACE = (
-    1.0  # s, the full-screen picture: someone is watching it (the feed waits 4x a slow camera's own time)
-)
 CAMERA_LINE_PX = 18  # a `label` line: its 14 px font and the leading under it (inferred, as the fonts are the panel's)
 CAMERA_WIDE_MM = 16.0  # the picture beside the name on a 2x1 tile, 16:9 in the row's height
 CAMERA_COMPONENTS = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}
@@ -3146,7 +3141,7 @@ def camera(b: Build, span: int) -> Tile:
     word = _jinja_map(b.state_labels, "s")
     why = _camera_why(b)
     bindings = {
-        b.key("pic"): {"camera": e, "width": width, "height": height, **_picture_binding(b), "pace": CAMERA_PACE},
+        b.key("pic"): {"camera": e, "width": width, "height": height, **_picture_binding(b)},
         # Not the camera's `entity_picture`: Home Assistant gives every camera one, so it says nothing about a picture.
         b.key("pic_on"): {"template": f"{{{{ 0 if {gone} else 1 }}}}", "as": "number"},
         b.key("why"): {"template": _camera_why(b, sends=True), "as": "string", "default": ""},
@@ -3163,7 +3158,7 @@ def camera(b: Build, span: int) -> Tile:
         tile.state[b.key("sheet")] = 0
     if b.card or not b.touch:
         return tile
-    full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
+    full = {"camera": e, "fit": "contain"}  # no box: the panel's glass
     link, since, age = b.key("big"), b.key("big_since"), b.key("big_age")
     picture = {"type": "image", "src": read(link), "alt": b.name, "fit": "contain", "width": "fill", "height": "fill"}
     line = {"type": "label", "class": "name", "width": "fill", "text-align": "center"}

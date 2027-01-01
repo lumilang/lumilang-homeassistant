@@ -8,10 +8,12 @@ import gc
 import hashlib
 from http import HTTPStatus
 import io
+from itertools import pairwise
 import json
 import logging
 import math
 import sys
+import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -26,7 +28,7 @@ from custom_components.lumilang import camera_feed
 from custom_components.lumilang.camera_feed import ISSUE_HTTP, PATH, rgb565
 from custom_components.lumilang.const import DOMAIN
 
-from .conftest import published
+from .conftest import fire, published
 from .test_init import DOC, device_id
 
 
@@ -90,10 +92,10 @@ async def rotate(hass) -> None:
 
 
 def taking(clock: Clock, colour=(255, 0, 0)):
-    """A snapshot that takes 0.5 s, so the next may start 2 s after it started (SLOW_FACTOR)."""
+    """A snapshot that takes 1.5 s, so the next may start 3 s after it started (SLOW_FACTOR)."""
 
     async def snapshot(*_args) -> bytes:
-        clock.now += 0.5
+        clock.now += 1.5
         return png(colour)
 
     return snapshot
@@ -229,7 +231,7 @@ async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, h
     snapshot.return_value = png((0, 0, 255))  # a camera's picture moves on
     assert (await client.get(token_path(url))).status == HTTPStatus.GONE
     assert (await client.get(token_path(rotated))).status == HTTPStatus.OK
-    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain", camera_feed.CENTER)].pace == 0.0
+    assert ("camera.door", (240, 135), "contain", camera_feed.CENTER, 0.0) in hass.data[DOMAIN]["camera"].slots
 
     await hass.services.async_call(DOMAIN, "clear", {"device_id": device_id(hass)}, blocking=True)
     assert (await client.get(token_path(rotated))).status == HTTPStatus.GONE
@@ -301,12 +303,13 @@ async def test_the_panel_asks_size_and_format_and_one_fetch_serves_both(
     assert jpeg.headers["ETag"] != raw.headers["ETag"]
 
     snapshot.side_effect = taking(clock)  # so the jpeg asked for right after it is not yet due again
+    clock.now += 1
     await client.get(token_path(url) + "?w=200&h=100&fmt=raw")
     await hass.async_block_till_done(wait_background_tasks=True)
     calls = snapshot.await_count
     again = await client.get(token_path(url) + "?w=200&h=100&fmt=jpeg", headers={"If-None-Match": jpeg.headers["ETag"]})
     assert again.status == HTTPStatus.NOT_MODIFIED and snapshot.await_count == calls  # one fetch made both
-    assert calls == 3  # the first, the jpeg asked for the first time, the next one
+    assert calls == 2  # the first, made in the other format too when that was asked for, and the next one
     assert snapshot.await_args.args[2:] == (None, None)  # a source smaller than the box is not asked to grow
 
 
@@ -340,7 +343,7 @@ async def test_panels_share_a_picture_and_a_link_asks_few_sizes(
     feed.end(second)
     clock.now += 1
     feed.link("camera.other", (10, 10), "contain")  # prunes what no live link asks for
-    assert set(feed.slots) == {("camera.other", (10, 10), "contain", camera_feed.CENTER)}
+    assert set(feed.slots) == {("camera.other", (10, 10), "contain", camera_feed.CENTER, 0.0)}
 
 
 def test_a_source_too_large_is_refused_before_decode():
@@ -621,7 +624,7 @@ async def test_a_source_that_keeps_giving_the_same_picture_is_gone(hass, clock, 
         source.return_value = png((0, 0, 255))
         clock.now += camera_feed.FAILED_MAX_SECONDS
         assert await feed.probe("camera.door", (64, 36), "cover", pace)
-        slot = feed.slots[("camera.door", (64, 36), "cover", camera_feed.CENTER)]
+        slot = feed.slots[("camera.door", (64, 36), "cover", camera_feed.CENTER, pace)]
         assert slot.error is None  # the tile's own slot was fetched, not a throwaway
         stop()
 
@@ -920,3 +923,468 @@ async def test_a_picture_on_its_side_is_asked_for_without_a_size(hass, clock):  
 
 def test_what_is_no_picture_has_no_proportions():
     assert camera_feed._shape(b"no picture") is None
+
+
+async def watched(hass, clock, feed, seconds: float, box=(320, 240), draws: float = 0.01) -> list[float]:
+    """A panel on a link for `seconds`: when each new picture was there. It takes `draws` s to put one on its glass."""
+    token, etag, came = feed.link("camera.door", box, "contain"), "", []
+    ends = clock.now + seconds
+    while clock.now < ends:
+        answer = await feed.answer(token, {"fmt": "jpeg"}, {etag} if etag else set())
+        if answer.status == HTTPStatus.OK and answer.headers["ETag"] != etag:
+            etag = answer.headers["ETag"]
+            came.append(clock.now)
+        clock.now += max(draws, float(answer.headers.get("Retry-After", 0)))
+        await hass.async_block_till_done(wait_background_tasks=True)
+    return came
+
+
+def changing(clock: Clock, every: float, takes: float = 0.0):
+    """A camera whose picture is a new one every `every` s, given after `takes` s."""
+
+    async def source(*_args) -> bytes:
+        clock.now += takes
+        count = int(clock.now / every)
+        return png((count * 37 % 256, count * 91 % 256, 0))  # far apart: a JPEG keeps no small difference
+
+    return AsyncMock(side_effect=source)
+
+
+async def test_a_fast_camera_moves_and_is_not_asked_more_than_a_panel_can_use(hass, clock):  # @req HA-303
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)) as source:
+        came = await watched(hass, clock, camera_feed.CameraFeed(hass), 10)
+    assert 120 <= len(came) <= 10 * camera_feed.MOST_FPS + 1
+    assert source.await_count <= 10 * camera_feed.MOST_FPS + 3
+
+
+async def test_a_slow_camera_rests_as_long_as_it_works(hass, clock):  # @req HA-303
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01, takes=1.0)) as source:
+        came = await watched(hass, clock, camera_feed.CameraFeed(hass), 60)
+    assert 25 <= len(came) <= 31 and source.await_count <= 33
+
+
+async def test_a_camera_that_repeats_its_picture_is_asked_at_its_own_pace(hass, clock):  # @req HA-303
+    """New every 2 s: each comes soon after it is there, and the camera is not asked 15 times a second meanwhile."""
+    with patch.object(camera_feed, "_snapshot", changing(clock, 2.0)) as source:
+        came = await watched(hass, clock, camera_feed.CameraFeed(hass), 60)
+    assert len(came) >= 28 and max(b - a for a, b in pairwise(came)) <= 2.6
+    assert source.await_count <= 60 * 8
+
+
+@pytest.mark.parametrize(
+    ("every", "takes", "most"),
+    [(0.01, 0.5, 33), (0.01, 0.01, 30 * camera_feed.MOST_FPS + 3), (1000.0, 0.2, 30)],
+    ids=["slow", "fast", "still"],
+)
+async def test_panels_of_three_sizes_ask_a_camera_no_more_than_one_does(hass, clock, every, takes, most):  # @req HA-303
+    """No pace is written into a design; the sizes still share what the camera gave while it rests."""
+    feed = camera_feed.CameraFeed(hass)
+    links = [feed.link("camera.door", box, "contain") for box in ((480, 480), (320, 240), (800, 480))]
+    with patch.object(camera_feed, "_snapshot", changing(clock, every, takes)) as source:
+        while clock.now < 1030:
+            for token in links:
+                assert (await feed.answer(token, {"fmt": "jpeg"}, set())).status == HTTPStatus.OK
+                await hass.async_block_till_done(wait_background_tasks=True)
+                clock.now += 0.03
+    assert source.await_count <= most
+
+
+async def test_a_paper_panel_keeps_its_pace_beside_a_faster_one(hass, clock):  # @req HA-303
+    """The editor or an LCD panel shows the same camera at the same size: neither speeds the e-paper one up."""
+    feed, seen = camera_feed.CameraFeed(hass), set()
+    paper, lcd = (feed.link("camera.door", (400, 300), "contain", pace) for pace in (5.0, 0.0))
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        while clock.now < 1060:
+            await feed.answer(lcd, {"fmt": "jpeg"}, set())
+            seen.add((await feed.answer(paper, {"fmt": "jpeg"}, set())).headers["ETag"])
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.1
+    assert 10 <= len(seen) <= 13
+
+
+async def test_a_camera_asked_at_a_pace_is_asked_once_not_once_a_size(hass, clock):  # @req HA-303 HA-170
+    """Two sizes asked 2 s apart, from a camera whose picture stands still: a battery wakes once in 5 s, not twice."""
+    feed = camera_feed.CameraFeed(hass)
+    first, second = (feed.link("camera.door", box, "contain", 5.0) for box in ((320, 240), (64, 48)))
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png())) as source:
+        while clock.now < 1028:
+            for token in (first, second) if clock.now >= 1002 else (first,):
+                assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+                await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.5
+    assert 5 <= source.await_count <= 7
+
+
+async def test_the_same_picture_is_made_once(hass, clock, monkeypatch):  # @req HA-303
+    feed, made, encode = camera_feed.CameraFeed(hass), [], camera_feed._encode
+    monkeypatch.setattr(camera_feed, "_encode", lambda *args: made.append(1) or encode(*args))
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png())) as source:
+        token = feed.link("camera.door", (320, 240), "contain")
+        while clock.now < 1020:
+            assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.5
+    assert source.await_count > 5 and len(made) == 1
+
+
+async def test_making_pictures_takes_at_most_half_a_processor(hass, clock, monkeypatch):  # @req HA-303
+    """Each takes 0.25 s here and six sizes are watched: every one still moves, at a sixth of the pace of one alone."""
+    feed, made = camera_feed.CameraFeed(hass), []
+    encode = camera_feed._encode
+
+    def slow(*args):
+        clock.now += 0.25
+        made.append(clock.now)
+        return encode(*args)
+
+    monkeypatch.setattr(camera_feed, "_encode", slow)
+    links = {feed.link("camera.door", box, "contain"): set() for box in ((480 - 8 * n, 480) for n in range(6))}
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        while clock.now < 1060:
+            for token, etags in links.items():
+                etags.add((await feed.answer(token, {"fmt": "jpeg"}, set())).headers["ETag"])
+                await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.02
+    assert len(made) * 0.25 <= 60 * 0.6
+    assert min(len(etags) for etags in links.values()) >= 15
+
+
+async def test_a_camera_on_a_battery_is_not_woken_all_the_time(hass, clock):  # @req HA-303
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry()
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("x", "door")})
+    registry = er.async_get(hass)
+    registry.async_get_or_create("camera", "x", "1", suggested_object_id="door", device_id=device.id)
+    registry.async_get_or_create("sensor", "x", "2", device_id=device.id, original_device_class="battery")
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)) as source:
+        came = await watched(hass, clock, camera_feed.CameraFeed(hass), 60)
+    assert len(came) >= 10 and source.await_count <= 14
+
+
+async def test_the_tiny_blank_of_an_integration_without_a_picture_is_none(hass, clock):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png((255, 255, 255), (1, 1)))):
+        answer = await feed.answer(feed.link("camera.door", (320, 240), "contain"), {}, set())
+    assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.text == "no picture"
+
+
+def test_a_held_request_ends_long_before_a_panel_gives_up():  # @req HA-303
+    """Firmware out there reads for 4 s at most."""
+    assert camera_feed.HOLD_SECONDS <= 4 / 2
+
+
+async def test_an_e_paper_panel_keeps_a_slow_picture(hass):  # @req HA-303
+    from custom_components.lumilang import bindings
+
+    for paper, pace in ((False, 0.0), (True, bindings.SLOW_PACE)):
+        parsed = bindings.parse_bindings(hass, {"cam": {"camera": "camera.door"}})
+        with patch.object(bindings, "async_bind", return_value=("", lambda: None)) as bind:
+            bindings.BindingSet(hass, parsed, lambda _diff: None, (400, 300), slow=paper).async_start()
+        assert bind.call_args.args[5] == pace
+
+
+def paces(hass) -> set[float]:
+    return {link.pace for link in hass.data[DOMAIN]["camera"].links.values() if link.ends > camera_feed.monotonic()}
+
+
+@pytest.mark.parametrize(
+    ("topic", "said"),
+    [
+        ("up/health", {"up_ms": 60_000, "heap": 21_000, "heap_min": 21_000}),
+        ("up/lumilang/report", {"t": "refused", "what": "image", "why": "no_room"}),
+        ("up/lumilang/report", {"t": "refused", "what": "patch", "why": "no_memory"}),
+    ],
+    ids=["little", "picture", "memory"],
+)
+async def test_a_panel_short_of_memory_gets_few_pictures_until_it_restarts(  # @req HA-303
+    hass, mqtt_mock, panel_entry, freezer, topic, said
+):
+    await urls(hass)
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 90_000, "heap_min": 12_000})
+    first = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    assert paces(hass) == {0.0}
+    links = hass.data[DOMAIN]["camera"].links
+    links.clear()  # the ones before a rotation live on for a while: only new ones are looked at
+    fire(hass, topic, said, retain=True)  # an old one the broker kept says nothing of now
+    await rotate(hass)
+    assert paces(hass) == {0.0}
+    links.clear()
+    fire(hass, topic, said)
+    await rotate(hass)
+    assert paces(hass) == {5.0}
+    link = json.loads(published(mqtt_mock, "dn/lumilang/patch")[-1][0])["cam"]
+    assert link != first
+    await show_camera(hass, mqtt_mock, {"camera": "camera.door"})  # another design: still
+    alert = {"device_id": device_id(hass), "title": "Door", "camera": "camera.door"}
+    await hass.services.async_call(DOMAIN, "alert", alert, blocking=True)
+    assert paces(hass) == {5.0} and len(hass.data[DOMAIN]["camera"].links) >= 2
+    fire(hass, "up/lumilang/emit", {"v": "alert.dismissed"})
+    await hass.async_block_till_done()
+    freezer.tick(120)
+    links.clear()
+    fire(hass, "up/health", {"up_ms": 10_000, "heap": 90_000, "heap_min": 60_000})
+    await rotate(hass)
+    assert paces(hass) == {0.0}
+
+
+async def test_a_panel_with_much_memory_keeps_its_pictures_whatever_it_refuses(  # @req HA-303
+    hass, mqtt_mock, panel_entry
+):
+    await urls(hass)
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 6_000_000, "heap_min": 20_000})
+    await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": "image", "why": "no_room"})
+    await hass.async_block_till_done()
+    assert paces(hass) == {0.0}
+
+
+async def test_a_camera_without_a_picture_is_tried_afresh_at_the_new_pace(hass):  # @req HA-303
+    from custom_components.lumilang import bindings
+
+    await urls(hass)
+    said: list[dict] = []
+    bound = bindings.BindingSet(hass, bindings.parse_bindings(hass, {"cam": {"camera": "camera.door"}}), said.append)
+    bound.async_start()
+    bound.values |= {"cam": "", "cam_since": "No new picture since 10:00"}
+    bound.async_slow(True)
+    assert said[-1]["cam"] and said[-1]["cam_since"] == "" and paces(hass) == {5.0}
+    bound.async_slow(True)
+    assert len(said) == 1
+    bound.async_stop()
+    assert paces(hass) == set()
+
+
+async def test_a_dark_panel_gets_few_pictures_until_it_wakes(hass, mqtt_mock, panel_entry):  # @req HA-303
+    await urls(hass)
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 6_000_000, "present": "active"})
+    await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    for present, pace in (("dim", 0.0), ("off", 5.0), ("active", 0.0)):
+        hass.data[DOMAIN]["camera"].links.clear()
+        fire(hass, "up/health", {"up_ms": 60_000, "heap": 6_000_000, "present": present})
+        await rotate(hass)
+        assert paces(hass) == {pace}
+
+
+async def test_no_number_of_pictures_is_refused(hass, clock):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        for n in range(300):
+            answer = await feed.answer(feed.link(f"camera.c{n}", (64, 36), "contain"), {}, set())
+            assert answer.status == HTTPStatus.OK
+    assert len(feed.slots) == 300
+
+
+async def test_one_size_at_two_paces_is_made_once(hass, clock, monkeypatch):  # @req HA-303
+    feed, made, encode = camera_feed.CameraFeed(hass), [], camera_feed._encode
+    monkeypatch.setattr(camera_feed, "_encode", lambda *args: made.append(1) or encode(*args))
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        for pace in (0.0, 5.0):
+            answer = await feed.answer(feed.link("camera.door", (320, 240), "contain", pace), {}, set())
+            assert answer.status == HTTPStatus.OK
+    assert len(made) == 1
+
+
+async def test_a_failing_camera_is_asked_once_not_once_a_size(hass, clock):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    fails = AsyncMock(side_effect=camera_feed.Refused("source unreachable"))
+    with patch.object(camera_feed, "_snapshot", fails):
+        for width in (320, 240, 160):
+            answer = await feed.answer(feed.link("camera.door", (width, 240), "contain"), {}, set())
+            assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.text == "source unreachable"
+    assert fails.await_count == 1
+
+
+@pytest.mark.parametrize(("keeps", "rest"), [(True, 0), (False, 5)])
+async def test_a_panel_that_opens_a_connection_for_each_picture_rests(hass, clock, keeps, rest):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    token, one = feed.link("camera.door", (320, 240), "contain", rest=5), SimpleNamespace(transport=object())
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        await feed.answer(token, {}, set(), one)
+        clock.now += 1
+        if not keeps:
+            one.transport, one = None, SimpleNamespace(transport=object())
+        answer = await feed.answer(token, {}, set(), one)
+    assert int(answer.headers.get("Retry-After", 0)) == rest
+
+
+PANEL, PROXY = {"User-Agent": "ESP32 HTTP Client/1.0"}, {"X-Forwarded-For": "10.0.0.9"}
+
+
+@pytest.mark.parametrize(
+    ("headers", "says", "rests"),
+    [
+        (PANEL | PROXY, {}, [5, 5]),
+        (PANEL | PROXY, {"keep": "1"}, [0, 0]),
+        ({"User-Agent": "Mozilla/5.0"} | PROXY, {}, [0, 0]),
+        (PANEL, {}, [0, 5]),
+    ],
+    ids=["proxy", "says", "browser", "direct"],
+)
+async def test_behind_a_proxy_only_the_panels_own_word_counts(hass, clock, headers, says, rests):  # @req HA-303
+    """Each request comes over a new connection, the one before is closed: nginx does so for whoever is behind it."""
+    feed = camera_feed.CameraFeed(hass)
+    token, came = feed.link("camera.door", (320, 240), "contain", rest=5), []
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        for _ in rests:
+            request = SimpleNamespace(headers=headers, query=says, protocol=SimpleNamespace(transport=object()))
+            answer = await camera_feed.CameraView(feed).get(request, token)
+            came.append(int(answer.headers.get("Retry-After", 0)))
+            request.protocol.transport = None
+    assert came == rests
+
+
+async def test_a_picture_stopped_as_its_turn_comes_gives_its_place_back(hass):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+
+    async def decode() -> None:
+        async with feed._decoder():
+            pass
+
+    async with feed._decoder(), feed._decoder():
+        stopped = asyncio.create_task(decode())
+        await asyncio.sleep(0)
+        assert len(feed.turns) == 1
+    stopped.cancel()  # given the place, and not yet run
+    with pytest.raises(asyncio.CancelledError):
+        await stopped
+    assert feed.decoding == 0
+    await decode()
+
+
+async def test_source_pictures_take_a_fixed_room_and_all_are_made(hass, clock, monkeypatch):  # @req HA-303
+    feed, decoding = camera_feed.CameraFeed(hass), 2
+    monkeypatch.setattr(camera_feed, "HELD_BYTES", 3 * len(png()))
+    encode, gate, most = camera_feed._encode, threading.Event(), []
+
+    def held(*args):
+        most.append(sum(len(raw.data or b"") for raw in list(feed.raws.values())))
+        assert gate.wait(10)
+        return encode(*args)
+
+    monkeypatch.setattr(camera_feed, "_encode", held)
+    with patch.object(camera_feed, "_snapshot", live()):
+        links = [feed.link(f"camera.c{n}", (64, 36), "contain") for n in range(12)]
+        asks = [hass.async_create_task(feed.answer(link, {}, set())) for link in links]
+        for _ in range(500):
+            if len(feed.turns) == len(links) - decoding:
+                break
+            await asyncio.sleep(0.01)
+        assert len(feed.turns) == len(links) - decoding
+        gate.set()
+        assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}
+    assert max(most) <= camera_feed.HELD_BYTES
+
+
+async def test_two_pictures_are_decoded_at_a_time(hass, monkeypatch):  # @req HA-303
+    feed, gate, begun, most = camera_feed.CameraFeed(hass), threading.Event(), [], []
+    encode = camera_feed._encode
+
+    def held(raw, box, *args):
+        begun.append(box[0])
+        most.append(feed.decoding)
+        assert gate.wait(10)
+        return encode(raw, box, *args)
+
+    monkeypatch.setattr(camera_feed, "_encode", held)
+    with patch.object(camera_feed, "_snapshot", live()):
+        asks = []
+        for n in range(1, 7):
+            token = feed.link(f"camera.c{n}", (n * 10, 36), "contain")
+            asks.append(hass.async_create_task(feed.answer(token, {}, set())))
+            for _ in range(500):
+                if len(begun) + len(feed.turns) == n:
+                    break
+                await asyncio.sleep(0.01)
+        assert sorted(begun) == [10, 20]
+        gate.set()
+        assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}
+    assert len(begun) == 6 and max(most) == 2 and feed.decoding == 0
+
+
+async def test_the_newest_asked_for_is_decoded_first(hass):  # @req HA-303
+    feed, order, free = camera_feed.CameraFeed(hass), [], asyncio.Event()
+
+    async def decode(n: int) -> None:
+        async with feed._decoder():
+            order.append(n)
+            await free.wait()
+
+    asks = [asyncio.create_task(decode(n)) for n in range(6)]
+    await asyncio.sleep(0)
+    assert order == [0, 1]
+    free.set()
+    await asyncio.gather(*asks)
+    assert order == [0, 1, 5, 4, 3, 2]
+
+
+async def test_a_picture_for_a_panel_that_is_offline_is_not_kept(hass, clock):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        await feed.answer(feed.link("camera.door", (320, 240), "contain"), {}, set())
+    assert feed.raws["camera.door"].data
+    clock.now += camera_feed.FORMAT_SECONDS
+    feed.link("camera.door", (320, 240), "contain")
+    assert feed.raws["camera.door"].data is None
+
+
+@pytest.mark.parametrize(("width", "pace", "rests"), [(320, 0.0, 5.0), (160, 0.0, 5.0), (160, 20.0, 5.0)])
+async def test_a_dropped_picture_costs_a_slow_camera_no_rest(
+    hass, clock, monkeypatch, width, pace, rests
+):  # @req HA-303
+    """It needs 2.5 s for each; the same size, another one and another pace ask it again only after its rest."""
+    feed, asked = camera_feed.CameraFeed(hass), []
+    monkeypatch.setattr(camera_feed, "HELD_BYTES", 1)
+
+    async def slow(_hass, entity, *_size) -> bytes:
+        asked.append((entity, clock.now))
+        clock.now += 2.5 if entity == "camera.slow" else 0.0
+        return png((len(asked) * 37 % 256, 0, 0))
+
+    with patch.object(camera_feed, "_snapshot", slow):
+        await feed.answer(feed.link("camera.slow", (320, 240), "contain"), {}, set())
+        await feed.answer(feed.link("camera.other", (320, 240), "contain"), {}, set())
+        assert feed.raws["camera.slow"].data is None
+        token, ends = feed.link("camera.slow", (width, 240), "contain", pace), clock.now + 10
+        while clock.now < ends and [entity for entity, _ in asked].count("camera.slow") < 2:
+            await feed.answer(token, {}, set())
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.1
+    first, second = (when for entity, when in asked if entity == "camera.slow")
+    assert rests <= second - first < rests + 1
+
+
+async def test_a_dropped_picture_is_fetched_again_beside_the_decoding(hass, monkeypatch):  # @req HA-303
+    """Cameras that no longer answer then keep nobody else from a decoding place."""
+    feed, gate, never, calls = camera_feed.CameraFeed(hass), threading.Event(), asyncio.Event(), {}
+    encode = camera_feed._encode
+
+    async def once(_hass, entity, *_size) -> bytes:
+        calls[entity] = calls.get(entity, 0) + 1
+        if calls[entity] > 1:
+            await never.wait()
+        return png((len(calls) * 20, 0, 0))
+
+    monkeypatch.setattr(camera_feed, "_encode", lambda *args: gate.wait(10) and encode(*args))
+    monkeypatch.setattr(camera_feed, "HELD_BYTES", 1)
+    with patch.object(camera_feed, "_snapshot", once):
+        links = [feed.link(f"camera.c{n}", (64, 36), "contain") for n in range(6)]
+        asks = [hass.async_create_task(feed.answer(link, {}, set())) for link in links]
+
+        def silent() -> int:
+            return sum(count > 1 for count in calls.values())
+
+        for _ in range(500):  # how many were dropped before they had a turn depends on the order they came in
+            if feed.decoding and len(feed.turns) + feed.decoding + silent() == len(asks):
+                break
+            await asyncio.sleep(0.01)
+        gate.set()
+        for _ in range(500):
+            if silent() + sum(ask.done() for ask in asks) == len(asks):
+                break
+            await asyncio.sleep(0.01)
+        assert silent() > camera_feed.DECODERS and not feed.turns and not feed.decoding
+        never.set()
+        assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}

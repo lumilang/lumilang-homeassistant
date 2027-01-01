@@ -17,7 +17,6 @@ from .camera_feed import FITS, MAX_PIXELS
 
 ATTRIBUTE = "picture"
 AS_WRITTEN = (None, "state", ATTRIBUTE, "entity_picture")  # what an AI writes for the input an image shows
-PACE = 5.0  # s between two pictures at the least, as a camera tile's
 NODE = "lumilang-camera"  # what such an image is called while the drawing is built; no answer can write it
 SHOWS = re.compile(r"\{\s*([a-z][a-z0-9_]*)\s*\}")
 MM = re.compile(r"(\d+(?:\.\d+)?)mm")
@@ -35,7 +34,7 @@ def binding(state: State, attribute: Any, is_image: bool) -> dict[str, Any] | No
     """The picture of a camera, where an image shows it; None for anything else, which is no picture then."""
     if state.domain != "camera" or attribute not in AS_WRITTEN or not (is_image or attribute == ATTRIBUTE):
         return None
-    return {"camera": state.entity_id, "pace": PACE}
+    return {"camera": state.entity_id}
 
 
 def _all(node: Any) -> Iterator[dict[str, Any]]:
