@@ -7,7 +7,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import display as displays
 from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN
-from custom_components.lumilang.designs import DesignStore
+from custom_components.lumilang.design_changes import changes
+from custom_components.lumilang.designs import DesignStore, pages_of
 
 from .conftest import ANNOUNCE
 
@@ -61,3 +62,22 @@ async def test_the_panels_list_gives_no_size_it_does_not_know(hass, mqtt_mock, h
     await ws.send_json_auto_id({"type": "lumilang/panels/list"})
     (panel,) = (await ws.receive_json())["result"]["panels"]
     assert (panel["display"] or {}).get("w") == (glass["w"] if glass else None)
+
+
+def said(old: list[list[dict]], new: list[list[dict]]) -> list[tuple]:
+    both = ({"name": "K", "board": "b", "spec": {"pages": [{"tiles": list(p)} for p in pages]}} for pages in (old, new))
+    return [(c["what"], c.get("n")) for c in changes(*both, pages_of, lambda t: "x")]
+
+
+def test_a_page_added_or_removed_moves_no_tile():  # @req HA-312
+    one, two, three = ([{"entity": f"light.{p}{n}"} for n in range(3)] for p in "abc")
+    assert said([one, two, three], [two, three]) == [("removed", 3), ("pages", None)]
+    assert said([one, two], [[], one, two]) == [("pages", None)]
+    assert said([one, two], [two, one]) == [("pages", None)]
+    assert said([one, two], [one[:2], [*two, one[2]]]) == [("moved", 1)]
+
+
+def test_tiles_of_one_device_are_told_apart():  # @req HA-312
+    first, second = LAMP | {"name": "One"}, LAMP | {"name": "Two", "size": "2x1"}
+    assert said([[first, second]], [[second]]) == [("removed", 1)]
+    assert said([[LAMP]], [[LAMP | {"uid": "demo:1"}]]) == [("other", None)]  # kept before tiles had a uid

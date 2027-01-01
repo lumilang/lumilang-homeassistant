@@ -160,14 +160,23 @@ async def test_the_only_entity_of_its_kind_is_replaced_by_any_other(hass, mqtt_m
     assert panel.screen["spec"] == {"tiles": [{"entity": "light.pantry"}]} and _issues(hass) == {}
 
 
-@pytest.mark.parametrize("why", ["render", "too_large", "no_memory", "parse"])
-async def test_a_refused_screen_may_say_so_on_the_panel(hass, mqtt_mock, panel_entry, why):  # @req HA-312
-    fire(hass, "up/lumilang/report", {"t": "refused", "what": "doc", "why": why, "bytes": 0})
+@pytest.mark.parametrize(
+    ("why", "err", "key"),
+    [
+        ("render", "ESP_ERR_INVALID_VERSION", "screen_refused"),  # made for newer firmware: memory is not the reason
+        ("render", "ESP_ERR_NO_MEM", "screen_refused_memory"),
+        ("too_large", None, "screen_refused_limit"),
+        ("no_memory", None, "screen_refused_memory"),
+        ("parse", None, "screen_refused_unreadable"),
+    ],
+)
+async def test_a_refused_screen_may_say_so_on_the_panel(hass, mqtt_mock, panel_entry, why, err, key):  # @req HA-312
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": "doc", "why": why, "err": err, "bytes": 0})
     await hass.async_block_till_done()
     (issue,) = _issues(hass).values()
+    assert issue.translation_key == key
     for language in ("en", "de"):
         said = await async_get_translations(hass, language, "issues", [DOMAIN])
         text = said[f"component.{DOMAIN}.issues.{issue.translation_key}.description"]
         assert "This screen could not be shown" in text
-    if why == "render":  # a design made for newer firmware, too: memory is not the reason it gave
-        assert issue.translation_key == "screen_refused"
+        assert "{why}" not in text and "{what}" not in text  # the panel's own words are for the log

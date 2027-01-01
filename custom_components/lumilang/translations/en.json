@@ -1060,7 +1060,7 @@
     },
     "screen_refused": {
       "title": "{panel} refused its screen",
-      "description": "**Why:** {panel} refused its {what} and gave the reason `{why}`. It keeps its previous screen, or it says \"This screen could not be shown\".\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** {panel} could not show its screen as Home Assistant sent it. It keeps its previous screen, or it says \"This screen could not be shown\".\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",

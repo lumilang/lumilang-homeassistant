@@ -1060,7 +1060,7 @@
     },
     "screen_refused": {
       "title": "{panel} hat seinen Bildschirm abgelehnt",
-      "description": "**Warum:** {panel} hat {what} abgelehnt und nannte als Grund `{why}`. Es zeigt weiter seinen vorigen Bildschirm oder den Satz „This screen could not be shown“.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** {panel} konnte seinen Bildschirm nicht so zeigen, wie Home Assistant ihn geschickt hat. Es zeigt weiter seinen vorigen Bildschirm oder den Satz „This screen could not be shown“.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "ws_unavailable": {
       "title": "Die WebSocket-Verbindung ist nicht verfügbar",

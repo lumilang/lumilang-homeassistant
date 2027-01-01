@@ -524,6 +524,7 @@
   "offer.fan_speed": "On / off · speed",
   "offer.reading": "Shows a reading",
   "offer.camera": "Shows the camera's picture",
+  "offer.weather": "Shows the weather",
   "offer.unknown": "",
   "finding.missing_entity": "{entity} is no longer in Home Assistant. Replace it, or remove the tile.",
   "finding.glass_mismatch": "{panel} has a {glass} screen, but this design is planned for the {model}. The editor draws it on the panel's screen, as the panel does.",

@@ -76,6 +76,8 @@ def refusal_key(report: dict[str, Any]) -> str:
     """The translation key for a refusal: a camera picture first, then a screen of the panel's own, then the code's
     kind."""
     what, why = report.get("what"), report.get("why")
+    if why == "render" and report.get("err") == "ESP_ERR_NO_MEM":
+        why = "no_memory"
     kind = "image" if what == "image" else REFUSAL_KIND.get(str(why))
     if own_screen(report):
         kind = "settings" if what == "settings" else "app"

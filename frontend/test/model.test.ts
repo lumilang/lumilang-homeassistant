@@ -141,8 +141,9 @@ describe("tile rules (tiles.py's)", () => {
     expect(features({ entity_id: "sun.sun", state: "above_horizon", attributes: {} }).map((f) => f.key)).toEqual(["arc"]);
     expect(features({ entity_id: "todo.shopping", state: "2", attributes: {} }).map((f) => f.key)).toEqual(["list"]);
   });
-  it("says of a camera that it shows its picture, not a reading", () => {  // @req HA-240
+  it("says of a camera and of the weather what they show, not a reading", () => {  // @req HA-240
     expect(offer({ entity_id: "camera.hof", state: "idle", attributes: {} } as never)).toEqual({ key: "offer.camera" });
+    expect(offer({ entity_id: "weather.home", state: "sunny", attributes: {} } as never)).toEqual({ key: "offer.weather" });
   });
 
   it("offers a vacuum's and a lawn mower's state card", () => {

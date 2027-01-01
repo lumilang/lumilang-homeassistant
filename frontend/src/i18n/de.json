@@ -524,6 +524,7 @@
   "offer.fan_speed": "An / aus · Geschwindigkeit",
   "offer.reading": "Zeigt einen Messwert",
   "offer.camera": "Zeigt das Bild der Kamera",
+  "offer.weather": "Zeigt das Wetter",
   "offer.unknown": "",
   "finding.missing_entity": "{entity} gibt es in Home Assistant nicht mehr. Ersetze es oder entferne die Kachel.",
   "finding.glass_mismatch": "{panel} hat einen Bildschirm mit {glass}, dieses Design ist aber für {model} geplant. Der Editor zeichnet es auf dem Bildschirm des Panels, wie das Panel selbst.",

@@ -4256,6 +4256,11 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "offer.weather": {
+    "sha": "c4e09458e9f9",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "feature.robot": {
     "sha": "7b90d270b181",
     "review": "machine",
