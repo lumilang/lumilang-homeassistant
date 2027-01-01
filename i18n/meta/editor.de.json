@@ -9575,6 +9575,16 @@
     "review": "machine",
     "by": "claude"
   },
+  "ai.hint.haiku": {
+    "sha": "a4a71010039a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.hint.haiku_how": {
+    "sha": "0ae8aa55a440",
+    "review": "machine",
+    "by": "claude"
+  },
   "ai.limit.low": {
     "sha": "97d8d3b46e65",
     "review": "machine",
@@ -10111,9 +10121,9 @@
     "by": "claude-opus-5-6"
   },
   "ai.named": {
-    "sha": "b33d6e7cdf4f",
+    "sha": "da5f839dd527",
     "review": "machine",
-    "by": "claude-opus-5-6"
+    "by": "claude"
   },
   "ai.sends_which": {
     "sha": "f04329d65eff",
@@ -10131,9 +10141,9 @@
     "by": "claude-opus-5-6"
   },
   "ai.sends_hidden": {
-    "by": "claude-opus-5-6",
+    "sha": "e76e99f4162b",
     "review": "machine",
-    "sha": "33f689eada7c"
+    "by": "claude"
   },
   "ai.sends_shared": {
     "by": "claude-opus-5-6",
@@ -10194,6 +10204,21 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "b653984a21a0"
+  },
+  "connect.other_devices": {
+    "sha": "4e027dbb70b2",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "connect.type_for_more": {
+    "sha": "3342a3de2587",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "connect.away": {
+    "sha": "5e6017027437",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   },
   "connect.own_source": {
     "sha": "5238eb75bc35",

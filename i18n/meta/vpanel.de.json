@@ -345,6 +345,26 @@
     "review": "machine",
     "by": "claude"
   },
+  "ed_limit_held": {
+    "sha": "00ecb9744229",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ed_limit_done": {
+    "sha": "3412f4d89ae5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ed_haiku": {
+    "sha": "4cfcfbddc3a2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ed_haiku_how": {
+    "sha": "0ae8aa55a440",
+    "review": "machine",
+    "by": "claude"
+  },
   "ed_limit_no_model": {
     "sha": "bdef4a98b292",
     "review": "machine",

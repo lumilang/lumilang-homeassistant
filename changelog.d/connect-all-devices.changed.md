@@ -1,0 +1,1 @@
+- **Connect a design:** an open line now lists all fitting devices under the likely ones, so you can find one without knowing its name.

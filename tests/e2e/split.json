@@ -3,7 +3,10 @@
     "tests/e2e/test_usability.py",
     "tests/e2e/test_ai_page.py",
     "tests/e2e/test_handoff.py",
-    "tests/e2e/test_pages.py"
+    "tests/e2e/test_pages.py",
+    "tests/e2e/test_icon_address.py",
+    "tests/e2e/test_builder.py",
+    "tests/e2e/test_upgrade_old_port.py"
   ],
   "b": [
     "tests/e2e/test_acceptance.py",
@@ -12,12 +15,10 @@
     "tests/e2e/test_ai.py",
     "tests/e2e/test_alerts.py",
     "tests/e2e/test_bars_fit.py",
-    "tests/e2e/test_builder.py",
     "tests/e2e/test_camera.py",
     "tests/e2e/test_camera_tile.py",
     "tests/e2e/test_german.py",
     "tests/e2e/test_health.py",
-    "tests/e2e/test_icon_address.py",
     "tests/e2e/test_onboarding.py",
     "tests/e2e/test_panel.py",
     "tests/e2e/test_panel_page_layout.py",
@@ -25,7 +26,6 @@
     "tests/e2e/test_rename.py",
     "tests/e2e/test_soak.py",
     "tests/e2e/test_theme.py",
-    "tests/e2e/test_upgrade_old_port.py",
     "tests/e2e/test_virtual.py",
     "tests/e2e/test_virtual_panel.py",
     "tests/e2e/test_write_out.py"
