@@ -19,15 +19,50 @@ from custom_components.lumilang import (  # noqa: E402
     display as displays,
     document as documents,
     history,
+    icons,
     spec as specs,
     styles,
     theme as looks,
+    tile_kinds,
     tiles,
 )
 from custom_components.lumilang.wiring import offers_table  # noqa: E402
 
 DATA = ROOT / "frontend/src/compile/data.json"
 TILES = "ALIASES SIZES MAX_OPTIONS CARD_DOMAINS OPTIONAL_PARTS"
+
+
+KINDS = ("light", "sensor", "climate")
+# One tile of each component the kinds draw: their components and classes go to the editor as a document has them.
+SAMPLES = (
+    ("light", "1x1", {}),
+    ("light", "2x1", {"supported_color_modes": ["brightness"]}),
+    ("light", "2x1", {"supported_color_modes": ["hs"]}),
+    ("climate", "2x1", {"hvac_modes": ["off", "heat"]}),
+    ("sensor", "1x1", {}),
+    ("sensor", "1x1", {"unit_of_measurement": "W"}),
+    ("sensor", "2x1", {"unit_of_measurement": "%"}),
+    ("sensor", "2x2", {"unit_of_measurement": "W"}),
+    ("binary_sensor", "1x1", {}),
+)
+
+
+def kinds() -> dict:
+    ents, page = {}, []
+    for n, (domain, size, attributes) in enumerate(SAMPLES):
+        e = f"{domain}.s{n}"
+        ents[e] = tiles.Entity(e, "S", attributes=attributes)
+        page.append({"entity": e, "size": size})
+    doc = documents.settle(specs.SPEC_SCHEMA({"pages": [{"tiles": page}]}), specs.Context(ents))["document"]
+    return {
+        "kinds": KINDS,
+        "steps": tile_kinds.DATA,
+        "tones": {d: {s: tiles.TONES.index(t) + 1 for s, t in m.items()} for d, m in tiles.TONE.items()},
+        "texts": {k: tiles.TEXTS[k] for k in "percent decimal unavailable unknown target warm neutral cool now".split()},
+        "icons": {**icons.DOMAIN_MDI, **{f"{k}.": v for k, v in icons.DEVICE_CLASS_MDI.items()}},
+        "components": doc["components"],
+        "classes": doc["classes"],
+    }
 
 
 def text() -> str:
@@ -38,6 +73,7 @@ def text() -> str:
         "spec": {"SECTIONS": specs.SECTIONS},
         "document": {"SHAPES": documents.SHAPES},
         "styles": {"STANDARD": styles.STANDARD, "STYLES": styles.STYLES, "DIRECTIONS": styles.DIRECTIONS},
+        "kinds": kinds(),
         "paper": sorted(displays.PAPER),
     }
     return json.dumps(data, ensure_ascii=True, separators=(",", ":")) + "\n"

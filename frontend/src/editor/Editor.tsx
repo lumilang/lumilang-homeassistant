@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { HistoryDialog } from "./HistoryDialog";
-import type { Compiled, CompilerInfo, CustomTheme, Design, Finding, LaidPage, Page, Panel, Screen, Size, Tile } from "../api/types";
+import type { Board, Compiled, CompilerInfo, CustomTheme, Design, Finding, LaidPage, Page, Panel, Screen, Size, Tile } from "../api/types";
 import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
@@ -11,9 +11,12 @@ import { tileKind } from "../setup/model";
 import { boardById, otherSizes, shownOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
-import { designPageOf, flatIndex, fromFlat, gridFor, localCompile, movedUp, pagesOf } from "../model/layout";
+import { designPageOf, flatIndex, fromFlat, gridFor, localCompile, movedUp, pagesOf, sizeClass } from "../model/layout";
+import { interim } from "./interim";
+import { D } from "../compile/data";
+import { make } from "../model/kinds";
 import { resizeFate, type ResizeFate } from "../model/resize";
-import { domainOf, newTile, sizeSpan, sizedAs, tileSize } from "../model/tiles";
+import { domainOf, kindFor, newTile, sizeSpan, sizedAs, tileSize } from "../model/tiles";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
@@ -158,11 +161,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const shownLaid = useRef<LaidPage | null>(null);
   // The latest compile that had a screen: what Edit layout's renderer shows until the next one compiles.
   // (By board: the last screen for another board was for the old glass.)
-  const [lastGood, setGood] = useState<{ board: string; c: Compiled } | null>(null);
+  // `d`: the design it is of; `key`: that one's, where the browser made it.
+  const [lastGood, setGood] = useState<{ board: string; c: Compiled; d: Design; key?: string } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [replacing, setReplacing] = useState<number | null>(null);
-  // A resize drag: `size` the tile would take (the last the glass accepts), `want` the size under the pointer (maybe refused).
-  const [sizing, setSizing, sizingRef] = useLive<{ index: number; size: Size; want: Size } | null>(null);
+  // A resize drag: `size` the tile would take.
+  const [sizing, setSizing, sizingRef] = useLive<{ index: number; size: Size } | null>(null);
   // What each size does to the screen shown, compiled once per size however long the grip is held; `key`: that screen (fateKey).
   const fates = useRef({ key: "", of: new Map<Size, ResizeFate>() });
   const picturesRef = useRef<(s: Screen) => Screen>((s) => s); // a screen with the camera links it has now (HA-170)
@@ -358,6 +362,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       preview.current?.show(c.screen, laid);
     }).catch(() => { /* the editor's own cell */ });
   };
+  const base = useRef<{ board: string; c: Compiled; d: Design } | null>(null); // Home Assistant's last screen, whose frame the browser's own take
+  const meanwhile = (from: { d: Design; c: Compiled }, d: Design, b: Board, c: Compiled, pg: number) => {
+    const at = c.layout.find((l) => l.page === pg);
+    return from.c.screen && at ? interim(from.c.screen, from.d, d, at, c.pages, sizeClass(gridFor(b)), (x) => x.name || (x.entity ? friendlyName(hass, x.entity) : t("drawing.name")), (x, tid, icon) => {
+      const st = hass.states[x.entity ?? ""], own = D.kinds.icons;
+      if (!st) return null;
+      const size = tileSize(x, st), alone = size === "2x2" && d.pages.some((p) => p.tiles.length === 1 && p.tiles[0] === x);
+      return make(x, tid, size, x.tile ?? kindFor(st), hass, icon ?? `mdi:${own[`${st.attributes.device_class}.`] ?? own[domainOf(st.entity_id)] ?? "information-outline"}`, x.name || friendlyName(hass, st.entity_id), {}, alone);
+    }) : null;
+  };
   const trailRef = useRef<{ key: string; screen: Screen; laid: LaidPage } | null>(null);
   const request = () => {
     const d = cur.current;
@@ -367,19 +381,28 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const k = keyOf(d);
     // The page's placement: from an answer to this design, else the editor's own layout.
     const r = remoteRef.current;
-    const want = shownOf(r?.key === k && r.c.layout?.length ? r.c : localCompile(d, b, hass), d, pageRef.current, subRef.current).page;
+    const mine = r?.key === k && r.c.layout?.length ? r.c : localCompile(d, b, hass);
+    const want = shownOf(mine, d, pageRef.current, subRef.current).page;
     const opts = compileOpts(d, want);
     const rk = JSON.stringify([k, opts]);
     if (rk === asked.current.key) return;
     const seq = ++asked.current.seq;
     asked.current.key = rk;
+    // The edit itself is on the glass at once; the answer replaces it.
+    const g = base.current, alike = (x: Design) => JSON.stringify([x.id, x.board, x.theme, x.look]);
+    const screen = g?.c.screen && g.board === d.board && (g.d !== d || g.c.screen.page !== want) && alike(g.d) === alike(d) ? meanwhile(g, d, b, mine, want) : null;
+    if (screen) {
+      setGood({ board: d.board, c: { ...mine, screen }, d, key: k });
+      if (!sizingRef.current) preview.current?.show(picturesRef.current(screen), mine.layout.find((l) => l.page === want)!);
+    }
     // On the glass of the panel showing it (shownOn), as that panel compiles it; the design keeps its own board.
     api.compile(d, b.id, opts).then((c) => {
       if (seq < asked.current.shown) return;
       asked.current.shown = seq;
       setRemote({ key: k, c });
       if (!c.screen || !c.layout?.length) return;
-      setGood({ board: d.board, c });
+      setGood({ board: d.board, c, d });
+      base.current = { board: d.board, c, d };
       const laid = c.layout.find((l) => l.page === c.screen!.page);
       // While a grip is held the glass shows the size it is at; this screen is drawn again once it is let go.
       if (want >= 0 && laid && !sizingRef.current) preview.current?.show(picturesRef.current(c.screen), laid);
@@ -601,6 +624,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const all = fates.current.of, had = all.get(size);
     if (had) return had;
     const f = resizeFate(design, board, hass, at, index, size, screen);
+    const early = meanwhile({ d: design, c: good }, f.design, board, f.compiled, screen.page); // until the integration's own comes
+    if (early) f.compiled = { ...f.compiled, screen: early };
     all.set(size, f);
     queueMicrotask(() => bump((n) => n + 1)); // its cameras' links are asked for by the next render (usePictures, above)
     // The integration's own is drawn as it comes.
@@ -614,7 +639,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     }
     return f;
   };
-  const good = lastGood?.board === design.board ? lastGood.c : null;
+  const good = lastGood?.board === design.board ? { ...lastGood.c, key: lastGood.key } : null;
   const still = good?.screen ? { screen: good.screen, laid: good.layout.find((l) => l.page === good.screen!.page) ?? { page: good.screen.page, tiles: [] } } : null;
   // A resize drag: the glass shows the design as the size would leave it, compiled as the edit on release compiles it, so
   // letting go changes nothing on it. A tile that leaves the screen stays in view until then, on the screen as it is.
@@ -622,7 +647,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const leaves = !!fate && fate.away.includes(sizing!.index);
   const shown = trailing && trail ? { screen: trail.screen, laid: trail.laid }
     : fate?.compiled.screen && !leaves ? { screen: fate.compiled.screen, laid: fate.laid } : still;
-  const drawn = shown && { ...shown, screen: withPictures(shown.screen), old: !answer && !trailing && !fate };
+  const drawn = shown && { ...shown, screen: withPictures(shown.screen), old: !answer && !trailing && !fate && good?.key !== key };
   const moved = movedUp(fate?.compiled.screen && !leaves ? fate.compiled : compiled);
   // The words for a resize: what it does to the other tiles, or why the glass refuses the size.
   const sizingMark = ((): MarkSpec["sizing"] => {
@@ -934,15 +959,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       immediate: true,
       onStart: () => {
         fates.current = { key: "", of: new Map() };
-        setSizing({ index, size: start, want: start });
+        setSizing({ index, size: start });
       },
       onMove: (x, y) => {
         const cols = Math.max(1, Math.min(2, c0 + Math.round((x - x0) / ((own.columnMm + 2) * s))));
         const rows = Math.max(1, Math.min(2, r0 + Math.round((y - y0) / ((own.rowMm + 2) * s))));
-        const want = sizeFrom(cols, rows);
-        last = want;
-        const z = sizingRef.current;
-        if (z?.size !== last || z.want !== want) setSizing({ index, size: last, want });
+        last = sizeFrom(cols, rows);
+        if (sizingRef.current?.size !== last) setSizing({ index, size: last });
       },
       onEnd: (_x, _y, cancelled) => {
         const f = last !== start && pageRef.current === onPage[0] && subRef.current === onPage[1] ? fates.current.of.get(last) : undefined;
@@ -950,7 +973,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         setSizing(null);
         if (cancelled) return;
         // What the glass shows is the edited design's screen: it stays while the edit's own compile is on its way.
-        if (seen && f.compiled.screen && !f.away.includes(index)) setGood({ board: design.board, c: f.compiled });
+        if (seen && f.compiled.screen && !f.away.includes(index)) setGood({ board: design.board, c: f.compiled, d: f.design, key: keyOf(f.design) });
         resize(index, last);
       },
     });

@@ -33,7 +33,7 @@ export function gridFor(board: Board, columns = 1): Grid {
 
 const SHAPES = D.document.SHAPES;
 /** document.py `size_class`. */
-const sizeClass = ({ wMm: w, hMm: h, round }: Pick<Grid, "wMm" | "hMm" | "round">) =>
+export const sizeClass = ({ wMm: w, hMm: h, round }: Pick<Grid, "wMm" | "hMm" | "round">) =>
   round || h < 20 ? "round" : h > w ? (w < 72 ? "portrait" : h >= 135 ? "upright" : "regular") : w > 100 && h >= 62 ? (h >= 80 ? "large" : "wide") : h >= 48 ? "regular" : "compact";
 
 /** The most columns a page has on `board`, and the lines of one row its room holds. */

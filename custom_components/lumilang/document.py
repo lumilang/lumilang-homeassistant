@@ -105,13 +105,13 @@ def _apart(v: Any, target: str = "") -> Any:
         return [_apart(x, target) for x in v]
     if not isinstance(v, dict):
         return v
-    if v.get("text") == "{txt}":
+    if v.get("text") == {"param": "say"}:
         line = {"type": "label", "max-lines": 1}
         if not target:
-            number = {**line, "class": "count", "text": "{num}", "hidden": "{num == ''}"}
-            words = {**line, "class": "unit", "text-overflow": "ellipsis", "text": "{unit}"}
+            number = {**line, "class": "count", "text": {"param": "num"}, "hidden": {"param": "none"}}
+            words = {**line, "class": "unit", "text-overflow": "ellipsis", "text": {"param": "unit"}}
             return {"type": "row", "class": "reading", "width": "fill", "align": "end", "children": [number, words]}
-        kids = [{**line, "class": "state", "text": text} for text in ("{now}", "{mode}")]
+        kids = [{**line, "class": "state", "text": text} for text in ({"param": "now"}, "{mode}")]
         return {"type": "row", "class": "line", "width": "fill", "gap": "1mm", "wrap": True, "children": kids}
     if v.get("class") == "big" and target:
         word = {

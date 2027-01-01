@@ -74,6 +74,10 @@ const design: Design = {
 };
 // ?ones: every tile 1×1, so a screen holds as many as its glass takes (perf/resize.mjs: 24 on a 7").
 if (q.has("ones")) design.pages = design.pages.map((pg) => ({ ...pg, tiles: pg.tiles.map(({ at: _, ...x }) => ({ ...x, size: "1x1" as const })) }));
+// ?kinds: 30 tiles of the kinds the browser makes by itself (tile_kinds.json), ?late=<ms>|gone: what Home Assistant does after the first picture.
+if (q.has("kinds")) design.pages = [{ tiles: Array.from({ length: 30 }, (_, i) => [
+  { entity: "light.kitchen_ceiling", size: "2x1" as const }, { entity: "sensor.hallway_temp" }, { entity: "light.hall" }, { entity: "climate.kitchen", size: "2x1" as const }, { entity: "sensor.humidity" }, { entity: "sensor.power" }][i % 6]) }];
+let answered = 0;
 const store = q.has("store");
 if (q.get("lang") === "en-XA") addCatalogue("en-XA", pseudo(STRINGS.en as Record<string, string>));
 (window as any).__t = translator(hass.language);
@@ -110,8 +114,15 @@ const api: Api = {
   linkStatus: async () => ({}) as never,
   createDesign: created,
   compile: async (d, board, opts = {}) => {
+    const late = q.get("late");
+    if (late && answered >= 3) {
+      if (late === "gone") throw new Error("connection lost");
+      await wait(Number(late));
+    }
     await wait(rtt);
-    return asked(d, board, opts);
+    const c = await asked(d, board, opts);
+    answered += 1;
+    return c;
   },
   previewBundle: async (board) => {
     const b = boards.find((x) => x.id === board) ?? glassOf(board) ?? boards.find((x) => x.id === "dlc35010r")!;

@@ -11,4 +11,6 @@ export const D = tables as unknown as {
   document: { SHAPES: Record<string, [number, number, number]> };
   styles: Obj;
   paper: string[];
+  /** tile_kinds.json, and what its tiles need of Python's tables. */
+  kinds: { kinds: string[]; steps: Obj; tones: Record<string, Record<string, number>>; texts: Record<string, string>; icons: Record<string, string>; components: Obj; classes: Obj };
 };

@@ -604,7 +604,7 @@ def _texts(
         }
     ]
     if state:
-        kids.append({"type": "label", "class": "big" if reading else "state", "width": "fill", "text": bottom or _TXT})
+        kids.append({"type": "label", "class": "big" if reading else "state", "width": "fill", "text": bottom or {"param": "say"}})
     return {"type": "col", "width": "fill", "justify": "center", "gap": "0.5mm", "children": kids}
 
 
@@ -703,9 +703,10 @@ def _setpoint(op: str) -> dict[str, Any]:
     )
 
 
-_NAMED = {"name": None, "icon": None, "lines": 1}
+_NAMED = {"name": None, "icon": None, "lines": 1, "say": "{txt}"}
 _RANGE = {"lo": 0, "hi": 100, "step": 1}
-_CLIMATE = {**_NAMED, "step": 0.5, "lo": 7, "hi": 35}
+_CLIMATE = {**_NAMED, "step": 0.5, "lo": 7, "hi": 35, "now": "{now}"}
+_PARTED = {"num": "{num}", "unit": "{unit}", "none": 0}
 # A name on two lines of `label` (14 px) over the state's line of `label`, with the 0.5 mm between them.
 NAME_TWO_LINES_PX = 52
 # The `label` role's size on the glass (lumilang SPEC.md font roles), and a wide glyph's advance as a share of it: a
@@ -1779,8 +1780,8 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "root": _featured(_chip(), _keys(_key("pp", "{pp}", "pp"), _key("cancel", "x", "cancel"))),
     },
     # A value that leads the tile: a sensor's, the weather's temperature (its name and sky above), the time.
-    "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
-    "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
+    "reading": {"params": _NAMED | _PARTED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
+    "reading_toned": {"params": _NAMED | _PARTED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
     "weather": {
         "params": _NAMED,
         "root": _tile(_chip(icon="{sky}", toned=False), _texts(top=_TITLE, reading=True)),
@@ -2271,6 +2272,16 @@ def toggle(b: Build, span: int) -> Tile:
     return _add(Tile(_instance(b, "tile"), bindings, actions), _tone(b))
 
 
+def _from_data(kind: str, b: Build) -> Tile:
+    from . import tile_kinds  # noqa: PLC0415
+
+    return tile_kinds.build(kind, b)
+
+
+def _listed(x: Any) -> Any:
+    return x if isinstance(x, list | tuple) else [x]
+
+
 def _as(t: Tile, component: str, *parts: Tile, **params: Any) -> Tile:
     """`t` as an instance of `component`, with `parts` added."""
     t.node = {**t.node, "type": component, **params}
@@ -2283,6 +2294,8 @@ def _controls(b: Build) -> bool:
 
 
 def light(b: Build, span: int) -> Tile:
+    if not b.card:
+        return _from_data("light", b)
     t = toggle(b, span)
     e = b.entity.entity_id
     t.bindings[b.key("txt")] = {
@@ -2645,6 +2658,8 @@ def sensor(b: Build, span: int) -> Tile:
         return _todo(b)
     if _robot_card(b):
         return _robot(b)
+    if not b.card and e.domain not in ("number", "input_number", "media_player"):
+        return _from_data("sensor", b)
     if _part(b, "history"):
         return _history(b, bindings)
     scale = _range(b) if _numeric(e) and b.wide and span > 1 else None
@@ -2797,6 +2812,8 @@ def select(b: Build, span: int) -> Tile:
 
 
 def climate(b: Build, span: int) -> Tile:
+    if not b.card:
+        return _from_data("climate", b)
     e = b.entity.entity_id
     attrs = b.entity.attributes
     step = attrs.get("target_temp_step") or (1 if b.temp_unit == "°F" else 0.5)

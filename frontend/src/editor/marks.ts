@@ -6,7 +6,7 @@ import type { LaidPage } from "../api/types";
 import { cmp, pick } from "../compile/value";
 import { GAP, ROW_H, trailingCell } from "../model/layout";
 
-type Obj = Record<string, any>;
+export type Obj = Record<string, any>;
 
 export interface MarkColours { primary: string; onPrimary: string; hover: string; warning: string; error: string; info: string; line: string; muted: string; bg: string }
 
@@ -87,6 +87,14 @@ function classes(c: MarkColours, radius: string, ink = false): Obj {
   };
 }
 
+/** A node as the size class `shape` has it. Its direction stays the panel's to settle: written here, it would take a
+ * component's name away. */
+export function atShape(n: Obj, shape: string): Obj {
+  if (!n.when?.[shape]) return n;
+  const { type, ...at } = n.when[shape];
+  return { ...n, ...at, when: { ...n.when, [shape]: type && { type } } };
+}
+
 const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{(?:floor\(page\) < (\d+))?(?: \|\| )?(?:floor\(page\) >= (\d+))?\}$/;
 /**
  * A document of every page (spec.py `_paged_document`) as page `page` alone, the shape the marks are laid over: the
@@ -100,10 +108,7 @@ export function onePage(doc: Obj, page: number, shape = ""): Obj {
   };
   const walk = (n: Obj): Obj[] => {
     if (!n || typeof n !== "object" || Array.isArray(n)) return [n];
-    if (n.when?.[shape]) { // its direction stays the panel's to settle: written here, it would take a component's name away
-      const { type, ...at } = n.when[shape];
-      n = { ...n, ...at, when: { ...n.when, [shape]: type && { type } } };
-    }
+    n = atShape(n, shape);
     const k = on(n);
     if (k !== null && k !== page) return [];
     const { hidden, ...rest } = n;

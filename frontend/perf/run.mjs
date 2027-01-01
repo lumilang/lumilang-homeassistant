@@ -112,7 +112,7 @@ async function runCase(browser, base, c, idleFrom = null) {
   await page.addInitScript(instrument);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${base}/?design=${c.design}`);
+  await page.goto(`${base}/?design=${c.design}${arg("query", "")}`);
   await page.locator(shadow(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(1500);
   // HA-15: a baseline is a 1x figure; frame times of a glass drawn at 2x describe no panel.

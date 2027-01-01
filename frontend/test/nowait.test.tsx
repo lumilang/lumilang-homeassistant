@@ -5,11 +5,10 @@ import { DisplaysApp } from "../src/App";
 import type { Api, Design } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 
-/* @req HA-313: no picture in the editor waits for Home Assistant. Marked `fails` until the browser makes the picture itself:
- * then each of these turns red and the mark goes. */
+/* @req HA-313: no picture in the editor waits for Home Assistant. For the kinds in tile_kinds.json. */
 const design: Design = {
   id: "k1", name: "Kitchen", board: "dlc35010r", area_id: "kitchen", rev: 1, panels: [],
-  pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }, { entity: "switch.coffee" }] }, { title: "Two", tiles: [{ entity: "switch.coffee" }] }],
+  pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }, { entity: "sensor.hallway_temp" }] }, { title: "Two", tiles: [{ entity: "climate.kitchen", size: "2x1" }] }],
 };
 function Harness({ api, hass }: { api: Api; hass: any }) {
   const [path, setPath] = useState("/design/k1");
@@ -44,17 +43,16 @@ async function open(state: "here" | "slow" | "gone") {
   await act(async () => {});
   on = true;
   // A tile is a `t` node in a `w` one, which the editor's marks give its width.
-  const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.span]] : page(k)));
+  const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.span, k.children[0].type]] : page(k)));
   const shown = () => page(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root);
   const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // the 50 ms are the speed check's (perf/run.mjs)
   const hold = async (i: number) => { fireEvent.keyDown(tiles()[i], { key: "Enter" }); await soon(); }; // picked up with the keys
-  return { shown, soon, hold };
+  return { shown, soon, hold, api, back: () => { on = false; } };
 }
 
 describe("the editor shows an edit without an answer (HA-313)", () => {
   for (const state of ["here", "slow", "gone"] as const) {
-    const check = state === "here" ? it : it.fails; // answered at once, the same steps pass today
-    check(`a tile removed and brought back: Home Assistant ${state}`, async () => {
+    it(`a tile removed and brought back: Home Assistant ${state}`, async () => {
       const { shown, soon, hold } = await open(state);
       await hold(1);
       fireEvent.keyDown(tiles()[1], { key: "Delete" });
@@ -64,18 +62,35 @@ describe("the editor shows an edit without an answer (HA-313)", () => {
       await soon();
       expect(shown()).toHaveLength(2);
     }, 20000);
-    check(`a tile made another size with the keys: Home Assistant ${state}`, async () => {
+    it(`a tile made another size with the keys: Home Assistant ${state}`, async () => {
       const { shown, soon, hold } = await open(state), was = shown();
       await hold(1);
       fireEvent.keyDown(tiles()[1], { key: "ArrowRight", shiftKey: true });
       await soon();
       expect(shown()).not.toEqual(was);
     }, 20000);
-    check(`a page turned: Home Assistant ${state}`, async () => {
+    it(`a page turned: Home Assistant ${state}`, async () => {
       const { shown, soon } = await open(state);
       fireEvent.keyDown(document.querySelector("section.center")!, { key: "PageDown" });
       await soon();
       expect(shown()).toHaveLength(1);
+    }, 20000);
+    it.each(["added with a tap", "dropped on the glass"])(`a device %s is its real tile, and is saved as the same design: Home Assistant ${state}`, async (how) => {
+      const { shown, soon, api, back } = await open(state);
+      const row = await screen.findByRole("listitem", { name: /Kitchen heating/ }), t = tiles()[0].style;
+      const at = { clientX: 100 + parseFloat(t.left) + parseFloat(t.width) * 0.25, clientY: 100 + parseFloat(t.top) + parseFloat(t.height) / 2 };
+      if (how === "added with a tap") fireEvent.click(row);
+      else await act(async () => {
+        fireEvent.pointerDown(row, { pointerId: 1, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(window, { pointerId: 1, ...at });
+        fireEvent.pointerUp(window, { pointerId: 1, ...at });
+      });
+      await soon();
+      expect(shown()).toHaveLength(3);
+      if (state !== "here") expect(shown().map((x) => x[2])).toContain("climate"); // here: the test's own answer, without components
+      back();
+      fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+      await waitFor(async () => expect((await api.getDesign("k1")).pages[0].tiles.map((x) => x.entity).sort()).toEqual(["climate.kitchen", "light.kitchen_ceiling", "sensor.hallway_temp"]));
     }, 20000);
   }
 });
