@@ -16,7 +16,7 @@ import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
 import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo, type Off } from "./connectPlaces";
 import { OffArrow, PartsOverlay, points } from "./ConnectParts";
-import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, valueChoices, words, toLine } from "./ConnectPickers";
+import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, shownValue, valueChoices, words, toLine } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { Pager, pagerRoom } from "../ui/Pager";
 import { useAskPictures } from "../ui/AskPictures";
@@ -322,7 +322,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const fit = fitText(spec);
     const shows = check?.values[n.key];
     const title = needTitle(n), entity = entityOf(spec), have = hass?.states[entity]?.attributes?.unit_of_measurement;
-    const value = shows === undefined || shows === null ? "" : `${String(shows).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
+    const value = shows === undefined || shows === null ? "" : `${shownValue(shows, hass?.language).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
     const share = have === "%" && n.unit && n.unit !== "%" && typeof spec === "object" && spec.scale?.length === 4;
     return row(n.key, title, entity ? nameOf(entity) : n.own_source ? t("connect.own_source") : "", value, () => (
       <div class="crow-body" data-port={n.key}>
@@ -330,9 +330,9 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
         {n.own_source && !entity && <p class="muted" role="note">{t("connect.own_source_note")}</p>}
         {n.safety && <p class="muted" role="note">{t("adopt.safety_manual")}</p>}
         {share ? <ShareOf now={`${hass?.states[entity]?.state} %`} unit={n.unit!} spec={spec} shows={shows} onChange={(v) => pickValue(n.key, v)} />
-          : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
+          : fit && <p class="muted" data-fit={n.key}>{[t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: shownValue(shows, hass?.language) })].filter(Boolean).join(" · ")}</p>}
         {n.lacks && !entity && <p class="muted" role="note">{t(`connect.lacks_${n.lacks}`)}</p>}
-        <Pick choices={valueChoices(hass, n)} value={entity} label={title} onChange={(eid) => pickValue(n.key, eid)} />
+        <Pick choices={valueChoices(t, hass, n)} value={entity} label={title} onChange={(eid) => pickValue(n.key, eid)} />
         {spec && n.domain !== "camera" && <ReadPicker entity={entity} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
         {typeof samples[n.key] === "number" && <p class="muted" data-sample={n.key}>{t("connect.sample_here", { what: String(samples[n.key]) })}</p>}
         <p class="crow-key">{t("connect.key", { key: n.key })}</p>
