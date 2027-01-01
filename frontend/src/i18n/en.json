@@ -572,7 +572,6 @@
   "picture.reason.too_many": "the picture has too many pixels.",
   "picture.reason.truncated": "only a part of it arrived.",
   "picture.reason.no_address": "Home Assistant has no address of its own. Set one under Settings, System, Network.",
-  "picture.reason.too_many_links": "too many camera pictures are open.",
   "picture.reason.stale": "no new one has come for a while.",
   "picture.reason.unknown": "the reason is not known.",
   "finding.binding_override": "{name} is wired by hand, so only part of it is checked.",

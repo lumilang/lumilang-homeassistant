@@ -350,7 +350,7 @@ class Alert:
             self.state[FLASH] = 1
         if box := picture_box(self.panel.display, data):
             fit, position = camera_feed.picture_styles(layer(data, self.panel.display, self._ok))[PICTURE]
-            pace = SLOW_PACE if self.panel.slow_pictures else 0.0  # of an alert up already it stays as it began
+            pace = SLOW_PACE if self.panel.few_pictures else 0.0  # of an alert up already it stays as it began
             link, self._camera = camera_feed.async_bind(
                 self.hass, PICTURE, data["camera"], box, fit or "cover", pace, self._set, position=position, fault=True
             )

@@ -1154,3 +1154,56 @@ async def test_a_camera_without_a_picture_is_tried_afresh_at_the_new_pace(hass):
     assert len(said) == 1
     bound.async_stop()
     assert paces(hass) == set()
+
+
+async def test_a_dark_panel_gets_few_pictures_until_it_wakes(hass, mqtt_mock, panel_entry):  # @req HA-303
+    await urls(hass)
+    fire(hass, "up/health", {"up_ms": 50_000, "heap": 6_000_000, "present": "active"})
+    await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    for present, pace in (("dim", 0.0), ("off", 5.0), ("active", 0.0)):
+        hass.data[DOMAIN]["camera"].links.clear()
+        fire(hass, "up/health", {"up_ms": 60_000, "heap": 6_000_000, "present": present})
+        await rotate(hass)
+        assert paces(hass) == {pace}
+
+
+async def test_no_number_of_pictures_is_refused(hass, clock):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        for n in range(300):
+            answer = await feed.answer(feed.link(f"camera.c{n}", (64, 36), "contain"), {}, set())
+            assert answer.status == HTTPStatus.OK
+    assert len(feed.slots) == 300
+
+
+async def test_one_size_at_two_paces_is_made_once(hass, clock, monkeypatch):  # @req HA-303
+    feed, made, encode = camera_feed.CameraFeed(hass), [], camera_feed._encode
+    monkeypatch.setattr(camera_feed, "_encode", lambda *args: made.append(1) or encode(*args))
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        for pace in (0.0, 5.0):
+            answer = await feed.answer(feed.link("camera.door", (320, 240), "contain", pace), {}, set())
+            assert answer.status == HTTPStatus.OK
+    assert len(made) == 1
+
+
+async def test_a_failing_camera_is_asked_once_not_once_a_size(hass, clock):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    fails = AsyncMock(side_effect=camera_feed.Refused("source unreachable"))
+    with patch.object(camera_feed, "_snapshot", fails):
+        for width in (320, 240, 160):
+            answer = await feed.answer(feed.link("camera.door", (width, 240), "contain"), {}, set())
+            assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.text == "source unreachable"
+    assert fails.await_count == 1
+
+
+@pytest.mark.parametrize(("keeps", "rest"), [(True, 0), (False, 5)])
+async def test_a_panel_that_opens_a_connection_for_each_picture_rests(hass, clock, keeps, rest):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+    token, one = feed.link("camera.door", (320, 240), "contain", rest=5), SimpleNamespace(transport=object())
+    with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
+        await feed.answer(token, {}, set(), one)
+        clock.now += 1
+        if not keeps:
+            one.transport, one = None, SimpleNamespace(transport=object())
+        answer = await feed.answer(token, {}, set(), one)
+    assert int(answer.headers.get("Retry-After", 0)) == rest

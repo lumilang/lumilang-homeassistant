@@ -50,8 +50,6 @@ HOLD_SECONDS = 1.0  # a request for the frame it holds waits this long for the n
 LINK_SECONDS = 90  # a link's life; it outlives the next rotation so a panel loading it then still gets the picture
 ROTATE_SECONDS = 60
 GONE_SECONDS = 600  # an ended link answers 410 this long, then 404; a logged outage is forgotten unasked after it
-MAX_LINKS = 256  # live links over all panels; an ended one is kept GONE_SECONDS more for its 410
-MAX_SLOTS = 64  # pictures held, one per camera, size and fit
 SLOTS_PER_LINK = 4  # sizes one binding's links may ask for: a rotation and a layout change, with room
 FIRST_FRAME_SECONDS = 12.0  # a request with no frame yet waits this long for one
 FETCH_SECONDS = 10.0  # one snapshot, at most
@@ -83,12 +81,13 @@ WORK_FACTOR = 2  # ... and all pictures together are made in at most half of one
 # A camera that gave the same picture again is asked after this share of the time that picture has stood, at most
 # REST_MOST s later: a new one is found soon after it is there, and one that never changes is hardly asked.
 REST_SHARE, REST_MOST = 1 / 4, 2.0
+LINK_REST = 1  # s from a picture to the next ask of a panel that opens a connection for each (`_Link.via`)
 BATTERY_PACE = 5.0  # s between the pictures of a camera on a battery, which wakes for each
 LEAST_SIDE = 8  # px: an integration without a picture may give a tiny blank one in its place
 FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
 FAULT_AFTER = 2  # fetches failed in a row before a tile is told it has no picture (HA-170)
 FAULT_SECONDS = 30.0  # a tile told so asks again after this long: a hidden picture asks for nothing
-NO_ADDRESS, TOO_MANY_LINKS = "no address", "too many links"  # why a tile gets no link at all
+NO_ADDRESS = "no address"  # why a tile gets no link at all
 NO_NEW_PICTURE = "no new picture"  # the source gives the same picture for too long
 # A camera's picture unconfirmed this long is not shown; 3x a slower camera's own pace.
 STALE_SECONDS = float(PICTURE_STAND_SECONDS)
@@ -323,7 +322,7 @@ Hint = tuple[int | None, int | None]  # the size a source is asked for; (None, N
 
 @dataclass
 class _Raw:
-    """What a camera's source last gave, shared by every size of it: a camera is asked once, not once a size."""
+    """What a camera's source last gave, or how it failed, shared by every size of it: asked once, not once a size."""
 
     asked: Hint = (None, None)  # the size its source was asked for
     data: bytes | None = None
@@ -332,10 +331,11 @@ class _Raw:
     digest: bytes = b""  # of `data`
     given: float = 0.0  # monotonic of when that picture was new
     rest: float = 0.0  # s to leave the camera alone because it gave that again
-    task: asyncio.Task[bytes] | None = None
+    error: Exception | None = None  # why it gave nothing
+    task: asyncio.Task[tuple[bytes, bytes]] | None = None
 
     def note(self, data: bytes, now: float) -> None:
-        digest = hashlib.sha256(data).digest()
+        digest, self.error = hashlib.sha256(data).digest(), None
         if digest != self.digest:
             self.digest, self.given = digest, now
         self.data, self.took, self.rest = data, now - self.at, min(REST_MOST, REST_SHARE * (now - self.given))
@@ -396,6 +396,8 @@ class _Link:
     ends: float  # monotonic
     at: tuple[float, float] = CENTER
     slots: set[Key] = field(default_factory=set)
+    rest: int = LINK_REST  # s between the pictures of an asker that opens a connection for each
+    via: Any = None  # the connection of its last request
     on_fault: Callable[[], None] | None = None  # called when its picture keeps failing (async_bind's `fault`)
     on_reason: Callable[[str | None], None] | None = None  # why it has no picture; None: it has one
 
@@ -433,8 +435,8 @@ class _Seen:
     gaps: deque[float] = field(default_factory=lambda: deque(maxlen=2))  # s between its last new pictures
     broke: bool = False  # a fetch failed since that picture: the gap to the next is an outage, not its pace
 
-    def note(self, box: Hint, data: bytes, now: float) -> None:
-        digest, watched = hashlib.sha256(data).digest(), now - self.asked < 2 * STALE_SECONDS
+    def note(self, box: Hint, digest: bytes, now: float) -> None:
+        watched = now - self.asked < 2 * STALE_SECONDS
         known, self.asked = self.digests.get(box), now
         if known == digest:
             return
@@ -470,6 +472,9 @@ class CameraFeed:
         used = {key for link in self.links.values() if now < link.ends for key in link.slots}
         for key in [key for key, slot in self.slots.items() if key not in used and slot.task is None]:
             del self.slots[key]
+        for slot in self.slots.values():  # only what somebody watches is held, however many cameras there are
+            if slot.bodies and all(now - asked >= FORMAT_SECONDS for asked in slot.formats.values()):
+                slot.bodies = {}
         asked = {key[0] for key in self.slots}
         # An outage outlives the pause between two tries; one nobody asked about for long may have ended unseen.
         gone = {entity: now if entity in asked else at for entity, at in self.gone.items()}
@@ -486,18 +491,18 @@ class CameraFeed:
         on_fault: Callable[[], None] | None = None,
         on_reason: Callable[[str | None], None] | None = None,
         position: str | None = None,
-    ) -> str | None:
-        """A new token for the picture, or None when there are too many; `sizes` is shared by a binding's tokens."""
+        rest: int = LINK_REST,
+    ) -> str:
+        """A new token for the picture; `sizes` is shared by a binding's tokens."""
         now = monotonic()
         self._prune(now)
-        if sum(now < link.ends for link in self.links.values()) >= MAX_LINKS:
-            _LOGGER.warning("Camera %s: %d links are open, no more", entity_id, MAX_LINKS)
-            return None
         pace = self._pace(entity_id, pace)
         token = secrets.token_urlsafe(24)
         sizes = set() if sizes is None else sizes
         at = anchor(position) if fit in ("cover", "none") else CENTER  # nothing else cuts: one picture for all
-        link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, at, sizes, on_fault, on_reason)
+        link = self.links[token] = _Link(
+            entity_id, box, fit, pace, now + LINK_SECONDS, at, sizes, rest, None, on_fault, on_reason
+        )
         self._slot(link, box)
         return token
 
@@ -513,8 +518,6 @@ class CameraFeed:
             return None
         slot = self.slots.get(key)
         if slot is None:
-            if len(self.slots) >= MAX_SLOTS:
-                return None
             raw = self.raws.setdefault(link.entity_id, _Raw())
             slot = self.slots[key] = Slot(link.entity_id, box, link.fit, link.pace, link.at, raw)
         link.slots.add(key)
@@ -596,10 +599,10 @@ class CameraFeed:
         except Exception as err:  # whatever a camera's integration raises; the pictures tell of a fault
             _LOGGER.debug("Camera %s: its proportions were not read: %s", entity_id, blanked(str(err)))
 
-    async def _raw(self, slot: Slot) -> bytes:
-        """The source's picture for `slot`: one already under way, or one it has not had from while the camera still
-        rests or from less than the slot's pace ago, is shared by every size of the camera; else a new snapshot, large
-        enough for every size (`_hint`)."""
+    async def _raw(self, slot: Slot) -> tuple[bytes, bytes]:
+        """The source's picture and its digest for `slot`: one already under way, or one it has not had from while
+        the camera still rests or from less than the slot's pace ago, is shared by every size of the camera; else a
+        new snapshot, large enough for every size (`_hint`)."""
         raw = slot.raw
         if raw.task is not None:
             slot.used = raw.at
@@ -607,26 +610,31 @@ class CameraFeed:
         fresh = raw.data is not None and monotonic() < max(raw.at + slot.pace, raw.ready())
         if fresh and (raw.at != slot.used or any(fmt not in slot.bodies for fmt in slot.formats)):
             slot.used = raw.at
-            return raw.data
+            return raw.data, raw.digest
+        # Another size heard it fail.
+        if raw.error and raw.at != slot.used and monotonic() < raw.at + FAILED_MAX_SECONDS:
+            slot.used = raw.at
+            raise raw.error.with_traceback(None)
         raw.asked = self._hint(slot)
-        raw.data, raw.at = None, monotonic()
+        raw.data, raw.error, raw.at = None, None, monotonic()
         slot.used = raw.at
 
-        async def take() -> bytes:
+        async def take() -> tuple[bytes, bytes]:
             try:
                 data = await _snapshot(self.hass, slot.entity_id, *raw.asked)
                 now = monotonic()
                 raw.note(data, now)
                 seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
-                seen.note(raw.asked, data, now)
+                seen.note(raw.asked, raw.digest, now)
                 if raw.asked == (None, None):
                     await self._learn(slot.entity_id, data)
                 elif now >= (shape := self.shapes[slot.entity_id]).due:
                     shape.due = now + SHAPE_SECONDS
                     name = f"{DOMAIN} camera {slot.entity_id} proportions"
                     self.hass.async_create_background_task(self._reread(slot.entity_id, raw.asked), name)
-                return data
-            except Exception:
+                return data, raw.digest
+            except Exception as err:
+                raw.error = err
                 if raw.asked == (None, None):
                     self.shapes.setdefault(slot.entity_id, _Shape())
                 if seen := self.seen.get(slot.entity_id):
@@ -674,16 +682,18 @@ class CameraFeed:
         started, why = monotonic(), ""
         try:
             async with asyncio.timeout(FETCH_SECONDS):
-                raw = await self._raw(slot)
+                raw, made = await self._raw(slot)
             seen = self.seen.get(slot.entity_id)
             if seen and self._live(slot.entity_id) and monotonic() - seen.since >= self._limit(slot):
                 raise Refused(NO_NEW_PICTURE)
             asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_SECONDS]
             formats, began = tuple(sorted(asked or ["raw"])), monotonic()
-            made = hashlib.sha256(raw).digest()
-            if made != slot.made or any(fmt not in slot.bodies for fmt in formats):  # else what is there is of it
+            alike = (s for s in self.slots.values() if s.key[:-1] == slot.key[:-1] and s.made == made)  # at any pace
+            if same := next((s for s in alike if all(fmt in s.bodies for fmt in formats)), None):
+                slot.bodies = same.bodies
+            else:
                 slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, slot.at, formats)
-                slot.made = made
+            slot.made = made
             slot.work = monotonic() - began  # next to nothing for a picture that stands still
         except TimeoutError:
             slot.error = "source timed out"
@@ -710,7 +720,9 @@ class CameraFeed:
         if slot.error:
             self._report(slot)
 
-    async def answer(self, token: str, query: Any, etags: set[str]) -> web.StreamResponse:
+    async def answer(self, token: str, query: Any, etags: set[str], via: Any = None) -> web.StreamResponse:
+        """`via`: the connection it came over. An asker that closed the one before opens one for each picture, which
+        keeps a small panel busy: it is told to rest between two."""
         now = monotonic()
         self._prune(now)
         link = self.links.get(token)
@@ -722,6 +734,8 @@ class CameraFeed:
             box, fmt = _asked(query, link.box)
         except ValueError as err:
             return web.Response(status=HTTPStatus.BAD_REQUEST, text=str(err))
+        rest = link.rest if link.via not in (None, via) and link.via.transport is None else 0
+        link.via = via
         slot = self._slot(link, box)
         if slot is None:
             headers = {"Retry-After": str(ROTATE_SECONDS)}  # the next link may ask for other sizes
@@ -748,8 +762,10 @@ class CameraFeed:
         body, etag = slot.bodies[fmt]
         headers = {"ETag": etag, "Cache-Control": "no-cache"}
         if etag in etags or "*" in etags:
-            headers["Retry-After"] = "0" if slot.task else str(self._again(slot))
+            headers["Retry-After"] = str(max(rest, 0 if slot.task else self._again(slot)))
             return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
+        if rest:
+            headers["Retry-After"] = str(rest)
         return web.Response(body=body, content_type=FORMATS[fmt][1], headers=headers)
 
     def _again(self, slot: Slot) -> int:
@@ -823,7 +839,8 @@ class CameraView(HomeAssistantView):
         self.feed = feed
 
     async def get(self, request: web.Request, token: str) -> web.StreamResponse:
-        return await self.feed.answer(token, request.query, _etags(request.headers.get("If-None-Match", "")))
+        etags = _etags(request.headers.get("If-None-Match", ""))
+        return await self.feed.answer(token, request.query, etags, request.protocol)
 
 
 def _etags(header: str) -> set[str]:
@@ -840,9 +857,7 @@ def async_feed(hass: HomeAssistant) -> CameraFeed:
     return data["camera"]
 
 
-def _address(hass: HomeAssistant, token: str | None) -> str | None:
-    if token is None:
-        return None
+def _address(hass: HomeAssistant, token: str) -> str | None:
     try:
         base = base_url(hass)
     except NoURLAvailableError:
@@ -875,6 +890,7 @@ def async_bind(
     fault: bool = False,
     on_reason: Callable[[str, str | None], None] | None = None,
     position: str | None = None,
+    rest: int = LINK_REST,
 ) -> tuple[str | None, Callable[[], None]]:
     """The link for `key` now, and the call that ends it; every ROTATE_SECONDS `on_rotate({key: link})`.
 
@@ -941,17 +957,17 @@ def async_bind(
             said = why
             on_reason(key, why)
 
-    def make() -> str | None:
+    def make() -> str:
         on_fault, told = failed if fault else None, reason if on_reason else None
-        return feed.link(entity_id, box, fit, pace, sizes, on_fault, told, position)
+        return feed.link(entity_id, box, fit, pace, sizes, on_fault, told, position, rest)
 
-    def address(token: str | None) -> str | None:
+    def address(token: str) -> str | None:
         link = _address(hass, token)
         if link is not None and feed._live(entity_id):
             link += f"?stand={STAND_SECONDS}"
         if link is None:
-            reason(TOO_MANY_LINKS if token is None else NO_ADDRESS)
-        elif said in (TOO_MANY_LINKS, NO_ADDRESS):
+            reason(NO_ADDRESS)
+        elif said == NO_ADDRESS:
             reason(None)
         return link
 
@@ -976,7 +992,6 @@ def async_bind(
         if retry is not None:
             retry()
         for token in tokens:
-            if token is not None:
-                feed.end(token)
+            feed.end(token)
 
     return address(tokens[0]), stop

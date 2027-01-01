@@ -889,6 +889,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             # What is free now, not the least since the start: a secure connection takes that much for a moment.
             if self._small() and health["heap"] < LITTLE_HEAP:
                 self._slow("little memory free")
+        self._pace_pictures()
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
 
@@ -910,15 +911,24 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if why:
             _LOGGER.info("%s: its camera pictures come every few seconds until it restarts: %s", self.panel_id, why)
         self._slow_since = time.monotonic() if why else None
+        self._pace_pictures()
+
+    @callback
+    def _pace_pictures(self) -> None:
         if self._bindings:
             self._bindings.async_slow(self.slow_pictures)
         if self.preview is not None:
             self.preview.pace()
 
     @property
-    def slow_pictures(self) -> bool:
+    def few_pictures(self) -> bool:
         """Whether the glass bears a camera's picture only every few seconds: e-paper, or short of memory (HA-303)."""
         return self.display.paper or self._slow_since is not None
+
+    @property
+    def slow_pictures(self) -> bool:
+        """... or nobody sees it: the display is off, where older firmware goes on asking."""
+        return self.few_pictures or (self.data.health or {}).get("present") == "off"
 
     async def _async_send_managed(self) -> None:
         """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).

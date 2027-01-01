@@ -95,7 +95,7 @@ from . import (
     robot,
     todo,
 )
-from .camera_feed import FITS, async_bind, picture_styles
+from .camera_feed import FITS, LINK_REST, async_bind, picture_styles
 from .own_picture import DOMAINS as WITH_PICTURE, PICTURE, is_pictured
 from .sources import Source
 from .values import SHORT, numeric_keys_in, short_name
@@ -676,6 +676,7 @@ class BindingSet:
             fault=faults,
             on_reason=self.on_reason if faults else None,
             position=position,
+            rest=int(SLOW_PACE) if b.box else LINK_REST,  # without a box it fills the glass
         )
         self._cameras.append(stop)
 

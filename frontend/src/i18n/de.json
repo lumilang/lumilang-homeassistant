@@ -572,7 +572,6 @@
   "picture.reason.too_many": "Es hat zu viele Pixel.",
   "picture.reason.truncated": "Es kam nur zum Teil an.",
   "picture.reason.no_address": "Home Assistant hat keine eigene Adresse. Trage sie unter Einstellungen, System, Netzwerk ein.",
-  "picture.reason.too_many_links": "Zu viele Kamerabilder sind offen.",
   "picture.reason.stale": "Seit einer Weile kam kein neues.",
   "picture.reason.unknown": "Der Grund ist nicht bekannt.",
   "finding.binding_override": "{name} ist von Hand verknüpft, daher wird es nur teilweise geprüft.",
