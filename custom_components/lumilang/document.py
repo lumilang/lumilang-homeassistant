@@ -468,6 +468,21 @@ def _patch(node: dict[str, Any], n: int, shape: str, at: dict[str, Any]) -> None
             node.setdefault("when", {}).setdefault(shape, {}).update(other)
 
 
+def _centred(component: dict[str, Any], page: bool) -> dict[str, Any]:
+    """A tile of one row with its texts in the middle, where its icon stands over them: on a round screen, and `page`
+    (one key, alone on its page) on any, its name large."""  # @req HA-46
+    root = component["root"]
+    for texts in root["children"] if root["type"] == "row" else []:
+        if "class" in texts or texts["type"] != "col":
+            continue
+        for x in texts["children"]:
+            if x["type"] == "label":
+                x |= {"text-align": "center"} if page else {"when": {"round": {"text-align": "center"}}}
+            if page and x.get("class") == "name":
+                x["class"] = "big"
+    return component
+
+
 def _smaller(v: Any) -> Any:
     """A component on a round or a tiny screen, which leaves out what it has no room for."""
     if isinstance(v, list):
@@ -558,12 +573,12 @@ def _document(
         doc["globals"] = dict(CLOCK_GLOBALS)
     doc = as_mdi(marked(doc, ctx.texts["decimal"]))
     made = doc.get("components") or {}
-    doc["components"] = _smaller(made)
+    doc["components"] = {k: _centred(c, tiles[0].low < 0) for k, c in _smaller(made).items()}
     _keep_components(doc, old, kept)
     if layers := list(_layers(tiles)):
         doc["layers"] = as_mdi({"layers": layers})["layers"]
     said = json.dumps([doc["root"], doc.get("components"), doc.get("layers")])
-    status = {shape: {"font": "title"} for shape in ("compact", "regular")}  # a band with room for it
+    status = {shape: {"font": "title"} for shape in ("compact", "regular", "round")}  # a band with room for it
     classes = {**doc["classes"], "status": {"font": "body", "color": "fg", "when": status}}
     for k in ("chip", "feature"):  # two keys and the number between them
         classes[k] = {**classes[k], "when": {"round": {"width": "7mm", "height": "7mm"}}}

@@ -540,6 +540,13 @@ async def test_a_thermostat_alone_on_a_filled_page_is_large_and_is_made_again_be
     assert '"display"' not in json.dumps(two["document"]["root"])
 
 
+async def test_a_key_alone_on_a_filled_page_has_its_large_name_under_its_icon(hass: HomeAssistant) -> None:  # @req HA-46
+    for page, large in ({"fill": True, "tiles": ["switch.coffee"]}, True), ({"tiles": ["switch.coffee"]}, False):
+        spec = await _settled(hass, {"layout": "flow", "pages": [page]})
+        said = json.dumps(documents.resolved(spec["document"], BOARDS["seven"], spec["places"])["components"])
+        assert ('"text-align": "center"' in said, '"class": "big"' in said) == (large, large)
+
+
 def _nodes_of(screen: dict[str, Any]) -> list[dict[str, Any]]:
     return documents._grids(screen["document"])[0]["children"]
 
