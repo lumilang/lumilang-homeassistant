@@ -1,2 +1,2 @@
-- The notes for 0.4.12 left something out: for *Ask AI* your AI gets the name, room, unit and ID of the devices it may use
-  for that one request, also of devices that are not exposed to your voice assistant. It never gets their values.
+- The notes for 0.4.12 left something out. For *Ask AI* your AI gets the names, rooms and values of the devices you share
+  with Assist. Of other devices it gets only name, room, unit and ID, for that one request, and never the values.
