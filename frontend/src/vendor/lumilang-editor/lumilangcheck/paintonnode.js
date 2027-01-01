@@ -4,7 +4,7 @@
  * class, so the move changes no pixel. Snake_case input is read as its kebab-case word, with a note. `styleToNode` is the reverse, for `lumilangcheck --fix`.
  * A key that is a node property of some kind (width, gap, padding, from, to, tint ...) stays where it is: it is
  * already the node's own, and a kind that lacks it is refused as before. */
-import { lumilangSchema } from "#data";
+import { lumilangSchema, oldFormExceptions } from "#data";
 import { nodeSegs, walkBodies, walkDoc } from "./lumilangwalk.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -123,7 +123,11 @@ function mapKeys(value, change, clash, parentKey = null, ptr = "", sink = null, 
   return out;
 }
 /** The one pass: `key` and `value` return the kebab-case spelling, or null to leave it. */
-const SPELL = { key: (k) => KEBAB.get(k) ?? null, value: readValue };
+const SNAKE = { key: (k) => KEBAB.get(k) ?? null, value: readValue };
+/** The keys that got a new name and are still read under the old one. */
+const RENAMED = new Map(Object.entries(oldFormExceptions.renamed));
+export const isOldName = (key) => RENAMED.has(key);
+const SPELL = { key: (k) => RENAMED.get(k) ?? SNAKE.key(k), value: readValue };
 /** Whether `doc` writes a key `change` would rename. */
 function anyKey(value, change, parentKey = null, ctx = null) {
   if (typeof value === "string") return change.value(parentKey, value, ctx) !== null;
@@ -196,7 +200,7 @@ function liftNode(path, node, kind, lifted, problems) {
 /** `doc` with every paint key a node (or its size-class patch) writes moved into its `style`: `{doc, lifted, problems}`.
  * `lifted`: `{path, key, size, fresh}` per key, `fresh` when the node had no `style` of its own; `problems`: `{rule,
  * path, property, what, why, fix}`, a key spelt wrongly or said both on the node and in its style. A document with
- * no such key comes back as itself. `renames`: each snake_case word read as its kebab-case one, `{from, to, ptr, value}`. */
+ * no such key comes back as itself. `renames`: each snake_case word read as its kebab-case one, and each old name as the new one, `{from, to, ptr, value}`. */
 export function liftPaint(doc) {
   const lifted = [], problems = [], renames = [];
   const has = (n, kind) => !badStyle(n) && (Object.keys(n).some((k) => paintWord(kind, k) !== null)
@@ -280,15 +284,15 @@ export function unrename(f, renames) {
 /** The language keys and enum values `doc` writes in snake case (a key in a `style` has its own note): how many places, how many in all, and the first node that writes one (the root when only a class does). */
 export function snakeCount(doc) {
   let nodes = 0, first = null;
-  const own = (o) => (isObj(o) ? countKeys({ ...o, style: undefined, when: undefined }, SPELL) : 0);
+  const own = (o) => (isObj(o) ? countKeys({ ...o, style: undefined, when: undefined }, SNAKE) : 0);
   for (const [path, node] of paintNodes(doc)) {
     const n = own(node) + (isObj(node.when) ? Object.values(node.when).reduce((a, p) => a + own(p), 0) : 0);
     if (!n) continue;
     nodes++;
     first ??= path;
   }
-  const total = countKeys(doc, SPELL);
-  const inStyle = [...paintNodes(doc)].reduce((a, [, n]) => a + (isObj(n.style) ? countKeys(n.style, SPELL) : 0), 0);
+  const total = countKeys(doc, SNAKE);
+  const inStyle = [...paintNodes(doc)].reduce((a, [, n]) => a + (isObj(n.style) ? countKeys(n.style, SNAKE) : 0), 0);
   const keys = total - inStyle;
   return { nodes: nodes || (keys > 0 ? 1 : 0), keys, first: first ?? (keys > 0 ? "root" : null) };
 }

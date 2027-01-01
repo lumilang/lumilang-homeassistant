@@ -6,7 +6,7 @@ import { ARC_KEYS, DEVICE_CLASSES, LAYOUT_KEYS, LINE_KEYS } from "./lumilangname
 import { hitFaults } from "./hitshape.js";
 import { classConditions, componentTrees, docExprs, dropNotes, indexNames, nodeExprs, ownClasses, positionCoords, roots, swipeSetExprs, walk, walkDoc } from "./lumilangwalk.js";
 import { MAX_DEPTH, PLACEMENT, WRITTEN_MAX, componentOf, expand, isParamRef, valueNames } from "./lumilangexpand.js";
-import { liftPaint, snakeCount, styleCount, unlift, unrename } from "./paintonnode.js";
+import { isOldName, liftPaint, snakeCount, styleCount, unlift, unrename } from "./paintonnode.js";
 import { init, schemaErrors } from "./schemacheck.js";
 import { inlineLibraries } from "./lumilanglib.js";
 import { keepApplicable, pointerOfPath, pointerOf, propertyOf, segmentsOf } from "./fixops.js";
@@ -225,11 +225,11 @@ function nodeRepeatCount(node) {
 }
 
 // How many times a node's subtree is built: a repeat's count (0 is none), an
-// `each` its limit (the schema's default 16), else once.
+// `each` its limit, without one the rows a scrolling list builds, else once.
 function nodeCopies(node) {
   const c = nodeRepeatCount(node);
   if (c !== null) return c;
-  return node.each ? (node.each.limit ?? 16) : 1;
+  return node.each ? (node.each.limit || eachRoom(node.each)) : 1;
 }
 
 /* Every object under `v` with the copies it is built in; `visit` true stops the descent. */
@@ -376,9 +376,9 @@ function* bindingsOf(node) {
     }
   }
   yield* whenBindings(node);
-  const trend = node["poc-trend"];
+  const trend = node.trend;
   if (trend && typeof trend === "object" && trend.value && typeof trend.value === "object") {
-    yield { prop: "poc-trend.value", key: trend.value.$, property: ["poc-trend", "value"] };
+    yield { prop: "trend.value", key: trend.value.$, property: ["trend", "value"] };
   }
 }
 
@@ -543,20 +543,35 @@ export function checkSchema(doc, problems, manifest = null) {
   }
 }
 
+/* The children of a parsed JSON value, for the walks below that must not recurse: a document nests as deep as its author
+ * wrote it, and 5,000 levels are no reason for a stack trace. */
+const childrenOf = (value) => (Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value) : []);
+
+/** How deep `value` nests (a scalar is 1), counted without recursion. */
 export function jsonDepth(value) {
-  if (Array.isArray(value)) return 1 + value.reduce((m, v) => Math.max(m, jsonDepth(v)), 0);
-  if (value && typeof value === "object") {
-    return 1 + Object.values(value).reduce((m, v) => Math.max(m, jsonDepth(v)), 0);
+  let deepest = 0;
+  const stack = [[value, 1]];
+  while (stack.length) {
+    const [v, depth] = stack.pop();
+    if (depth > deepest) deepest = depth;
+    for (const kid of childrenOf(v)) stack.push([kid, depth + 1]);
   }
-  return 1;
+  return deepest;
 }
 
-// The keys down to one value at the deepest level.
+// The keys down to one value at the deepest level (the first of equals), found without recursion in one pass.
 function deepestPath(value) {
-  if (!value || typeof value !== "object") return [];
-  let best = null;
-  for (const [k, v] of Object.entries(value)) if (best === null || jsonDepth(v) > jsonDepth(value[best])) best = k;
-  return best === null ? [] : [best, ...deepestPath(value[best])];
+  let best = { depth: 0, at: null };
+  const stack = [{ v: value, depth: 1, key: null, up: null }];
+  while (stack.length) {
+    const here = stack.pop();
+    if (here.depth > best.depth) best = { depth: here.depth, at: here };
+    const kids = Array.isArray(here.v) ? here.v.map((v, i) => [String(i), v]) : here.v && typeof here.v === "object" ? Object.entries(here.v) : [];
+    for (let i = kids.length - 1; i >= 0; i--) stack.push({ v: kids[i][1], depth: here.depth + 1, key: kids[i][0], up: here });
+  }
+  const keys = [];
+  for (let at = best.at; at?.up; at = at.up) keys.unshift(at.key);
+  return keys;
 }
 
 /** The widget depth the build's tree_add() counts: a node is a level, an instance a level and its definition's root
@@ -593,7 +608,7 @@ function checkWidgetDepth(doc, problems) {
 export function checkDepth(doc, problems) {
   const depth = jsonDepth(doc);
   if (depth > LUMINODE_MAX_DEPTH) {
-    problems.push(err("depth", here(deepestPath(doc).join("/")), `the JSON nests ${depth} levels deep here, past the panel's ${LUMINODE_MAX_DEPTH}`,
+    problems.push(err("depth", here(deepestPath(doc).slice(0, LUMINODE_MAX_DEPTH).join("/")), `the JSON nests ${depth} levels deep here, past the panel's ${LUMINODE_MAX_DEPTH}`,
       "the document is refused", "Flatten the nesting here"));
   }
 }
@@ -756,8 +771,8 @@ function capabilityNode(doc, man, path, n, features, problems) {
     if (uses(eff) && !features.has(name)) problems.push(err("capability", here(path), `this node uses ${name}, which this panel lacks`, "the document is refused", `Drop the ${name} properties, or target a panel that has them`));
   }
   if (features && !features.has("image_transform") && n.type === "row" && "columns" in eff) gridImages(doc, path, n, problems);
-  if ("each" in n && (n.each.limit ?? 16) > (man.each_max ?? 64)) {
-    problems.push(err("capability", here(path), `each.limit ${n.each.limit} is past this panel's ${man.each_max ?? 64} items`, "the document is refused", `Set each.limit to ${man.each_max ?? 64} or less`));
+  if (man.each_max && n.each?.limit > man.each_max) {   // none, or 0: the panel states no limit
+    problems.push(err("capability", here(path), `each.limit ${n.each.limit} is past this panel's ${man.each_max} items`, "the document is refused", `Set each.limit to ${man.each_max} or less`));
   }
 }
 
@@ -993,14 +1008,19 @@ export function checkMotion(doc, man, problems, strict = false) {
 
 const VIRT_VIEW_LINES = 14;
 
-/* An `each`'s charged items, as each_charge() counts them: a `limit` or `overscan` that is not a number falls
- * back as each_params() does, and a `wrap` anywhere keeps the whole limit. */
+/* The rows a scrolling `each` builds: its window, the lines in view and `overscan` either side. */
+function eachRoom(each) {
+  const margin = Number.isInteger(each.overscan) ? each.overscan : (each.overflow === "page" ? 0 : 1);
+  return VIRT_VIEW_LINES + 1 + 2 * Math.max(margin, 0);
+}
+
+/* An `each`'s charged items: a `limit` or `overscan` that is not a number falls back as each_params() does, and a
+ * `wrap` anywhere keeps a stated limit whole. A list without one is charged its window: its length is the state's. */
 function eachWindow(node, classes = {}) {
   const each = node.each;
-  const maxItems = Number.isInteger(each.limit) ? each.limit : 16;
-  if (nodeOrClassStates(node, classes, (o) => states(o, "wrap", (v) => v === true))) return maxItems;
-  const margin = Number.isInteger(each.overscan) ? each.overscan : (each.overflow === "page" ? 0 : 1);
-  return Math.min(maxItems, VIRT_VIEW_LINES + 1 + 2 * Math.max(margin, 0));
+  const room = eachRoom(each), limit = each.limit > 0 ? each.limit : 0;
+  if (limit && nodeOrClassStates(node, classes, (o) => states(o, "wrap", (v) => v === true))) return limit;
+  return limit ? Math.min(limit, room) : room;
 }
 
 /* LVGL pool a records build holds for any document, by pointer width: no widget (a widget is a record in LumiLang's heap).
@@ -1167,8 +1187,30 @@ function checkReservedNameCollisions(doc, state, problems) {
     problems.push(warn("binding", { state: name }, `state '${name}' has the name a line's point expression gives its own value (${shadowed.get(name)})`,
       "that expression reads the line's value, never the state", "Rename the state key"));
   }
+  for (const [, key] of ageKeys(doc)) declared.add(key);   // the panel writes it: the state need not hold it
   return declared;
 }
+
+/** Every image's `age`, the state key the panel writes its picture's age to: [path, key, node, scope]. */
+function* ageKeys(doc) {
+  for (const [path, n, scope] of walkDoc(doc)) if (n.type === "image" && typeof n.age === "string") yield [path, n.age, n, scope];
+}
+
+/** An `age` is one image's own key, and an image that hides by its age goes on loading, or it never shows again (PLG-95). */
+export function checkImageAges(doc, problems) {
+  const writers = new Map();
+  for (const [path, key, n, scope] of ageKeys(doc)) {
+    const at = here(path, { property: ["age"] });
+    if (key.length > DRAG_KEY_MAX) problems.push(err("image", at, `\`age\` writes '${key}', longer than ${DRAG_KEY_MAX} characters`, "the panel cannot hold the value locally", `Shorten the key to ${DRAG_KEY_MAX} characters`, { ref: "PLG-95" }));
+    const other = writers.get(key) ?? (scope.inEach ? "every row of its list" : scope.inRepeat ? "every copy of its repeat" : null);
+    if (other) problems.push(warn("image", at, `\`age\` writes '${key}', which ${other} also writes`, "the key holds the age of the picture that loaded last, whichever it is", "Give each image its own key", { ref: "PLG-95" }));
+    writers.set(key, path);
+    if (n.pause === true && keysReadIn(n.hidden).has(key)) problems.push(warn("image", here(path, { property: ["pause"] }), `this image hides by its age '${key}' and never loads`,
+      "once hidden it never shows again", "Remove `pause`", { ref: "PLG-95" }));
+  }
+}
+
+const keysReadIn = (value) => { const keys = new Set(); keysRead(value, keys); return keys; };
 
 /** A repeat's `binding` names are in scope for its subtree, not state keys:
  * name -> its state array, or null (UI-51). */
@@ -1281,7 +1323,7 @@ function itemFields(state, listKey) {
 /* What a binding reads of a state value, by the property it sits on: a number (a flag is one: zero is off), or an image's name or picture; an `expr` reads numbers wherever it sits. */
 const NUMBER_KINDS = { kinds: ["number"], text: "a number" };
 const PICTURE_KINDS = { kinds: ["string", "object"], text: "a string or an object" };
-const NUMBER_PROPS = new Set(["width", "height", "value", "rotate", "at.x", "at.y", "at.radius", "at.angle", "hidden", "disabled", "checked"]);
+const NUMBER_PROPS = new Set(["pause", "width", "height", "value", "rotate", "at.x", "at.y", "at.radius", "at.angle", "hidden", "disabled", "checked"]);
 
 /* A state value of another kind than the place that reads it: the panel reads the place's default and draws that. */
 function checkStateKind(at, node, binding, value, problems) {
@@ -1357,6 +1399,7 @@ export function checkBindings(doc, state, problems, textReads) {
   if (state != null) checkSetReads(doc, declared, problems);
   if (state != null) {
     const bound = boundKeys(doc, textReads);
+    for (const [, key] of ageKeys(doc)) bound.add(key);   // unread, it still keeps the hidden image loading
     for (const unused of [...declared].filter((k) => !bound.has(k)).sort()) {
       problems.push(info("binding", { state: unused }, `state '${unused}' is declared and nothing reads it`, "it is sent for nothing", `Remove '${unused}' from the state`));
     }
@@ -1371,7 +1414,7 @@ const didYouMean = (k) => {
   return near && near[0] <= 3 ? near[1] : null;
 };
 
-/* Every key a `set` action or a drag part writes, with where. */
+/* Every key a `set` action, a drag part or an image's `age` writes, with where. */
 function* writtenKeys(doc) {
   for (const [path, n] of walkDoc(doc)) {
     for (const [part, d] of Object.entries(isObj(n.drag) ? n.drag : {})) {
@@ -1384,6 +1427,7 @@ function* writtenKeys(doc) {
     for (const [trig, act] of Object.entries(isObj(n.on) ? n.on : {})) {
       for (const key of Object.keys(isObj(act?.set) ? act.set : {})) yield [here(path, { property: ["on", trig, "set", key] }), key];
     }
+    if (n.type === "image" && typeof n.age === "string") yield [here(path, { property: ["age"] }), n.age];
     if (isObj(n.side) && typeof n.side.set === "string") yield [here(path, { property: ["side", "set"] }), n.side.set];
   }
 }
@@ -1457,6 +1501,28 @@ function freshId(base, taken) {
   return id;
 }
 
+/* CSS `object-position` in words and percentages, as the panel reads it: two words may come `y x`. */
+function objectPosition(text) {
+  const words = text.trim().split(/ +/);
+  const axis = (w) => w === "left" || w === "right" ? "x" : w === "top" || w === "bottom" ? "y" : w === "center" || /^(-?\d+(\.\d*)?%|0)$/.test(w) ? "" : null;
+  const axes = words.map(axis);
+  if (words.length > 2 || axes.includes(null)) return false;
+  if (words.length === 1) return true;
+  const word = (w) => /^[a-z]+$/.test(w), [a, b] = axes;
+  if (a === "y" || b === "x") return word(words[0]) && word(words[1]) && a !== "x" && b !== "y";
+  return true;
+}
+
+/* A written `object-position` the panel cannot read; a value string has been lowered to "…" by now. */
+function checkObjectPositions(doc, problems) {
+  for (const [path, n] of walkDoc(doc)) {
+    const place = n["object-position"];
+    if (typeof place === "string" && place !== "…" && !objectPosition(place)) {
+      problems.push(err("image", here(path), `\`object-position\` '${place}' is not a position`, "the picture stays centred", "Write one or two of left, center, right, top, bottom or percentages"));
+    }
+  }
+}
+
 export function checkIds(doc, problems) {
   const seen = new Map();
   (doc.layers || []).forEach((layer, i) => seen.set(layer.id, `layers/${i}`));
@@ -1523,7 +1589,7 @@ export function checkInput(doc, problems) {
   }
 }
 
-/* A text field's pattern (display-fleet UI-112): only a text field reads it, and a literal value must already match. */
+/* A text field's pattern (UI-112): only a text field reads it, and a literal value must already match. */
 export const INPUT_PATTERNS = {
   email: /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/,
   digits: /^[0-9]*$/,
@@ -1542,7 +1608,7 @@ function checkPattern(n, at, problems) {
   }
 }
 
-/* A choice field (kind `select` or `segmented`, display-fleet UI-109): its options are distinct, a literal value is
+/* A choice field (kind `select` or `segmented`, UI-109): its options are distinct, a literal value is
  * one of them, a segmented row holds at most 5, and only these kinds read options. */
 export const SEGMENTED_MAX = 5;
 function checkChoiceField(n, at, problems) {
@@ -1589,7 +1655,7 @@ function checkNumberField(n, at, problems) {
   if ("min-length" in n) problems.push(warn("input", at("min-length"), "min-length on a number field", "a number field is held to min and max, not to a count of characters", "Remove min-length; min says the least value"));
 }
 
-/* A held stepper (on.repeat, display-fleet UI-108): only a button runs it, the run repeats a tap, so it needs
+/* A held stepper (on.repeat, UI-108): only a button runs it, the run repeats a tap, so it needs
  * one, and a drag that takes the press would never let the hold start. */
 export function checkHeldRepeat(doc, problems) {
   for (const [path, n] of walkDoc(doc)) {
@@ -2081,7 +2147,7 @@ export function checkArc(doc, problems) {
 const hasKey = (v, key) => (Array.isArray(v) ? v.some((x) => hasKey(x, key))
   : isObj(v) && (Object.hasOwn(v, key) || Object.values(v).some((x) => hasKey(x, key))));
 
-// render.wasm and callgrind on 32x32 cells (display-fleet ~/research/nested-repeat-measured-2026-10-05.md).
+// render.wasm and callgrind on 32x32 cells (measured on the engine).
 const NEST_NOTE = ["this repeat holds a repeat", "each state change redraws it about 10% slower than flat repeats, for about 4 KB less memory",
   "Keep it to save memory, or flatten it if the shapes change often"];
 
@@ -2513,7 +2579,7 @@ function checkBoundOpacity(doc, path, n, scope, problems) {
     "Write the number itself, or use a `while` look to fade a widget", { ref: "UI-50" }));
 }
 
-// --- what a kind reads (display-fleet FMT-24) ----------------------------------
+// --- what a kind reads (FMT-24) ----------------------------------
 
 /* kind-keys.json's cells, `kind.place.key`; a `*` is fnmatch's, as the table's writer and lumilanggen read it. */
 const cellPattern = (cell) => new RegExp(`^${cell.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`);
@@ -2594,7 +2660,7 @@ export function checkKindKeys(doc, problems) {
 /* What each motion kind the panel draws reads; a kind no panel draws yet keeps its own keys. */
 const MOTION_KEYS = { flow: ["kind", "value", "count"], reveal: ["kind"], none: ["kind"] };
 /* A bound value's range on the panel: whole numbers, its fraction cut. */
-const BOUND_SITES = { arc: [["value"]], bar: [["value"]], slider: [["value"]], line: [["needle", "value"], ["motion", "value"], ["poc-trend"]] };
+const BOUND_SITES = { arc: [["value"]], bar: [["value"]], slider: [["value"]], line: [["needle", "value"], ["motion", "value"], ["trend"]] };
 
 /** A value the panel reads and does nothing with, where the key alone is one its kind reads. */
 export function checkDeadValues(doc, problems) {
@@ -2772,7 +2838,7 @@ export function checkAt(doc, problems) {
         "`at` places a node only inside a box or a shapes group", "Move the node into a box, or drop `at`"));
     }
     const isRepeat = nodeRepeatCount(node) !== null;
-    if (parent && !isRepeat) kids.set(parent, [...(kids.get(parent) || []), "at" in node]);
+    if (parent && !isRepeat) { if (!kids.has(parent)) kids.set(parent, []); kids.get(parent).push("at" in node); }
     (node.children || []).forEach((child, i) => walkA(child, `${path}/${i}`, isRepeat ? parent : node, inRepeat || isRepeat));
   }
   for (const [path, root] of roots(doc)) walkA(root, path, null, false);
@@ -3043,19 +3109,19 @@ function checkLineShapes(doc, problems) {
   }
 }
 
-/* `poc-trend` reads its own `min`/`max`, beside `value`, not the value binding's - unlike `needle` and
+/* `trend` reads its own `min`/`max`, beside `value`, not the value binding's - unlike `needle` and
  * `arc`, which read a bound range off the binding itself (resolve_bound_range(), lumilang_build.inc). A
  * document that puts them on the binding gets the trend's 0..100 default and a flat trace. */
 function checkTrendValueRange(doc, problems) {
   for (const [path, n] of walkDoc(doc)) {
-    if (n.type !== "line" || !isObj(n["poc-trend"]) || !isObj(n["poc-trend"].value)) continue;
-    const found = ["min", "max"].filter((k) => k in n["poc-trend"].value);
+    if (n.type !== "line" || !isObj(n.trend) || !isObj(n.trend.value)) continue;
+    const found = ["min", "max"].filter((k) => k in n.trend.value);
     if (!found.length) continue;
     const named = found.length === 2 ? "`min` and `max`" : `\`${found[0]}\``;
-    problems.push(warn("trend-range", here(path, { property: ["poc-trend", "value"] }),
+    problems.push(warn("trend-range", here(path, { property: ["trend", "value"] }),
       `this trend's value binding has ${named}`,
-      "`poc-trend` reads its own `min`/`max`, so the trace stays flat at its default range",
-      `Move ${named} onto \`poc-trend\` itself, beside \`value\``));
+      "`trend` reads its own `min`/`max`, so the trace stays flat at its default range",
+      `Move ${named} onto \`trend\` itself, beside \`value\``));
   }
 }
 
@@ -3730,7 +3796,7 @@ const FAST_PATCH_ENTRY_BYTES = 12;
 const FAST_PATCH_NOTE = 48;
 const SIZE_KEYS = new Set(["width", "height"]);
 const NOT_PATCHED = new Set(["type", "id", "children", "class", "when", "drag", "each", "on", "binding", "style", "at", "points"]);
-const NESTED_VALUES = ["needle", "motion", "poc-trend"];
+const NESTED_VALUES = ["needle", "motion", "trend"];
 
 /* Whether a value reads state: a `$` key, or an `expr` naming more than i and total. */
 function readsState(v) {
@@ -3934,7 +4000,7 @@ export function checkDrag(doc, man, problems) {
   checkFingerHidden(doc, problems);
 }
 
-/* What the panel builds or tears down in place when a `hidden` or a picked class flips (display-fleet #1639): the
+/* What the panel builds or tears down in place when a `hidden` or a picked class flips (#1639): the
  * innermost node, the flipping one or an ancestor, that is not the root, not inside a repeat, and sits in a box, row
  * or col whose own width and height do not follow its content (lumilang_virt.inc's gate_open, lumilang_build.inc's
  * apply_size). `gates` maps each node path to that node's path, or to null when no node can hold the flip. */
@@ -4087,7 +4153,7 @@ export function checkSwipe(doc, problems) {
   }
 }
 
-// --- layout resolution order (display-fleet SEC-22) --------------------------
+// --- layout resolution order (SEC-22) --------------------------
 
 const CONTAINERS = new Set(["box", "row", "col"]);
 
@@ -4341,7 +4407,7 @@ export function layerBytes(w, h, hres = LAYER.hres_px) {
 }
 
 /* Whether a transform layer the looks draw `node` through fits the pool: held or moving, it is allocated whole
- * when the node is drawn, and the panel draws the node untransformed when it doesn't (display-fleet#1173). */
+ * when the node is drawn, and the panel draws the node untransformed when it doesn't (#1173). */
 function checkLayerFits(node, box, at, ctx) {
   const limit = MOTION_BUDGET[ctx.display]?.layer_max_bytes;
   if (!limit) return;
@@ -4948,7 +5014,7 @@ function checkWithLibraries(written, opts) {
   return checkRaw(r.doc, opts).filter(own).map((f) => relocateLib(f, r.origin));
 }
 
-// --- a member name once (display-fleet SEC-7) --------------------------------
+// --- a member name once (SEC-7) --------------------------------
 
 const pointer = (path, name) => `${path}/${String(name).replace(/~/g, "~0").replace(/\//g, "~1")}`;
 
@@ -5033,6 +5099,14 @@ export function checkText(text, opts = {}) {
  * `libs` (the libraries a `use` resolves against, each with its sha256; libload.js reads them),
  * `icons` (a provider's icon list, `[{name, w, h}]`, so the names an `icons.provider` serves are checked). */
 export function check(notes, opts = {}) {
+  if (notes === null || typeof notes !== "object") {   // a list is for the schema to name
+    return [err("schema", here("root"), `the document is ${notes === null ? "null" : `the ${typeof notes} ${JSON.stringify(notes)}`}`,
+      "a document is one JSON object, so nothing was checked", "Write the document as one object, `{ \"lumilang\": 1, ... }`")];
+  }
+  /* A document nested past the panel's limit is refused first and alone: every check below walks the tree. */
+  const tooDeep = [];
+  checkDepth(notes, tooDeep);
+  if (tooDeep.length) return tooDeep;
   const written = dropNotes(notes);
   const state = opts.state ? { ...opts, state: dropNotes(opts.state) } : opts;
   const low = lowerValues(written, state.state ?? null);
@@ -5072,19 +5146,29 @@ export function check(notes, opts = {}) {
   const { nodes, keys, first } = styleCount(written);
   if (nodes) found.push(info("style-object", here(first, { property: ["style"] }), `${nodes} node${nodes === 1 ? "" : "s"} write${nodes === 1 ? "s" : ""} paint in a \`style\` object (${keys} key${keys === 1 ? "" : "s"})`,
     "paint keys go straight on the node, and `style` is read for now", "Run `lumilangcheck --fix`, or write the keys on the node"));
+  const renames = lift.renames.length ? liftPaint(written).renames : [];   // placed where the document as written has them
+  found.push(...oldNameFindings(renames));
   const snake = snakeCount(written);
   /* a warning, so an editor shows it: the panel ignores a snake_case key (its log: "not read here") until --fix renames it */
   if (snake.nodes) {
-    /* in liftPaint's order: a parent's rename first, since a child's path already uses the parent's new word */
-    const ops = liftPaint(written).renames.map(({ from, to, ptr, value }) => {
-      const parent = ptr.slice(0, ptr.lastIndexOf("/"));
-      return value ? { op: "replace", path: ptr, value: to } : { op: "move", from: `${parent}/${pointerOf([from]).slice(1)}`, path: `${parent}/${pointerOf([to]).slice(1)}` };
-    });
+    const ops = renames.filter(({ from }) => !isOldName(from)).map(renameOp);
     found.push({ ...warn("style-key-snake", here(snake.first, {}), `${snake.nodes} node${snake.nodes === 1 ? "" : "s"} write${snake.nodes === 1 ? "s" : ""} ${snake.keys} word${snake.keys === 1 ? "" : "s"} in snake_case`,
       "LumiLang words are kebab-case, such as `background-color`, and the panel reads only that", "Rename each in kebab-case: `lumilangcheck --fix` does all of them"), ...(ops.length ? { fix_ops: ops, fix_safe: true } : {}) });
   }
   return found;
 }
+
+/** liftPaint's rename as a patch operation. They apply in its order: a parent's first, since a child's path already uses the parent's new word. */
+const renameOp = ({ from, to, ptr, value }) => {
+  const parent = ptr.slice(0, ptr.lastIndexOf("/"));
+  return value ? { op: "replace", path: ptr, value: to } : { op: "move", from: `${parent}/${pointerOf([from]).slice(1)}`, path: `${parent}/${pointerOf([to]).slice(1)}` };
+};
+
+/** Each key written under the name it had before (old-form-exceptions.json `renamed`): it is drawn, and `--fix` writes the new name. */
+const oldNameFindings = (renames) => renames.filter(({ from }) => isOldName(from)).map((rename) => {
+  const pointer = `${rename.ptr.slice(0, rename.ptr.lastIndexOf("/"))}/${rename.from}`;
+  return warn("old-name", placeOf(pointer), `\`${rename.from}\` is now called \`${rename.to}\``, "the old name is read for now and will stop working", `Write \`${rename.to}\``, { fix_ops: [renameOp(rename)], fix_safe: true });
+});
 
 /** g.uptime is milliseconds modulo 15,120,000 (4 h 12 min): a value that repeats with a period that does not divide it jumps where the clock wraps. */
 const uptimeWarnings = (warnings) => warnings.map(({ pointer, at, end, period }) => warn("uptime-period", { ...placeOf(pointer), token: { at, end: Math.max(end, at + 1) } },
@@ -5244,6 +5328,8 @@ function checkRaw(written, opts = {}) {
   checkDepth(doc, problems);
   if (!opts.expanded) checkWidgetDepth(doc, problems);
   checkIds(doc, problems);
+  checkObjectPositions(doc, problems);
+  checkImageAges(doc, problems);
   checkAbsolute(doc, problems);
   checkArc(doc, problems);
   checkLine(doc, problems);

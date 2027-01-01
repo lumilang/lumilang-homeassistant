@@ -45,6 +45,9 @@ STYLED = frozenset(
     """arc bar box button col face image input label line path polygon polyline row scale shapes slider solid spacer
     toggle""".split()  # noqa: SIM905
 )
+# A line's `trend` was called `poc-trend`. Panels on older software, the store and the checking service know that name
+# alone, newer ones read both (LumiLang's FMT-4: not before 2027-07-01), so every document leaves with it.
+TREND, TREND_BEFORE = "trend", "poc-trend"
 _CAPITAL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 WRITING: HassKey[asyncio.Lock] = HassKey(f"{DOMAIN}_writing")
 
@@ -89,6 +92,27 @@ def painted(value: Any) -> bool:
     return any(painted(item) for item in value.values())
 
 
+def _named_before(node: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(node.get(TREND), dict) or TREND_BEFORE in node:
+        return node
+    return {TREND_BEFORE if key == TREND else key: item for key, item in node.items()}
+
+
+def trend_before(value: Any) -> Any:
+    """`value` with every line's `trend` under the name older software reads; the same object where it has none."""
+    if isinstance(value, list):
+        items = [trend_before(item) for item in value]
+        return value if all(new is old for new, old in zip(items, value, strict=True)) else items
+    if not isinstance(value, dict):
+        return value
+    out = {key: trend_before(item) for key, item in value.items()}
+    if out.get("type") == "line":
+        if isinstance(sizes := out.get("when"), dict):
+            out["when"] = {name: _named_before(p) if isinstance(p, dict) else p for name, p in sizes.items()}
+        out = _named_before(out)
+    return value if out == value else out
+
+
 @lru_cache(maxsize=8)
 def written_text(text: str) -> str:
     """The document `text` written out, as JSON. In an executor: it takes a tenth of a second and more."""
@@ -115,6 +139,7 @@ def written_text(text: str) -> str:
 async def async_write_out(hass: HomeAssistant, document: dict[str, Any], strict: bool = False) -> dict[str, Any]:
     """`document` for a panel: itself when it holds nothing to write out; a WriteOutError says why it can't be. One that
     only has paint on its nodes goes as it is where that can't be moved (it draws without it), unless `strict`."""
+    document = trend_before(document)
     needed = needs_writing(document)
     if not needed and not painted(document):
         return document
@@ -131,7 +156,7 @@ async def _async_written(hass: HomeAssistant, document: dict[str, Any]) -> dict[
     async with hass.data.setdefault(WRITING, asyncio.Lock()):  # one engine's memory at a time
         text = json.dumps(document, separators=(",", ":"))
         try:
-            written = Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+            written = Written(trend_before(json.loads(await hass.async_add_executor_job(written_text, text))))
         except ImportError as err:  # not installed (`hass --skip-pip`) or not for this system
             raise WriteOutError(f"{FAILED}: the package quickjs-ng cannot be loaded ({err})") from err
     try:

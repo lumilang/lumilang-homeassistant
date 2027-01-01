@@ -127,7 +127,7 @@ export function classConditions(ref) {
   find(ref, []);
   return out;
 }
-const BOUND = ["width", "height", "rotate", "hidden", "disabled", "checked", "text", "src", "value"];
+const BOUND = ["width", "height", "rotate", "hidden", "disabled", "checked", "pause", "text", "src", "value"];
 
 /** Every expression a node holds: `{property, suffix, src, kind}`, `property` the
  * JSON segments from the node to the object holding `expr`, `suffix` how

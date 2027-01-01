@@ -1942,7 +1942,7 @@
           "maxItems": 64
         },
         "each": {
-          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the document's bound and the checker's budget: items past it are dropped and counted, never silently. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
+          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the most rows the list holds, items past it dropped and counted, never silently; 0 or none holds every item, as far as the panel's memory goes. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
           "type": "object",
           "required": [
             "$"
@@ -1954,8 +1954,8 @@
             },
             "limit": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 64
+              "minimum": 0,
+              "maximum": 32767
             },
             "overflow": {
               "description": "What the container does with the items its viewport cannot show: `scroll` slides, `page` jumps. An author does not normally write this - it is defaulted from the display class, because the same collection is a scroller on an LCD and a set of pages on e-paper, where every scroll is a full refresh. The precedent is `nav`, which a round panel refuses `buttons` for and falls back to `edge`, logged rather than silent. #41 owns the policy; this is the property it sets. Note that a node's own `overflow` is about text in a label and is a different thing at a different level - this one is the collection's.",
@@ -2218,7 +2218,7 @@
           "maxItems": 64
         },
         "each": {
-          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the document's bound and the checker's budget: items past it are dropped and counted, never silently. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
+          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the most rows the list holds, items past it dropped and counted, never silently; 0 or none holds every item, as far as the panel's memory goes. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
           "type": "object",
           "required": [
             "$"
@@ -2230,8 +2230,8 @@
             },
             "limit": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 64
+              "minimum": 0,
+              "maximum": 32767
             },
             "overflow": {
               "description": "What the container does with the items its viewport cannot show: `scroll` slides, `page` jumps. An author does not normally write this - it is defaulted from the display class, because the same collection is a scroller on an LCD and a set of pages on e-paper, where every scroll is a full refresh. The precedent is `nav`, which a round panel refuses `buttons` for and falls back to `edge`, logged rather than silent. #41 owns the policy; this is the property it sets. Note that a node's own `overflow` is about text in a label and is a different thing at a different level - this one is the collection's.",
@@ -2500,7 +2500,7 @@
           "maxItems": 64
         },
         "each": {
-          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the document's bound and the checker's budget: items past it are dropped and counted, never silently. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
+          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the most rows the list holds, items past it dropped and counted, never silently; 0 or none holds every item, as far as the panel's memory goes. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
           "type": "object",
           "required": [
             "$"
@@ -2512,8 +2512,8 @@
             },
             "limit": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 64
+              "minimum": 0,
+              "maximum": 32767
             },
             "overflow": {
               "description": "What the container does with the items its viewport cannot show: `scroll` slides, `page` jumps. An author does not normally write this - it is defaulted from the display class, because the same collection is a scroller on an LCD and a set of pages on e-paper, where every scroll is a full refresh. The precedent is `nav`, which a round panel refuses `buttons` for and falls back to `edge`, logged rather than silent. #41 owns the policy; this is the property it sets. Note that a node's own `overflow` is about text in a label and is a different thing at a different level - this one is the collection's.",
@@ -3307,7 +3307,7 @@
           ]
         },
         "each": {
-          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the document's bound and the checker's budget: items past it are dropped and counted, never silently. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
+          "description": "Build this container's one child once per item of a bound array in the state. Inside the template, `{\"$\": \".name\"}` reads the item's field; ids become `<id>_<n>`, where n is the item's *logical* index and not the slot it was built in - a recycled object changes item and changes name with it, or an @@FEV names a row that has moved. `limit` is the most rows the list holds, items past it dropped and counted, never silently; 0 or none holds every item, as far as the panel's memory goes. This is the construct that virtualises: the renderer builds the items the viewport shows plus `overscan` either side and rebinds them as the viewport moves, so the widget count is proportional to the viewport and not to the length of the list. SPEC.md section 6.",
           "type": "object",
           "required": [
             "$"
@@ -3319,8 +3319,8 @@
             },
             "limit": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 64
+              "minimum": 0,
+              "maximum": 32767
             },
             "overflow": {
               "description": "What the container does with the items its viewport cannot show: `scroll` slides, `page` jumps. An author does not normally write this - it is defaulted from the display class, because the same collection is a scroller on an LCD and a set of pages on e-paper, where every scroll is a full refresh. The precedent is `nav`, which a round panel refuses `buttons` for and falls back to `edge`, logged rather than silent. #41 owns the policy; this is the property it sets. Note that a node's own `overflow` is about text in a label and is a different thing at a different level - this one is the collection's.",
@@ -4502,9 +4502,9 @@
             }
           }
         },
-        "poc-trend": {
+        "trend": {
           "type": "object",
-          "description": "POC (UI-38). SPEC 5. A line's points are the recent history of ONE bound number: the document names the newest reading and the renderer keeps the rest. `count` samples are held; a state change appends one and drops the oldest, so the trace steps rather than eases (SPEC 9's `history` role). Oldest at the left edge, newest at the right, `min`..`max` mapped onto the box's full height. No geometry is stated and none is cached: the points are recomputed from the live box on every paint, so the same trend fills a `grow` container on any panel.",
+          "description": "SPEC 5 (UI-38). A line's points are the recent history of ONE bound number: the document names the newest reading and the renderer keeps the rest. `count` samples are held; a state change appends one and drops the oldest, so the trace steps rather than eases (SPEC 9's `history` role). Oldest at the left edge, newest at the right, `min`..`max` mapped onto the box's full height. No geometry is stated and none is cached: the points are recomputed from the live box on every paint, so the same trend fills a `grow` container on any panel.",
           "required": [
             "value"
           ],
@@ -4886,6 +4886,15 @@
           "minLength": 1,
           "maxLength": 120
         },
+        "age": {
+          "$ref": "#/$defs/name",
+          "maxLength": 15,
+          "description": "The state key the panel writes the picture's age to, local as a drag's `set` key is: whole seconds since the link in `src` last brought a frame or an \"unchanged\" answer, -1 before the first. An image with an `age` keeps loading while it is hidden (PLG-95)."
+        },
+        "pause": {
+          "$ref": "#/$defs/flag",
+          "description": "While true the panel stops loading the picture `src` links and keeps the last one as long as the link stays the same; its `age` counts on. A link that changes meanwhile, renewed or another, shows the placeholder, its `age` -1, until the pause ends and a new picture has loaded. Default false (PLG-95)."
+        },
         "fit": {
           "description": "How the picture meets its box: `contain` (the default) shows all of it, `cover` fills the box and crops, `fill` stretches, `none` draws it at its own size, centred.",
           "enum": [
@@ -4894,6 +4903,12 @@
             "fill",
             "none"
           ]
+        },
+        "object-position": {
+          "description": "Which part of the picture `fit` keeps, as CSS `object-position`: one or two of `left`, `center`, `right`, `top`, `bottom` or a percentage (`x y`; one alone centres the other axis; default `50% 50%`). May be a binding or a value string (`\"{panx}% 50%\"`), so a drag pans the picture under its box. Nothing under `fill`.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
         },
         "tint": {
           "description": "The colour an A8 picture (a mask) is drawn in, `fg` when unstated; a token follows the theme. Beats a class's `tint`; may be bound or conditional (`tint_value`). lumilangcheck refuses it on any other format.",

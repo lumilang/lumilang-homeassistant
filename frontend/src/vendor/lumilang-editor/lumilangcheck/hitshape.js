@@ -96,7 +96,7 @@ export function hitFaults(hit) {
 /**
  * Whether the pixel (px, py) of a w x h box is in `hit`: the panel's own test, for a generator or a test to ask.
  * A pixel counts by its centre; edges are inside; a circle's radius is of the shorter side. Rounds toward zero as the panel's C does:
- * lumilang/test_hit_golden.mjs in display-fleet holds this to it.
+ * the engine's golden hit test holds this to it.
  */
 export function hitContains(hit, w, h, px, py) {
   if (!(w >= 1 && h >= 1)) return false;

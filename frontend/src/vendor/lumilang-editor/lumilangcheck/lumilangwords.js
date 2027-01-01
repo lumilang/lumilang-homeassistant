@@ -68,7 +68,7 @@ export function* entries() {
 }
 
 /** The keys that take a flag: true or false or a value string, never a number (the engine reads a number there as not true). */
-export const FLAG_KEYS = new Set(["checked", "hidden", "disabled"]);
+export const FLAG_KEYS = new Set(["checked", "hidden", "disabled", "pause"]);
 const FLAG_WHY = "a flag is true or false or a value string";
 
 /** What a slot says about its own unit and range, or null. */
@@ -323,6 +323,8 @@ function formPatch({ key, value, segments, box }) {
     if (unit) return unit;
     const number = quotedNumber(value);
     if (number) return number;
+    const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);   // #fff is #ffffff: the same colour, written in full
+    if (short) { const full = `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase(); return { what: `${quoted(value)} is not a colour`, fix: `Write ${quoted(full)}`, replace: full, safe: true }; }
     if (/^#/.test(value)) return { what: `${quoted(value)} is not a colour`, fix: "Write # and six hex digits, such as \"#1a2b3c\"" };
     if (SIZE_KEYS.has(key)) {
       const word = entryFor("size", value.replace(/\(.*$/, ""));
