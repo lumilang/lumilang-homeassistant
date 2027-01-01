@@ -764,17 +764,37 @@ async def test_a_large_screen_draws_few_tiles_large_and_in_a_sensible_shape(hass
     lamps = ["light.ceiling", "light.desk", "light.kitchen", "climate.living", "sensor.outside"]
     spec = {"layout": "flow", "pages": [{"fill": True, "tiles": [{"entity": e} for e in lamps]}]}
     await _screens(hass, SPEC)
-    for (w, h, dpi), large in (((1280, 800, 96), True), ((480, 320, 165), False)):
+    icons = {"": 7.5, "m": 9.38, "xxl": 18.75}  # mm, which grow with the tiles up to a limit
+    for (w, h, dpi), step in (((1280, 800, 96), "xxl"), ((800, 480, 133), "m"), ((480, 320, 165), "")):
         board = displays.Display(w, h, dpi, nodes=32767, caps=CAPS)
         screen = compile_spec(SPEC_SCHEMA(spec), board, await async_context(hass, spec))
         check_document(screen["document"])
         (page, *more) = screen["placed"]
-        if large:
+        if step:
             wide, high = documents.room(board)
             shapes = [(t["span"] * wide / t["cols"]) / (t["rows"] * high / t["of"]) for t in page]
             assert not more and all(0.7 < shape < 5 for shape in shapes), shapes
         types = {n["type"] for g in documents._grids(screen["document"]) for n in g["children"]}
-        assert all(t.endswith("_l") for t in types) is large, types
+        assert all(re.search(f"_{step}(_n)?$", t) for t in types) if step else not any("_" in t for t in types), types
+        chip = screen["document"]["classes"][f"chip_{step}" if step else "chip"]["width"]
+        assert float(chip.removesuffix("mm")) == icons[step]
+        reading = next(v for k, v in screen["document"]["components"].items() if k.startswith("reading"))
+        assert ('"numeral"' in json.dumps(reading)) is (step == "xxl")  # its number in the font of digits alone
+
+
+@pytest.mark.parametrize(
+    ("state", "digits"), [("21.5", True), ("unavailable", True), ("2465000", False), ("0.000002", False)]
+)
+async def test_a_reading_with_a_letter_in_its_number_keeps_the_font_that_has_it(
+    hass: HomeAssistant, state: str, digits: bool
+) -> None:  # @req HA-50
+    spec = SPEC_SCHEMA({"layout": "flow", "pages": [{"fill": True, "tiles": ["sensor.outside", "light.desk"]}]})
+    await _screens(hass, SPEC)
+    hass.states.async_set("sensor.outside", state, {"unit_of_measurement": "lx"})
+    board = displays.Display(1280, 800, 96, nodes=32767, caps=CAPS)
+    screen = compile_spec(spec, board, await async_context(hass, spec))
+    check_document(screen["document"])
+    assert ('"numeral"' in json.dumps(screen["document"]["components"])) is digits
 
 
 def test_tiles_keep_their_order_over_the_pages_unless_a_page_is_saved() -> None:  # @req HA-50

@@ -44,9 +44,11 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
     const at = placeOf(g, t), had = nodes.get(`t${of.get(t.index)}`), fresh = make(now[t.index], `t${t.index}`, had?.icon);
     const own = fresh && (fresh.node.type in D.kinds.components || fresh.node.type in (page.components ?? {})) ? fresh : null; // else nothing would draw it
     if (own) {
+      const { type, id } = own.node, large = type + (/_(?:m|l|xl|xxl)(?:_n)?$/.exec(had?.type ?? "")?.[0] ?? ""); // on a large page (document.py `enlarged`) it stays large
+      if (page.components?.[large]) Object.assign(own.node, { type: large }, large.endsWith("_n") && { num: `{${id}.num}`, unit: `{${id}.unit}` });
       made.push(own);
       used.add(own.node.type);
-      return { ...own.node, ...at, ...(own.node.type in D.kinds.components ? { lines: 2, when: turned(t, own.node.type, had) } : {}) };
+      return { ...own.node, ...at, ...(type in D.kinds.components ? { lines: 2, when: turned(t, type, had) } : {}) };
     }
     if (!had) return { type: "col", class: "tile", id: `t${t.index}`, ...at, justify: "center", children: [{ type: "label", class: "name", text: nameOf(now[t.index]) }] };
     const { hidden: _, ...node } = named(had);

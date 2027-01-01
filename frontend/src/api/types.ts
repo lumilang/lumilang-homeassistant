@@ -183,8 +183,9 @@ export interface Compiled {
 
 /** Devices for a picture that Home Assistant need not have (samples.py), and the Energy setup of it. */
 export interface EnergySetup { solar: string[]; grid: string[]; battery: string[]; devices: [string, string][] }
-/** What the editor reads of `designs/compiler`: the tile library in use (HA-10), and each script's own service and fields (HA-25). */
-export interface CompilerInfo { library: { version: string; sha256: string } | null; scripts?: Record<string, Obj> }
+/** What the editor reads of `designs/compiler`: the tile library in use (HA-10), each script's own service and fields (HA-25), and the
+ * glass's words in the house's language, its decimal mark and percent sign among them. */
+export interface CompilerInfo { texts?: Record<string, string>; library: { version: string; sha256: string } | null; scripts?: Record<string, Obj> }
 export interface Sample { states: Record<string, { state: string; attributes: object }>; energy?: EnergySetup }
 
 /** A compiled page as a panel is sent it: `values` are its bindings as they are now, `theme` its dn/lumilang/theme. */

@@ -328,6 +328,7 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("screens"): vol.All([SCREEN_SCHEMA], vol.Length(min=1)),
             vol.Optional("places"): {cv.string: {cv.string: dict}},
             vol.Optional("frame"): cv.string,
+            vol.Optional("language"): cv.string,  # the one its words and numbers are written in
             vol.Optional("grouped"): True,  # of a document: its tiles in groups under headings, as `sections` has them
             vol.Optional("empty"): cv.string,
             # Somebody else made these tiles: of the web addresses their pictures name, only these are used. @req HA-287
@@ -369,6 +370,7 @@ class Context:
     scripts: dict[str, dict[str, Any]] = field(default_factory=dict)  # a script's {service, fields} (calls.py)
     energy: energy.Setup | None = None  # HA's Energy preferences' power sensors, where a tile shows them (HA-45)
     outlines: dict[str, str] = field(default_factory=dict)  # `mdi:` names the panel lacks or resizes (HA-280)
+    language: str = ""  # HA's, which `texts` are in
 
     def entity(self, entity_id: str) -> Entity:
         if entity_id in self.entities:
@@ -416,7 +418,7 @@ async def async_context(hass: HomeAssistant, spec: dict[str, Any], texts: dict[s
     named = {icons.mdi_name(e.icon) for e in entities.values()} | vector_icons.names_in(valid) | SIZED_ICONS
     named |= {icons.mdi_name(t.get("icon")) for p in _pages(valid) for t in p["tiles"]}
     drawn = await async_outlines(hass, named - {""})
-    return Context(entities, translations, unit, texts, lib, scripts, setup, drawn)
+    return Context(entities, translations, unit, texts, lib, scripts, setup, drawn, hass.config.language)
 
 
 def _devices_of(hass: HomeAssistant, entities: dict[str, Entity]) -> None:
@@ -952,7 +954,8 @@ def compile_spec(
     worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     screen = documents.show(spec, display, ctx, page, design_page)
     document = _dressed(screen["document"], spec, display, ctx, screen["bindings"], drawn, mode, colours)
-    screen["document"] = documents.enlarged(looks.apply(document, worn, colours), screen.pop("large"))
+    document = looks.apply(document, worn, colours)
+    screen["document"] = documents.enlarged(document, screen.pop("large"), display.dpi, ctx, screen["tiles"])
     screen["dead"] = _dead(screen["document"], list(enumerate(screen.pop("nodes"))), screen)
     return screen
 

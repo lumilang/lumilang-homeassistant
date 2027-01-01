@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -225,7 +226,7 @@ def test_an_old_bedside_page_is_a_large_clock_over_its_keys(board):  # @req HA-4
     old = {"layout": "bedside", "tiles": keys}
     screen = compile_spec(old, displays.BOARDS[board], CTX)
     _ok(screen)
-    used = {name.removesuffix("_l") for name in screen["document"]["components"]}
+    used = {re.sub(r"_(m|l|xl|xxl)(_n)?$", "", name) for name in screen["document"]["components"]}
     assert screen["document"]["globals"] == CLOCK_GLOBALS and used & {"clock_large", "clock_large_key"}
     new, small = {"layout": "flow", "header": "none"}, [{"entity": e, "size": "1x1"} for e in keys]
     new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *small]}]

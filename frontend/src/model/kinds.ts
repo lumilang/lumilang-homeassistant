@@ -115,7 +115,9 @@ function now(b: Obj, hass: Hass, entity: string): Json {
   if (b.as === "reading" || b.as === "unit") {
     const word = v == null || v === "" || Number.isNaN(Number(v)), unit = b.attribute ? "" : st.attributes.unit_of_measurement ?? "", share = unit === "%";
     if (b.as === "unit") return word ? b.map[v] ?? v ?? b.default : share ? "" : unit;
-    const text = (b.attribute ? String(Math.round(Number(v) * 10) / 10).replace(".", b.decimal) : hass.formatEntityState?.(st) ?? v).replace(unit, "").trim();
+    // As reading.py: the decimals Home Assistant rounds it to, and the house's decimal mark, not this person's own.
+    const own = ["number", "input_number"].includes(entity.split(".")[0]) ? String(st.attributes.step ?? 1).split(".")[1]?.length ?? 0 : hass.entities?.[entity]?.display_precision;
+    const text = (b.attribute ? String(Math.round(Number(v) * 10) / 10) : own == null ? String(v) : Number(v).toFixed(own)).replace(".", b.decimal);
     return word ? "" : share ? b.percent.replace("{n}", text) : text;
   }
   if (b.map) return b.map[v] ?? b.default;

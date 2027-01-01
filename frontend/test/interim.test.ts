@@ -32,6 +32,11 @@ describe("an edit on the glass before Home Assistant answers (HA-1)", () => {
       () => "D", (_, tid) => (tid === "t3" ? { node: { id: tid, type }, state: {}, layers: [] } as never : null))!;
     expect(["readout", "history_line"].map((type) => kids(made(type))[3].type)).toEqual(["readout", "col"]);
   });
+  it("a tile made anew on a page of large tiles stays as large", () => {
+    const doc = was.document as any, big = { ...was, document: { ...doc, components: { reading_xl_n: { root: {} } }, root: { ...doc.root, children: [{ ...doc.root.children[0], children: [0, 1, 2].map((i) => ({ ...node(i), type: "reading_xl_n" })) }] } } } as Screen;
+    const s = interim(big, design(a, b, c), design(a, b, c), laid([0, 0, 0]), 1, gridFor(boardById(FALLBACK_BOARDS, "dlc35010r")), true, () => "", (_, tid) => ({ node: { id: tid, type: "reading" }, state: {}, layers: [] }) as never)!;
+    expect(kids(s)[0]).toMatchObject({ type: "reading_xl_n", num: "{t0.num}", unit: "{t0.unit}", lines: 2 });
+  });
   it("on a screen without touch nothing is there to press", () => {
     expect(JSON.stringify(after(design(c, a, b), laid([0, 0, 0], [1, 1, 0], [2, 0, 1]), false).document)).not.toMatch(/"on"|"button"|layers/);
   });

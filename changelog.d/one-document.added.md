@@ -1,6 +1,7 @@
 - A design now fits every screen size: the same tiles fill a small screen on several pages and a large one on fewer. Your
   saved designs are drawn this way too. The choice of a layout (big first, list, carousel, split and so on) is gone: the
   tiles stand in the grid where you put them, in your order elsewhere, and the headings of a design with sections stay.
+- On a large screen with few tiles, icons, names, values and keys are drawn larger, as far as the tile has the room.
 - Something changed by hand in a design's document is kept where it can be; where it cannot, the editor says so before you
   save, and the version before stays in the history.
 - **Before this update, make a backup of Home Assistant.** Earlier versions cannot show designs saved by this one. To go

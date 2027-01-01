@@ -21,7 +21,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 import voluptuous as vol
 
-from . import spec as specs
+from . import icons, spec as specs
 from .display import Display
 from .lumilang import state_keys
 from .stamps import STATE_STAMP_CAP
@@ -34,6 +34,8 @@ from .tiles import (
     CLOCK_GLOBALS,
     COMPONENTS,
     KEYS,
+    MARK,
+    MARKED,
     NAME_TWO_LINES_PX,
     ROW_KEY,
     ROWS,
@@ -51,7 +53,7 @@ from .values import calc, pick as pick_value
 
 LAYOUT = "flow"
 OWN = ("document", "parts", "screens", "places")  # a spec's keys that are this module's
-KEPT = (*OWN, "grouped", "frame")  # all of them: also whether groups have headings, and the mark around the tiles
+KEPT = (*OWN, "grouped", "frame", "language")  # all: whether groups have headings, the mark around the tiles, its words
 MOST_VALUES = 5_100  # a document's, parsed: what a C3 and a 3.5" board without extra memory hold (HA-311.md)
 # The grid of a page by size class: its columns and rows, as many as the screen has room for. LumiLang's own classes
 # first, which a node names in its `when`; what differs on another stands beside the document.
@@ -413,6 +415,7 @@ def settle(
     parts: dict[str, dict[str, Any]] = {}
     screens: list[tuple[dict[str, Any], list[Tile]]] = []
     hand = by_hand(spec) if old else set()
+    spoken = spec.get("language", ctx.language) == ctx.language  # else its tiles are made again, in the language now
     shapes = [size_class(card, spec.get("header"))] if card else list(SHAPES)
     (columns, lines), dpi = _grid(shapes[0]), (card or MADE_ON).dpi
 
@@ -449,7 +452,7 @@ def settle(
             tid = part_of(tile)
             part = left.pop(tid) if tid else None
             place = f"t{len(parts)}"
-            if part and (tid in hand or (not card and facts in (None, part["facts"]))):
+            if part and (tid in hand or (not card and (facts is None or (spoken and facts == part["facts"])))):
                 tiles.append(deepcopy(_taken(old, tid, part)))
                 kept[id(tiles[-1])] = part
                 moved[tid] = place
@@ -502,7 +505,7 @@ def settle(
         raise specs.SpecError(ctx.texts["too_much"].format(percent=math.ceil(100 * values / MOST_VALUES)))
     rest = {k: v for k, v in spec.items() if k not in ("tiles", "pages", *(() if "pages" in spec else ("title",)))}
     own = {"document": document, "parts": parts, "screens": [s for s, _ in screens], "places": places}
-    return {**rest, **own, "frame": frame}
+    return {**rest, **own, "frame": frame, **({"language": ctx.language} if ctx.language else {})}
 
 
 def _named(tile: dict[str, Any], ctx: specs.Context) -> str:
@@ -916,7 +919,7 @@ async def async_lost(hass: HomeAssistant, spec: dict[str, Any]) -> list[str]:
 async def async_read(hass: HomeAssistant, spec: dict[str, Any]) -> dict[str, Any]:
     """Marks a document from a file by what its settings make here, for its own marks are the file's word, and gives
     it with only the actions it has beyond that, for the person to be asked about."""
-    plain = {k: v for k, v in spec.items() if k not in (*OWN, "frame")} | {"pages": pages(spec)}
+    plain = {k: v for k, v in spec.items() if k not in (*OWN, "frame", "language")} | {"pages": pages(spec)}
     made = await async_settled(hass, plain)
     grids = [{k.get("id") for k in g["children"]} for g in _grids(spec["document"])]
     more = dict(spec["parts"])  # one on no page too, whole
@@ -966,32 +969,41 @@ def resolved(
     return out | {"classes": {k: v for k, v in out.get("classes", {}).items() if f'"{k}"' in said or f"'{k}'" in said}}
 
 
-LARGE = 1.5  # times the size of a tile's icon, texts and controls, where every tile of a page has the room
+# How many times the size they are made for the tiles of a page are drawn, where each has the room: by the name of the
+# step, its least px (the fonts are px, and the largest text font is `title`) for a tile of one column, of two, and
+# of height. Past 2.5 an icon is 19 mm: no larger on a wall.  @req HA-50
+STEPS = {"m": (1.25, 215, 315, 84), "l": (1.5, 260, 380, 96), "xl": (2.0, 330, 440, 130), "xxl": (2.5, 360, 480, 130)}
 LARGE_MM = 15.0  # an icon beside two lines of text, with the tile's edges
-LARGE_PX, LARGE_PX_HIGH = (260, 380), 96  # a tile of one column, of two; and the least height of three lines
-ICON_PX = round(LARGE * 24)
+GLYPH_SHARE = 0.6  # of an icon's circle, as Home Assistant's
 READING_PX = 11  # what a reading's line is higher than a state's
 LARGER = {"caption": "label", "label": "body", "body": "title"}  # `numeral` has digits only
+LARGEST = {"caption": "body", "label": "title", "body": "title"}
+SIGNS = {
+    icons.glyph(k): f"mdi:{name}"
+    for k, name in (("minus", "minus"), ("plus", "plus"), ("play", "play"), ("pause", "pause"), ("house", "home"))
+}
+NUMERALS = 100_000  # a reading under this stays clear of the one with a letter in it (reading.BIG)
 
 
-def _roomy(tiles: list[tuple[dict[str, Any] | None, Place]], display: Display, shape: str) -> Iterator[int]:
-    """The tiles of a design page, by number, that stand on a page where each has LARGE times the room it is made for:
-    in mm for its controls, and in px, as the fonts are, for its texts."""
+def _roomy(tiles: list[tuple[dict[str, Any] | None, Place]], display: Display, shape: str) -> Iterator[tuple[int, str]]:
+    """The tiles of a design page, by number, that stand on a page where each has more room than it is made for, and the
+    largest of STEPS that all there have: in mm for their controls, and in px, as the fonts are, for their texts."""
     if shape not in SHAPES or display.shape == "round":
         return
     wide, high = room(display)
-    short = set()
+    px, cell, names = display.dpi / 25.4, Cell(), list(STEPS)
+    least: dict[int, int] = {}  # a page -> how many of the steps it has the room for
     for part, p in tiles:
         w, h = ((mm + GAP_MM) * k / of - GAP_MM for mm, k, of in ((wide, p.span, p.cols), (high, p.rows, p.of)))
-        if not part or part["tile"].get("tile") == "lumilang" or p.page == GONE:
-            short.add(p.page)
-            continue
-        cell = Cell()
-        need = LARGE * cell.width(part["span"]), LARGE * max(cell.tall(part["rows"]), LARGE_MM)
-        px = display.dpi / 25.4
-        if w < need[0] or h < need[1] or w * px < LARGE_PX[part["span"] > 1] or h * px < LARGE_PX_HIGH:
-            short.add(p.page)
-    yield from (n for n, (_, p) in enumerate(tiles) if p.page not in short)
+        fits = 0
+        if part and part["tile"].get("tile") != "lumilang" and p.page != GONE:
+            made, tall = cell.width(part["span"]), max(cell.tall(part["rows"]), LARGE_MM)
+            for times, one, two, line in STEPS.values():
+                if w < times * made or h < times * tall or w * px < (two if part["span"] > 1 else one) or h * px < line:
+                    break
+                fits += 1
+        least[p.page] = min(fits, least.get(p.page, fits))
+    yield from ((n, names[least[p.page] - 1]) for n, (_, p) in enumerate(tiles) if least[p.page])
 
 
 def _within(document: dict[str, Any], heights: dict[str, float]) -> dict[str, Any]:
@@ -1024,54 +1036,99 @@ def _within(document: dict[str, Any], heights: dict[str, float]) -> dict[str, An
     return {**out, "components": {k: v for k, v in out["components"].items() if f'"{k}"' in said}}
 
 
-def enlarged(document: dict[str, Any], large: set[str]) -> dict[str, Any]:
-    """The document with the tiles `large` drawn LARGE times as big: their components and classes once more, so."""
-    if not large:
-        return document
+def _digits(node: dict[str, Any], e: specs.Entity | None) -> bool:
+    """Whether a reading's number is digits alone, as the font `numeral` has: a million and a millionth have letters."""
+    try:
+        value = abs(float(e.state)) if e and e.state else 0.0
+    except ValueError:
+        value = 0.0  # no value now: its word is in the unit's place
+    small = value == 0 or value >= 1 / NUMERALS
+    return f"{{{node['id']}.num}}" in str(node.get("say")) and small and value < NUMERALS
+
+
+def _parted(component: dict[str, Any]) -> dict[str, Any]:
+    """A reading's component with its number apart from its unit, in `numeral`."""
+    out = deepcopy(component)
+    texts = next(k["children"] for k in out["root"]["children"] if any(c.get("class") == "big" for c in k["children"]))
+    n = next(i for i, c in enumerate(texts) if c.get("class") == "big")
+    number = {"type": "label", "style": {"font": "numeral", "color": "fg"}, "text": {"param": "num"}}
+    unit = {"type": "label", "class": "big", "width": "fill", "text": {"param": "unit"}}
+    texts[n] = {"type": "row", "width": "fill", "gap": "2mm", "align": "end", "children": [number, unit]}
+    params = {k: v for k, v in out["params"].items() if k != "say"}
+    return {**out, "params": {**params, "num": "", "unit": ""}}
+
+
+def enlarged(
+    document: dict[str, Any], large: dict[str, str], dpi: int, ctx: specs.Context, tiles: dict[str, str]
+) -> dict[str, Any]:
+    """The document with the tiles `large` drawn by their step of STEPS: their components and classes once more, so."""
     classes, made = document["classes"], {}
+    components, used = document.get("components") or {}, {}
+    targets = ("{sp}", MARKED["{sp}"].replace(MARK, ctx.texts["decimal"]))  # digits alone, as `numeral` has
 
-    def more(v: Any) -> Any:
-        if isinstance(v, list):
-            return [more(x) for x in v]
-        if isinstance(v, str) and re.fullmatch(r"[\d.]+mm", v):
-            return f"{round(LARGE * float(v[:-2]), 2):g}mm"
-        if not isinstance(v, dict):
-            return v
-        out = {k: more(x) for k, x in v.items()}
-        if out.get("font") in LARGER:
-            out["font"] = LARGER[out["font"]]
-        if cls := v.get("class"):
-            out["class"] = [wear(c) for c in cls] if isinstance(cls, list) else wear(cls)
-            if "glyph" in cls and v.get("type") in ("image", "shapes"):
-                out |= {"width": ICON_PX, "height": ICON_PX} | ({"fit": "contain"} if v["type"] == "image" else {})
-        worn = [k.get("class") for k in v.get("children") or [] if isinstance(k, dict)]
-        if "name" in worn and "big" not in worn:  # no reading, which alone is as large
-            out["children"][worn.index("name")]["class"] = "big"
-            made.setdefault("big", classes.get("big", CLASSES["big"]))
-        return out
+    def grown(v: Any, step: str) -> Any:
+        times, fonts = STEPS[step][0], LARGER if step in ("m", "l") else LARGEST
+        glyph = max(round(24 * min(times, 1.5)), round(GLYPH_SHARE * CHIP_MM * times * dpi / 25.4))
 
-    def wear(name: Any) -> Any:
-        if not isinstance(name, str):
-            return name
-        if "{" in name:  # one chosen by a value
-            return re.sub(r"'(\w+)'", lambda m: f"'{wear(m[1])}'", name)
-        if name not in classes or (body := more(classes[name])) == classes[name]:
-            return name
-        made[f"{name}_l"] = body
-        return f"{name}_l"
+        def wear(name: Any) -> Any:
+            if not isinstance(name, str):
+                return name
+            if "{" in name:  # one chosen by a value
+                return re.sub(r"'(\w+)'", lambda m: f"'{wear(m[1])}'", name)
+            if name not in classes or (body := more(classes[name])) == classes[name]:
+                return name
+            made[f"{name}_{step}"] = body
+            return f"{name}_{step}"
 
-    components = document.get("components") or {}
-    used = {}
+        def more(v: Any) -> Any:
+            if isinstance(v, list):
+                return [more(x) for x in v]
+            if isinstance(v, str) and re.fullmatch(r"[\d.]+mm", v):
+                return f"{round(times * float(v[:-2]), 2):g}mm"
+            if not isinstance(v, dict):
+                return v
+            out = {k: more(x) for k, x in v.items()}
+            if v.get("type") == "button" and v.get("text") in SIGNS:  # a button's own sign is a font's, of one size
+                sign = {"type": "image", "src": SIGNS[v["text"]], "alt": "icon", "tint": "fg", "width": glyph}
+                sign |= {"height": glyph, "fit": "contain"}
+                out = {k: x for k, x in out.items() if k != "text"} | {"type": "col", "align": "center"}
+                out |= {"justify": "center", "children": [sign]}
+            if out.get("font") in fonts:
+                out["font"] = fonts[out["font"]]
+            if cls := v.get("class"):
+                out["class"] = [wear(c) for c in cls] if isinstance(cls, list) else wear(cls)
+                if "glyph" in cls and v.get("type") in ("image", "shapes"):
+                    out |= {"width": glyph, "height": glyph} | ({"fit": "contain"} if v["type"] == "image" else {})
+            if fonts is LARGEST and v.get("class") == "big" and v.get("text") in targets:
+                out["style"] = {**out.get("style", {}), "font": "numeral"}
+            worn = [k.get("class") for k in v.get("children") or [] if isinstance(k, dict)]
+            if step != "m" and "name" in worn and "big" not in worn:  # no reading, which alone is as large
+                out["children"][worn.index("name")]["class"] = "big"
+                made.setdefault("big", classes.get("big", CLASSES["big"]))
+            return out
+
+        return more(v)
+
     root = deepcopy(document["root"])
     for grid in _grids({"root": root}):
         for n, node in enumerate(grid["children"]):
-            if node.get("id") not in large:
+            if (step := large.get(node.get("id", ""))) is None:
                 continue
-            if node["type"] in components:
-                used[f"{node['type']}_l"] = more(components[node["type"]])
-                node["type"] += "_l"
-            else:
-                grid["children"][n] = more(node)
+            if node["type"] not in components:
+                grid["children"][n] = grown(node, step)
+                continue
+            name = f"{node['type']}_{step}"
+            tid = node["id"]
+            reads = STEPS[step][0] >= 2 and node["type"] in specs.READING_TYPES
+            if reads and _digits(node, ctx.entities.get(tiles.get(tid, ""))):
+                name += "_n"
+                node |= {"num": f"{{{tid}.num}}", "unit": f"{{{tid}.unit}}"}
+                del node["say"]
+                used[name] = _parted(grown(components[node["type"]], step))
+            used.setdefault(name, grown(components[node["type"]], step))
+            node["type"] = name
+    if not used and root == document["root"]:
+        return document
     rest = {k: v for k, v in components.items() if f'"{k}"' in json.dumps([root, document.get("layers"), used])}
     return {**document, "root": root, "classes": {**made, **classes}, "components": rest | used}
 
@@ -1158,6 +1215,8 @@ def show(
     lost: list[str] = []
     if "document" not in spec or "pages" in spec or "tiles" in spec or display.card:  # as it would be saved
         spec = settle(spec, ctx, display if display.card else None, lost)
+    elif ctx.language and spec.get("language", ctx.language) != ctx.language and "" not in by_hand(spec):
+        spec = settle(spec | {"pages": pages(spec)}, ctx)  # Home Assistant speaks another one since  @req HA-310
     document, parts = spec["document"], spec["parts"]
     shape = size_class(display, spec.get("header"))
     nodes = [g["children"] if g["type"] == "box" else [] for g in _grids(document)]
@@ -1220,9 +1279,11 @@ def show(
         "shape": shape,
         "ids": list(parts),
         "large": {
-            kids[i]["id"]
+            kids[i]["id"]: step
             for kids, places in zip(nodes, arranged, strict=True)
-            for i in _roomy([(parts.get(k.get("id")), p) for k, p in zip(kids, places, strict=True)], display, shape)
+            for i, step in _roomy(
+                [(parts.get(k.get("id")), p) for k, p in zip(kids, places, strict=True)], display, shape
+            )
         },
         "lost": lost,
         **({"local": True} if n > 1 else {}),
