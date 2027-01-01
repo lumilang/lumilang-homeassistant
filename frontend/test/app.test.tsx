@@ -6,7 +6,7 @@ import { mockApi } from "../src/api/mock";
 import type { Api, Design, FoundPanel, Panel } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 import { FALLBACK_BOARDS, glassOf as glassOfId } from "../src/model/boards";
-import { gridFor, localCompile } from "../src/model/layout";
+import { localCompile, roomOf } from "../src/model/layout";
 import { glassOf } from "../src/editor/PanelPreview";
 import { writeDraft } from "../src/editor/Editor";
 import { known, vouch } from "../src/editor/tryKnown";
@@ -30,6 +30,9 @@ const drawn = async (n: number) => {
   await waitFor(() => expect(tiles()).toHaveLength(n), { timeout: 10000 });
   await act(async () => {}); // the canvas's own effects (its hit testing) have run for what is on the glass
 };
+const MORE = "Add a device to this page";
+/** The page's tiles as the glass was sent them, without the editor's marks. */
+const unmarked = (doc: string) => JSON.parse(doc).root.children[0].children.filter((k: any) => !/^c\d/.test(k.id)).map((k: any) => ({ ...k, children: k.children.slice(0, 1) }));
 const entities = (api: Api) => api.getDesign("k1").then((d) => d.pages[0].tiles.map((t) => t.entity));
 
 beforeEach(() => {
@@ -375,7 +378,7 @@ describe("the editor", () => {
     await drawn(1);
     fireEvent.keyDown(screen.getByRole("listitem", { name: /Coffee machine/ }), { key: "Enter" });
     await drawn(2);
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    fireEvent.click(screen.getByTitle(MORE)); // the page's one line is full: the "+" is beside the glass
     await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
     const search = within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox");
     fireEvent.input(search, { target: { value: "coffee" } });
@@ -383,27 +386,17 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(async () => {
       const d = await api.getDesign("k1");
-      // The one added from a "+" cell keeps that cell (HA-50): the first free one, under the first two.
-      expect(d.pages.flatMap((p) => p.tiles)).toEqual([{ entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1", at: [0, 1] }]);
+      expect(d.pages.flatMap((p) => p.tiles)).toEqual([{ entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1" }]);
     });
   });
 
-  it("sets the design's header, and places a selected tile in a free cell with Move here (HA-50)", async () => {
+  it("sets the design's header (HA-50)", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     fireEvent.change(screen.getByLabelText("Header"), { target: { value: "title" } });
-    fireEvent.click(tiles()[0]);
-    await waitFor(() => expect(tiles()[0].getAttribute("aria-pressed")).toBe("true"));
-    const cells = screen.getAllByRole("button", { name: "Add a device here" });
-    fireEvent.click(cells.at(-1)!);
-    fireEvent.click(await screen.findByRole("button", { name: /^Move .* here$/ }));
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
-    await waitFor(async () => {
-      const d = await api.getDesign("k1");
-      expect(d.header).toBe("title");
-      expect(d.pages[0].tiles[0].at).toEqual([1, 2]); // the 3.5"'s last free cell: the third row's right
-    });
+    await waitFor(async () => expect((await api.getDesign("k1")).header).toBe("title"));
   });
 
   it("a palette search its filter hides shows every match and says so, never just nothing", async () => {
@@ -501,7 +494,7 @@ describe("the editor", () => {
     fireEvent.click(tiles()[0]);
     await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
     // What the renderer is sent: the compiled screen, and the marks laid over it.
-    const base0 = () => JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0];
+    const base0 = () => unmarked(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]);
     const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
     await still();
     const before = base0(), w = parseFloat(tiles()[0].style.width);
@@ -524,7 +517,7 @@ describe("the editor", () => {
     const from = sent.length;
     await act(async () => { fireEvent.pointerUp(window, { pointerId: 3, pointerType, clientX: 300 + w, clientY: 300 }); });
     await still();
-    const docs = sent.slice(from).filter(([l]: [string]) => l === "lumilang/doc").map(([, x]: [string, string]) => JSON.parse(x).root.children[0]);
+    const docs = sent.slice(from).filter(([l]: [string]) => l === "lumilang/doc").map(([, x]: [string, string]) => unmarked(x));
     expect(docs.length).toBeGreaterThan(0);
     for (const d of docs) expect(d).toEqual(wide); // no other picture between the drag's last and the edit's
     expect(document.querySelector(".size-note")).toBeNull();
@@ -548,7 +541,7 @@ describe("the editor", () => {
     await drawn(2);
     fireEvent.click(tiles()[0]);
     await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
-    const glass = () => JSON.stringify(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0]);
+    const glass = () => JSON.stringify(unmarked(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]));
     const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
     const grip = (type: "pointerDown" | "pointerUp") => act(async () => { fireEvent[type](type === "pointerDown" ? document.querySelector(".tile.sel .handle")! : window, { pointerId: 3, button: 0, pointerType: "mouse", clientX: 300, clientY: 300 }); });
     await still();
@@ -673,15 +666,6 @@ describe("the editor", () => {
     expect(boards.every((g) => g?.dpi === 168 && g.w === 480 && g.h === 320)).toBe(true); // the catalogue says 165
   });
 
-  it("says a size in a one-column layout is drawn one column wide, never that the tile's own size is too wide", async () => {
-    const api = nativeApi({ designs: [{ ...kitchen, layout: "list", pages: [{ title: "K", tiles: [{ entity: "light.kitchen_ceiling", size: "2x1" }] }] }] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await drawn(1);
-    fireEvent.click(tiles()[0]);
-    expect((await screen.findAllByText("Drawn one column wide here")).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Too wide for this panel")).toBeNull();
-  });
-
   it("Show on panels names the repair that makes a panel need attention", async () => {
     const api = nativeApi({
       designs: [kitchen],
@@ -736,7 +720,7 @@ describe("the editor", () => {
     const { HitTile, REMOVE_MIN, REMOVE_CLEAR_H } = await import("../src/editor/HitTile");
     const noop = () => {};
     const tile = (w: number, onRemove: () => void, h = w) => (
-      <HitTile index={0} box={{ x: 0, y: 0, w, h }} s={1} radius={0} label="Hall" selected tabbable clipped={false}
+      <HitTile index={0} box={{ x: 0, y: 0, w, h }} s={1} radius={0} label="Hall" selected tabbable
         onPointerDown={noop} onClick={noop} onKeyDown={noop} onHandleDown={noop} onHover={noop} onRemove={onRemove} removeLabel="Remove Hall" />
     ) as any;
     // A small key (a bedside one) has none: a finger's tap in its middle would be moved onto the control.
@@ -765,11 +749,6 @@ describe("the editor", () => {
     await drawn(1);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     await drawn(2);
-  });
-
-  it("with the bedside layout, says the big clock is the layout's and names the way out (HA-122)", async () => {
-    render(<Harness api={nativeApi({ designs: [{ ...kitchen, layout: "bedside" }] })} hass={fakeHass()} start="/design/k1" />);
-    expect(await screen.findByText(/The big clock belongs to this layout/)).toBeTruthy();
   });
 
   it("Ctrl+Z and Ctrl+Shift+Z work with nothing focused, as after a click on a bare part of the page", async () => {
@@ -959,7 +938,8 @@ describe("the editor", () => {
   it("sends the glass one document per edit, with the marks the edit leaves (HA-1)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const api = nativeApi({ designs: [kitchen] });
+    const base = nativeApi({ designs: [kitchen] });
+    const api: Api = { ...base, compile: async (...a) => { await new Promise((r) => setTimeout(r, 5)); return base.compile(...a); } }; // an answer takes a while
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, t]: [string, string]) => t);
@@ -1011,8 +991,7 @@ describe("the editor", () => {
 
   for (const board of FALLBACK_BOARDS) {
     it(`offers a trailing new page when the last screen is full, and a pick there starts a page (HA-3, ${board.id})`, async () => {
-      const g = gridFor(board, undefined, undefined, false);
-      const n = g.focus ? 1 : g.columns * g.rows; // exactly one full screen
+      const { columns, rows } = roomOf(board), n = columns * rows; // exactly one full screen
       const full: Design = { id: "f1", name: "Full", board: board.id, rev: 1, panels: [], pages: [{ title: "Full", tiles: Array.from({ length: n }, () => ({ entity: "switch.coffee" })) }] };
       const api = nativeApi({ designs: [full] });
       const compile = vi.spyOn(api, "compile");
@@ -1021,7 +1000,7 @@ describe("the editor", () => {
       expect(localCompile(full, board).layout.every((p) => p.tiles.length)).toBe(true);
       turnGlass(1);
       expect(pageAt()).toBe("New page");
-      if (!g.focus) expect(await screen.findByText("A new page: drop a device here, or pick one with +.")).toBeTruthy();
+      expect(await screen.findByText("A new page: drop a device here, or pick one with +.")).toBeTruthy();
       fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
       fireEvent.click(within(await screen.findByRole("dialog", { name: "Add a device here" })).getAllByRole("option")[0]);
       // A real page now, holding the device; the editor shows it.
@@ -1112,14 +1091,14 @@ describe("the editor", () => {
     expect(screen.getByText("“Hallway” was deleted.")).toBeTruthy();
   });
 
-  it("puts what most people set first, the layout and header among it, and folds the rest under More (HA-122, HA-143)", async () => {
+  it("puts what most people set first, the header among it, and folds the rest under More (HA-122, HA-143)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen], panels: [panel] })} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const more = document.querySelector("details.more") as HTMLDetailsElement;
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Layout of this page"]); // the header shows the time (HA-143)
+    expect(all.slice(0, 5)).toEqual(["Theme", "Header", "Page title", "Room for new devices", "Tile style"]); // the header shows the time (HA-143)
     expect(labels(more)).toEqual(["Tile style"]);
   });
 
@@ -1226,7 +1205,7 @@ describe("the editor", () => {
     expect(leave.guard).toBeNull(); // else every later way out asks about a display no longer open
   });
 
-  it("warns when the model saved differs from every panel's own screen, draws either, and one tap saves the panel's", async () => {
+  it("draws the display as on the model it was made for or as on its panel, and looking changes nothing", async () => {
     const shown = { ...panel, design_id: "k1", display: { w: 480, h: 320, dpi: 165, shape: "rect" } };
     const api = nativeApi({ designs: [{ ...kitchen, board: "amoled_143", panels: ["p1"] }], panels: [shown] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -1236,14 +1215,6 @@ describe("the editor", () => {
     fireEvent.click(there);
     await drawn(2); // the panel's 480 × 320 glass shows two, and looking changes nothing
     expect(document.querySelector(".savebar")).toBeNull();
-    const checks = await screen.findByRole("button", { name: /1 issue/ });
-    fireEvent.click(checks);
-    const listed = () => [...document.querySelectorAll(".findings .finding")].map((f) => f.textContent ?? "");
-    expect(listed().some((f) => /^Kitchen panel has a 480 × 320 px screen, but this design is planned for the/.test(f))).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Use the screen size of Kitchen panel" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
-    await waitFor(async () => expect((await api.getDesign("k1")).board).toBe("dlc35010r"));
-    await waitFor(() => expect(listed().some((f) => f.includes("480 × 320 px screen"))).toBe(false));
   });
 
   it("names the panels a save updates, and flags a missing entity", async () => {
@@ -1274,18 +1245,11 @@ describe("the editor", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /^Save/ }).querySelector(".wcount")?.textContent).toBe("1"));
     expect(fresh()).toBe("");
     unmount();
-    // Reopened: what was shown stays quiet; a new one (a 2×1 tile on the 2.4" glass) is raised.
+    // Reopened: what was shown stays quiet.
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await screen.findByRole("button", { name: /1 issue/ });
     await new Promise((ok) => setTimeout(ok, 50));
     expect(fresh()).toBe("");
-    // The board is the Screen inspector's, shown while no tile is picked.
-    fireEvent.click(document.querySelector("#df-d-board")!);
-    fireEvent.click(await screen.findByDisplayValue("esp32_2432s024"));
-    fireEvent.click(screen.getByRole("button", { name: "Use this size" }));
-    fireEvent.click(screen.getByRole("listitem", { name: /Kitchen heating/ }));
-    await waitFor(() => expect(fresh()).toMatch(/^(New warning|\d new warnings)/));
-    expect(fresh()).toContain("Kitchen heating");
   });
 
   it("Try it runs a session of the design on the renderer, and a touch on the glass reaches it", async () => {
@@ -1457,7 +1421,7 @@ describe("the editor", () => {
     const sheet = await screen.findByRole("dialog", { name: "Compare panel models" });
     expect(within(sheet).getAllByText("Fits").length).toBeGreaterThan(0);
     expect(within(sheet).getByText("Splits into 2 pages")).toBeTruthy();
-    expect(within(sheet).getAllByText("One tile at a time").length).toBe(2);
+    expect(within(sheet).getAllByText(/Splits into 7 pages/).length).toBeGreaterThan(0);
     // The fallback boards have one price between them: none is shown.
     expect(within(sheet).queryByText("Price")).toBeNull();
   });
@@ -1779,50 +1743,6 @@ describe("the editor", () => {
     expect(await screen.findByRole("radiogroup", { name: "Screen size and type" })).toBeTruthy();
   });
 
-  it("chooses a layout for the screen or for one page, and names the ones this board can't show", async () => {
-    const api = mockApi({ designs: [kitchen] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect([...top.options].map((o) => [o.value, o.textContent])).toEqual([["", "Grid, in pages"], ["flow", "One design for every screen size"], ["scroll", "Scrolling grid"], ["carousel", "Carousel"], ["hero", "A large first tile above a grid"], ["list", "A scrolling list"], ["split", "A tall first tile beside a grid"], ["sections", "Sections with headings"], ["bedside", "A bedside clock over round keys"]]);
-    fireEvent.change(top, { target: { value: "carousel" } });
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-d-layout")!.value).toBe("carousel"));
-    const page = document.querySelector<HTMLSelectElement>("#df-p-layout")!;
-    expect(page.options[0].textContent).toBe("As the screen: Carousel");
-    fireEvent.change(page, { target: { value: "list" } });
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-p-layout")!.value).toBe("list"));
-    fireEvent.change(document.querySelector<HTMLSelectElement>("#df-p-layout")!, { target: { value: "" } });
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-p-layout")!.value).toBe(""));
-  });
-
-  it("keeps one tile at a time on a display that chose it, said as no longer offered, and offers it nowhere else (HA-58)", async () => {
-    const api = mockApi({ designs: [{ ...kitchen, layout: "focus" }] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect(top.value).toBe("focus");
-    expect(top.selectedOptions[0].textContent).toBe("One tile at a time (no longer offered)");
-    fireEvent.change(top, { target: { value: "hero" } });
-    await waitFor(() => expect([...document.querySelector<HTMLSelectElement>("#df-d-layout")!.options].some((o) => o.value === "focus")).toBe(false));
-    expect((await api.getDesign("k1")).layout).toBe("focus"); // nothing changes until it is saved
-  });
-
-  it("says so in the option and the checks when the glass can't show a layout as asked", async () => {
-    render(<Harness api={mockApi({ designs: [{ ...kitchen, board: "gc9a01", layout: "scroll" }] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect(top.selectedOptions[0].textContent).toBe("Scrolling grid (not on this panel)");
-    fireEvent.click(document.querySelector(".checks")!);
-    expect((await screen.findAllByText("Scrolling grid needs a rectangular screen: this round one shows one tile at a time.")).length).toBeGreaterThan(0);
-  });
-
-  it("says in the option that a board without touch shows a carousel as pages", async () => {
-    const epd = { ...FALLBACK_BOARDS[0], id: "nm-epd-420", name: "NM-EPD-420", w: 400, h: 300, dpi: 119, color: "bwr", kind: "epaper" as const, touch: false };
-    render(<Harness api={mockApi({ designs: [{ ...kitchen, board: "nm-epd-420", layout: "carousel" }], boards: [...FALLBACK_BOARDS, epd] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-d-layout")!.selectedOptions[0].textContent).toBe("Carousel (no touch here: shown as pages)"));
-  });
-
   it("puts a display on a panel from its card, and takes it off again", async () => {
     const api = mockApi({ designs: [kitchen], panels: [panel] });
     render(<Harness api={api} hass={fakeHass()} />);
@@ -1986,7 +1906,7 @@ describe("a name is changed where it stands (HA-213)", () => {
 
   it("the offer to rename belongs to the tile that was added, also after it moved", async () => {
     await open();
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    fireEvent.click(screen.getByTitle(MORE));
     await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
     fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
     fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));
@@ -2006,7 +1926,7 @@ describe("a name is changed where it stands (HA-213)", () => {
   }, 30000);
 
   const addHood = async (count: number) => {
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    fireEvent.click(screen.getByTitle(MORE));
     await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
     fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
     fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));

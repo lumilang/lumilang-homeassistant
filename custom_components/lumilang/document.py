@@ -131,6 +131,7 @@ PAGED = "floor(page)"  # in a document that pages on some size class
 LAST = "last"  # the state key with the number of the last page, which differs by size class
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
 BANDS = {"head": "5.5mm", "dots": "3.5mm"}
+BARE = 2.5  # the edge over the tiles where the header is nothing
 PAGE_DOTS = {
     "page_dot": {"background-color": "surface-3", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
     "page_dot_on": {"background-color": "fg", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
@@ -138,10 +139,10 @@ PAGE_DOTS = {
 # On a large screen the clock stands as far from the edge as the tiles do; the dots' band gives most of that back.
 CLEAR = {
     "head": {shape: {"margin-top": "1.5mm"} for shape in ROOMY}
-    | dict.fromkeys(ROUND, {"height": "14%", "justify": "center"})
+    | {way: {"height": "14%", "justify": "center"} for way in ROUND}
     | {"tiny": {"hidden": True}},
     "dots": {shape: {"height": "2.5mm"} for shape in ROOMY}
-    | dict.fromkeys(ROUND, {"height": "14%"})
+    | {way: {"height": "14%"} for way in ROUND}
     | {"tiny": {"hidden": True}},
 }
 # What the tiles are made for, whatever the screen: touch, and what a panel needs to draw the document.
@@ -170,10 +171,11 @@ def size_class(width_mm: float, height_mm: float, shape: str = "rect") -> str:
     )
 
 
-def room(display: Display) -> tuple[float, float]:
+def room(display: Display, header: str | None = None) -> tuple[float, float]:
     """The mm a page has on a screen, between the edges and the two bands."""
     wide, high = display.mm
-    return (wide * 0.78, high * 0.72) if display.shape == "round" else (wide - 5.0, high - 9.5)
+    bands = BARE + 3.5 if header == "none" else 9.0
+    return (wide * 0.78, high * 0.72) if display.shape == "round" else (wide - 5.0, high - bands - 0.5)
 
 
 @dataclass(frozen=True)
@@ -550,7 +552,7 @@ def _larger(v: Any) -> Any:
         ):
             more[shape] = own
     if keys or v.get("class") == "rail":
-        more |= dict.fromkeys(("watch", "tiny"), {"hidden": True})
+        more |= {way: {"hidden": True} for way in ("watch", "tiny")}
     if keys and any(k.get("type") == "spacer" for k in kids):
         v["gap"] = "0.5mm"
     return {**v, "when": {**v.get("when", {}), **more}} if more else v
@@ -600,6 +602,8 @@ def _document(
     kids = [{**k, **ASIDE, "width": "fill", "height": BANDS[k["id"]]} if k["id"] in BANDS else k for k in kids]
     if head.get("children"):
         kids = [{**k, "when": CLEAR[k["id"]]} if k["id"] in CLEAR else k for k in kids]
+    else:
+        kids[0]["height"] = f"{BARE:g}mm"
     tiles = [t for _, ts in screens for t in ts]
     used = {t.node["type"] for t in tiles}
     doc: dict[str, Any] = {
@@ -645,7 +649,7 @@ def _document(
             if k in classes:
                 classes[k] = {**classes[k], "when": {**classes[k].get("when", {}), shape: more}}
     for k in ("chip", "feature"):  # two keys and the number between them
-        classes[k]["when"] |= dict.fromkeys(ROUND, {"width": "7mm", "height": "7mm"})
+        classes[k]["when"] |= {way: {"width": "7mm", "height": "7mm"} for way in ROUND}
     classes |= {k: {**classes[k], "border-radius": "12mm"} for k in ("chip", "feature")}  # round at either size
     classes["feature"] |= dict.fromkeys(("width", "height"), ROW_KEY)  # whole in a line of one row
     if any(columns == SHAPES["large"][0] for columns, _ in large):  # a long word would be broken in two

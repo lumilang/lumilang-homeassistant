@@ -27,13 +27,7 @@ from custom_components.lumilang import (  # noqa: E402
 from custom_components.lumilang.wiring import offers_table  # noqa: E402
 
 DATA = ROOT / "frontend/src/compile/data.json"
-TILES = (
-    "ALIASES SIZES MAX_OPTIONS BESIDE_MM SLIDER_SHARE NAME_MIN_MM CHIP_MM NAME_TWO_LINES_PX CARD_DOMAINS OPTIONAL_PARTS"
-)
-SPEC = (
-    "GAP TILE_PAD BAND_INSET HEAD_FONTS TITLE_AIRS FOCUS_W LAYOUTS SCROLLING SECTIONS SECTION_H GRID_ROWS KEYS"
-    " BEDSIDE_KEYS KEY_MM FEATURES"
-)
+TILES = "ALIASES SIZES MAX_OPTIONS CARD_DOMAINS OPTIONAL_PARTS"
 
 
 def text() -> str:
@@ -41,7 +35,7 @@ def text() -> str:
         "tiles": {k: getattr(tiles, k) for k in TILES.split()} | {"CHARTS": history.CHARTS},
         "wiring": offers_table(),
         "looks": {"TINTED": looks.TINTED},
-        "spec": {k: getattr(specs, k) for k in SPEC.split()},
+        "spec": {"SECTIONS": specs.SECTIONS},
         "document": {"SHAPES": documents.SHAPES},
         "styles": {"STANDARD": styles.STANDARD, "STYLES": styles.STYLES, "DIRECTIONS": styles.DIRECTIONS},
         "paper": sorted(displays.PAPER),

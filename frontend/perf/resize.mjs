@@ -23,8 +23,6 @@ const CASES = [
   { design: "kitchen", board: "dlc35010r", label: "3.5in-kitchen", tiles: 3 },
   { design: "stress30", board: "esp32_8048s070c", label: "7in-stress30", tiles: 3 },
   { design: "stress30&ones", board: "esp32_8048s070c", label: "7in-24-tiles", tiles: 1, only: ["wider", "both"] },
-  { design: "stress30&layout=scroll", board: "esp32_8048s070c", label: "7in-scroll", tiles: 1, only: ["wider", "taller"] },
-  { design: "stress30&layout=focus", board: "esp32_8048s070c", label: "7in-one-at-a-time", tiles: 1, only: ["wider"], refuses: true },
   { design: "panel_look", board: "esp32_2432s024", label: "2.4in", tiles: 1, only: ["taller"], refuses: true },
 ];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };

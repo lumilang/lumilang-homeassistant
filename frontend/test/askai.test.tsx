@@ -86,7 +86,7 @@ describe("a draft beside what the page has", () => {
 
   it("needs a page of its own where it does not fit, brings nothing new, or the wish asks for one", () => {
     const one = [{ entity: "sensor.a" }];
-    expect(at(d(Array.from({ length: 24 }, () => ({ entity: "sensor.b" }))))).toBeNull();
+    expect(at(d(Array.from({ length: 20 }, () => ({ entity: "sensor.b" }))))).toBeNull();
     expect(at(d(one), "bigger", [{ tiles: [{ entity: "sensor.a", size: "2x1" }] }] as Page[])).toBeNull();
     expect(at(d(one), "a new page with the camera")).toBeNull();
     expect(at(d(one), "Die Kamera auf einer zweiten Seite")).toBeNull();

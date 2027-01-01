@@ -18,7 +18,6 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.lumilang import icons, spec, tiles
 from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 from custom_components.lumilang.display import Display
-from custom_components.lumilang.spec import Grid
 
 from .conftest import ANNOUNCE, fire, published
 
@@ -280,10 +279,7 @@ async def test_a_media_tile_shows_what_is_playing(hass, mqtt_mock, panel_entry, 
     got = panel_entry.runtime_data._state
     assert (got["t0.title"], got["t0.txt"]) == (title, txt)
     tile = _t0(json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0]))
-    # Two columns: the touch tile's keys sit beside the title, one row tall.
-    grid = Grid.for_display(Display(480, 320, 165, touch=touch))
-    row = f"{int((grid.tall(1) - grid.px_mm) * 10) / 10:g}mm"
-    assert (tile["type"], tile["height"]) == (("media_row", row) if touch else ("playing", row))
+    assert tile["type"] == ("media_row" if touch else "playing")
 
 
 @pytest.mark.parametrize("state", ["playing", "buffering", "paused", "idle", "on", "off", "standby"])

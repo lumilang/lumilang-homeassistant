@@ -26,7 +26,7 @@ function open() {
   const onTile = vi.fn(), onRemove = vi.fn(), hass = fakeHass({ language: "en" });
   render(<Ctx.Provider value={{ t: translator("en"), hass, boards: FALLBACK_BOARDS } as unknown as AppCtx}>
     <Inspector design={design} board={boardById(FALLBACK_BOARDS, "dlc35010r")} compiled={compiled} panels={[]} selected={{ index: 0, tile }}
-      onTile={onTile} onChangeEntity={() => {}} onRemove={onRemove} onDesign={() => {}} page={0} onPageLayout={() => {}} onPanels={() => {}} />
+      onTile={onTile} onChangeEntity={() => {}} onRemove={onRemove} onDesign={() => {}} page={0} onPanels={() => {}} />
   </Ctx.Provider>);
   return { onTile, onRemove };
 }
@@ -41,11 +41,8 @@ describe("a drawing's inspector (HA-171)", () => {
     expect(screen.queryByText(/missing|lumilang/i)).toBeNull();
   });
 
-  it("turns off the sizes that would cut it, and says why", () => {
+  it("sets how many rows it takes", () => {
     const { onTile } = open();
-    expect(screen.getByRole("button", { name: "1 row" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "1 column" })).toHaveProperty("disabled", true);
-    expect(screen.getByText("Under 2 rows this drawing would be cut off on this panel.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "3 rows" }));
     expect(onTile).toHaveBeenLastCalledWith({ rows: 3 });
   });

@@ -79,10 +79,8 @@ the last), before the editor opens
 2. **Layout and style** — first *Start from*: promoted store designs (the 3D house, shown as coming with the store
    until HA can install a whole-document page, HA-9/HA-30; *Weather* (a 2x2 weather tile on a page of its own, which fills the glass; drawn with sample days), *Thermostat*, *Alarm* and *Now playing*, the house's own entity as one tile to the glass, drawn from a demo and not offered while HA has none, a moving picture last on e-paper; *Energy at a glance*, drawn from a demo Energy setup; *Bedside*) and *Create your own with
    AI*, which makes the design at once and opens the editor's AI sheet (the person's own conversation agent drafts
-   it, one undoable edit). Then every layout (`layouts.md`) as a card, the person's room drawn in it on the chosen board, with
-   one line on what it is for ("Pages of tiles, a room a page", "One long scrolling grid", "One big tile at a
-   time"…), and every style (Home Assistant, Light, Dark, the panel's own, the person's own themes) drawn in the chosen
-   layout. A layout the board can't have says what it shows instead.
+   it, one undoable edit). Then the person's room in the one layout, drawn on the chosen board,
+   and every style (Home Assistant, Light, Dark, the panel's own, the person's own themes) drawn on it.
 3. **Widgets** (HA-59) — added in order, never placed here (placing is drag and drop on the editor's glass); the
    preview beside them is swiped (or arrowed) through every screen, with no page or screen tabs. Home Assistant's
    devices by room, then by kind, each drawn as the tile the panel will draw (the chosen

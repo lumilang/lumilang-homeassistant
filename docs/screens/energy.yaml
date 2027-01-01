@@ -1,8 +1,7 @@
 # The home's power now, on a page of its own; swipe for today's energy, the price of electricity and the washer.
 # The first two tiles read Home Assistant's Energy dashboard; there is nothing to set up for them.
 pages:
-  - layout: focus
-    tiles: [{tile: energy, size: 2x2}]
+  - tiles: [{tile: energy, size: 2x2}]
   - tiles:
       - {tile: energy_today, size: 2x2}
       - {entity: sensor.electricity_price, size: 2x2, name: Price, chart: bars}

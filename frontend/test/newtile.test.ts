@@ -6,7 +6,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Board } from "../src/api/types";
 import { D } from "../src/compile/data";
 import type { HassEntityState } from "../src/hass";
 import { domainOf, features, newTile, offersOf, unmetInputs, type KindInput } from "../src/model/tiles";
@@ -43,8 +42,8 @@ describe("a new tile is one its entity fills (wiring.py kind_for, HA-5)", () => 
   it("the setup finishes with no tile the compiler flags, whatever is added", () => {
     const hass = fakeHass();
     const ids = Object.keys(hass.states);
-    const c = { ...initialChoice({ name: "Home", board: "dlc35010r", area_id: null }, { id: "dlc35010r" } as Board), picked: ids };
-    const d = designOf(c, draft(c), hass, { id: "dlc35010r" } as Board);
+    const c = { ...initialChoice({ name: "Home", board: "dlc35010r", area_id: null }), picked: ids };
+    const d = designOf(c, draft(c), hass);
     const tiles = d.pages.flatMap((p) => p.tiles);
     expect(tiles).toHaveLength(ids.length);
     for (const t of tiles) expect([t.entity, unmet(hass.states[t.entity!])]).toEqual([t.entity, []]);

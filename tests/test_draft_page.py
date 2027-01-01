@@ -14,7 +14,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.display import BOARDS, Display
-from custom_components.lumilang.spec import HEADERS, Grid
 
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 
@@ -39,20 +38,6 @@ def test_a_design_with_a_header_leaves_its_pages_less_room():
     assert plain == headed  # a design that names none has the panel's default one, the status
     bare = draft.glass_room({**DLC, "header": "none"})
     assert bare["h"] == 278 and plain["h"] == 266 and bare["w"] == plain["w"]  # the strip over the grid
-
-
-@pytest.mark.parametrize("header", [None, "status", "title", "none"])
-@pytest.mark.parametrize("name", sorted(BOARDS))
-def test_the_room_is_what_the_panels_own_grid_gives_on_every_supported_size(name, header):
-    """No second formula: what the AI is told is the same Grid the panel lays out with, from its own header default."""
-    board = BOARDS[name]
-    glass = {"w": board.w, "h": board.h, "dpi": board.dpi, "shape": board.shape} | (
-        {"header": header} if header else {}
-    )
-    grid = Grid.for_display(Display(board.w, board.h, board.dpi, board.shape), header or HEADERS[0]).focused()
-    room = draft.glass_room(glass)
-    assert room["h"] == math.floor(grid.room_mm * board.dpi / 25.4 + 1e-6)
-    assert room["w"] == math.floor(grid.width(grid.columns) * board.dpi / 25.4 + 1e-6)
 
 
 async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811

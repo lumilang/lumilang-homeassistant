@@ -3,8 +3,8 @@
 
     python scripts/round_fit.py OUT && node frontend/perf/roundfit.mjs OUT
 
-Each round board of display.py's table gets each test entity (tests/test_spec.py's) as a tile of each size, on the
-layout a round glass shows for any choice (`focus`) and on `bedside`. Every binding reads its default, but a blank text
+Each round board of display.py's table gets each test entity (tests/test_spec.py's) as a tile of each size, and the clock
+in each of its sizes. Every binding reads its default, but a blank text
 reads SAMPLE and a forecast a week of days, so what a screen shows when it has data is drawn. OUT holds the
 documents and screens.json, one entry per screen: name, document, size, dpi, state.
 """
@@ -26,7 +26,6 @@ from custom_components.lumilang.tiles import SIZES  # noqa: E402
 from tests.test_spec import CTX, ENTITIES  # noqa: E402
 
 TRANSLATIONS = ROOT / "custom_components" / "lumilang" / "translations"
-LAYOUTS = ("focus", "bedside")
 SAMPLE = "21.5"
 TODAY = date(2026, 10, 5)
 WEEK = [
@@ -57,18 +56,16 @@ def main() -> int:
     for board_id, board in display.BOARDS.items():
         if board.shape != "round":
             continue
-        for layout in LAYOUTS:
-            for entity_id in ENTITIES:
-                for size in SIZES:
-                    name = f"{board_id}.{layout}.{entity_id}.{size}"
-                    spec = {"layout": layout, "tiles": [{"entity": entity_id, "size": size}]}
-                    screen = compile_spec(spec, board, CTX)
-                    (out / f"{name}.lumi.json").write_text(json.dumps(screen["document"]))
-                    size_px = f"{board.w}x{board.h}"
-                    state = state_of(screen["bindings"])
-                    screens.append(
-                        {"name": name, "doc": f"{name}.lumi.json", "size": size_px, "dpi": board.dpi, "state": state}
-                    )
+        for shown in ({"tile": "clock"}, *({"entity": entity_id} for entity_id in ENTITIES)):
+            for size in SIZES:
+                name = f"{board_id}.{shown.get('entity', 'clock')}.{size}"
+                screen = compile_spec({"tiles": [{**shown, "size": size}]}, board, CTX)
+                (out / f"{name}.lumi.json").write_text(json.dumps(screen["document"]))
+                size_px = f"{board.w}x{board.h}"
+                state = state_of(screen["bindings"])
+                screens.append(
+                    {"name": name, "doc": f"{name}.lumi.json", "size": size_px, "dpi": board.dpi, "state": state}
+                )
         for language in ("en", "de"):  # Home Assistant's own question before a door opens (HA-103), and its refusals
             said = json.loads((TRANSLATIONS / f"{language}.json").read_text("utf-8"))["config_panel"]["text"]
             name, more = "The front door of the garden house", said["ask_reaches"].replace("{names}", "Garage, Gate")

@@ -108,9 +108,8 @@ const inks = await page.evaluate(() => [...document.querySelector("lumilang-disp
 }));
 console.log(`  ink: ${inks.map(([v, f]) => `${v} ${(f * 100).toFixed(1)}%`).join(", ")}`);
 for (const [v, f] of inks) assert.ok(f > 0.0005, `the ${v} card is a blank frame or has no drawing (ink ${f})`);
-for (const v of ["grid", "sections", "ha_dark"]) assert.ok(await colours(`[data-value="${v}"] canvas.shot`) > 2, `the ${v} card drew nothing`);
+assert.ok(await colours('[data-value="ha_dark"] canvas.shot') > 2, "the ha_dark card drew nothing");
 await shot("2-layout-style");
-await page.locator(S('[data-value="hero"]')).click();
 await page.locator(S('[data-value="ha_dark"]')).click();
 await groups();
 await shot("2-layout-style-chosen");
@@ -232,7 +231,7 @@ await page.locator(S(".app")).screenshot({ path: join(OUT, "4-editor.png") });
 console.log("  4-editor.png");
 const designs = await page.evaluate(() => window.__api.listDesigns());
 assert.equal(designs.length, 1);
-assert.deepEqual([designs[0].name, designs[0].layout], ["Kitchen wall", "hero"]);
+assert.deepEqual([designs[0].name, designs[0].layout], ["Kitchen wall", "flow"]);
 // The remixed colours are a theme of the design's own, worn by it (after More's Cancel: teal, dark as the style chosen).
 const themes = await page.evaluate(() => new Promise((ok) => window.__api.subscribeThemes(ok)));
 assert.deepEqual(themes.map((x) => [x.name, Object.keys(x.variants), x.variants.dark.seed, `custom:${x.id}`]), [["Kitchen wall", ["dark"], "#009688", designs[0].theme]]);

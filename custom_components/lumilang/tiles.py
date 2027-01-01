@@ -2846,6 +2846,8 @@ def climate(b: Build, span: int) -> Tile:
     if b.card:
         _on_card_target(b, t, step)
         modes = sorted(modes, key=lambda m: MODE_ORDER.index(m) if m in MODE_ORDER else len(MODE_ORDER))
+    if b.touch and not b.card:  # its keys too: a small screen has no room for them on the tile
+        return _add(t, _option_sheet(b, modes, labels, service, mode_field, _sp_keys(b, lo, hi, step), len(modes) > 1))
     if len(modes) < 2:
         return t
     t = _add(t, _option_sheet(b, modes, labels, service, mode_field))

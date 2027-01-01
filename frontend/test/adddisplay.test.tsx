@@ -185,11 +185,11 @@ describe("start from (HA-58)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns())[0]?.rev).toBe(2));
     const [d] = await api.listDesigns();
-    expect([d.layout, d.pages[0].layout]).toEqual(["flow", undefined]);
+    expect(d.layout).toBe("flow");
     expect(d.pages[0].tiles).toEqual([{ entity: "weather.home", size: "2x2" }]);
   });
 
-  it("a promoted design makes its pages in its own layout, then the devices added", async () => {
+  it("a promoted design makes its own pages, then the devices added", async () => {
     const api = nativeApi();
     await open(api);
     fireEvent.change(screen.getByLabelText("Room"), { target: { value: "kitchen" } });
@@ -200,8 +200,8 @@ describe("start from (HA-58)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns())[0]?.rev).toBe(2));
     const [d] = await api.listDesigns();
-    expect(d.pages[0].layout).toBe("bedside");
-    expect(d.pages[0].tiles.map((x) => x.entity)).toEqual(["light.kitchen_ceiling", "light.kitchen_counter", "switch.coffee"]);
+    expect(d.layout).toBe("flow");
+    expect(d.pages[0].tiles.map((x) => x.entity ?? `${x.tile} ${x.size}`)).toEqual(["clock 2x2", "light.kitchen_ceiling", "light.kitchen_counter", "switch.coffee"]);
   });
 
   it("AI makes the display at once and opens the editor asking the person's own assistant, which drafts it", async () => {

@@ -35,7 +35,7 @@ placing" except a tap on the palette, which appends.
 | HA-55 | The home lists designs, one virtual design is there on the first open, and every design a person had is a design | 1 |
 | HA-56 | A design's name is never refused for being taken: a default is free, a typed one shows what it will be saved as, and HA numbers it rather than fail | 1 |
 | HA-57 | Adding a design asks which glass, drawn at true relative size, or a custom size and dpi, and goes on without a name | 2 |
-| HA-58 | A new design's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on the chosen glass | 2 |
+| HA-58 | A new design's layout step offers promoted store designs, creating one with AI, and the person's own devices, each drawn on the chosen glass | 2 |
 | HA-59 | A new design's widgets are added in the setup in order, without placing them | 3 |
 | HA-60 | Pages are the glass's, not Home Assistant's: no tabs, turned by dragging the glass, a tile dragged to the edge goes to the next page, an empty page is left out of Try it | 4 |
 | UI-98 | A paged screen turns by a sideways drag anywhere that follows the finger, and a control that owns the drag keeps it | 4 |
@@ -79,9 +79,7 @@ turns to after the last.
 ### HA-58 accepts
 
 - the layout step shows, in this order: promoted store designs (at most three, the 3D house first), *Create your own
-  with AI*, then every built-in layout but *one tile at a time* with its line, each drawn on the chosen glass by the
-  panel's renderer; *one tile at a time* is offered nowhere (setup, the editor's layout and page selects), and a new
-  design starts on the grid, which a round or narrow glass shows one tile a screen by itself;
+  with AI*, then the person's own devices in the one layout, each drawn on the chosen glass by the panel's renderer;
 - a promoted design is a pinned, offline copy shipped with the integration until the store's read API is served
   (HA-30): picking it makes the design from it, nothing fetched;
 - *Create your own with AI* makes the design and opens the editor with its AI sheet; AI runs only when asked, through
@@ -101,7 +99,7 @@ turns to after the last.
   following the finger, and snaps on release; PageUp/PageDown on the glass do the same;
 - after the last screen the glass turns to an empty new page (HA-3), where a tile can be dropped or a "+" picked; a
   tile held against the left or right edge of the glass for 500 ms during a drag turns the page under it;
-- a page's title, its own layout and *Delete page* are in the inspector with nothing selected (*This page*);
+- a page's title and *Delete page* are in the inspector with nothing selected (*This page*);
 - switching to Try it removes every page with no tiles, as one undo step, said in a toast with Undo; `hold: {page}` and
   page tiles pointing past a removed page are renumbered, and one pointing at it points to the page before;
 - no page that has tiles is ever removed by it.
@@ -167,7 +165,7 @@ turns to after the last.
 | An empty page | Kept in the design; Try it and the panel leave it out, and Try it's note says so | `ops.dropEmptyPages` on the copy that is tried |
 | A design with a custom glass (`board` a dict, possible through the API) | Shown and edited as *Custom* | Frontend reads `Board` from the dict |
 | An editor stash (unsaved changes in the browser) | Offered again as before | Same key |
-| A design or page with `layout: focus` (one tile at a time, withdrawn as a choice) | Kept, compiling as before; its select shows "One tile at a time (no longer offered)" until another layout is picked | Spec unchanged; app test "keeps one tile at a time on a design that chose it" |
+| A design or page with a layout of its own (an older version's) | Drawn in the one form, its tiles in order; written so by the next save | `tests/test_clock_tile.py`, `tests/test_document.py` |
 | A store with no designs and never seeded | One *Clock (sample)* | `seeded` in the store (minor version 3); an older release reads and ignores it |
 
 ## Slices (each a draft PR in lumilang-ha with tests and screenshots)

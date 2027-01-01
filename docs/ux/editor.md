@@ -42,68 +42,27 @@ one design work on every board: the same order reflows onto a 2.4" or a 7"
 glass. Moving a tile means changing its place in the order; the canvas shows
 that as a move. There is no free positioning (FMT-1: the device lays out).
 
-## The grid, per board
+## The pages, per board
 
-From `spec.py`: rows at least 12 mm share the room between the header's band
-and the dots' band (the dots': one caption line and 0.75 mm above and below it; the
-header's: one line of the largest of title or body that keeps the rows; each inside
-the glass's edge inset where that is deeper, so neither takes a row), gap 2 mm,
-a column at least 32 mm wide, at most 6 columns. Sizes are `1x1`, `2x1` (two
-columns, one row) and `2x2`. A tile sits in a cell (`at`, column and row), by a
-"+" cell, a drag onto a free cell, Move here in a free cell's picker, or arrows
-once picked up (onto a free cell, or trading with a tile its size); one without a cell, or whose cell is taken, takes the first free
-one. The header is the design's: the panel's time (default), the page title, or none.
+From `document.py`: the page is the glass less its edge (2.5 mm), the header's band (5.5 mm) and the dots' band (3.5 mm);
+rows at least 12 mm high share it, 2 mm apart. Sizes are `1x1`, `2x1` (a line of two columns) and `2x2`. A tile's place is
+its place in the order; a later tile that fits a gap moves up into it. The header is the design's: the panel's time
+(default), the page title, or none.
 
-| Board | Glass | Grid per page | Notes |
+| Board | Glass | Columns, at most | Notes |
 |---|---|---|---|
-| ESP32-2432S024 (2.4") | 48.7 × 36.5 mm | 1 × 2 | one column; a 2×1 or 2×2 tile is shown narrower and its extra controls move to its sheet |
-| Elecrow CrowPanel 3.5" (`dlc35010r`) | 73.9 × 49.3 mm | 2 columns × 3 rows | the default board for a new design |
-| ESP32-8048S070 (7") | 152.8 × 91.7 mm | 4 columns × 6 rows | |
-| GC9A01 round 1.28" | 32 mm round | focus: 1 tile per page | narrower than `FOCUS_W` |
+| ESP32-2432S024 (2.4") | 48.7 × 36.5 mm | 1 | |
+| Elecrow CrowPanel 3.5" (`dlc35010r`) | 73.9 × 49.3 mm | 2 | the default board for a new design |
+| ESP32-8048S070 (7") | 152.8 × 91.7 mm | 4 | |
+| GC9A01 round 1.28" | 32 mm round | one tile a page | its keys are in the sheet its symbol opens |
 
-A page holding more tiles than its grid continues on an automatic next page
-("continues on page 2" under the canvas). This is `spec.py`'s split, shown
-while editing.
-
-## The layout a design chooses
-
-A design's `layout` (a page may override it, in the inspector) is one of:
-
-| Layout | Shows | Needs |
-|---|---|---|
-| grid (default, stored as nothing) | pages of tiles, swiped, with page dots | |
-| scroll | one grid that scrolls vertically: no pages, no dots | touch, a glass a tile fits |
-| carousel | one horizontal strip that snaps to a tile, its position shown | touch, a glass a tile fits |
-| focus | one tile a screen | |
-| hero | the page's first tile 2×2 across every column, a grid under it | a glass a tile fits |
-| list | one scrolling column of glass-wide tiles | touch, a glass a tile fits |
-| split | the page's first tile as tall as the page on half the columns, a grid beside it | two columns |
-| sections | one scrolling grid in groups by kind, each under a heading | touch, a glass a tile fits |
-
-What each is for, how it is moved through on the glass and what each board makes of it: `layouts.md`.
-
-A design that chooses nothing compiles exactly as before. Round and narrow glasses always show focus, and say so for
-any layout but grid. A
-scrolling layout builds every tile, and only the board's widget budget (`nodes`) cuts a page: past it the page
-continues on the next screen. Light tiles that fit one screen: the 7" and the 3.5" 31 (grid 20 and 4), the 2.4"
-14 (grid 1); a media tile costs 16 widgets to a light's 6, so 11, 11 and 5.
-
-The selector is in the toolbar (the design) and in the inspector (the design and this page), plain HTML; the
-glass, Edit layout's preview and Compare boards all draw the choice through the panel's renderer on every
-board. Where a board can't have the choice, the option says "not on this board" (on a board without touch, "no touch here: shown as pages": nothing there swipes) and a warning finding
-(`layout_fallback`: no touch, round, narrow) says what it shows instead; a cut page says `layout_budget`.
-Compare boards marks such a board "Shown as grid" and one that scrolls "Scrolls on one page".
+A page holding more tiles than its glass continues on an automatic next page. The design is one document with the columns,
+heights and pages of every size class in it (HA-311), so there is no layout to choose.
 
 The glass is moved through as the panel's is, by touch. An edge swipe (in from the right edge for the next page, the
-left for the previous) turns the page in Edit layout and in Try it; the page
-tabs follow the page the glass shows, and in Try it the swipe goes to the session as a panel's would, which goes on
-from there (the editor sends no page back). The virtual panel has no system layer of its own, so the editor is it
-(`gesture.ts`, LumiLang's `gesture.c`). In Edit layout a finger's drag on a scroller scrolls it on the renderer
-(a long-press still picks a tile up), and a wheel over a scroller drags it on the renderer, and the place a dropped tile lands is marked
-in the scroller's own cells: between tiles and one "+" after the last. What is scrolled out is no drop target.
-The resize grip is on tiles wholly in view; a tile partly scrolled out has none ("Scroll it into view to resize")
-and on an explicit focus page of a wide board only 1x1 is offered. Not done yet: scrolling while a drag nears the edge, and
-reaching a scrolled-out tile with the keyboard before it is scrolled into view.
+left for the previous) turns the page in Edit layout and in Try it, and in Try it the swipe goes to the session as a
+panel's would, which goes on from there (the editor sends no page back). The virtual panel has no system layer of its own,
+so the editor is it (`gesture.ts`, LumiLang's `gesture.c`).
 
 ## Layout of the editor
 
@@ -152,7 +111,7 @@ at the bottom.
 - **No page tabs** (HA-60, `displays.md`): pages are the glass's. The glass is dragged sideways as a
   phone's screen is (UI-98's rule: a control or a sideways scroller under the finger keeps its drag), swiped in from
   an edge, or turned with Page Up / Page Down; a line under it says "Screen 2 of 3 · Kitchen". After the last screen
-  it turns to an empty new page (HA-3), never round. A page's title, its own layout and *Delete this page* open with
+  it turns to an empty new page (HA-3), never round. A page's title and *Delete this page* open with
   a tap on its name in that line, and are in the inspector with nothing selected.
 - **Two modes**, a segmented control under the canvas:
   - **Edit layout** (default): the glass is drawn by the panel's own renderer
@@ -354,10 +313,6 @@ editor shows the same result it will compile. Features come from the entity.
 
 A script with fields, or a scene, can't be toggled: it gets a button.
 
-A page's layout can give its tiles another form (layouts.md): on a focus page a light, switch, scene, script or
-button is one key the size of the glass and a thermostat its room temperature over its modes; on a bedside page
-every tile is a round key. The tile's size is kept for the other layouts.
-
 ## Looks, via `while`
 
 The inspector's Looks section writes the tile's `while` entries (LumiLang
@@ -522,13 +477,6 @@ All strings go through the integration's translations (`strings.json` /
 | editor.back | Displays | Displays |
 | editor.compare | Compare boards | Boards vergleichen |
 | layout.title | Layout | Anordnung |
-| layout.grid · scroll · carousel · focus | Grid, in pages · Scrolling grid · Carousel · One tile at a time | Raster in Seiten · Scrollendes Raster · Karussell · Eine Kachel pro Bildschirm |
-| layout.hero · list | A large first tile above a grid · A scrolling list | Eine große erste Kachel über einem Raster · Eine scrollende Liste |
-| layout.split · sections | A tall first tile beside a grid · Sections with headings | Eine hohe erste Kachel neben einem Raster · Abschnitte mit Überschriften |
-| layout.unsuited · unsuited_touch | {layout} (not on this board) · {layout} (no touch here: shown as pages) | {layout} (nicht auf diesem Board) · {layout} (kein Touch hier: als Seiten gezeigt) |
-| layout.as_design · layout.page | As the screen: {layout} · Layout of this page | Wie der Bildschirm: {layout} · Anordnung dieser Seite |
-| finding.layout_touch · round · narrow · budget | {layout} needs touch, which this board has none of: it shows {to}. · … a rectangular glass … · … a wider glass … · {layout} holds about {tiles} tiles here: the page is cut into {pages} screens. | see i18n.ts |
-| compare.scrolls · compare.fallback | Scrolls on one page · Shown as {layout} | Scrollt auf einer Seite · Gezeigt als {layout} |
 | editor.scrolled_edge | Scroll it into view to resize | Zum Ändern in die Ansicht scrollen |
 | editor.mode.edit | Edit layout | Layout bearbeiten |
 | editor.mode.try | Try it | Ausprobieren |
@@ -577,7 +525,6 @@ All strings go through the integration's translations (`strings.json` /
 | leave.leave | Leave | Verlassen |
 | compare.fits | Fits | Passt |
 | compare.split | Pages split: {n} | Seiten geteilt: {n} |
-| compare.focus | One tile at a time | Eine Kachel pro Bildschirm |
 | compare.use | Use this board | Dieses Board verwenden |
 | compare.get | Get this board | Dieses Board besorgen |
 | preview.loading | Loading the panel renderer… | Lade die Darstellung des Panels… |

@@ -67,10 +67,10 @@ const hass: any = {
   },
   callService: async () => {},
 };
-// ?board=, ?layout= and ?theme= put the fixture design on another board or in another layout (perf/edges.mjs).
+// ?board= and ?theme= put the fixture design on another board or in another theme.
 const design: Design = {
   id: name, rev: 1, panels: [], area_id: "kitchen", ...f.designs[name],
-  ...(q.get("board") ? { board: q.get("board")! } : {}), ...(q.get("layout") ? { layout: q.get("layout") as Design["layout"] } : {}), ...(q.get("theme") ? { theme: q.get("theme")! } : {}), ...(q.get("look") ? { look: q.get("look")! } : {}),
+  ...(q.get("board") ? { board: q.get("board")! } : {}), ...(q.get("theme") ? { theme: q.get("theme")! } : {}), ...(q.get("look") ? { look: q.get("look")! } : {}),
 };
 // ?ones: every tile 1×1, so a screen holds as many as its glass takes (perf/resize.mjs: 24 on a 7").
 if (q.has("ones")) design.pages = design.pages.map((pg) => ({ ...pg, tiles: pg.tiles.map(({ at: _, ...x }) => ({ ...x, size: "1x1" as const })) }));

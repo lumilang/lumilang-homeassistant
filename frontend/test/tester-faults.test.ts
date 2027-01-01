@@ -34,7 +34,3 @@ describe("the size shown", () => {
     expect(shownOn(crow, [{ ...on("a", 0, 0), display: null }], "d")).toBe(crow);
   });
 });
-
-it("says of a tile's other controls where they open, in everyday words", () => {
-  expect(translator("de")("finding.narrowed", { name: "Heizung", size: "1×1" })).toBe("Heizung wird auf diesem Panel als 1×1 gezeigt; die weiteren Bedienelemente öffnen sich dort in einem Fenster.");
-});

@@ -56,11 +56,11 @@ describe("a device the assistant may not see", () => {
     expect(waitsFor(pages![0].tiles[3])).toBe("sensor");
   });
 
-  it("is filled by the device the person chooses, in the same cell", () => {
-    const up = { ...readDraft(DRAWN, states, undefined, t).pages![0].tiles[2], at: [1, 1] as [number, number] };
+  it("is filled by the device the person chooses, in the same place", () => {
+    const up = { ...readDraft(DRAWN, states, undefined, t).pages![0].tiles[2] };
     expect(mayReplace(null, up, "button.up")).toBe(true);
     const d = fillPlaceholder({ pages: [{ tiles: [up] }] } as any, { page: 0, i: 0 }, newTile("button.up"));
-    expect(d.pages[0].tiles[0]).toMatchObject({ entity: "button.up", at: [1, 1] });
+    expect(d.pages[0].tiles[0]).toMatchObject({ entity: "button.up" });
     expect(d.pages[0].tiles[0].node).toBeUndefined();
   });
 

@@ -338,7 +338,7 @@ def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
     what 6.5, 9, 10 mm are in px there."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
-    mm_w, mm_h = documents.room(display)
+    mm_w, mm_h = documents.room(display, glass.get("header"))
     px = lambda mm: math.ceil(mm * glass["dpi"] / 25.4 - 1e-6)  # noqa: E731  a touch size is never a pixel short
     area = lambda mm: math.floor(mm * glass["dpi"] / 25.4 + 1e-6)  # noqa: E731  the room never a pixel over
     return {

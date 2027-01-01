@@ -2,40 +2,28 @@
 /* Edit layout's marks laid over a compiled document (src/editor/marks.ts): one grid of the tiles' and cells' own lines. */
 import { describe, expect, it } from "vitest";
 import { LEVELS, NO_MARKS, cellKey, marked, onePage, withMarks, type MarkSpec } from "../src/editor/marks";
-import { gridFor, landingCells } from "../src/model/layout";
+import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
+import { gridFor, trailingCell } from "../src/model/layout";
 import drawn from "./drawn.json";
 
 const screens = drawn.screens as Record<string, any>;
 const colours = { primary: "#111111", onPrimary: "#222222", hover: "#333333", warning: "#444444", error: "#555555", info: "#666666", line: "#777777", muted: "#888888", bg: "#999999" };
 
 function compile(name: string) {
-  const { board, tiles, laid, document: doc } = screens[name], b: any = drawn.grids[board as "dlc35010r"].glass;
-  const g = gridFor(b, undefined, undefined, false);
-  const spec: MarkSpec = { columns: g.columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 25.4 / b.dpi, free: !g.focus, focus: g.focus, first: 0, n: tiles.length, cells: true, selected: null, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours };
+  const { board, tiles, laid, document: doc } = screens[name];
+  const g = gridFor(boardById(FALLBACK_BOARDS, board), laid.columns);
+  const spec: MarkSpec = { gridMm: g.wMm - 2 * g.padMm, first: 0, n: tiles.length, cells: true, selected: null, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours };
   return { doc: doc as Record<string, any>, laid, spec, g };
 }
-const overlay = (d: Record<string, any>) => d.root.children[1].children.find((k: any) => k.id === "cg");
+const overlay = (d: Record<string, any>) => d.root.children.find((k: any) => k.id === "grid");
 
 describe("marks over a compiled document", () => {
-  for (const board of ["dlc35010r", "esp32_2432s024"]) {
-    it(`draws a mirror of each tile and a "+" cell in each free flow cell, in reading order (${board})`, () => {
-      const { doc, laid, spec, g } = compile(board === "dlc35010r" ? "one" : "one small");
-      const out = marked(doc, laid, { ...spec, selected: 0 }, 0);
-      const cg = overlay(out);
-      const free = landingCells(laid, g.columns, g.rows, 0, laid.tiles.length, spec.free);
-      expect(cg.children.filter((k: any) => k.id).map((k: any) => k.id)).toEqual(free.map((c) => `c${c.col}_${c.row}`));
-      expect(cg.children).toHaveLength(laid.tiles.length + free.length);
-      expect(out.root.children[0]).toEqual(doc.root);
-      expect(out.classes.mk_sel).toBeTruthy();
-    });
-  }
-
-  it("keeps an empty page's room free under the cells, so that the dots stay at the glass's foot (HA-60)", () => {
-    const { doc, laid, spec } = compile("empty");
-    const [base, over] = marked(doc, laid, spec, 0).root.children;
-    expect(base.children.map((k: any) => k.height)).toEqual([doc.root.children[0].height, "fill", doc.root.children[2].height]);
-    expect(JSON.stringify(base)).not.toContain("No tiles");  // the cells stand where its text is
-    expect(over.children.map((k: any) => k.id === "cg")).toEqual([false, true, false]);
+  it("puts each tile with its mark in its own place, and a '+' after the last one while its line has room", () => {
+    for (const name of ["one", "one small", "two", "empty"]) {
+      const { doc, laid, spec, g } = compile(name), kids = overlay(marked(doc, laid, { ...spec, selected: 0 }, 0)).children;
+      const at = trailingCell(laid, g.columns), room = !laid.tiles.length || at.col > 0;
+      expect(kids.map((k: any) => k.id)).toEqual([...laid.tiles.map((t: any) => `w${t.index}`), ...(room ? [`c${at.col}_${at.row}`] : [])]);
+    }
   });
 
   it("draws places as outlines on a few-ink glass, never a see-through fill that comes out solid (HA-61, e-paper)", () => {
@@ -46,16 +34,6 @@ describe("marks over a compiled document", () => {
     expect(see(ink)).toEqual([]);
     expect(ink.mk_slot).toEqual({ "border-color": colours.primary, "border-width": 2 });
     expect(ink.mk_cell_on["border-width"]).toBeGreaterThan(ink.mk_slot["border-width"]);
-  });
-
-  it("puts no line around a tile that fills the glass, and its finding in the glass's corner, off its values", () => {
-    const { doc, laid, spec } = compile("one");
-    const s = { ...spec, focus: true, cells: false, severity: { [laid.tiles[0].index]: "warning" as const } };
-    const [, over, corner] = marked(doc, laid, s, 0).root.children;
-    expect(JSON.stringify(over)).not.toMatch(/"mk_t"|mk_bad/);
-    expect(corner).toMatchObject({ align: "end", children: [{ text: "!", class: ["mk_bad_warning"] }] });
-    expect(marked(doc, laid, { ...s, round: true }, 0).root.children[2].align).toBe("center");
-    expect(JSON.stringify(marked(doc, laid, { ...s, selected: laid.tiles[0].index }, 0))).toContain("mk_sel"); // the one chosen still shows
   });
 
   it("leaves the document as it is when it has no root, or when the renderer took no marks", () => {
@@ -77,17 +55,16 @@ describe("marks over a compiled document", () => {
   it("keeps every tile whole under a resize drag, on the densest page too, and marks only the held one (HA-22)", () => {
     for (const name of ["two", "many"]) {
       const { doc, laid, spec } = compile(name);
-      if (name === "many") expect(laid.tiles.length).toBe(24);
+      if (name === "many") expect(laid.tiles.length).toBe(20);
       const at = (sizing: MarkSpec["sizing"], level = 0) => marked(doc, laid, { ...spec, selected: 0, sizing }, level);
-      const rest = at(null), held = at({ index: 0, tag: "2×1", bad: false, leaves: false });
-      for (let level = 0; level < LEVELS; level++) expect(at({ index: 0, tag: "2×1", bad: true, leaves: false }, level).root.children[0]).toEqual(doc.root);
-      expect(at({ index: 0, tag: "", bad: false, leaves: false }, LEVELS)).toBe(doc);
+      const rest = at(null), held = at({ index: 0, tag: "2×1", leaves: false });
+      for (let level = 0; level < LEVELS; level++) expect(overlay(at({ index: 0, tag: "2×1", leaves: false }, level)).children.flatMap((k: any) => k.children?.[0]?.id ?? [])).toEqual(laid.tiles.map((x: any) => `t${x.index}`));
+      expect(at({ index: 0, tag: "", leaves: false }, LEVELS)).toBe(doc);
       // The same marks as the screen at rest, so letting go changes none; the words are the canvas's (HitTile).
       expect(overlay(held).children.slice(1)).toEqual(overlay(rest).children.slice(1));
       expect(JSON.stringify(held)).not.toContain("2×1");
-      const cls = (sizing: MarkSpec["sizing"]) => JSON.stringify(overlay(at(sizing)).children[0].class);
-      expect(cls({ index: 0, tag: "", bad: true, leaves: false })).toContain("mk_size_bad");
-      expect(cls({ index: 0, tag: "", bad: false, leaves: true })).toContain("mk_leaves");
+      const cls = (sizing: MarkSpec["sizing"]) => JSON.stringify(overlay(at(sizing)).children[0].children[1].class);
+      expect(cls({ index: 0, tag: "", leaves: true })).toContain("mk_leaves");
     }
   });
 

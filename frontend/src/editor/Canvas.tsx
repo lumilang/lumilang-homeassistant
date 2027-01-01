@@ -108,7 +108,7 @@ export interface CanvasProps {
   /** The page has no screen to draw (the trailing new page without the browser's compiler): the editor's hint, no renderer. */
   blank: boolean;
   /** Edit layout: the latest screen that compiled, with its page's layout. */
-  drawn: { screen: Screen; laid: LaidPage } | null;
+  drawn: { screen: Screen; laid: LaidPage; old?: boolean } | null;
   canvasRef: (api: CanvasApi | null) => void;
   /** Edit layout's renderer, for the editor to show a compiled screen from the edit's own handler. */
   previewRef?: (c: PreviewControl | null) => void;
@@ -304,7 +304,7 @@ export function Canvas(p: CanvasProps) {
   const drawnTiles = p.drawn?.laid.tiles ?? [];
   const onDrawnPage = (i: number) => drawnTiles.some((lt) => lt.index === i);
   const marks: MarkSpec | null = p.mode !== "edit" || p.blank ? null : {
-    columns: g.columns, columnMm: g.columnMm, rowMm: g.rowMm,
+    gridMm: g.wMm - 2 * g.padMm,
     ink: !/^rgb/.test(p.board.color),
     first: p.firstIndex, n: pageLen, cells: true, selected: p.selected,
     severity: Object.fromEntries([...p.findings].filter(([i]) => onDrawnPage(i)).map(([i, f]) => [i, f.severity])),
@@ -392,7 +392,7 @@ export function Canvas(p: CanvasProps) {
   };
   const shownTitle = (): string => { const at = p.drawn?.laid.page; const ts = (p.drawn?.screen as { titles?: (string | null)[] } | undefined)?.titles; return p.pageTitle || (at != null ? ts?.[at] : null) || ""; };
   useEffect(() => { if (p.renameNow && p.mode === "edit") openTile(p.renameNow.index); }, [p.renameNow?.n]);
-  const gridW = g.columns * g.columnMm + (g.columns - 1) * 2;
+  const gridW = g.wMm - 2 * g.padMm;
   // The width of a text of `n` letters drawn in `mm`-high lines, by the average letter (compile NAME_EM).
   const textMm = (n: number, lineMm: number, lines = 1) => (lines > 1 ? Infinity : n * 0.5 * lineMm / 1.2);
   const bandOn = p.mode === "edit" && !p.blank && p.design.header === "title" && p.page < p.design.pages.length && !!p.onPageTitle;
@@ -418,7 +418,7 @@ export function Canvas(p: CanvasProps) {
         over={dots && <PageDotsBelow {...dots} height={g.hMm * s} />}>
         {!p.blank && (p.mode === "try"
           ? <PanelPreview key="try" session={tried.session(p.tryDesign ?? p.design, p.board, p.tryPage ?? 0, p.pager.at)} board={p.board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} onPage={p.onPage} turner={p.tryTurn} onPictures={p.onPictures} pictures={p.pictures} />
-          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
+          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} old={p.drawn?.old} onDrawn={onDrawn} control={setControl} onPage={p.onPage} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {dots && <PageDots {...dots} name={t("editor.dots")} label={(k) => p.pageLabel?.(k) ?? t("editor.page_n", { n: k + 1 })} />}
         {p.mode === "edit" && placed.map(({ lt, b }) => {

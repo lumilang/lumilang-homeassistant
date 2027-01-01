@@ -3,7 +3,7 @@ import type { Design, Page, Panel } from "../src/api/types";
 import { FALLBACK_BOARDS, boardById, boardOfPanel, productBoards, shownOn } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import {
-  EDGE_ZONE, TILE_PAD, designPageOf, flatIndex, freeCells, fromFlat, gridFor, insertAt, localCompile, movedUp, nameLines, pagesOf, sizeFits, tileBox,
+  designPageOf, flatIndex, fromFlat, localCompile, movedUp,
 } from "../src/model/layout";
 import { resizeFate } from "../src/model/resize";
 import { defaultKind, defaultSize, features, offer } from "../src/model/tiles";
@@ -13,75 +13,8 @@ import { fakeHass } from "./fixtures";
 const B = (id: string) => boardById(FALLBACK_BOARDS, id);
 const design = (tiles: Design["pages"][0]["tiles"], board = "dlc35010r"): Design => ({ id: "d", name: "Kitchen", board, rev: 1, pages: [{ title: "Kitchen", tiles }], panels: [] });
 
-describe("grid (spec.py's)", () => {
-  it("gives the boards editor.md's table says", () => {
-    const g24 = gridFor(B("esp32_2432s024"), undefined, undefined, false), g35 = gridFor(B("dlc35010r"), undefined, undefined, false), g7 = gridFor(B("esp32_8048s070c"), undefined, undefined, false), round = gridFor(B("gc9a01"), undefined, undefined, false);
-    // The header and the dots sit in bands that take no row (HA-50): the 3.5" holds three.
-    expect([g24.columns, g24.rows]).toEqual([1, 2]);
-    expect([g35.columns, g35.rows]).toEqual([2, 3]);
-    expect([g7.columns, g7.rows]).toEqual([4, 6]);
-    expect(gridFor(B("dlc35010r"), "none", undefined, false).rows).toBe(3);
-    expect(round.focus).toBe(true);
-  });
-  it("wraps a name to two lines only where one row holds them (spec.py `_two_lines`)", () => {
-    expect(nameLines(1, gridFor(B("esp32_8048s070c"), undefined, undefined, false))).toBe(1); // 9 mm at 133 dpi: 47 px, short of 50
-    expect(nameLines(2, gridFor(B("esp32_8048s070c"), undefined, undefined, false))).toBe(2);
-    expect(nameLines(1, gridFor(B("dlc35010r"), undefined, undefined, false))).toBe(2);
-    expect(nameLines(1, gridFor(B("esp32_2432s024"), undefined, undefined, false))).toBe(2);
-  });
-  it("keeps every tile inside the glass", () => {
-    for (const b of FALLBACK_BOARDS) {
-      const g = gridFor(b, undefined, undefined, false);
-      if (g.focus) continue;
-      const box = tileBox(g, { col: g.columns - 1, row: g.rows - 1, span: 1, rows: 1 });
-      expect(box.x + box.w).toBeLessThanOrEqual(g.wMm - g.padMm + 1e-6);
-      expect(box.y + box.h).toBeLessThanOrEqual(g.hMm - g.padMm + 1e-6);
-    }
-  });
-});
-
 describe("local layout", () => {
   const hass = fakeHass();
-  it("puts each tile in the first free cell it fits, and continues a page past its grid", () => {
-    const d = design([{ entity: "light.kitchen_ceiling" }, { entity: "sensor.hallway_temp", size: "2x1" }, { entity: "switch.coffee" }, { entity: "light.kitchen_counter" }, { entity: "lock.front_door" }, { entity: "switch.coffee" }, { entity: "light.hall" }]);
-    const c = localCompile(d, B("dlc35010r"), hass);
-    // 2×3 grid: the 2×1 reading takes the second row, coffee the cell it left on the first; the last two go on page 2.
-    expect(c.layout[0].tiles.map((t) => [t.index, t.col, t.row, t.span])).toEqual([[0, 0, 0, 1], [2, 1, 0, 1], [1, 0, 1, 2], [3, 0, 2, 1], [4, 1, 2, 1]]);
-    expect(c.pages).toBe(2);
-    expect(c.verdict).toBe("split");
-    expect(pagesOf(c, d, 0)).toHaveLength(2);
-  });
-  it("keeps a tile in the cell it was given, spanning its rows there (HA-50)", () => {
-    const d = design([{ entity: "light.kitchen_ceiling", at: [1, 2] }, { entity: "switch.coffee", at: [1, 2] }, { entity: "light.hall", at: [5, 9] }]);
-    const c = localCompile(d, B("dlc35010r"), hass);
-    // The first keeps its cell; the second's is taken, the third's off the grid: the first free cells.
-    expect(c.layout[0].tiles.map((t) => [t.index, t.col, t.row])).toEqual([[1, 0, 0], [2, 1, 0], [0, 1, 2]]);
-  });
-  it("pages the kitchen as spec.py does: 2×1 tiles one row on two columns, no page left fillable", () => {
-    // Blind, Ceiling, Coffee machine, Cooker hood, Counter strip, Kitchen heating: 9 cells on a 2×3 grid.
-    const kitchen = ["cover.kitchen_blind", "light.kitchen_ceiling", "switch.coffee", "fan.kitchen_hood", "light.kitchen_counter", "climate.kitchen"];
-    const hood = { ...hass, states: { ...hass.states, "fan.kitchen_hood": { ...hass.states["fan.kitchen_hood"], attributes: { friendly_name: "Cooker hood", percentage: 40 } } } };
-    const c = localCompile(design(kitchen.map((entity) => ({ entity }))), B("dlc35010r"), hood as any);
-    const cells = c.layout.map((p) => p.tiles.reduce((n, t) => n + t.span * t.rows, 0));
-    expect(cells).toEqual([6, 3]); // three rows: page 1 full, page 2 the counter and the heating
-    expect(c.layout[0].tiles.map((t) => t.index)).toEqual([0, 1, 2, 3]);
-    expect(c.layout.flatMap((p) => p.tiles).every((t) => t.rows === 1)).toBe(true);
-    // The 7" keeps the two-row tiles, all on its 4×6 grid.
-    expect(localCompile(design(kitchen.map((entity) => ({ entity }))), B("esp32_8048s070c"), hood as any).pages).toBe(1);
-  });
-  it("shows one tile at a time on a round face, and warns what it narrows", () => {
-    const d = design([{ entity: "climate.kitchen" }, { entity: "light.kitchen_ceiling" }], "gc9a01");
-    const c = localCompile(d, B("gc9a01"), hass);
-    expect(c.verdict).toBe("focus");
-    expect(c.pages).toBe(2);
-    expect(c.findings).toContainEqual(expect.objectContaining({ code: "narrowed", index: 0, severity: "warning" }));
-  });
-  it("opens a start design with no warning: its one tile fills the glass at the size the design gave it (HA-240)", () => {
-    const board = { ...B("dlc35010r"), id: "c480", w: 480, h: 480, dpi: 160 };
-    const d: Design = { ...design([{ entity: "climate.kitchen", size: "2x2" }], "c480"), layout: "focus" };
-    const c = localCompile(d, board, hass as any);
-    expect(c.findings.filter((f) => f.severity !== "info")).toEqual([]);
-  });
   it("finds the design page and continuation a page the glass turned to is", () => {
     const tiles = Array.from({ length: 7 }, () => ({ entity: "switch.coffee" }));
     const d: Design = { ...design(tiles), pages: [{ title: "A", tiles }, { title: "Empty", tiles: [] }, { title: "B", tiles: [{ entity: "light.hall" }] }] };
@@ -89,17 +22,6 @@ describe("local layout", () => {
     expect(c.pages).toBe(4); // A, A 2, Empty, B
     expect([0, 1, 2, 3].map((n) => designPageOf(c, d, n))).toEqual([{ page: 0, sub: 0 }, { page: 0, sub: 1 }, { page: 1, sub: 0 }, { page: 2, sub: 0 }]);
     expect(designPageOf(c, d, 9)).toBeNull();
-  });
-  it("lays a split page's first tile down the left of every row, the rest beside it; sections group by domain", () => {
-    const d: Design = { ...design([{ entity: "media_player.living_tv" }, { entity: "light.hall" }, { entity: "light.desk" }, { entity: "switch.coffee" }]), layout: "split" };
-    const seven = localCompile(d, B("esp32_8048s070c"), hass);
-    const [lead, ...rest] = seven.layout[0].tiles;
-    expect([lead.col, lead.row, lead.span, lead.lead]).toEqual([0, 0, 2, true]);
-    expect(rest.every((t) => t.col >= 2)).toBe(true);
-    expect(freeCells(seven.layout[0], 4, 5).every((c) => c.col >= 2)).toBe(true); // nothing goes under the first tile
-    expect(localCompile(d, B("esp32_2432s024"), hass).findings).toContainEqual(expect.objectContaining({ code: "layout_fallback", to: "grid", why: "narrow" }));
-    const s = localCompile({ ...d, layout: "sections", pages: [{ tiles: [{ entity: "sensor.hallway_temp" }, { entity: "light.hall" }, { entity: "sensor.humidity" }] }] }, B("dlc35010r"), hass);
-    expect(s.layout[0].tiles.map((t) => [t.index, t.col, t.row])).toEqual([[0, 0, 0], [2, 1, 0], [1, 0, 1]]);
   });
   it("flags a tile whose entity is gone", () => {
     const c = localCompile(design([{ entity: "light.gone" }]), B("dlc35010r"), hass);
@@ -127,7 +49,7 @@ describe("tile rules (tiles.py's)", () => {
     expect(features(st).map((f) => [f.key, f.requires ?? null])).toEqual([["brightness", null], ["color", "brightness"]]);
   });
   it("offers only parts the server's spec takes, so every choice saves", () => {
-    const takes = new Set(D.spec.FEATURES as string[]);
+    const takes = new Set(Object.keys(D.tiles.OPTIONAL_PARTS));
     for (const st of Object.values(hass.states)) for (const f of features(st)) expect(takes, `${st.entity_id}: ${f.key}`).toContain(f.key);
     // A tile whose parts follow its size alone offers none: ticking one would change nothing on the panel.
     for (const id of ["cover.kitchen_blind", "fan.kitchen_hood", "climate.kitchen", "media_player.living_tv"]) expect(features(hass.states[id]), id).toEqual([]);
@@ -247,25 +169,6 @@ describe("paging in the editor (#61 review)", () => {
     const c = { pages: 2, findings: [], layout: [laidPage([[0, 0, 0], [1, 1, 0], [2, 0, 1], [4, 1, 1]]), { ...laidPage([[3, 0, 0]]), page: 1 }] };
     expect([...movedUp(c)]).toEqual([4]);
     expect(movedUp({ ...c, layout: [laidPage([[0, 0, 0], [1, 1, 0]]), { ...laidPage([[2, 0, 0]]), page: 1 }] }).size).toBe(0);
-  });
-  it("puts a tile clicked into a free cell after the last tile before it, in design order", () => {
-    // A page of five tiles. Screen 2 shows 3, then a free cell; a later tile 4 moved up to screen 1.
-    const screen2 = { page: 1, tiles: [{ index: 3, page_index: 3, col: 0, row: 0, span: 2, rows: 1, size: "2x1" as const, shown_size: "2x1" as const }] };
-    expect(insertAt(screen2, 0, 5, { col: 0, row: 1 })).toBe(4); // after 3, not after "one tile on this screen"
-    const screen1 = laidPage([[0, 0, 0], [1, 1, 0], [4, 0, 1]]);
-    expect(insertAt(screen1, 0, 5, { col: 1, row: 1 })).toBe(5); // after 4, the last shown before the cell
-    expect(insertAt(screen1, 0, 5, { col: 0, row: 0 })).toBe(0);
-    expect(insertAt({ page: 0, tiles: [] }, 0, 5, { col: 0, row: 0 })).toBe(5); // an empty screen: at the end
-  });
-  it("says why a size is off: too wide, or taller than the board shows", () => {
-    const g35 = gridFor(B("dlc35010r"), undefined, undefined, false), g24 = gridFor(B("esp32_2432s024"), undefined, undefined, false);
-    const c = { pages: 1, layout: [], findings: [], rows_fit: 2, tall: { "0": { "2x2": 3 } } };
-    expect(sizeFits(c, g35, 0, "2x2")).toEqual({ ok: false, why: "tall", rows: 3, fit: 2 });
-    expect(sizeFits(c, g35, 0, "2x1")).toEqual({ ok: true });
-    expect(sizeFits(c, g24, 0, "2x1")).toEqual({ ok: false, why: "wide" });
-  });
-  it("keeps a touch glass's tiles past its edge swipe zone", () => {
-    for (const b of FALLBACK_BOARDS.filter((x) => x.touch && x.shape === "rect")) expect(gridFor(b, undefined, undefined, false).padMm + TILE_PAD).toBeGreaterThanOrEqual(EDGE_ZONE);
   });
 });
 

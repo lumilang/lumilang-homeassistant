@@ -179,6 +179,8 @@ export interface PreviewProps {
   onDrawn?: (screen: Screen, laid: LaidPage, boxes: Boxes, level: number) => void;
   /** Edit layout's marks (marks.ts), drawn over the screen by the renderer; `level` says how many of them it took. */
   marks?: MarkSpec | null;
+  /** The screen is of the design before an edit: new marks wait for the edit's own, so that one document has both. */
+  old?: boolean;
   control?: (c: PreviewControl | null) => void;
   /** Where every node is, whenever the glass has drawn something else (a scroll, a page, a value): at most every 120 ms,
    * and once more when it rests. In panel pixels, not clipped. */
@@ -688,7 +690,7 @@ export function PanelPreview(p: PreviewProps) {
   useEffect(() => { if (!p.session && p.screen && p.laid && p.screen !== shown.current?.s) show(p.screen, p.laid); }, [p.screen]);
   // The editor's marks changed: the document again, with them.
   const marksKey = JSON.stringify(p.marks ?? null);
-  useEffect(() => { const w = shown.current; if (!p.session && w && marksKey !== sentMarks.current) show(w.s, w.laid); }, [marksKey]);
+  useEffect(() => { const w = shown.current; if (!p.session && !p.old && w && marksKey !== sentMarks.current) show(w.s, w.laid); }, [marksKey, p.old]);
 
   useEffect(() => {
     const c = canvas.current;

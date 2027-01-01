@@ -617,7 +617,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const leaves = !!fate && fate.away.includes(sizing!.index);
   const shown = trailing && trail ? { screen: trail.screen, laid: trail.laid }
     : fate?.compiled.screen && !leaves ? { screen: fate.compiled.screen, laid: fate.laid } : still;
-  const drawn = shown && { ...shown, screen: withPictures(shown.screen) };
+  const drawn = shown && { ...shown, screen: withPictures(shown.screen), old: !answer && !trailing && !fate };
   const moved = movedUp(fate?.compiled.screen && !leaves ? fate.compiled : compiled);
   // The words for a resize: what it does to the other tiles, or why the glass refuses the size.
   const sizingMark = ((): MarkSpec["sizing"] => {
@@ -1139,7 +1139,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <Icon name="information-outline" />
           <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}{" "}{draftSummary(design, restore.content)}</span>
           <button class="btn text" onClick={() => { setRestore(null); writeDraft(design.id, null); }}>{t("save.discard")}</button>
-          <button class="btn" onClick={() => { const c = restore.content; setRestore(null); setAsks([...new Set([...asks, ...(restore.asks ?? [])])]); edit((d) => ops.withContent(d, c), ); }}>{t("editor.restore_do")}</button>
+          <button class="btn" onClick={() => { const c = restore.content; setRestore(null); setAsks([...new Set([...asks, ...(restore.asks ?? [])])]); edit((d) => ops.withContent(d, c), undefined, undefined, false); }}>{t("editor.restore_do")}</button>
         </div>
       )}
       <div class="ed" data-m={mtab}>

@@ -1,5 +1,8 @@
 # HA-7 — A screen is composed from a layout template filled with widgets
 
+Replaced by HA-311: every design is one document, whose tiles find their places on each screen size, so a page has no
+layout to choose. A design saved in one of these layouts is drawn in that form, with its tiles in the same order.
+
 ## need
 
 People must be able to compose views from existing layouts using widgets. Grid tiles cover a room of devices; a room overview, a media

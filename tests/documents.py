@@ -76,11 +76,8 @@ def documents() -> dict[str, dict[str, Any]]:
         ctx, full = context(design=name), SPEC_SCHEMA(spec_of(design))
         for board, glass in boards.items():
             for worn in FX["glasses"].get(name, [None]):
-                page, pages = 0, 1
-                while page < pages:
-                    screen = compile_spec(full, glass, ctx, None, page, GLASSES[worn])
-                    out[f"design:{name}:{board}:{worn}:{page}"] = screen["document"]
-                    page, pages = page + 1, screen["pages"]
+                screen = compile_spec(full, glass, ctx, None, 0, GLASSES[worn])  # its document holds every page
+                out[f"design:{name}:{board}:{worn}"] = screen["document"]
     for path in sorted(GOLDEN.glob("*.json")):
         golden = json.loads(path.read_text("utf-8"))
         for n, screen in enumerate(golden.get("screens", [golden])):

@@ -305,21 +305,8 @@ async def test_groups_keep_their_headings_and_the_editor_its_order(hass: HomeAss
     assert [t["index"] for t in shown["placed"][0]] == [0, 2, 1]
 
 
-async def test_a_control_the_old_screen_left_out_is_said_before_saving(hass: HomeAssistant) -> None:
-    await _screens(hass, SPEC)
-    old = {"layout": "focus", "tiles": ["sensor.outside", {"entity": "light.desk", "size": "2x1"}]}
-    ctx = await async_context(hass, old)
-    a, b = compile_spec(old, BOARDS["c3"], ctx), compile_spec({**old, "layout": "flow"}, BOARDS["c3"], ctx)
-    assert [(f["index"], f["what"]) for f in documents.gained(a, b)] == [(1, ["brightness"])]
-    assert documents.gained(b, b) == []
 
 
-async def test_a_screen_without_touch_shows_it_as_the_grid(hass: HomeAssistant) -> None:
-    await _screens(hass, SPEC)
-    ctx, paper = await async_context(hass, SPEC), displays.BOARDS["nm-epd-420"]
-    assert (
-        compile_spec(SPEC, paper, ctx)["document"] == compile_spec({**SPEC, "layout": "grid"}, paper, ctx)["document"]
-    )
 
 
 async def _settled(hass: HomeAssistant, spec: dict[str, Any], before: dict[str, Any] | None = None) -> dict[str, Any]:

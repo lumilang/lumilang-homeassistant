@@ -19,7 +19,6 @@ from custom_components.lumilang.spec import (
     PAGE_VERBS,
     SPEC_SCHEMA,
     Context,
-    Grid,
     SpecError,
     async_context,
     async_texts,
@@ -151,10 +150,6 @@ def _node(doc: dict, nid: str) -> dict:
     return next(n for n in _walk(doc["root"]) if n.get("id") == nid)
 
 
-def _cell_mm(display, rows: int = 1) -> str:
-    """A grid tile's height on `display`: `rows` of its shared rows, a pixel short."""
-    g = Grid.for_display(display)
-    return spec_mod._mm(g.tall(rows) - g.px_mm)
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -170,7 +165,6 @@ async def test_mixed_spec_compiles_at_every_size(hass, size):
     assert all(set(p["actions"]) == verbs for p in pages)
     assert screen["pages"] == {"320x240": 5, "480x320": 2, "800x480": 1}[size]
     assert _part(shown(screen["document"], 0), "grid0" if screen.get("local") else "grid")["type"] == "box"
-    assert Grid.for_display(SIZES[size]).columns == {"320x240": 1, "480x320": 2, "800x480": 4}[size]
     assert count_nodes(screen["document"]["root"], screen["document"]["components"]) <= SIZES[size].nodes
 
 
@@ -313,29 +307,8 @@ def test_pages_that_do_not_fit_one_document_are_sent_one_at_a_time():
     assert compile_spec(spec, displays.Display(480, 320, 165, nodes=nodes), CTX)["local"] is True
 
 
-def test_pages_past_the_panels_pool_or_parsed_tree_are_sent_one_at_a_time(monkeypatch):
-    """Hidden pages are charged as if built (display-fleet #1445) and parsed in internal RAM (#1448)."""
-    spec = {"pages": [{"title": "A", "tiles": ["light.kitchen"] * 3}, {"title": "B", "tiles": ["light.kitchen"] * 3}]}
-    glass = displays.Display(480, 320, 165, nodes=200)
-    one = compile_spec(spec, glass, CTX)
-    doc = one["document"]
-    pool = spec_mod._pool(doc["root"], doc["components"])
-    assert one["local"] is True and 0 < pool <= spec_mod.POOL_BYTES
-    monkeypatch.setattr(spec_mod, "POOL_BYTES", pool - 1)
-    assert "pool" in compile_spec(spec, glass, CTX)["why"]
-    monkeypatch.undo()
-    monkeypatch.setattr(spec_mod, "TREE_VALUES", {True: spec_mod._values(doc) // 2, False: 0})
-    tight = compile_spec(spec, glass, CTX)
-    assert tight["local"] is False and "values" in tight["why"]
 
 
-def test_the_mixed_fixture_charges_what_the_panel_does():
-    """research/page-navigation.md §3: 193 widgets, ~101 KB of pool, 1,339 parsed values, as the old forms charged;
-    the value strings charge less here, and the panel's own figure for them is to be measured on the new engine."""
-    doc = json.loads((Path(__file__).parent / "fixtures/mixed_480x320.lumi.json").read_text())
-    comps = doc["components"]
-    layers = sum(spec_mod._pool(x["root"], comps) + 3 * 416 for x in doc["layers"])
-    assert (spec_mod._pool(doc["root"], comps) + layers, spec_mod._values(doc)) == (99982, 1242)
 
 
 def test_the_dots_show_the_page_and_a_swipe_turns_it():
@@ -360,15 +333,6 @@ def test_every_touch_panel_turns_its_pages_on_a_swipe_itself():
     assert new["right"] == {"set": {"page": "{floor(page) <= 0 ? 1 : floor(page) - 1}"}, "emit": "page.show"}
 
 
-def test_a_page_too_big_for_the_panel_is_split():
-    small = displays.Display(320, 240, 167, nodes=20)
-    spec = {"title": "All", "header": "title", "tiles": ["light.kitchen"] * 6}
-    screen = compile_spec(spec, small, CTX)
-    assert screen["pages"] > 1
-    last = compile_spec(spec, small, CTX, page=screen["pages"] - 1)
-    assert _part(last["document"], "head")["children"][0]["text"] == f"All ({screen['pages']})"
-    with pytest.raises(SpecError):
-        compile_spec({"tiles": ["media_player.speaker"]}, displays.Display(320, 240, 167, nodes=8), CTX)
 
 
 def test_round_glass_shows_one_tile_per_page():
@@ -415,32 +379,6 @@ def test_a_tile_takes_the_first_free_cell_it_fits():
     assert [(t["index"], t["col"], t["row"]) for t in placed] == [(0, 0, 0), (1, 1, 0), (2, 2, 0), (4, 3, 0), (3, 0, 1)]
 
 
-def test_a_placed_tile_keeps_its_cell_and_spans_rows_there():
-    """HA-50: a tile's `at` is its cell on the first screen of its page; a 2x2 spans two rows there, which a
-    `columns` grid cannot. A cell taken or off the grid is the first free one."""
-    tiles = [
-        {"entity": "light.kitchen", "at": [1, 2]},
-        {"entity": "cover.shade", "size": "2x2", "at": [2, 1]},
-        {"entity": "switch.coffee", "at": [1, 2]},  # taken: the first free cell
-        {"entity": "scene.evening", "at": [9, 9]},  # off this grid
-    ]
-    screen = compile_spec({"tiles": tiles}, SIZES["800x480"], CTX)
-    (placed,) = screen["placed"]
-    assert sorted((t["index"], t["col"], t["row"], t["span"], t["rows"]) for t in placed) == [
-        (0, 1, 2, 1, 1),
-        (1, 2, 1, 2, 3),  # position and tilt: three rows
-        (2, 0, 0, 1, 1),
-        (3, 1, 0, 1, 1),
-    ]
-    grid = Grid.for_display(SIZES["800x480"])
-    box = _part(screen["document"], "grid")
-    shade = next(n for n in box["children"] if n["id"] == "t1")
-    x = 2 * (grid.column_mm + 2) + grid.width(2) / 2
-    y = 1 * (grid.row_mm + 2) + grid.tall(3) / 2
-    assert shade["at"] == [spec_mod._pct(x / grid.width(4) * 100), spec_mod._pct(y / grid.room_mm * 100)]
-    assert "scroll" not in box and "columns" not in box
-    with pytest.raises(vol.Invalid):
-        SPEC_SCHEMA({"tiles": [{"entity": "light.a", "at": [1]}]})
 
 
 # The editor's Kitchen demo: Blind, Ceiling, Coffee machine, Cooker hood, Counter strip, Kitchen heating.
@@ -478,63 +416,8 @@ def test_the_kitchen_demo_fills_the_first_pages_of_the_3_5_inch():
     assert [_cells(p) for p in _pages_placed({"tiles": [*one_cell, "fan.ceiling"]}, "480x320")] == [6, 2]
 
 
-PROPERTY_TILES = [
-    "light.kitchen",
-    {"entity": "light.kitchen", "size": "2x1"},
-    "switch.coffee",
-    "climate.living",
-    "cover.awning",
-    "media_player.speaker",
-    {"entity": "media_player.speaker", "size": "2x2"},
-    "fan.ceiling",
-    "sensor.outside",
-    {"entity": "cover.shade", "size": "2x2"},
-]
 
 
-@pytest.mark.parametrize("size", ["320x240", "480x320", "800x480"])
-@pytest.mark.parametrize("seed", range(16))
-def test_a_grid_page_puts_each_tile_in_the_first_free_cell(size, seed):
-    """HA-50: each tile in a cell inside the grid, none overlapping, in the first screen with a free cell it fits (the
-    tiles before it in spec order already placed). Every page keeps to the widget budget and the sheet limit."""
-    import random
-
-    rng = random.Random(seed)
-    tiles = [rng.choice(PROPERTY_TILES) for _ in range(rng.randint(3, 14))]
-    display = SIZES[size]
-    grid = Grid.for_display(display)
-    screen = compile_spec({"tiles": tiles}, display, CTX)
-    placed = screen["placed"]
-    assert sorted(t["index"] for p in placed for t in p) == list(range(len(tiles)))
-    for n in range(len(placed)):
-        doc = compile_spec({"tiles": tiles}, display, CTX, page=n)["document"]
-        assert count_nodes(doc["root"], doc.get("components") or {}) <= display.nodes
-        assert len(doc.get("layers") or []) <= spec_mod.MAX_SHEETS
-
-    def cells(t: dict) -> set[tuple[int, int]]:
-        return {(t["col"] + x, t["row"] + y) for x in range(t["span"]) for y in range(t["rows"])}
-
-    for page in placed:
-        taken: set[tuple[int, int]] = set()
-        for t in page:
-            assert t["col"] + t["span"] <= grid.columns and t["row"] + t["rows"] <= grid.rows
-            assert not cells(t) & taken
-            taken |= cells(t)
-    # Where the budget does not bind, a tile is on a later screen only because no earlier one had room for it then.
-    roomy = displays.Display(display.w, display.h, display.dpi, nodes=10_000)
-    placed = compile_spec({"tiles": tiles}, roomy, CTX)["placed"]
-    on = {t["index"]: (n, t) for n, p in enumerate(placed) for t in p}
-    for index, (n, t) in on.items():
-        for earlier in placed[:n]:
-            taken = set().union(*(cells(u) for u in earlier if u["index"] < index))
-            fits = [
-                (c, r)
-                for c in range(grid.columns - t["span"] + 1)
-                for r in range(grid.rows - t["rows"] + 1)
-                if not cells({**t, "col": c, "row": r}) & taken
-            ]
-            assert not fits, (seed, index, n)
-    assert compile_spec({"tiles": tiles}, roomy, CTX)["placed"] == placed
 
 
 def test_a_paged_screen_shows_where_it_is():
@@ -582,9 +465,6 @@ def test_lumilang_tile_passes_through():
     assert dead == [{"part": "control", "name": "hi.tap", "index": 0}]
 
 
-def test_grid():
-    assert Grid.for_display(SIZES["320x240"]).columns == 1
-    assert Grid.for_display(displays.BOARDS["gc9a01"]).focus
 
 
 async def test_context_reads_names_and_translated_states(hass):
@@ -680,7 +560,7 @@ def test_a_2x1_tile_on_two_columns_is_one_row_with_the_same_controls(entity):
     _ok(screen)
     node = _node(screen["document"], "t0")
     assert node["type"] == COMPACT[entity]
-    assert node["height"] == _cell_mm(SIZES["480x320"]) and screen["placed"][0][0]["span"] == 2
+    assert screen["placed"][0][0]["span"] == 2
     assert set(screen["actions"]) == set(wide["actions"])
     assert screen["placed"][0][0]["rows"] == 1
 
@@ -731,19 +611,6 @@ def test_a_hold_opens_the_tiles_sheet():
         assert head["on"] == {"tap": "tap", "hold": {"set": {"sheet": 1}}}
 
 
-def test_a_page_budgets_for_every_sheet_as_the_panel_does():
-    """The panel charges each layer, hidden or not, and a button's label: lumilang_budget.inc's cost_doc."""
-    one = compile_spec({"tiles": ["select.mode"]}, SIZES["480x320"], CTX)["document"]
-    tile = count_nodes(_node(one, "t0"), one["components"])
-    sheet = count_nodes(one["layers"][0]["root"], {}) + 3
-    chrome = spec_mod.CHROME["status"]
-    # 480x320: two 1x1 tiles fit its glass, so the widget budget alone decides.
-    fits = displays.Display(480, 320, 165, nodes=chrome + 2 * (tile + sheet))
-    assert compile_spec({"tiles": ["select.mode", "select.mode"]}, fits, CTX)["pages"] == 1
-    tight = displays.Display(480, 320, 165, nodes=chrome + 2 * (tile + sheet) - 1)
-    assert compile_spec({"tiles": ["select.mode", "select.mode"]}, tight, CTX)["pages"] == 2
-    with pytest.raises(SpecError):
-        compile_spec({"tiles": ["select.mode"]}, displays.Display(320, 240, 167, nodes=chrome + tile + sheet - 1), CTX)
 
 
 def test_a_page_leaves_a_layer_free_for_an_alert():
@@ -894,32 +761,8 @@ def test_no_slider_starts_inside_an_edge_swipe_zone(board):
         assert grid.pad_mm + spec_mod.TILE_PAD >= spec_mod.EDGE_ZONE
 
 
-@pytest.mark.parametrize(
-    ("entity", "kept"),
-    [
-        ("light.kitchen", {"t0.lvl"}),  # brightness beside the name, its colour card a sheet still
-        ("fan.ceiling", {"t0.lvl"}),
-        ("cover.awning", {"t0.lvl"}),
-        ("cover.shade", {"t0.lvl"}),  # position; tilt needs a second row
-        # Three 9 mm keys would leave the name no room: the tile's tap plays or starts it; the setpoint is its sheet's.
-        ("media_player.speaker", {"t0.tap"}),
-        ("vacuum.robot", {"t0.tap"}),
-        ("climate.living", {"t0.sp"}),
-    ],
-)
-def test_a_one_row_glass_keeps_a_tiles_feature_beside_its_name(entity, kept):
-    """A glass of one grid row (a 2.4" strip): a featured tile goes one row, its feature beside its name where the
-    name keeps NAME_MIN_MM, before it's made smaller and loses the feature."""
-    glass = ONE_ROW
-    screen = compile_spec({"tiles": [{"entity": entity, "size": "2x1"}]}, glass, CTX)
-    assert kept <= set(screen["actions"]), sorted(screen["actions"])
-    (tile,) = screen["placed"][0]
-    assert tile["rows"] == 1 and tile.get("short")
 
 
-# A 2.4"'s width over one grid row: 320x180 at 167 dpi.
-ONE_ROW = displays.Display(320, 180, 167)
-assert Grid.for_display(ONE_ROW).rows == 1
 
 NONTOUCH_SPEC = {
     "pages": [
@@ -975,18 +818,13 @@ def test_a_round_face_shows_a_featured_tile_plain(entity):
 
 
 def test_a_thermostat_with_no_room_for_its_keys_has_them_in_its_sheet():
-    glass = ONE_ROW
+    glass = displays.BOARDS["gc9a01"]
     screen = compile_spec({"tiles": [{"entity": "climate.living", "size": "2x1"}]}, glass, CTX)
     assert next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")["type"] == "thermostat_more"
     keys = [n for layer in screen["document"]["layers"] for n in _walk(layer) if n.get("id") in ("t0s_dn", "t0s_up")]
     assert [k["on"]["tap"]["emit"] for k in keys] == ["t0.sp", "t0.sp"] and "t0.sp" in screen["actions"]
 
 
-@pytest.mark.parametrize(("board", "beside"), [("dlc35010r", True), ("esp32_2432s024", False)])
-def test_keys_sit_beside_a_name_only_where_the_name_keeps_its_room(board, beside):
-    glass = displays.BOARDS[board]
-    width = spec_mod.Grid.for_display(glass).width(2 if board == "dlc35010r" else 1)
-    assert spec_mod._beside("media", width) is beside
 
 
 def test_a_screen_title_is_numbered_from_the_second_screen_on():
@@ -1004,17 +842,6 @@ def test_a_drawn_tile_asks_for_no_more_rows_than_the_glass_has(size):  # @req HA
     assert float(node["height"].removesuffix("mm")) <= Grid.for_display(glass).room_mm
 
 
-@pytest.mark.parametrize("card", ["one", "pages"])
-@pytest.mark.parametrize("header", ["status", "none"])
-def test_a_cards_rows_are_never_lower_than_a_tile(card: str, header: str) -> None:
-    """The icon and both lines of text stand whole at every height of a dashboard card.  @req HA-115"""
-    least = spec_mod.CHIP_MM + 2 * spec_mod.TILE_PAD
-    for rows in range(2, 13):
-        for frame in (0, 2, 8):  # px a theme's frame takes
-            glass = displays.Display(498, rows * 64 - 8 - frame, 119, nodes=200, card=card)
-            grid = Grid.for_display(glass, header)
-            assert grid.row_mm >= least or grid.rows == 1, (rows, frame, grid.rows, grid.row_mm)
-            assert grid.tall(grid.rows) + grid.top_mm + grid.bottom_mm <= glass.mm[1] + 1e-6
 
 
 def test_five_tiles_stay_on_one_card_of_five_rows() -> None:

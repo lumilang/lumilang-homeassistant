@@ -27,23 +27,23 @@ describe("the pages", () => {
   });
 
   it("adds the screen after the person's pages, or alone where there was no tile", () => {
-    const mine: Page[] = [{ tiles: [lamp] }], drawn: Page = { title: "Sofa", layout: "focus", tiles: [drawing(DRAWN)] };
+    const mine: Page[] = [{ tiles: [lamp] }], drawn: Page = { title: "Sofa", tiles: [drawing(DRAWN)] };
     const got = withScreenPage(mine, drawn);
     expect(got[0]).toBe(mine[0]);
     expect(got[1]).toBe(drawn);
     expect(withScreenPage([{ tiles: [] }], drawn)).toEqual([drawn]);
   });
 
-  it("changes the tiles of one drawn screen and leaves the page's other tiles and the person's name, size and cell as they are", () => {
+  it("changes the tiles of one drawn screen and leaves the page's other tiles and the person's name and size as they are", () => {
     const pages: Page[] = [
       { tiles: [lamp] },
-      { tiles: [lamp, drawing(DRAWN, { name: "Dial", size: "2x1", at: [1, 0] }), { entity: "switch.coffee" }, drawing(DRAWN)] },
+      { tiles: [lamp, drawing(DRAWN, { name: "Dial", size: "2x1" }), { entity: "switch.coffee" }, drawing(DRAWN)] },
     ];
     const next: Page = { title: "Bigger", tiles: [drawing(NEXT, { rows: 4 }), { entity: "light.kitchen_counter", made: { draft: NEXT } }] };
     const got = changedPage(pages, DRAWN, next, 1, 1);
     expect(got[0]).toBe(pages[0]);
     expect(got[1].tiles.map((t) => t.entity ?? t.made?.draft)).toEqual(["light.kitchen_ceiling", NEXT, "light.kitchen_counter", "switch.coffee"]);
-    expect(got[1].tiles[1]).toMatchObject({ name: "Dial", size: "2x1", at: [1, 0], rows: 4 });
+    expect(got[1].tiles[1]).toMatchObject({ name: "Dial", size: "2x1", rows: 4 });
     expect(changedPage(pages, "d" + "c".repeat(16), next, 1, 1)).toBe(pages);
     expect(changedPage(pages, DRAWN, next, 1, 0)).toBe(pages);  // the selection is not a drawing of that screen
   });
@@ -299,7 +299,7 @@ describe("Change with AI", () => {
       const design = { id: "d", name: "n", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [tile] }] } as unknown as Design;
       render(<Ctx.Provider value={{ t: translator("en"), hass: fakeHass({ language: "en" }), boards: FALLBACK_BOARDS } as unknown as AppCtx}>
         <Inspector design={design} board={board} compiled={compiled} panels={[]} selected={{ index: 0, tile }} onTile={() => {}} onChangeEntity={() => {}}
-          onRemove={() => {}} onChangeAi={onChangeAi} onDesign={() => {}} page={0} onPageLayout={() => {}} onPanels={() => {}} />
+          onRemove={() => {}} onChangeAi={onChangeAi} onDesign={() => {}} page={0} onPanels={() => {}} />
       </Ctx.Provider>);
       return onChangeAi;
     };
@@ -326,7 +326,7 @@ describe("a saved AI screen is added to a design in the editor", () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   it("asks again in Try it for a saved screen and for Change with AI, whoever said yes before (HA-34)", async () => {
-    const page = { title: "Sofa lamp", layout: "focus", tiles: [drawing(DRAWN)] }, next = { title: "Bigger", tiles: [drawing(NEXT)] };
+    const page = { title: "Sofa lamp", tiles: [drawing(DRAWN)] }, next = { title: "Bigger", tiles: [drawing(NEXT)] };
     const mine = { id: "dmine", name: "Kitchen", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [lamp] }] };
     const saved = { id: DRAWN, name: "Sofa lamp", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [drawing(DRAWN)] }] };
     const hass = fakeHass({ callWS: async (m: any): Promise<any> => { if (m.type === "lumilang/draft/page" && m.draft === DRAWN) return { page }; if (m.type === "lumilang/draft/page") return { page: next }; if (m.type === "lumilang/draft/agents") return { agents: [{ id: "ai_task.one", name: "One" }], preferred: "ai_task.one" }; throw { code: "unknown_command" }; } });
@@ -366,7 +366,7 @@ describe("a saved AI screen is added to a design in the editor", () => {
     const mine = { id: "dmine", name: "Kitchen", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [lamp] }] };
     const saved = { id: DRAWN, name: "Sofa lamp", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [drawing(DRAWN)] }] };
     const other = { id: "d0a1b2c3d", name: "Not AI", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [lamp] }] };
-    const page = { title: "Sofa lamp", layout: "focus", tiles: [drawing(DRAWN)] };
+    const page = { title: "Sofa lamp", tiles: [drawing(DRAWN)] };
     const hass = fakeHass({ callWS: async (m: any): Promise<any> => { if (m.type === "lumilang/draft/page" && m.draft === DRAWN) return { page }; throw { code: "unknown_command" }; } });
     const api = nativeApi({ designs: [mine, saved, other] as unknown as Design[] });
     render(<Harness api={api} hass={hass} start="/design/dmine" />);

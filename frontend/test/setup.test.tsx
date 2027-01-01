@@ -52,12 +52,11 @@ async function toLook(api: Api, opts: { board?: string; room?: string; name?: st
 const allDrawn = () => waitFor(() => expect(document.querySelectorAll('.thumbs [data-drawn="true"]').length).toBe(document.querySelectorAll(".thumbs .shotwrap").length), { timeout: 5000 });
 
 describe("the setup's layout and style (S1-S3)", () => {
-  it("offers no older layout: the one that fits every screen is chosen, with a line on what it is for, and Home Assistant's look", async () => {
+  it("offers no older layout: the one that fits every screen, and Home Assistant's look", async () => {
     await toLook(nativeApi(), { room: "kitchen" });
     expect(screen.getByText("Step 2 of 3: Layout and style")).toBeTruthy();
-    expect(radios("Layout").map((r) => r.dataset.value)).toEqual(["flow"]);
-    expect(checked("Layout").dataset.value).toBe("flow");
-    expect(checked("Layout").textContent).toContain("What does not fit on one page goes on the next.");
+    expect(radios("Layout")).toHaveLength(1);
+    expect(checked("Layout")).toBeTruthy();
     expect(radios("Style").map((r) => r.dataset.value)).toEqual(["ha", "ha_light", "ha_dark", "panel"]);
     expect(checked("Style").dataset.value).toBe("ha");
   });
@@ -73,11 +72,6 @@ describe("the setup's layout and style (S1-S3)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.getByTestId("path").textContent).toMatch(/^\/design\//));
     expect((await api.listDesigns())[0].theme).toBe("custom:harbour");
-  });
-
-  it("starts a round board on the grid, which it shows a tile at a time", async () => {
-    await toLook(nativeApi(), { board: "gc9a01" });
-    expect(checked("Layout").dataset.value).toBe("grid");
   });
 
   it("draws every card on the board through one renderer, and draws nothing again on a second open", async () => {
@@ -96,7 +90,7 @@ describe("the setup's layout and style (S1-S3)", () => {
   it("draws a card only once it is in view", async () => {
     onScreen = (el) => !el.closest('[data-value="panel"]');
     await toLook(nativeApi(), { room: "kitchen" });
-    await waitFor(() => expect(document.querySelector('[data-value="flow"] [data-drawn="true"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="df-setup-layout"] [data-drawn="true"]')).toBeTruthy());
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(document.querySelector('[data-value="panel"] [data-drawn]')!.getAttribute("data-drawn")).toBe("false");
   });
@@ -166,13 +160,12 @@ describe("finishing the setup (S7)", () => {
   it("Skip keeps the defaults: a design that chooses nothing", async () => {
     const api = nativeApi();
     await toLook(api, { board: "gc9a01" });
-    fireEvent.click(radios("Layout").find((r) => r.dataset.value === "grid")!);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(await screen.findByText("Step 3 of 3: Devices")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.getByTestId("path").textContent).toMatch(/^\/design\//));
     const [d] = await api.listDesigns();
-    expect(d.layout).toBeUndefined();
+    expect(d.layout).toBe("flow");
     expect(d.theme ?? "ha").toBe("ha");
   });
 
@@ -293,7 +286,7 @@ describe("the setup's devices (S4-S6)", () => {
     expect(screen.getByText("Nothing added yet. The screen stays empty until you add devices, here or in the editor.")).toBeTruthy();
   });
 
-  it("says when a screen is full and that the next device continues on the next screen (3.5\" grid, 6 a screen)", async () => {
+  it("says when a screen is full and that the next device continues on the next screen (3.5\", 6 a screen)", async () => {
     await toDevices(nativeApi(), { room: "kitchen" });
     for (const n of ["Ceiling", "Counter strip", "Coffee machine"]) add(n);
     expect(fill()).toBe("Kitchen: 3 devices on one screen.");

@@ -12,7 +12,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import display as displays
-from custom_components.lumilang.spec import HEAD_FONTS, ROW_H, TITLE_AIRS, Grid, _line, async_context, compile_spec
+from custom_components.lumilang.spec import async_context, compile_spec
 
 PRINTER = "Workshop printer"
 OWN = {
@@ -188,45 +188,6 @@ async def test_two_devices_that_would_read_alike_keep_their_full_names(hass) -> 
     full = [f"{PRINTER} Bed temperature", "Cellar workshop oven Bed temperature"]
     assert _names(screen) == [*full, f"{PRINTER} Nozzle temperature"]  # one rule: the printer's tiles all keep theirs
     assert screen["titles"] == [None]
-
-
-# --- the air around a page title (HA-212) ---------------------------------------------------------------------------
-
-NO_ROOM = {"esp32_8048s070c"}  # 800x480: its six rows leave nothing over, the title stays as it was
-
-
-def test_a_title_has_air_around_it_where_the_rows_leave_room_and_the_rows_stay() -> None:
-    for board, display in displays.BOARDS.items():
-        before, after = Grid.for_display(display, "title"), Grid.for_display(display, "title", True)
-        assert after.rows == before.rows, board
-        assert after.row_mm >= ROW_H, board  # a row is never made lower than a row
-        px = dict(HEAD_FONTS)[after.head]
-        air = after.top_mm - _line(display.dpi, px)
-        assert (air >= min(TITLE_AIRS)) == (board not in NO_ROOM), (board, air)
-        if board in NO_ROOM:
-            assert after == before
-
-
-def test_a_screen_without_a_title_or_a_header_of_title_is_as_it_was() -> None:
-    for display in displays.BOARDS.values():
-        for header in ("status", "none", None):
-            assert Grid.for_display(display, header, True) == Grid.for_display(display, header)
-
-
-async def test_a_page_title_given_by_a_device_gets_its_air_and_an_untitled_design_does_not(hass) -> None:
-    _printer(hass)
-    hass.states.async_set("sensor.plain", "1", {"friendly_name": "Plain"})
-    spec = {"header": "title", "pages": [{"tiles": [{"entity": e} for e in OWN]}]}
-    bare_spec = {"header": "title", "pages": [{"tiles": [{"entity": "sensor.plain"}]}]}
-    with_title = compile_spec(spec, NARROW, await async_context(hass, spec), None, 0)
-    bare = compile_spec(bare_spec, NARROW, await async_context(hass, bare_spec), None, 0)
-    assert with_title["titles"] == [PRINTER] and bare["titles"] == [None]
-
-    def band(screen: dict[str, Any]) -> str:
-        return next(n["height"] for n in _walk(screen["document"]) if n.get("id") == "head")
-
-    assert band(with_title) != band(bare)
-    assert band(bare) == f"{math.floor(Grid.for_display(NARROW, 'title').top_mm * 10) / 10}mm"
 
 
 def _walk(node: Any):

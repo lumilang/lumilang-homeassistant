@@ -742,7 +742,12 @@ def _tile(
     kind = tile.get("tile")
     if kind == "lumilang":
         node = dict(tile["node"])
-        if "id" in node:  # its own name stays, inside the tile's
+        if not card:  # taller than the screen it is swiped to; as high as its tile where that is higher
+            least = math.ceil(drawn_size(node, dpi)[1])
+            node = {"type": "col", "width": "fill", "height": "fill", "gap": 0, "scroll": "y"} | {
+                "children": [{"height": "fill", **node, "min-height": least}]
+            }
+        elif "id" in node:  # its own name stays, inside the tile's
             node = {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [node]}
         node["id"] = tid  # the tile the editor selects and moves  @req HA-171
         if tile.get("size", "1x1") != "1x1" or drawn_cells(tile["node"], cell, dpi)[1] > 1:
@@ -898,14 +903,15 @@ def _span(tile: Tile) -> int:
 def _dense(tiles: list[Tile], columns: int) -> list[Tile]:
     """Spec order, except that a tile that fits a line's gap moves up into it (CSS grid's dense)."""
     out, pending, free = [], list(tiles), columns
+    span = {id(t): min(_span(t), columns) for t in tiles}  # a 3x3 tile is a whole line
     while pending:
-        pick = next((t for t in pending if _span(t) <= free), None)
+        pick = next((t for t in pending if span[id(t)] <= free), None)
         if pick is None:
             free = columns
             continue
         pending.remove(pick)
         out.append(pick)
-        free = free - _span(pick) or columns
+        free = free - span[id(pick)] or columns
     return out
 
 
@@ -989,8 +995,6 @@ def _dressed(
     mode = mode or (colours or {}).get("mode") or "dark"
     soft = styles.SOFT_CAP in display.caps
     document = styles.apply(marked(document, ctx.texts["decimal"]), drawn, mode, True, display.paper, soft)
-    if icons.mdi_capable(display.caps):
-        document = as_mdi(document)
     return _outlined(document, spec, display, ctx, bindings)
 
 

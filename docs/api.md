@@ -39,17 +39,9 @@ state for the live preview comes from HA's own `subscribe_entities`.
   tiles by entity id alone; 2 binds a tile's entity by its registry unique id too (HA-5, below); 5 is saved as one
   LumiLang document (layout `flow`, HA-311), whose `pages` here are read from it.
 - `title`, `theme`: the screen's header and look (spec.py). `panels`: the panel ids showing the design.
-- `layout`: how the pages are shown: `grid` (paged; left out, the same), `scroll` (one scrolling grid, no pages
-  or dots), `carousel` (one horizontal strip that snaps to a tile), `focus` (one tile a screen, filling it: a
-  switch is one key, a thermostat its room temperature over its modes), `hero` (the page's first tile drawn 2x2
-  across every column, the rest a grid under it, paged), `list` (one scrolling column, each tile as wide as the
-  glass), `split` (the page's first tile as tall as the page on half the columns, the rest a grid beside it, paged),
-  `sections` (one scrolling grid in groups by the tiles' domains, each under a heading) or `bedside` (the panel's own
-  time over up to three tiles as round keys a screen; the document declares `globals` `g.time.*`).
-  docs/ux/layouts.md says what each is for. A page may carry its own `layout`, which wins over the design's;
-  switching keeps every tile and its order (HA-7). A board that cannot have it shows another and says so
-  (`layout_fallback`, below): scroll, carousel, list and sections need touch, split a second column, and every
-  layout but grid, focus and bedside a rectangular glass wide enough for a tile.
+- `layout`: `flow`, the one form a design has (HA-311). A design an older version stored
+  may hold another word, or a page one of its own: it is read, drawn in the one form, and written as `flow` by the next
+  save. Of those words `sections` keeps its groups' headings, and a `bedside` page gets the large clock over its tiles.
 - `pages`: always a list; a design made from a room screen instead has `"area": "this"` (or an area id) and
   `pages: []`: its tiles are the room's, read at every compile.
 - A tile is an entity id or `{entity, tile, size, name, icon, tap, hold, features, while, min, max, override,
@@ -214,7 +206,7 @@ define is left out, one of its own is sent as the theme gives it. `panels/list` 
 | `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, missing, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
 | `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; going back to the ready card it was made from: `{ready: {ready, entities, grid_options}}`; `null` for a screen made otherwise |
 | `draft/devices` | `wish`, `used` (the entities on the page shown) | an administrator only: `{devices: [{entity, name, room?, state?, unit?}], more, fits, everything}`: what the AI is told of for this wish. Devices the wish can mean that Assist may not see come first and without a state; `more` of them did not fit. `fits` (`{kind: [entity]}`, for the page and not for the AI): what each kind the wish names can be. `everything`: the setting `ai_everything` is on |
-| `draft/page` | `draft` | a drawn screen as one page of a design (HA-174): `{page: {title, layout?, fill?, tiles}}`, each tile with `made: {draft, at}` so "Change with AI" can go on from it, and `pages: {key, values, total}` where the drawing has several: the value that chooses, up to four of its numbers and how many there are; `{faults}` where a device it needs is gone or no longer shared; `null` where there is no such screen |
+| `draft/page` | `draft` | a drawn screen as one page of a design (HA-174): `{page: {title, tiles}}`, each tile with `made: {draft, at}` so "Change with AI" can go on from it, and `pages: {key, values, total}` where the drawing has several: the value that chooses, up to four of its numbers and how many there are; `{faults}` where a device it needs is gone or no longer shared; `null` where there is no such screen |
 | `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
 
 The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.
@@ -224,8 +216,8 @@ The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `
 ```json
 {
   "ok": false, "checked_by": "lumilang", "board": "dlc35010r",
-  "verdict": "fits", "columns": 2, "pages": 1, "dotted": false, "rows_fit": 2, "tall": {"3": {"2x2": 3}},
-  "layout": [{"page": 0, "title": "Kitchen", "tiles": [
+  "pages": 1,
+  "layout": [{"page": 0, "title": "Kitchen", "columns": 1, "tiles": [
     {"index": 0, "page": 0, "page_index": 0, "entity": "light.kitchen", "col": 0, "row": 0, "span": 1, "rows": 1,
      "size": "1x1", "shown_size": "1x1"}]}],
   "findings": [{"severity": "error", "code": "missing_entity", "message": "light.gone does not exist", "index": 2, "page": 0}],
@@ -235,35 +227,15 @@ The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `
 
 - `layout`: every compiled page (a design page too full for the board continues on the next), each tile where
   the panel puts it. `index` is the tile's place in the design's flat order (all pages' tiles in turn); `page`
-  and `page_index` its design page and place there. `col`, `row` in grid cells: rows fill left to right, a
-  tile that does not fit the rest of a row starts the next (and a later one that fits a gap moves up into it),
-  and a row is as tall as its tallest tile. `shown_size` is `size` clamped to the board's `columns`. A tile
-  shown smaller than asked (see `tall`) carries `short: true` and `fitted`, the size it's shown at. A split
-  page's first tile carries `lead: true`: it holds `span` columns of every row, and the rest are placed beside it.
-  A sections page's group starts a row of its own. A filled screen (its page's `fill`) carries `rows`, the rows its
-  tiles share the glass's height in; each tile's `span` and `rows` are the cells it grew to.
-- Paging: every glass pages by what it shows at once; a touch glass swipes between screens and draws page
-  dots under the grid when `dotted`. Tiles keep the design's order, except that a later tile moves up into
-  an earlier screen's gap when that takes fewer screens.
-- `rows_fit`: how many rows the board shows below a title. `tall`: by tile `index`, each size taller than
-  that and the rows it needs (`{"2x2": 3}`); the editor's size picker disables those sizes and says why.
-  Such a size still compiles: the tile is shown at the next size down (a `shortened` finding).
-- `verdict`: `fits` (every design page is one screen), `split` (pages were split to fit; `pages` says into
-  how many), `focus` (the glass is narrower than a tile: one tile per screen), `scrolls` (every design page is
-  one screen and some scroll or snap: `scroll`, `carousel`, `list`, `sections`). Beyond the node budget, or the
-  panel's 16 grid rows, a scrolling page is cut into more screens (`layout_budget`), which makes it `split`.
-- A `layout` entry carries `layout` (any of `designs/get`'s) only when a page is not the glass's
-  own natural layout, so a design that chooses nothing compiles as before. In a carousel every tile has `row` 0
-  and `col` counts along the strip, as do a bedside screen's keys.
-- When the design does not compile: `ok: false`, `verdict: null`, `pages: 0`, `layout: []`, `screen: null` and
+  and `page_index` its design page and place there. `columns`: the columns this page has on this board; `col`, `row`: the
+  tile's place, in lines filled left to right; a later tile that fits a gap moves up into it.
+- Paging: every glass pages by what it shows at once; a touch glass swipes between screens, one without touch turns them
+  by itself.
+- When the design does not compile: `ok: false`, `pages: 0`, `layout: []`, `screen: null` and
   one `compile` finding; `checked_by` and `board` as always.
 - `findings`: `{severity: error|warning|info, code, message, index?, page?}`; `ok` is false when any is an
   error. Codes: `compile` (error: the design does not compile, and there is no layout), `missing_entity`
-  (error), `narrowed` (warning: shown `columns` wide, narrower than its size), `shortened` (warning: shown at
-  `fitted`, its feature beside its name or a size down, because `size` is taller than the board), `hold_pending`,
-  `layout_fallback` (warning, with `page`, `layout` asked, `to` shown, `why`: `touch`, `round` or `narrow`),
-  `layout_budget` (warning, with `page`, `layout`, `tiles` that fit one screen, `pages` it was cut into: the
-  board's `nodes` are spent),
+  (error), `hold_pending`,
   `while_pending` (info: stored, not on the glass yet), `features_unmet` (warning: a light's
   colour without brightness is shown as a plain toggle), `verify_unavailable` (info); with
   `verify` and a LumiLang MCP server set, lumilangcheck's findings too. The type check's findings (HA-5), each a

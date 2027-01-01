@@ -103,24 +103,6 @@ try {
   });
   await page.context().close();
 
-  const strip = await open("stress30&layout=scroll");
-  await check("Edit layout: a finger on the grip of a scrolling page resizes the tile, seen whole, and scrolls nothing", async () => {
-    const tile = strip.page.locator(S('.glass .tile.hit[data-index="3"]'));
-    await strip.touch.tap(await centre(tile));
-    await settle(strip.page);
-    const grip = await centre(strip.page.locator(S(".glass .tile.hit.sel .handle"))), touches = () => strip.page.evaluate(() => window.__touched);
-    await strip.page.evaluate(() => {
-      const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render"), was = c._panel.touch;
-      window.__touched = 0;
-      c._panel.touch = (...a) => { window.__touched++; return was.apply(c._panel, a); };
-    });
-    await strip.touch.drag(grip, [grip[0], grip[1] + 90], { hold: 0, steps: 14 });
-    await settle(strip.page, 600);
-    assert.equal(await touches(), 0, "the renderer was given no finger");
-    assert.match(await tile.getAttribute("aria-label"), /2×2/);
-  });
-  await strip.page.context().close();
-
   const paged = await open("layout_pages");
   const spot = (dx, dy) => paged.page.evaluate(([dx, dy]) => { const r = document.querySelector("lumilang-displays").shadowRoot, d = [...r.querySelectorAll(".glass .page-dots button")].map((b) => b.getBoundingClientRect()); const at = dx < 0 ? d[0] : dx > 9 ? d[d.length - 1] : d[dx]; return [at.x + at.width / 2 + (dx < 0 || dx > 9 ? dx : 0), at.y + at.height / 2 + dy]; }, [dx, dy]);
   const screen = () => paged.page.evaluate(() => { const r = document.querySelector("lumilang-displays").shadowRoot; return [r.querySelector("[data-screen]").dataset.screen, r.querySelector('.page-dots [aria-current="page"]').getAttribute("aria-label").replace(/:.*/, ""), !!r.querySelector('button[aria-label="Undo"]:not([disabled])')].join(" | "); });
