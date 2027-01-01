@@ -140,8 +140,7 @@ PAGE_DOTS = {
 CLEAR = {
     "head": {shape: {"margin-top": "1.5mm"} for shape in ROOMY}
     | {"round": {"height": "15.5%", "justify": "center"}, "tiny": {"hidden": True}},
-    "dots": {shape: {"height": "2.5mm"} for shape in ROOMY}
-    | {"round": {"height": "15.5%"}, "tiny": {"hidden": True}},
+    "dots": {shape: {"height": "2.5mm"} for shape in ROOMY} | {"round": {"height": "15.5%"}, "tiny": {"hidden": True}},
 }
 # What the tiles are made for, whatever the screen: touch, and what a panel needs to draw the document.
 CAPS = frozenset({"mdi", "tint_state", WHILE_CAP})

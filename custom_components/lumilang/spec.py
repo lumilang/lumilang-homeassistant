@@ -80,7 +80,7 @@ from .tiles import (
     on_card,
     wait_keys,
 )
-from .values import calc, pick as pick_value, read
+from .values import calc, read
 from .wiring import as_tile, kind_for
 
 _LOGGER = logging.getLogger(__name__)
