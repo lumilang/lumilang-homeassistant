@@ -90,15 +90,17 @@ function classes(c: MarkColours, radius: string, ink = false): Obj {
 const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{(?:floor\(page\) < (\d+))?(?: \|\| )?(?:floor\(page\) >= (\d+))?\}$/;
 /**
  * A document of every page (spec.py `_paged_document`) as page `page` alone, the shape the marks are laid over: the
- * other pages' nodes gone, this page's grid named `grid` and its focus holder unwrapped. Any other document as it is.
+ * other pages' nodes gone, this page's grid named `grid` and its focus holder unwrapped, each node at its place for the
+ * size class `shape`. Any other document as it is.
  */
-export function onePage(doc: Obj, page: number): Obj {
+export function onePage(doc: Obj, page: number, shape = ""): Obj {
   const on = (n: Obj): number | null => {
     const hidden = typeof n?.hidden === "string" ? n.hidden : "", m = OTHER.exec(hidden), range = BEYOND.exec(hidden);
     return m ? +m[1] : range ? (page >= +(range[1] ?? 0) && page < +(range[2] ?? Infinity) ? page : -1) : null; // a page of a document goes on over a range, the first and the last open to one side
   };
   const walk = (n: Obj): Obj[] => {
     if (!n || typeof n !== "object" || Array.isArray(n)) return [n];
+    if (n.when?.[shape]) n = { ...n, ...n.when[shape], when: { ...n.when, [shape]: undefined } };
     const k = on(n);
     if (k !== null && k !== page) return [];
     const { hidden, ...rest } = n;
@@ -117,7 +119,7 @@ export function onePage(doc: Obj, page: number): Obj {
  */
 export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Obj {
   if (!doc?.root || level >= 3) return doc;
-  doc = onePage(doc, laid.page);
+  doc = onePage(doc, laid.page, laid.shape);
   const root = doc.root;
   const kids: Obj[] = root.children ?? [];
   const gi = kids.findIndex((k) => k.id === "grid"), grid: Obj = kids[gi];

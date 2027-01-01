@@ -82,6 +82,9 @@ describe("a document of every page", () => {
     expect(JSON.stringify(one)).not.toContain("page != ");
     expect(one.root.children.map((k: any) => k.id).filter(Boolean)).toEqual(["head", "grid", "dots"]);
     expect(one.root.children[0].children.map((k: any) => k.text)).toEqual(["B"]);
+    const at = (n: number, regular: number) => ({ id: `t${n}`, hidden: `{floor(page) != ${n}}`, when: { regular: { hidden: `{floor(page) != ${regular}}`, height: "30%" } } });
+    const sized = onePage({ root: { children: [{ id: "grid0", children: [at(1, 0), at(3, 1)] }] } }, 1, "regular");
+    expect(sized.root.children[0].children).toEqual([{ id: "t3", height: "30%", when: {} }]); // its place on this glass
     const other = { id: "x" };
     expect(onePage(other, 0)).toBe(other); // not a compiled screen: as it is
   });

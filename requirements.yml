@@ -276,7 +276,7 @@ requirements:
     text: requirements/HA-47.md
 
   - id: HA-48
-    title: "A new design is set up in two guided steps, layout and style then devices, each drawn by the panel's renderer"
+    title: "A new design is set up in two guided steps, style then devices, each drawn by the panel's renderer"
     status: obsolete
     kind: capability
     projects: [ha]
@@ -297,7 +297,7 @@ requirements:
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-7, HA-22, HA-40, UI-57, UI-89]
+    depends_on: [HA-22, HA-40, UI-57, UI-89]
     text: requirements/HA-50.md
 
   - id: HA-51
@@ -365,7 +365,7 @@ requirements:
     text: requirements/HA-60.md
 
   - id: HA-61
-    title: "A tile dragged on the glass is drawn whole under the pointer, the place under it is marked and held, and it may land on cells it covers"
+    title: "A tile dragged on the glass is drawn whole under the pointer, the place under it is marked and held"
     status: next
     kind: capability
     projects: [ha]

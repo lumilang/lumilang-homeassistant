@@ -77,8 +77,12 @@ describe("the AI line", () => {
   });
 
   it("says nothing of a warning that went with the draft it came with (HA-13)", async () => {
-    const api = nativeApi({ designs: [{ ...kitchen, board: "esp32_2432s024" }] });
-    render(<Harness api={api} hass={home(claude, () => '{"tiles": [{"entity": "climate.kitchen", "size": "2x1"}]}')} start="/design/k1" />);
+    const base = nativeApi({ designs: [kitchen] });
+    const api = { ...base, compile: async (...a: Parameters<typeof base.compile>) => {
+      const c = await base.compile(...a), at = JSON.stringify(a[0].pages).includes("climate.kitchen");
+      return at ? { ...c, findings: [{ severity: "warning" as const, code: "camera_limit", index: 0, page: 0, message: "one too many" }] } : c;
+    } };
+    render(<Harness api={api} hass={home(claude, () => '{"tiles": ["climate.kitchen"]}')} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
     const draft = async () => {
       fireEvent.input(line(), { target: { value: "the heating" } });

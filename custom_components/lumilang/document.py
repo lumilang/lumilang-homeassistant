@@ -916,6 +916,7 @@ def show(
         "page_names": specs.page_names([titles[k] for k in begin], ctx.texts.get("page") or specs.TEXTS["page"]),
         "placed": placed,
         "columns": columns,
+        "shape": shape,
         "ids": list(parts),
         "lost": lost,
         **({"local": True} if n > 1 else {}),

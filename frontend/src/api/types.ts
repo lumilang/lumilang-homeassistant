@@ -154,6 +154,8 @@ export interface LaidPage {
   title?: string;
   /** The columns this page has on this board. */
   columns?: number;
+  /** The board's size class: which of a node's `when` places it takes. */
+  shape?: string;
   tiles: LaidTile[];
 }
 
