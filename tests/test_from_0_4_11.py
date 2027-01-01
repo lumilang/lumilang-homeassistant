@@ -4,9 +4,10 @@ custom_components/lumilang/from_0_4_11.py."""  # @req HA-311
 from __future__ import annotations
 
 import copy
+import itertools
 import json
-import re
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 from homeassistant.helpers import issue_registry as ir
@@ -17,12 +18,13 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.lumilang import display as displays, legacy
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS, FIELDS, FORMAT, DesignStore, migrate, pages_of
+from custom_components.lumilang.designs import DESIGNS as STORE, FIELDS, FORMAT, DesignStore, migrate, pages_of
 from custom_components.lumilang.files import FILES
-from custom_components.lumilang.from_0_4_11 import lower, panel_screen
+from custom_components.lumilang.from_0_4_11 import design as design_from_before, lower, panel_screen
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
 
 from .conftest import fire, published
+from .old_designs import DESIGNS, GLASSES, context, seen
 from .test_assistant_document import ACT, BUTTON, CLAIM, EVIL, page, picture
 from .test_clock_tile import CLOCK_GLOBALS, CTX, _ok
 from .test_design_bindings import KEY, V1, _registry
@@ -166,7 +168,7 @@ async def test_a_saved_design_from_the_last_release_migrates_forward(hass, hass_
     hass_storage[KEY] = copy.deepcopy(V1)
     _registry(hass)
     assert await async_setup_component(hass, DOMAIN, {})
-    kitchen = hass.data[DESIGNS].get("d0a1b2c3d")
+    kitchen = hass.data[STORE].get("d0a1b2c3d")
     assert (kitchen["format"], kitchen["rev"], kitchen["name"]) == (FORMAT, 7, "Kitchen")
     lights, more = kitchen["spec"]["pages"]
     assert lights["tiles"] == [
@@ -182,8 +184,8 @@ async def test_a_saved_design_from_the_last_release_migrates_forward(hass, hass_
     page = copy.deepcopy(V1["data"]["designs"]["d0a1b2c3d"]["spec"]["pages"][1])
     page["tiles"][2]["node"] = {"type": "label", "text": "{k}"}  # the raw tile's node: value strings, as on load
     assert more == page  # clock, page: unchanged
-    assert hass.data[DESIGNS].get("d8c9d0e1f")["spec"]["tiles"][1] == {"entity": "sensor.outside", "uid": "met:o1"}
-    assert hass.data[DESIGNS].get("d4e5f6a7b")["spec"] == {"area": "this", "layout": "flow"}
+    assert hass.data[STORE].get("d8c9d0e1f")["spec"]["tiles"][1] == {"entity": "sensor.outside", "uid": "met:o1"}
+    assert hass.data[STORE].get("d4e5f6a7b")["spec"] == {"area": "this", "layout": "flow"}
     stored = hass_storage[KEY]
     assert stored["minor_version"] == 3
     assert {d["format"] for d in stored["data"]["designs"].values()} == {FORMAT}
@@ -228,7 +230,7 @@ def test_an_old_bedside_page_is_a_large_clock_over_its_keys(board):  # @req HA-4
     _ok(screen)
     used = {re.sub(r"_(m|l|xl|xxl)(_n)?$", "", name) for name in screen["document"]["components"]}
     assert screen["document"]["globals"] == CLOCK_GLOBALS and used & {"clock_large", "clock_large_key"}
-    new, small = {"layout": "flow", "header": "none"}, [{"entity": e, "size": "1x1"} for e in keys]
+    new, small = {"layout": "flow"}, [{"entity": e, "size": "1x1"} for e in keys]
     new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *small]}]
     assert compile_spec(new, displays.BOARDS[board], CTX)["document"] == screen["document"]
 
@@ -240,6 +242,36 @@ def test_every_older_design_is_taken_to_todays_format_with_its_tiles(old):
         design = {"name": "K", "format": old, "spec": {"pages": [{"tiles": [copy.deepcopy(tile)]}]}}
         migrate(design, {}.get, lambda _d, _u: None)
         assert (design["format"], design["spec"]) == (FORMAT, {"layout": "flow", "pages": [{"tiles": [tile]}]})
+
+
+WAS = json.loads((Path(__file__).parent / "fixtures/pages_v0.4.12.json").read_text("utf-8"))  # 0.4.12 wrote it
+
+
+@pytest.mark.parametrize("name", DESIGNS)
+@pytest.mark.parametrize("glass", GLASSES)
+def test_an_update_keeps_the_pages_tiles_order_header_and_functions(name: str, glass: str) -> None:
+    """What a panel shows of a design saved with an earlier release, against what 0.4.12 showed of it."""
+    was, kept, big = WAS[f"{name} {glass}"], {"spec": copy.deepcopy(DESIGNS[name])}, glass == "1280x800"
+    design_from_before(kept)
+    now = seen(lambda n: compile_spec(kept["spec"], GLASSES[glass], context(), page=n))
+    pages, old = now["pages"], was["pages"]
+    if DESIGNS[name].get("layout") == "bedside":  # its clock is a tile of its own now
+        old = [[0, *(i + 1 for page in old for i in page)]]
+    if name == "night and day":
+        old = [[0, *(i + 1 for i in old[0])], *([i + 1 for i in page] for page in old[1:])]
+    assert sorted(itertools.chain(*pages)) == sorted(itertools.chain(*old)), "a device is gone"
+    if DESIGNS[name].get("layout") == "sections" or "round" in glass:  # one long page is turned through now
+        firsts = [p[0] for p in pages if p]
+        assert firsts == sorted(firsts)
+    elif not big or len(pages) >= len(old):
+        assert pages == old
+    else:  # what did not fit on a page's first screen now does: the page stays one, and no two become one
+        counts = [len(p["tiles"]) for p in pages_of(DESIGNS[name])]
+        assert [min(p) for p in pages] == [sum(counts[:n]) for n in range(len(counts))]
+    if (name, glass) != ("night and day", "round 466"):  # 0.4.12 left the time out of every page there
+        assert {*now["over"]} == {*was["over"]}
+    for entity, calls in was["does"].items():
+        assert {*calls} <= {*now["does"].get(entity, [])}, entity
 
 
 @pytest.mark.parametrize(("second", "headed"), [("sections", True), ("list", False)])

@@ -36,10 +36,10 @@ from .tiles import (
     KEYS,
     MARK,
     MARKED,
-    NAME_TWO_LINES_PX,
     ROW_KEY,
     ROWS,
     SEG_CLASSES,
+    TILE_PAD_MM,
     WHILE_CAP,
     WHILE_CLASSES,
     Tile,
@@ -109,6 +109,12 @@ def _grid(shape: str) -> tuple[int, int]:
     return columns, rows
 
 
+def header_of(spec: dict[str, Any]) -> str:
+    """What stands over the tiles: nothing where every page is a large clock over its keys, whatever is chosen."""
+    pages = spec.get("pages") or spec.get("screens") or []  # @req HA-47
+    return "none" if pages and all(p.get("keys") for p in pages) else spec.get("header") or specs.HEADERS[0]
+
+
 def size_class(display: Display, header: str | None = None) -> str:
     """The class of a screen: the largest grid it has room for. A dashboard card has one of its own: its rows are as low
     as Home Assistant's, but never so low that a tile's icon and texts are cut."""  # @req HA-50 @req HA-110
@@ -165,9 +171,9 @@ def arrange(
 ) -> list[Place]:
     """The places of a design page's tiles on one size class, from each tile's columns, rows (none: a heading) and
     the rows two columns hold it in. A tile with a cell of its own keeps it where that is free; each other one takes
-    the first free cells in reading order, on the page of the one before it or, where that saves a page, on an
-    earlier one. `fill`: a page is divided into the rows its tiles take, and where there are more than two columns,
-    into as many as give the tiles the best shape; each tile grows right, then down, over the cells left free.
+    the first free cells in reading order, so none is on a later page while an earlier one has room. `fill`: a page is
+    divided into the rows its tiles take, and where there are more than two columns, into as many as give the tiles the
+    best shape; each tile grows right, then down, over the cells left free.
     `keys`: up to three tiles of 1x1 in a row under the large one."""
     # @req HA-50 @req HA-47
     most, lines = _grid(shape)
@@ -185,9 +191,7 @@ def arrange(
         beside = low > 0 and (most == 2 or lines == unit)
         return min((low if beside else rows) * unit, lines - headed) or 1, beside
 
-    def seat(
-        ids: Iterable[int], columns: int, own: dict[int, Any], dense: bool = False
-    ) -> tuple[dict[int, Place], set[Any]]:
+    def seat(ids: Iterable[int], columns: int, own: dict[int, Any]) -> tuple[dict[int, Place], set[Any]]:
         taken: set[tuple[int, int, int]] = set()
         out: dict[int, Place] = {}
 
@@ -213,16 +217,10 @@ def arrange(
                 row = max((r + 1 for p, _, r in taken if p == page), default=0)
                 first = (page, row) if row + 1 + tall(i + 1)[0] <= lines else (page + 1, 0)
             free = ((p, c, r) for p in count(first[0]) for r in range(lines) for c in range(columns) if (p, r) >= first)
-            page = next(at for at in free if take(i, *at))[0]
-            if not dense:  # those after it stay after it
-                first = max(first, (page, 0))
+            next(at for at in free if take(i, *at))
         return out, taken
 
     out, taken = seat(range(len(sizes)), most, own)
-    if not headed and (pages := max((p.page for p in out.values()), default=0)):
-        packed = seat(range(len(sizes)), most, own, True)
-        if max(p.page for p in packed[0].values()) < pages:
-            out, taken = packed
     for page in sorted({p.page for p in out.values()} - {GONE}) if fill else ():
         here = {i: p for i, p in out.items() if p.page == page}
         _grow(here, taken)
@@ -416,7 +414,7 @@ def settle(
     screens: list[tuple[dict[str, Any], list[Tile]]] = []
     hand = by_hand(spec) if old else set()
     spoken = spec.get("language", ctx.language) == ctx.language  # else its tiles are made again, in the language now
-    shapes = [size_class(card, spec.get("header"))] if card else list(SHAPES)
+    shapes = [size_class(card, header_of(spec))] if card else list(SHAPES)
     (columns, lines), dpi = _grid(shapes[0]), (card or MADE_ON).dpi
 
     def make(tile: dict[str, Any], tid: str) -> Tile:
@@ -462,7 +460,7 @@ def settle(
             parts[place] = {"tile": tile, "facts": part["facts"] if part and facts is None else facts}
         names, title = {}, titled
         if not card:
-            names, title = specs._own_names(page["tiles"], tiles, ctx, title, spec.get("header") or specs.HEADERS[0])
+            names, title = specs._own_names(page["tiles"], tiles, ctx, title, header_of(spec))
         titles[len(screens)] = title
         for k in names.keys() & set(fresh):  # a name that would be cut is the device's own  @req HA-211
             tiles[k] = make({**page["tiles"][k], "name": names[k]}, tiles[k].node["id"])
@@ -643,18 +641,10 @@ def _round(component: dict[str, Any]) -> dict[str, Any]:
         on(kids[2], at=[50, 64], **({"width": "83%", "height": "42%"} if kids[2]["type"] == "line" else {}))
     if how == "control":
         on(chip, at=[50, 81], width="9mm", height="9mm")
-        if "now" in component.get("params", {}):  # a thermostat's own temperature, large in the icon's place
-            now = {"type": "label", "style": {"font": "numeral", "color": "fg"}, "text": {"param": "now"}}
-            unit = {"type": "label", "class": "status", "text": {"param": "unit"}}
-            read = {"type": "row", "gap": "0.5mm", "align": "start", "justify": "center", "width": "fill"}
-            on(
-                chip,
-                at=[50, 77],
-                width="60%",
-                height="10mm",
-                children=[read | {"children": [now, unit]}],
-                **{"class": "open"},
-            )
+        if "mode" in component.get("params", {}):  # a thermostat's mode, a key that opens the choice of it
+            mode = {"type": "label", "class": "name", "width": "fill", "text-align": "center", "max-lines": 1}
+            on(chip, at=[50, 79], width="60%", children=[mode | {"text": {"param": "mode"}}], **{"class": "feature"})
+            on(next(k for k in kids[1]["children"][1]["children"] if k.get("hidden")), hidden=False)
         on(kids[0], type="box", width="fill", height="fill", at=[50, 50])
         for more in kids[2:]:
             on(more, hidden=True)
@@ -696,7 +686,7 @@ def _document(
 ) -> dict[str, Any]:
     """The document around the tiles: header, a grid a page, dots, swipes, and every sheet in one layer for each way
     they open (a panel takes few layers, and one sheet is open)."""
-    header = spec.get("header") or specs.HEADERS[0]
+    header = header_of(spec)
     titles = [s.get("title") for s, _ in screens]
     for _, ts in screens:
         for t in ts:
@@ -732,6 +722,10 @@ def _document(
         "align": "center",
         **(_dots(most, ends["round"][-1] if "round" in ends else 0) if most > 1 else {}),
     }
+    if bare := [k for k, (page, _) in enumerate(screens) if page.get("keys")] if head.get("children") else []:
+        for n, (shape, end) in enumerate(ends.items()):  # a page that is a clock tells the time itself  @req HA-47
+            on = " || ".join(f"({specs.SHOWN} >= {end[k]} && {specs.SHOWN} < {end[k + 1]})" for k in bare)
+            _patch(head, n, shape, {"hidden": calc(on)})
     kids = [head, *grids, foot]
     kids = [{**k, **ASIDE, "width": "fill", "height": BANDS[k["id"]]} if k["id"] in BANDS else k for k in kids]
     if card:
@@ -975,7 +969,9 @@ def resolved(
 STEPS = {"m": (1.25, 215, 315, 84), "l": (1.5, 260, 380, 96), "xl": (2.0, 330, 440, 130), "xxl": (2.5, 360, 480, 130)}
 LARGE_MM = 15.0  # an icon beside two lines of text, with the tile's edges
 GLYPH_SHARE = 0.6  # of an icon's circle, as Home Assistant's
-READING_PX = 11  # what a reading's line is higher than a state's
+LINE_PX, READING_PX = 16, 26  # a line of a name or a state, and of a reading, half a mm apart (tiles.py `_texts`)
+LEAD_PX = 4  # what two or three lines have free over and under their letters
+ROWS_TIGHT_MM = 35.0  # a name over two rows of controls, as far apart as they are made
 LARGER = {"caption": "label", "label": "body", "body": "title"}  # `numeral` has digits only
 LARGEST = {"caption": "body", "label": "title", "body": "title"}
 SIGNS = {
@@ -1006,23 +1002,38 @@ def _roomy(tiles: list[tuple[dict[str, Any] | None, Place]], display: Display, s
     yield from ((n, names[least[p.page] - 1]) for n, (_, p) in enumerate(tiles) if least[p.page])
 
 
-def _within(document: dict[str, Any], heights: dict[str, float]) -> dict[str, Any]:
+def _control_rows(component: dict[str, Any] | None) -> int:
+    rows = [json.dumps(k) for k in ((component or {}).get("root") or {}).get("children", ())]
+    return sum('"rail"' in row or '"feature"' in row for row in rows)
+
+
+def _within(document: dict[str, Any], heights: dict[str, float], dpi: int) -> dict[str, Any]:
     """The document with the texts of its low tiles, by their px of height, inside them: a name on one line where two
-    do not fit over what follows, and a reading in the font of a text where its own is too high."""  # @req HA-211
+    do not fit over what follows, and a reading in the font of a text where its own is too high; and two
+    rows of controls closer together."""  # @req HA-211
     out, components = None, document.get("components") or {}
     for k, grid in enumerate(_grids(document)):
         for n, node in enumerate(grid["children"]):
-            high, reads = heights.get(node.get("id"), math.inf), node.get("type") in specs.READING_TYPES
-            long, low = node.get("lines") == 2 and high < (READING_PX if reads else 0) + NAME_TWO_LINES_PX, False
-            if reads:
-                low = high < NAME_TWO_LINES_PX - 2
-            if not (long or low):
+            high = heights.get(node.get("id"), math.inf)
+            reads = node.get("type") in (*specs.READING_TYPES, "trend")
+            last = READING_PX if reads else LINE_PX
+            spare = high - (2 * TILE_PAD_MM + 0.5) * dpi / 25.4 - 2 - LINE_PX - last  # 2: its edge
+            long = node.get("lines") == 2 and spare < LINE_PX - LEAD_PX
+            low = reads and spare < -LEAD_PX
+            tight = high < ROWS_TIGHT_MM * dpi / 25.4 and _control_rows(components.get(node.get("type"))) > 1
+            tight = tight and not node["type"].startswith("card_")  # Home Assistant's rows, as high as their controls
+            if not (long or low or tight):
                 continue
             if out is None:
                 out = {**document, "root": deepcopy(document["root"]), "components": dict(components)}
             node = _grids(out)[k]["children"][n]
             if long:
                 node["lines"] = 1
+            if tight:
+                component = deepcopy(components[node["type"]])
+                component["root"]["gap"] = "0.7mm"
+                node["type"] += "_s"
+                out["components"][node["type"]] = component
             if low:
                 small = json.dumps(components[node["type"]])
                 small = small.replace('"class": "big"', '"class": "big", "style": {"font": "body"}')
@@ -1218,7 +1229,7 @@ def show(
     elif ctx.language and spec.get("language", ctx.language) != ctx.language and "" not in by_hand(spec):
         spec = settle(spec | {"pages": pages(spec)}, ctx)  # Home Assistant speaks another one since  @req HA-310
     document, parts = spec["document"], spec["parts"]
-    shape = size_class(display, spec.get("header"))
+    shape = size_class(display, header_of(spec))
     nodes = [g["children"] if g["type"] == "box" else [] for g in _grids(document)]
     arranged, begin = _arranged(nodes, spec["screens"], parts, shape)
     n = begin.pop()
@@ -1243,14 +1254,14 @@ def show(
         out["state"] = {k: v for k, v in out["state"].items() if k in read}
         out |= {"rotate": specs.ROTATE_S} if n > 1 else {}
     if display.shape != "round":
-        high, px = room(display, spec.get("header"))[1] + GAP_MM, display.dpi / 25.4
+        high, px = room(display, header_of(spec))[1] + GAP_MM, display.dpi / 25.4
         heights = {
             node["id"]: (high * p.rows / p.of - GAP_MM) * px
             for kids, places in zip(nodes, arranged, strict=True)
             for node, p in zip(kids, places, strict=True)
             if node.get("id") in parts
         }
-        document = _within(document, heights)
+        document = _within(document, heights, display.dpi)
     index = {tid: k for k, tid in enumerate(parts)}
     placed: list[list[dict[str, Any]]] = [[] for _ in range(n)]
     titles: list[str | None] = [None] * n
@@ -1262,7 +1273,7 @@ def show(
                 at = {k: getattr(p, k) for k in ("col", "row", "span", "rows", "cols", "of")} | {"seat": [*p.seat]}
                 placed[first + p.page].append(
                     {"index": index[tid], "size": parts[tid]["size"], **at}
-                    | _too_big(parts[tid]["tile"], display, spec.get("header"))
+                    | _too_big(parts[tid]["tile"], display, header_of(spec))
                 )
     for page_placed in placed:
         page_placed.sort(key=lambda t: (t["row"], t["col"]))

@@ -725,15 +725,15 @@
      },
      "climate": {
       "params": {
+       "goal": "",
        "hi": 35,
        "icon": null,
        "lines": 1,
        "lo": 7,
+       "mode": "",
        "name": null,
-       "now": "",
        "say": "{txt}",
-       "step": 0.5,
-       "unit": ""
+       "step": 0.5
       },
       "root": {
        "children": [
@@ -814,10 +814,18 @@
          "align": "center",
          "children": [
           {
-           "class": "big",
-           "text": "{sp}",
-           "text-align": "center",
-           "type": "label",
+           "children": [
+            {
+             "class": "big",
+             "text": "{sp}",
+             "text-align": "center",
+             "type": "label",
+             "width": "fill"
+            }
+           ],
+           "gap": 0,
+           "justify": "center",
+           "type": "col",
            "width": "fill"
           }
          ],
@@ -1605,7 +1613,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
@@ -1620,7 +1628,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
-         "lines": 2,
+         "lines": 1,
          "name": "Coffee",
          "say": "{t1.word}",
          "type": "tile",
@@ -1631,19 +1639,19 @@
           49.93,
           37.04
          ],
+         "goal": "Target",
          "height": "22.22%",
          "hi": 30,
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
-         "lines": 2,
+         "lines": 1,
          "lo": 7,
+         "mode": "{t2.mode}",
          "name": "Living",
-         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
-         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -1663,7 +1671,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
-         "lines": 2,
+         "lines": 1,
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
@@ -1678,7 +1686,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
-         "lines": 2,
+         "lines": 1,
          "name": "Speaker",
          "type": "media",
          "when": {
@@ -1700,7 +1708,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:palette",
          "id": "t5",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.14%"
@@ -1731,7 +1739,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
@@ -1772,7 +1780,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
-         "lines": 2,
+         "lines": 1,
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
          "type": "dimmer",
@@ -1795,7 +1803,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
-         "lines": 2,
+         "lines": 1,
          "name": "Robot",
          "say": "{t10.word}",
          "type": "vacuum",
@@ -1819,7 +1827,7 @@
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
-         "lines": 2,
+         "lines": 1,
          "lo": 0,
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
@@ -1855,7 +1863,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.29%"
@@ -1869,7 +1877,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
-         "lines": 2,
+         "lines": 1,
          "name": "Front door",
          "say": "{t13.word}",
          "type": "tile",
@@ -2693,15 +2701,15 @@
      },
      "climate": {
       "params": {
+       "goal": "",
        "hi": 35,
        "icon": null,
        "lines": 1,
        "lo": 7,
+       "mode": "",
        "name": null,
-       "now": "",
        "say": "{txt}",
-       "step": 0.5,
-       "unit": ""
+       "step": 0.5
       },
       "root": {
        "children": [
@@ -2782,10 +2790,18 @@
          "align": "center",
          "children": [
           {
-           "class": "big",
-           "text": "{sp}",
-           "text-align": "center",
-           "type": "label",
+           "children": [
+            {
+             "class": "big",
+             "text": "{sp}",
+             "text-align": "center",
+             "type": "label",
+             "width": "fill"
+            }
+           ],
+           "gap": 0,
+           "justify": "center",
+           "type": "col",
            "width": "fill"
           }
          ],
@@ -3573,7 +3589,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
@@ -3588,7 +3604,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
-         "lines": 2,
+         "lines": 1,
          "name": "Coffee",
          "say": "{t1.word}",
          "type": "tile",
@@ -3599,19 +3615,19 @@
           49.93,
           37.04
          ],
+         "goal": "Target",
          "height": "22.22%",
          "hi": 30,
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
-         "lines": 2,
+         "lines": 1,
          "lo": 7,
+         "mode": "{t2.mode}",
          "name": "Living",
-         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
-         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -3631,7 +3647,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
-         "lines": 2,
+         "lines": 1,
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
@@ -3646,7 +3662,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
-         "lines": 2,
+         "lines": 1,
          "name": "Speaker",
          "type": "media",
          "when": {
@@ -3668,7 +3684,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:palette",
          "id": "t5",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.14%"
@@ -3699,7 +3715,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
@@ -3740,7 +3756,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
-         "lines": 2,
+         "lines": 1,
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
          "type": "dimmer",
@@ -3763,7 +3779,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
-         "lines": 2,
+         "lines": 1,
          "name": "Robot",
          "say": "{t10.word}",
          "type": "vacuum",
@@ -3787,7 +3803,7 @@
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
-         "lines": 2,
+         "lines": 1,
          "lo": 0,
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
@@ -3823,7 +3839,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.29%"
@@ -3837,7 +3853,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
-         "lines": 2,
+         "lines": 1,
          "name": "Front door",
          "say": "{t13.word}",
          "type": "tile",
@@ -4661,15 +4677,15 @@
      },
      "climate": {
       "params": {
+       "goal": "",
        "hi": 35,
        "icon": null,
        "lines": 1,
        "lo": 7,
+       "mode": "",
        "name": null,
-       "now": "",
        "say": "{txt}",
-       "step": 0.5,
-       "unit": ""
+       "step": 0.5
       },
       "root": {
        "children": [
@@ -4750,10 +4766,18 @@
          "align": "center",
          "children": [
           {
-           "class": "big",
-           "text": "{sp}",
-           "text-align": "center",
-           "type": "label",
+           "children": [
+            {
+             "class": "big",
+             "text": "{sp}",
+             "text-align": "center",
+             "type": "label",
+             "width": "fill"
+            }
+           ],
+           "gap": 0,
+           "justify": "center",
+           "type": "col",
            "width": "fill"
           }
          ],
@@ -5541,7 +5565,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
@@ -5556,7 +5580,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
-         "lines": 2,
+         "lines": 1,
          "name": "Coffee",
          "say": "{t1.word}",
          "type": "tile",
@@ -5567,19 +5591,19 @@
           49.93,
           37.04
          ],
+         "goal": "Target",
          "height": "22.22%",
          "hi": 30,
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
-         "lines": 2,
+         "lines": 1,
          "lo": 7,
+         "mode": "{t2.mode}",
          "name": "Living",
-         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
-         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -5599,7 +5623,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
-         "lines": 2,
+         "lines": 1,
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
@@ -5614,7 +5638,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
-         "lines": 2,
+         "lines": 1,
          "name": "Speaker",
          "type": "media",
          "when": {
@@ -5636,7 +5660,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:palette",
          "id": "t5",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.14%"
@@ -5667,7 +5691,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
@@ -5708,7 +5732,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
-         "lines": 2,
+         "lines": 1,
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
          "type": "dimmer",
@@ -5731,7 +5755,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
-         "lines": 2,
+         "lines": 1,
          "name": "Robot",
          "say": "{t10.word}",
          "type": "vacuum",
@@ -5755,7 +5779,7 @@
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
-         "lines": 2,
+         "lines": 1,
          "lo": 0,
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
@@ -5791,7 +5815,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.29%"
@@ -5805,7 +5829,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
-         "lines": 2,
+         "lines": 1,
          "name": "Front door",
          "say": "{t13.word}",
          "type": "tile",
@@ -6629,15 +6653,15 @@
      },
      "climate": {
       "params": {
+       "goal": "",
        "hi": 35,
        "icon": null,
        "lines": 1,
        "lo": 7,
+       "mode": "",
        "name": null,
-       "now": "",
        "say": "{txt}",
-       "step": 0.5,
-       "unit": ""
+       "step": 0.5
       },
       "root": {
        "children": [
@@ -6718,10 +6742,18 @@
          "align": "center",
          "children": [
           {
-           "class": "big",
-           "text": "{sp}",
-           "text-align": "center",
-           "type": "label",
+           "children": [
+            {
+             "class": "big",
+             "text": "{sp}",
+             "text-align": "center",
+             "type": "label",
+             "width": "fill"
+            }
+           ],
+           "gap": 0,
+           "justify": "center",
+           "type": "col",
            "width": "fill"
           }
          ],
@@ -7509,7 +7541,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
@@ -7524,7 +7556,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
-         "lines": 2,
+         "lines": 1,
          "name": "Coffee",
          "say": "{t1.word}",
          "type": "tile",
@@ -7535,19 +7567,19 @@
           49.93,
           37.04
          ],
+         "goal": "Target",
          "height": "22.22%",
          "hi": 30,
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
-         "lines": 2,
+         "lines": 1,
          "lo": 7,
+         "mode": "{t2.mode}",
          "name": "Living",
-         "now": "{t2.cur}",
          "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
-         "unit": "°C",
          "when": {
           "landscape": {
            "type": "row"
@@ -7567,7 +7599,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
-         "lines": 2,
+         "lines": 1,
          "name": "Blind",
          "say": "{t3.word}",
          "type": "tile",
@@ -7582,7 +7614,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
-         "lines": 2,
+         "lines": 1,
          "name": "Speaker",
          "type": "media",
          "when": {
@@ -7604,7 +7636,7 @@
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:palette",
          "id": "t5",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.14%"
@@ -7635,7 +7667,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
-         "lines": 2,
+         "lines": 1,
          "name": "Kitchen",
          "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
@@ -7676,7 +7708,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
-         "lines": 2,
+         "lines": 1,
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
          "type": "dimmer",
@@ -7699,7 +7731,7 @@
          "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
-         "lines": 2,
+         "lines": 1,
          "name": "Robot",
          "say": "{t10.word}",
          "type": "vacuum",
@@ -7723,7 +7755,7 @@
          "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
-         "lines": 2,
+         "lines": 1,
          "lo": 0,
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
@@ -7759,7 +7791,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
-         "lines": 2,
+         "lines": 1,
          "name": "Evening",
          "type": "action",
          "width": "48.29%"
@@ -7773,7 +7805,7 @@
          "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
-         "lines": 2,
+         "lines": 1,
          "name": "Front door",
          "say": "{t13.word}",
          "type": "tile",

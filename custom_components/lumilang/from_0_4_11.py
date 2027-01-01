@@ -62,7 +62,6 @@ def one_form(spec: dict[str, Any]) -> dict[str, Any]:
         if kind == "bedside":
             tiles = [{**t, "size": "1x1"} for t in tiles if t.get("tile") != "clock"]
             page, tiles = {**page, "keys": True}, [dict(BEDSIDE), *tiles]
-            spec = {"header": "none", **spec}  # the time is the page's own
         if kind == "focus" and len(tiles) == 1:  # one tile a screen: it fills it
             page, kind = {**page, "fill": True}, "grid"
         gone = {"layout"} if kind in (None, "grid", "flow") else {"layout", "fill", "at"}

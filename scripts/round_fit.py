@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Every screen a round board can get, for frontend/perf/roundfit.mjs to draw and hold inside the glass.  @req HA-99
+"""Every screen a round board can get, for frontend/perf/roundfit.mjs to draw and hold inside the glass, and full pages
+of the others, whose tiles are as low as they get: no text there is cut.  @req HA-99 @req HA-211
 
     python scripts/round_fit.py OUT && node frontend/perf/roundfit.mjs OUT
 
@@ -31,6 +32,9 @@ SAMPLE = "21.5"
 LONG = "Garden house front door lamp"  # longer than any glass here is wide
 BOARDS = {k: b for k, b in display.BOARDS.items() if b.shape == "round"}
 BOARDS |= {"round_21": display.Display(480, 480, 229, "round", nodes=200)}
+FLAT = {k: b for k, b in display.BOARDS.items() if b.shape != "round"}
+FLAT |= {"wall_96": display.Display(1280, 800, 96), "wall_149": display.Display(1280, 800, 149)}
+TWO_LINES = "Temperature upstairs"  # a name that takes a second line on a narrow tile
 TIME = {"g.time.valid": 1, "g.time.hour": 20, "g.time.minute": 48}
 DRAWN = {"type": "box", "width": "fill", "height": "fill", "style": {"background-color": "accent"}}  # somebody's own
 TODAY = date(2026, 10, 5)
@@ -118,8 +122,20 @@ def main() -> int:
                 screens.append(
                     {"name": called, "doc": f"{called}.lumi.json", "size": size_px, "dpi": board.dpi, "state": {}}
                 )
+    for board_id, board in FLAT.items():
+        for size in SIZES:
+            tiles = [{"entity": entity_id, "size": size, "name": TWO_LINES} for entity_id in ENTITIES]
+            n, pages = 0, 1
+            while n < pages:
+                screen = compile_spec({"layout": "flow", "pages": [{"tiles": tiles}]}, board, CTX, page=n)
+                name, pages = f"{board_id}.full.{size}.{n}", screen["pages"]
+                (out / f"{name}.lumi.json").write_text(timed(screen["document"]))
+                about = {"name": name, "doc": f"{name}.lumi.json", "shape": "rect", "dpi": board.dpi}
+                state = state_of(screen["bindings"]) | screen["state"]
+                screens.append({**about, "size": f"{board.w}x{board.h}", "state": state})
+                n += 1
     (out / "screens.json").write_text(json.dumps(screens))
-    print(f"{len(screens)} round screens in {out}")
+    print(f"{len(screens)} screens in {out}")
     return 0
 
 

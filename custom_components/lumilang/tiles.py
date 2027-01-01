@@ -819,6 +819,18 @@ _SP = {
     "text-align": "center",
     "text": "{sp}",
 }
+# ... under what it is, where the tile has the room for that (a round screen's).
+_GOAL = {
+    "type": "col",
+    "width": "fill",
+    "gap": 0,
+    "justify": "center",
+    "children": [
+        {"type": "label", "class": "state", "width": "fill", "text-align": "center", "hidden": True}
+        | {"text": {"param": "goal"}},
+        _SP,
+    ],
+}
 _CAPTION = {"type": "label", "class": "state", "width": "12mm"}
 # A card's thermostat: the target between its keys, by name and with its unit. One that keeps a range, or is off and
 # has no target, shows that and no keys (`one` 0): a number to step from would be made up.
@@ -1724,8 +1736,8 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         ),
     },
     "climate": {
-        "params": {**_CLIMATE, "now": "", "unit": ""},
-        "root": _featured(_chip(opens=True), _row(_setpoint("-"), _SP, _setpoint("+"), width="fill")),
+        "params": {**_CLIMATE, "mode": "", "goal": ""},
+        "root": _featured(_chip(opens=True), _row(_setpoint("-"), _GOAL, _setpoint("+"), width="fill")),
     },
     # Read-only: what is playing, one row.
     "playing": {"params": _NAMED, "root": _tile(_art(), _texts(top=_TITLE))},

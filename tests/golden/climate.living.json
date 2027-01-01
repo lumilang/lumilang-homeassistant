@@ -226,15 +226,15 @@
   "components": {
    "climate": {
     "params": {
+     "goal": "",
      "hi": 35,
      "icon": null,
      "lines": 1,
      "lo": 7,
+     "mode": "",
      "name": null,
-     "now": "",
      "say": "{txt}",
-     "step": 0.5,
-     "unit": ""
+     "step": 0.5
     },
     "root": {
      "children": [
@@ -336,10 +336,18 @@
          "type": "button"
         },
         {
-         "class": "big",
-         "text": "{sp}",
-         "text-align": "center",
-         "type": "label",
+         "children": [
+          {
+           "class": "big",
+           "text": "{sp}",
+           "text-align": "center",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": 0,
+         "justify": "center",
+         "type": "col",
          "width": "fill"
         },
         {
@@ -590,6 +598,7 @@
         49.93,
         15.0
        ],
+       "goal": "Target",
        "height": "30.00%",
        "hi": 30,
        "hidden": false,
@@ -597,12 +606,11 @@
        "id": "t0",
        "lines": 2,
        "lo": 7,
+       "mode": "{t0.mode}",
        "name": "Living",
-       "now": "{t0.cur}",
        "say": "{t0.mode}{t0.cur == '' ? '' : ' · {t0.cur} °C'}",
        "step": 0.5,
        "type": "climate",
-       "unit": "°C",
        "when": {
         "landscape": {
          "type": "row"

@@ -1,0 +1,1 @@
+- A long name over a large value is no longer cut off at the top and the bottom of a low tile: it takes one line there.

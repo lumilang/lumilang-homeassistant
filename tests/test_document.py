@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 from dataclasses import replace
+import itertools
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,7 @@ from custom_components.lumilang.spec import SPEC_SCHEMA, Context, SpecError, asy
 
 from . import documents as drawn
 from .conftest import ANNOUNCE, fire
+from .test_spec import CTX
 
 CAPS = frozenset({*library.CAPS, "mdi"})
 BOARDS = {
@@ -797,10 +799,21 @@ async def test_a_reading_with_a_letter_in_its_number_keeps_the_font_that_has_it(
     assert ('"numeral"' in json.dumps(screen["document"]["components"])) is digits
 
 
-def test_tiles_keep_their_order_over_the_pages_unless_a_page_is_saved() -> None:  # @req HA-50
+def test_no_tile_starts_a_page_while_an_earlier_one_has_room_for_it() -> None:  # @req HA-50
     tall, one = (2, 2, 0), (1, 1, 0)  # on two columns of three rows: a tall one leaves room for two
-    assert [p.page for p in documents.arrange([tall, tall, one], "regular")] == [0, 1, 1]
-    assert [p.page for p in documents.arrange([tall, tall, one, one, one], "regular")] == [0, 1, 0, 0, 1]  # else three
+    assert [p.page for p in documents.arrange([tall, tall, one], "regular")] == [0, 1, 0]
+    assert [p.page for p in documents.arrange([tall, tall, one, one, one], "regular")] == [0, 1, 0, 0, 1]
+    rng = random.Random(7)
+    for shape, (columns, lines) in documents.SHAPES.items():
+        for _ in range(60):
+            sizes = [rng.choice(KINDS) for _ in range(rng.randint(2, 20))]
+            places = documents.arrange(sizes, shape)
+            held = [cell for p in places for cell in documents._held(p)]
+            for p in (p for p in places if p.page):
+                for page, row, col in itertools.product(range(p.page), range(lines), range(columns)):
+                    there = replace(p, page=page, col=col, row=row)
+                    fits = col + p.span <= columns and row + p.rows <= lines
+                    assert not fits or documents._held(there) & {*held}
 
 
 async def test_a_reading_in_a_low_row_is_drawn_inside_its_tile(hass: HomeAssistant) -> None:  # @req HA-110 @req HA-211
@@ -812,3 +825,19 @@ async def test_a_reading_in_a_low_row_is_drawn_inside_its_tile(hass: HomeAssista
     reading = next(n for g in documents._grids(screen["document"]) for n in g["children"] if n["id"] == "t0")
     assert reading["type"].endswith("_s") and reading.get("lines", 1) == 1
     assert '"font": "body"' in json.dumps(screen["document"]["components"][reading["type"]])
+
+
+def test_the_texts_and_keys_of_a_low_tile_stay_inside_it() -> None:  # @req HA-211
+    """scripts/round_fit.py draws full pages of every board; this is the rule it holds."""
+    names = {"sensor.outside": "Temperature in the lounge", "binary_sensor.window": "Window in the bedroom"}
+
+    def lines(glass: displays.Display) -> dict[str, tuple[str, Any]]:
+        tiles = [{"entity": e, "name": n} for e, n in names.items()]
+        out = compile_spec({"layout": "flow", "pages": [{"tiles": tiles}]}, glass, CTX)
+        nodes = [t for g in documents._grids(out["document"]) for t in g["children"]]
+        return {out["tiles"][t["id"]]: (t["type"], t.get("lines")) for t in nodes}
+
+    assert lines(displays.Display(800, 480, 133, nodes=200)) == {
+        "sensor.outside": ("reading", 1),
+        "binary_sensor.window": ("info", 1),
+    }

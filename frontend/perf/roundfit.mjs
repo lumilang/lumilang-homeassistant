@@ -1,5 +1,5 @@
 /* @req HA-99 */
-/* Every screen scripts/round_fit.py wrote for the round boards, drawn by the pinned renderer, read from its own tree: what a
+/* Every screen scripts/round_fit.py wrote, for the round boards and full pages for the others, drawn by the pinned renderer, read from its own tree: what a
  * person presses (a key) lies inside the glass's circle less MARGIN_MM, nothing to read or press is cut off by its tile
  * (clipped by a container that does not scroll), and nothing at all is drawn past that circle: a text, an icon, a dot, a
  * frame. Exits 1 on any finding, each named by screen and node.
@@ -50,13 +50,14 @@ function check(screen, rows) {
     const name = node.name || (node.text ? JSON.stringify(node.text) : node.type);
     const seen = up.filter((a) => a.type !== "label").reduce(clip, { x: node.x, y: node.y, w: node.w, h: node.h });
     const scrolls = up.some((a) => a.scroll && a.type !== "label" && a.depth > 0);
-    // A key's whole box is its target; a label's box may be wider than its ink, so it is cut where less than a line shows.
-    const cut = presses ? seen.w < node.w - 1 || seen.h < node.h - 1 : seen.h < node.h - 1 || seen.w < Math.min(node.w, node.h);
+    // A key's whole box is its target; a label's box may be wider than its ink, so it is cut where less than a line shows, and has 2 px free over its letters.
+    const cut = presses ? seen.w < node.w - 1 || seen.h < node.h - 1 : seen.h < node.h - 2 || seen.w < Math.min(node.w, node.h);
     if (!scrolls && cut) {
       findings.push(`${name}: cut off, ${seen.w}x${seen.h} of its ${node.w}x${node.h} px on the glass`);
       continue;
     }
     if (seen.w === 0 || seen.h === 0) continue; // scrolled out of its scroller: one drag brings it
+    if (screen.shape === "rect") continue;
     const card = presses && !reads && seen.w > TILE_TARGET_MM * px && seen.h > TILE_TARGET_MM * px;
     if (!presses) continue; // where a text is drawn is `drawn`'s: its box may be wider than its ink
     const points = card ? [[seen.x + seen.w / 2, seen.y + seen.h / 2]]
@@ -84,12 +85,12 @@ function drawn(screen, rgb) {
 const screens = JSON.parse(readFileSync(join(DIR, "screens.json"), "utf8"));
 let bad = 0;
 for (const screen of screens) {
-  const args = ["render", "--size", screen.size, "--dpi", String(screen.dpi), "--shape", "round", "--seed", "1", "--tick", "1000",
+  const args = ["render", "--size", screen.size, "--dpi", String(screen.dpi), "--shape", screen.shape ?? "round", "--seed", "1", "--tick", "1000",
     "--raw", "/out", "--doc", "/doc.lumi.json", "--state", JSON.stringify(screen.state)];
   const out = await run(module, { args, files: new Map([["doc.lumi.json", readFileSync(join(DIR, screen.doc))]]) });
-  const findings = out.code ? [`the renderer refused it (${out.code}): ${String(out.stderr).slice(-200)}`] : [...check(screen, tree(out.stdout)), ...drawn(screen, out.files.get(`out-${screen.size}.rgb`))];
+  const findings = out.code ? [`the renderer refused it (${out.code}): ${String(out.stderr).slice(-200)}`] : [...check(screen, tree(out.stdout)), ...(screen.shape === "rect" ? [] : drawn(screen, out.files.get(`out-${screen.size}.rgb`)))];
   for (const finding of findings) console.log(`${screen.name}: ${finding}`);
   bad += findings.length > 0;
 }
-console.log(`${screens.length - bad} of ${screens.length} round screens keep what is read and pressed inside the glass`);
+console.log(`${screens.length - bad} of ${screens.length} screens keep what is read and pressed inside the glass and its tiles`);
 process.exit(bad ? 1 : 0);
