@@ -251,7 +251,11 @@ async def test_an_error_while_removing_stops_neither_the_login_nor_the_deletion(
     left = {k for k in hass_storage if k.startswith(f"{DOMAIN}.ai_talk")}
     assert (f"{DOMAIN}.ai_talks" in left) == (fails == "the deletion")
     assert (f"{DOMAIN}.ai_talk.{talk_id}" in left) == (fails != "the login")
-    expected = {"the deletion": "were not all deleted", "one file": "please delete it yourself", "the login": "no broker"}
+    expected = {
+        "the deletion": "were not all deleted",
+        "one file": "please delete it yourself",
+        "the login": "no broker",
+    }
     assert expected[fails] in caplog.text
 
 
