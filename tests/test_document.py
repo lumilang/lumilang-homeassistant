@@ -238,9 +238,14 @@ async def test_a_moved_tile_stays_and_a_new_one_is_made(hass: HomeAssistant) -> 
     saved["parts"]["t1"]["bindings"]["t1.txt"]["template"] = "meins"  # by hand
     _nodes(saved)["t1"]["min-height"] = "30mm"
     moved = await _settled(hass, {**SPEC, "pages": pages}, saved)
-    assert [k["id"] for k in documents._grids(moved["document"])[0]["children"]] == ["t4", "t3", "t2", "t1", "t8"]
-    assert _nodes(moved)["t1"]["min-height"] == "30mm" and "meins" in json.dumps(moved["parts"]["t1"]["bindings"])
-    assert moved["parts"]["t8"]["tile"]["name"] == "Neu"
+    assert [k["id"] for k in documents._grids(moved["document"])[0]["children"]] == [f"t{n}" for n in range(5)]
+    assert (
+        _nodes(moved)["t3"]["min-height"] == "30mm"
+        and moved["parts"]["t3"]["bindings"]["t3.txt"]["template"] == "meins"
+    )
+    assert moved["parts"]["t4"]["tile"]["name"] == "Neu" and not (await _screens(hass, moved))["seven"]["dead"]
+    back = await _settled(hass, {**SPEC, "pages": [{**p, "tiles": p["tiles"][::-1]} for p in pages_of(moved)]}, moved)
+    assert _nodes(back)["t1"]["min-height"] == "30mm" and back["parts"]["t1"]["mark"] == saved["parts"]["t1"]["mark"]
 
 
 async def test_a_changed_device_renews_its_tile_but_not_one_changed_by_hand(hass: HomeAssistant) -> None:

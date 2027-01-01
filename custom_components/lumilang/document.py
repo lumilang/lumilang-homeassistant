@@ -175,9 +175,17 @@ def _sheet(child: dict[str, Any]) -> dict[str, Any]:
     return {"id": child["id"], "hidden": child["hidden"], "root": root}
 
 
+def _renamed(what: Any, ids: dict[str, str]) -> Any:
+    """`what` with each tile's id, and the keys that start with it, as `ids` says: a tile is named by its place."""
+    said = re.sub(r'(?<![\w.])t\d+(?=[._])|(?<="id": ")t\d+(?=")', lambda m: ids.get(m[0], m[0]), json.dumps(what))
+    return json.loads(said)
+
+
 def _mark(tile: Tile, entity: str | None) -> str:
-    """What a tile is now, to see later whether a person changed it; its entity's id left out, for that may change."""
-    said = json.dumps([tile.node, tile.layers, tile.bindings, tile.actions], sort_keys=True)
+    """What a tile is now, to see later whether a person changed it; its place and its entity left out, for they may
+    change."""
+    now = [tile.node, tile.layers, tile.bindings, tile.actions]
+    said = json.dumps(_renamed(now, {tile.node["id"]: "t"}), sort_keys=True)
     return hashlib.sha256(said.replace(entity or "\0", "").encode()).hexdigest()[:16]
 
 
@@ -198,6 +206,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
     asked = specs._pages(spec)
     titles = [p.get("title") for p in asked]
     kept: dict[int, dict[str, Any]] = {}  # id(Tile) -> the part it was
+    moved: dict[str, str] = {}  # a kept tile's id -> the one of its place now
     parts: dict[str, dict[str, Any]] = {}
     screens: list[tuple[dict[str, Any], list[Tile]]] = []
     lib: set[str] = set()
@@ -234,14 +243,15 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
             facts = _facts(ctx, tile, titles)
             tid = part_of(tile)
             part = left.pop(tid) if tid else None
+            place = f"t{len(parts)}"
             if part and (by_hand(tid, part) or (not card and facts in (None, part["facts"]))):
                 tiles.append(deepcopy(_taken(old, tid, part)))
                 kept[id(tiles[-1])] = part
+                moved[tid] = place
             else:
-                tid = tid or next(t for n in range(len(parts) + len(left) + 1) if (t := f"t{n}") not in (*parts, *left))
-                tiles.append(make(tile, tid))
+                tiles.append(make(tile, place))
                 fresh.append(k)
-            parts[tiles[-1].node["id"]] = {"tile": tile, "facts": part["facts"] if part and facts is None else facts}
+            parts[place] = {"tile": tile, "facts": part["facts"] if part and facts is None else facts}
         names, title = specs._own_names(
             page["tiles"], tiles, ctx, page.get("title"), spec.get("header") or specs.HEADERS[0]
         )
@@ -256,6 +266,11 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
                 tiles[k].actions = {f"{tiles[k].node['id']}.tap": [{"action": f"{specs.DOMAIN}.page", "data": to}]}
         screens.append(({"title": title} if title else {}, tiles))
     every = [t for _, ts in screens for t in ts]
+    for t in every:
+        if id(t) in kept:
+            t.node, t.layers, t.bindings, t.actions, t.state = _renamed(
+                [t.node, t.layers, t.bindings, t.actions, t.state], moved
+            )
     specs._apart(every)
     spans, own = {t.node["id"]: specs._span(t) for t in every}, {t.node["id"]: set(t.node) for t in every}
     document = _document(spec, screens, parts, ctx, old or {}, [t for t in every if id(t) in kept])

@@ -227,9 +227,9 @@ export interface InspectorProps {
 function MoveKeys({ onMove }: { onMove: (step: 1 | -1) => void }) {
   const { t } = useApp();
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 24 }}>
-      <button class="btn out" onClick={() => onMove(-1)}><Icon name="arrow-left" />{t("inspector.move_forward")}</button>
-      <button class="btn out" onClick={() => onMove(1)}><Icon name="arrow-right" />{t("inspector.move_back")}</button>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+      <button class="btn out" onClick={() => onMove(-1)}><Icon name="chevron-left" />{t("inspector.move_forward")}</button>
+      <button class="btn out" onClick={() => onMove(1)}><Icon name="chevron-right" />{t("inspector.move_back")}</button>
     </div>
   );
 }
@@ -420,6 +420,7 @@ export function Inspector(p: InspectorProps) {
           </button>
         ))}
       </div>
+      {p.onMove && <MoveKeys onMove={p.onMove} />}
       <h3>{t("inspector.name")}</h3>
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>
@@ -512,7 +513,6 @@ export function Inspector(p: InspectorProps) {
       <h3>{t("inspector.looks")}</h3>
       <Looks tile={tile} onChange={(w) => p.onTile({ while: w })} />
       </>}
-      {p.onMove && <MoveKeys onMove={p.onMove} />}
       <div style={{ marginTop: 24 }}>
         <button class="btn danger" onClick={p.onRemove}><Icon name="delete-outline" />{t("inspector.remove")}</button>
       </div>
