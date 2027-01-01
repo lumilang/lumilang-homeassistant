@@ -543,7 +543,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   }, [design?.id, warnedNow]);
   // An AI's draft waits for Keep or Undo first: the note would lie over them on a phone.
   const undecided = design ? [drafted, changeDrafted].some((d) => d && d === ops.serialize(design)) : false;
-  const noteShown = mode === "edit" && fresh.length > 0 && !undecided;
+  // Only what is still so: undoing the draft takes its warnings with it.
+  const news = fresh.filter((f) => warned.some((w) => warnKey(w) === warnKey(f) && w.message === f.message));
+  const noteShown = mode === "edit" && news.length > 0 && !undecided;
   useEffect(() => { if (!noteShown) return; const id = setTimeout(() => setFresh([]), 8000); return () => clearTimeout(id); }, [fresh, noteShown]);
 
   // Undo, redo and save from anywhere in the editor that isn't a text field (the latest handlers, via `keys`).
@@ -1377,7 +1379,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             {noteShown && (
               <div class="alert warn fresh" role="status">
                 <Icon name="alert-circle-outline" />
-                <span class="grow">{t("editor.new_warnings", { n: fresh.length, text: humanFinding(fresh[0]) })}</span>
+                <span class="grow">{t("editor.new_warnings", { n: news.length, text: humanFinding(news[0]) })}</span>
                 <button class="btn text" onClick={() => { setShowFindings(true); setFresh([]); }}>{t("editor.show_issues")}</button>
                 <button class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={() => setFresh([])}><Icon name="close" /></button>
               </div>
