@@ -113,7 +113,7 @@ function seats(sizes: Sized[], columns: number, lines: number, most: number, own
   sizes.forEach((_, i) => {
     if (out[i]) return;
     for (let k = from * columns * lines; !out[i]; k++) take(i, Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines);
-    if (!dense) from = out[i].page;
+    if (!dense) from = (out as Seat[])[i].page;
   });
   return out;
 }

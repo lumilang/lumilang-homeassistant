@@ -131,6 +131,10 @@ def schema() -> dict:
                             "type": "boolean",
                             "description": "a grid page's tiles grow over the cells it leaves free",
                         },
+                        "keys": {
+                            "type": "boolean",
+                            "description": "its 1x1 tiles are keys in a row, as under a bedside page's clock",
+                        },
                         "tiles": tiles,
                     },
                 },

@@ -30,6 +30,7 @@ from .tiles import (
     CHART_CLASSES,
     CHART_COMPONENTS,
     CHIP_MM,
+    CLASSES,
     CLOCK_GLOBALS,
     COMPONENTS,
     KEYS,
@@ -426,7 +427,8 @@ def settle(
         if tile.get("tile") == "lumilang":
             t.rows = max(t.rows, specs.drawn_cells(tile["node"], cell, dpi)[0])
         t.low = int(t.rows == 2 and t.size == "2x1" and t.node["type"] in ROWS and not card)
-        if alone and t.size == "1x1":  # @req HA-46
+        kids = COMPONENTS.get(t.node["type"], {}).get("root", {}).get("children") or []
+        if alone and (t.size == "1x1" or (t.rows == 1 and len(kids) == 2 and _headed(kids))):  # @req HA-46
             t.low = -1
         return t
 
@@ -1074,8 +1076,9 @@ def enlarged(document: dict[str, Any], large: set[str]) -> dict[str, Any]:
             if "glyph" in cls and v.get("type") in ("image", "shapes"):
                 out |= {"width": ICON_PX, "height": ICON_PX} | ({"fit": "contain"} if v["type"] == "image" else {})
         worn = [k.get("class") for k in v.get("children") or [] if isinstance(k, dict)]
-        if "name" in worn and "big" not in worn and "big" in classes:  # no reading, which alone is as large
+        if "name" in worn and "big" not in worn:  # no reading, which alone is as large
             out["children"][worn.index("name")]["class"] = "big"
+            made.setdefault("big", classes.get("big", CLASSES["big"]))
         return out
 
     def wear(name: Any) -> Any:
@@ -1101,7 +1104,7 @@ def enlarged(document: dict[str, Any], large: set[str]) -> dict[str, Any]:
             else:
                 grid["children"][n] = more(node)
     rest = {k: v for k, v in components.items() if f'"{k}"' in json.dumps([root, document.get("layers"), used])}
-    return {**document, "root": root, "classes": {**classes, **made}, "components": rest | used}
+    return {**document, "root": root, "classes": {**made, **classes}, "components": rest | used}
 
 
 def _joined(document: dict[str, Any] | None, places: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
