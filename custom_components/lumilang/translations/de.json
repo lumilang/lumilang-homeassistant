@@ -1017,6 +1017,9 @@
     },
     "studio_design_refused": {
       "message": "Dieses Home Assistant kann das Design nicht zeigen. Öffne es im Studio, speichere es neu und schicke es."
+    },
+    "tile_by_hand": {
+      "message": "Die Kachel „{name}“ wurde von Hand geändert. Ihre Einstellungen lassen sich nicht mehr ändern. Entferne sie, speichere, und füge sie neu hinzu."
     }
   },
   "issues": {

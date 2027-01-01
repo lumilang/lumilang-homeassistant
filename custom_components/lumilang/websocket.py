@@ -91,7 +91,7 @@ from .icons import mdi_name
 from .library import LIBRARY
 from .lineage import async_shares
 from .lumilang import LumiLangError
-from .messages import send_translated
+from .messages import async_error_text, send_translated
 from .outlines import async_outlines
 from .panel import ACTIONS_SCHEMA, DATA_DEFAULT_DARK_THEME, DATA_DEFAULT_THEME, DATA_THEMES, action_scripts
 from .repairs import PANEL_AWAY
@@ -1107,7 +1107,10 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
                 screen["document"] = documents.resolved(screen["document"], board_display(ref))
             screen["document"] = await async_write_out(hass, screen["document"])
     except (SpecError, LumiLangError, vol.Invalid, WriteOutError) as err:
-        finding = {"severity": "error", "code": "compile", "message": str(err)}
+        said = str(err)
+        if isinstance(err, documents.ByHand):
+            said = await async_error_text(hass, err.translation_key, **(err.translation_placeholders or {}))
+        finding = {"severity": "error", "code": "compile", "message": said}
         result = {"verdict": None, "columns": None, "pages": 0, "layout": [], "findings": [finding], "screen": None}
         connection.send_result(msg["id"], {"ok": False, "checked_by": DOMAIN, "board": ref, **result})
         return

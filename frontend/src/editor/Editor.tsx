@@ -308,6 +308,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const boardOf = (d: Design) => shownOn(boardById(boards, d.board), panels, d.id, ticked);
   // One object while its inputs hold: shownOn makes a new one, and the glass and the local compile key on it.
   const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels, ticked]);
+  const made = design && boardById(boards, design.board), on = panels.filter((p) => p.design_id === design?.id);
+  const drawnOn = made && on.length && (made.w !== board.w || made.h !== board.h) ? { board: made.name, panel: (on.find((p) => p.panel_id === ticked) ?? on[0]).name } : undefined;
   // A custom theme's saved version is part of what is drawn: a save of the theme draws the glass again.
   const keyOf = (d: Design) => {
     const own = idOf(d.theme);
@@ -1178,7 +1180,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         {/* Undo, Redo, AI and Share stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
         <button class="icb" aria-label={t("editor.undo")} title={t("editor.undo_key")} disabled={!hist.current.canUndo} onClick={undo}><Icon name="undo" /></button>
-        <button class="icb" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
+        <button class="icb redo" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
         <button class="btn text tb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /><span>{t("ai.title")}</span></button>
         {api.sharePublish && <button class="btn text tb" aria-label={t("sharing.share")} title={shareOff ?? t("sharing.share")} aria-disabled={!!shareOff || undefined} onClick={() => setSharing(true)}><Icon name="share-variant" /><span>{t("sharing.share")}</span></button>}
         <Menu label={t("editor.more")} items={[
@@ -1322,7 +1324,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <span class="lbl">{t("editor.one_to_one")}</span>
             </label>
           </div>
-          {mode === "edit" && fresh.length > 0 && (
+          {mode === "edit" && fresh.some((f) => warned.includes(f) || warned.some((w) => warnKey(w) === warnKey(f))) && (
             <div class="alert warn fresh" role="status">
               <Icon name="alert-circle-outline" />
               <span class="grow">{t("editor.new_warnings", { n: fresh.length, text: humanFinding(fresh[0]) })}</span>
@@ -1360,6 +1362,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             board={board}
             compiled={compiled}
             panels={panels}
+            drawnOn={drawnOn}
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
             onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}

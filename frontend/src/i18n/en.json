@@ -1736,6 +1736,7 @@
   "size.use": "Use this size",
   "size.copy": "Make a copy in this size",
   "size.on_panel": "{panels} shows this design and draws it on its own {size} px screen. For another size, make a copy.",
+  "size.drawn_on": "Designed for {board}. You see it here as {panel} draws it.",
   "size.button": "Screen size and type: {w} × {h}",
   "path.reads": "Your AI reads your home and your designs. It never controls anything. Nothing is saved until you say so. Text and values written into your designs are read as they are.",
   "cai.asked": "Your assistant asks to save version {n} as “{name}”. Nothing is saved until you confirm.",

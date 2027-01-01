@@ -323,7 +323,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .prow .onp { font-size: 11px; color: var(--primary-color); white-space: nowrap; }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; background: var(--df-canvas); }
 .edbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--divider-color); background: var(--primary-background-color); flex-wrap: wrap; }
-.nm-in { font-size: 16px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: none; max-width: 220px; color: var(--primary-text-color); font-family: inherit; }
+.nm-in { font-size: 16px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: none; max-width: 220px; text-overflow: ellipsis; color: var(--primary-text-color); font-family: inherit; }
 .nm-in:hover { border-color: var(--divider-color); }
 .nm-in:focus { border-color: var(--primary-color); outline: none; }
 .nm-wrap { position: relative; display: inline-flex; }
@@ -564,7 +564,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .size-note.right { left: auto; right: 4px; }
 .tile.hit.refused .size-note { background: var(--error-color); }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
+.handle { position: absolute; right: 0; bottom: 0; width: min(44px, 34%); height: min(44px, 50%); cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of
    the 44 px lies inside the tile: over the tile above only what is seen answers. */
 .tile-x { position: absolute; top: -16px; right: 0; width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; }
@@ -980,7 +980,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 [data-tabs] .mtabs button svg { width: 22px; height: 22px; }
 [data-tabs] .mtabs button[aria-selected="true"] { color: var(--primary-color); }
 [data-tabs] .stage { padding: 12px 2px; }
-[data-tabs] .hide-narrow { display: none !important; }
+[data-tabs] .hide-narrow, [data-tabs] .icb.redo:disabled { display: none !important; }
 [data-tabs] .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
 [data-tabs] .top .nm-wrap { min-width: 0; }
 [data-tabs] .top .sel-board, [data-tabs] .top .sel-layout { max-width: 24vw; padding: 0 6px; }

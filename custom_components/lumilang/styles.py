@@ -56,6 +56,8 @@ def _material() -> dict[str, Any]:
         "name": {"states": lit},
         "state": {"states": lit},
         "big": {"states": lit},
+        "count": {"states": lit},
+        "unit": {"states": lit},
         "head": {"border-radius": "3mm", "states": {"pressed": {"background-color": "surface-3"}}},
         "feature": {"background-color": "surface-3", "states": pressed},
         "step": {"background-color": "surface-3", "states": pressed},
@@ -306,7 +308,9 @@ def _mirror_lit(node: Any) -> Any:
     out = {k: _mirror_lit(v) for k, v in node.items()}
     cls = node.get("class")
     if cls == "tile" and "checked" in node:
-        out["children"] = _lit_text(out.get("children") or [], node["checked"], ("name", "state", "big"))
+        out["children"] = _lit_text(
+            out.get("children") or [], node["checked"], ("name", "state", "big", "count", "unit")
+        )
     elif cls == "ha_tile" and "checked" not in node:
         ico = next((c for c in node.get("children") or [] if isinstance(c, dict) and c.get("class") == "ha_ico"), None)
         if ico and "checked" in ico:
