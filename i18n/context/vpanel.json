@@ -209,6 +209,7 @@
     "ed_photo_remove": "Key on a small picture, before sending.",
     "ed_photos_many": "More photos were chosen than can go along.",
     "ed_photos_kind": "A file the browser cannot read as a picture.",
+    "ed_photos_big": "A file that is too large to open.",
     "ed_photos_without": "Key beside “cannot be given photos”.",
     "ed_blind": "Said before anything is sent.",
     "ed_blind_other": "Said before anything is sent; both are names of AIs in Home Assistant.",

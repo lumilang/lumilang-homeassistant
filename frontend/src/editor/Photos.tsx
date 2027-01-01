@@ -119,7 +119,7 @@ export function PhotoRow({ photos, agent, agents, onAgent, busy }: { photos: Pho
         </ul>
       )}
       {adding && <p class="fine" role="status">{t("photos.adding")}</p>}
-      {problem && <div class="alert warn" role="alert"><Icon name="alert-circle-outline" /><span class="grow">{t(problem === "many" ? "photos.many" : "photos.kind", { n: MOST })}</span></div>}
+      {problem && <div class="alert warn" role="alert"><Icon name="alert-circle-outline" /><span class="grow">{t(problem === "many" ? "photos.many" : problem === "big" ? "photos.big" : "photos.kind", { n: MOST })}</span></div>}
       {!!list.length && reader === null && (
         <div class="alert warn" role="alert">
           <Icon name="alert-circle-outline" />

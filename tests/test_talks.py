@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.lumilang import draft, talks
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang.install import INSTALLS
 from custom_components.lumilang.talks import TALKS, Talks
 
 from .test_draft import Ai, answer, asking, dashboard, home, ws  # noqa: F401
@@ -210,6 +211,48 @@ async def test_removing_lumilang_deletes_every_conversation(home, asking, say, h
     assert not kept()
     if running:
         assert (await say("talk/get", of=of))["turns"] == [] == (await say("talk/get", of=made))["turns"]
+
+
+@pytest.mark.parametrize("fails", ["the deletion", "one file", "the login"])
+async def test_an_error_while_removing_stops_neither_the_login_nor_the_deletion(home, say, hass_storage, caplog, fails):  # noqa: F811
+    of = await _design(home)
+    await _asked(say, of, "a wish", pages=PAGES)
+    talk_id = home.data[TALKS].find(of)
+    await home.data[TALKS]._store.async_save({"talks": home.data[TALKS]._index})
+    for entry in home.config_entries.async_entries(DOMAIN):
+        home.config_entries._entries.pop(entry.entry_id)  # only the panel is left
+    panel = MockConfigEntry(domain=DOMAIN, unique_id="dfp_1", data={"panel_id": "dfp_1", "transport": "ha"})
+    panel.add_to_hass(home)
+    done, remove, wipe = [], Store.async_remove, Talks.async_wipe
+
+    async def revoke(*_):
+        done.append("login")
+        if fails == "the login":
+            raise OSError("no broker")
+
+    async def delete(self):
+        done.append("talks")
+        if fails == "the deletion":
+            raise OSError("disk")
+        await wipe(self)
+
+    async def file(self):
+        if fails == "one file" and self.key.endswith(talk_id):
+            raise OSError("disk")
+        await remove(self)
+
+    with (
+        patch.object(home.data[INSTALLS], "async_revoke", revoke),
+        patch.object(Talks, "async_wipe", delete),
+        patch.object(Store, "async_remove", file),
+    ):
+        await home.config_entries.async_remove(panel.entry_id)
+    assert done == ["login", "talks"]  # what can still be used from outside goes first
+    left = {k for k in hass_storage if k.startswith(f"{DOMAIN}.ai_talk")}
+    assert (f"{DOMAIN}.ai_talks" in left) == (fails == "the deletion")
+    assert (f"{DOMAIN}.ai_talk.{talk_id}" in left) == (fails != "the login")
+    expected = {"the deletion": "were not all deleted", "one file": "please delete it yourself", "the login": "no broker"}
+    assert expected[fails] in caplog.text
 
 
 async def test_clearing_before_the_drawings_are_read_loses_none(home, asking):  # noqa: F811

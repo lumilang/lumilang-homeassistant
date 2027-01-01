@@ -13,6 +13,7 @@ import asyncio
 import base64
 from collections.abc import Callable
 import json
+import logging
 from pathlib import Path
 import re
 import secrets
@@ -20,6 +21,7 @@ from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
@@ -29,6 +31,8 @@ from . import photos
 from .const import DOMAIN
 from .designs import DESIGNS, MAX_PAGES
 from .spec import HEADERS
+
+_LOGGER = logging.getLogger(__name__)
 
 TALKS: HassKey[Talks] = HassKey(f"{DOMAIN}_talks")
 # One conversation at most. Over it the oldest versions go first, then the oldest turns: the words stay longest.
@@ -43,7 +47,7 @@ type Turn = dict[str, Any]
 
 
 def _size(value: Any) -> int:
-    return len(json.dumps(value, ensure_ascii=False))
+    return len(json_bytes(value))
 
 
 def told(turn: Turn) -> Turn:
@@ -218,9 +222,11 @@ class Talks:
         async with self._lock:
             talks = self._index.keys() | await self.hass.async_add_executor_job(kept)
             self._index = {}
-            for talk_id in talks:
-                await self._file(talk_id).async_remove()
-            await self._store.async_remove()
+            for store in (*map(self._file, talks), self._store):
+                try:
+                    await store.async_remove()
+                except OSError as err:  # the others still go
+                    _LOGGER.error("%s could not be deleted, please delete it yourself: %s", store.path, err)
 
     async def async_gone(self, design_id: str) -> None:
         """The person deleted a design: what was said about it goes with it, unless another kept one came from it."""
@@ -246,11 +252,17 @@ class Talks:
 
 async def async_wipe(hass: HomeAssistant) -> None:
     """LumiLang's last entry was removed: the conversations go, and the requests the drawings remember. An entry can be
-    removed while LumiLang is not running (disabled, or its setup failed)."""
+    removed while LumiLang is not running (disabled, or its setup failed). An error is logged and stops nothing else."""
     from .draft import DRAFTS, Drafts
 
-    await (hass.data.get(TALKS) or Talks(hass)).async_wipe()
-    await (hass.data.get(DRAFTS) or Drafts(hass)).async_forget()
+    for delete in (
+        (hass.data.get(TALKS) or Talks(hass)).async_wipe,
+        (hass.data.get(DRAFTS) or Drafts(hass)).async_forget,
+    ):
+        try:
+            await delete()
+        except Exception:
+            _LOGGER.exception("The conversations with the AI were not all deleted")
 
 
 # --- the commands -------------------------------------------------------------------------

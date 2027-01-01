@@ -10280,6 +10280,11 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "photos.big": {
+    "sha": "4c8bba8b8993",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "photos.cannot": {
     "sha": "f9122c7c00ba",
     "review": "machine",

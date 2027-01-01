@@ -1837,6 +1837,7 @@
   "photos.adding": "Die Fotos werden vorbereitet …",
   "photos.many": "Zu einer Anfrage passen nur {n} Fotos, die übrigen wurden nicht hinzugefügt.",
   "photos.kind": "Eine Datei ließ sich nicht als Foto öffnen und wurde nicht hinzugefügt. Ein JPEG oder PNG geht.",
+  "photos.big": "Eine Datei ist größer als 50 MB und wurde nicht hinzugefügt. Nimm ein kleineres Foto.",
   "photos.cannot": "{name} kann keine Fotos bekommen. Dafür braucht es einen KI-Task, der Bilder annimmt: Füge ihn in Home Assistant bei deiner KI hinzu, oder schick deine Anfrage ohne Fotos.",
   "photos.cannot_other": "{name} kann keine Fotos bekommen. {other} kann es.",
   "photos.use_other": "{other} nehmen",

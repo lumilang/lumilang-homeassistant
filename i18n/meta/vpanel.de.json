@@ -412,6 +412,11 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "ed_photos_big": {
+    "sha": "4c8bba8b8993",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "ed_photos_without": {
     "sha": "4ce0b7ced7ff",
     "review": "machine",

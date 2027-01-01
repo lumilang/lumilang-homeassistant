@@ -338,6 +338,7 @@
     "photos.adding": "While they are made smaller.",
     "photos.many": "More photos were chosen than can go along.",
     "photos.kind": "A file the browser cannot read as a picture.",
+    "photos.big": "A file that is too large to open.",
     "photos.cannot": "Said before anything is sent. “AI task” is Home Assistant's own word (KI-Task).",
     "photos.cannot_other": "Said before anything is sent; both are names of AIs in Home Assistant.",
     "photos.use_other": "Key: chooses the AI that takes photos.",
