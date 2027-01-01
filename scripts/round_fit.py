@@ -3,8 +3,8 @@
 
     python scripts/round_fit.py OUT && node frontend/perf/roundfit.mjs OUT
 
-Each round board of display.py's table gets each test entity (tests/test_spec.py's) as a tile of each size, and the clock
-in each of its sizes. Every binding reads its default, but a blank text
+Each round board of display.py's table gets each test entity (tests/test_spec.py's) as a tile of each size, and
+the clock in each of its sizes. Every binding reads its default, but a blank text
 reads SAMPLE and a forecast a week of days, so what a screen shows when it has data is drawn. OUT holds the
 documents and screens.json, one entry per screen: name, document, size, dpi, state.
 """

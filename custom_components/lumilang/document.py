@@ -387,8 +387,8 @@ def _facts(ctx: specs.Context, tile: dict[str, Any], titles: list[str | None]) -
 
 def settle(spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list[str] | None = None) -> dict[str, Any]:
     """`spec`, its `pages` now in its document: a tile it has is moved, a new one made, one no longer there dropped.
-    `card`: the mm of a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost` gets
-    the name of each tile changed by hand that is not taken over, and "" for a change around the tiles."""
+    `card`: the mm of a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost`
+    gets the name of each tile changed by hand that is not taken over, and "" for a change around the tiles."""
     old, left = _joined(spec.get("document"), spec.get("places") or {}), dict(spec.get("parts") or {})
     asked = specs._pages(spec)
     titles = [p.get("title") for p in asked]
