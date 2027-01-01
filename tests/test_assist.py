@@ -531,3 +531,17 @@ async def test_a_version_acts_only_once_the_person_said_so(hass, mqtt_mock, pane
     await hass.async_block_till_done()
     assert len(lit) == 1 and not unlocked and not ran
     assert not (await call(client, type=f"{T}/try_act", session="other", on=True))["success"]
+
+
+async def test_a_press_is_tried_and_previewed_as_a_tap_and_the_entry_stays(
+    hass, mqtt_mock, panel_entry, hass_ws_client
+):
+    key = {"type": "button", "id": "b", "text": "x", "on": {"press": "page.next"}}
+    document = {"lumilang": 1, "id": "d", "root": key}
+    entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/preview", panel_id="disp-b2", entry_id=entry["id"]))["success"]
+    await hass.async_block_till_done()
+    (sent, _), *_ = published(mqtt_mock, "dn/lumilang/doc")
+    assert json.loads(sent)["root"]["on"] == {"tap": "page.next"}
+    assert hass.data[HISTORY].get(entry["id"])["document"] == document

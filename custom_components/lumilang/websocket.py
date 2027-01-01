@@ -125,7 +125,7 @@ from .wiring import (
     wire_entity,
     wire_service,
 )
-from .write_out import WriteOutError, async_write_out
+from .write_out import WriteOutError, async_write_out, press_as_tap
 
 SIGNAL_PANELS = f"{DOMAIN}_panels"
 ERR_CONFLICT = "conflict"
@@ -1634,7 +1634,7 @@ class TrySession:
         theme = None if board_display(board_ref(self.ref)).paper else self._look()
         screen = await self._compiled(page, design_page, theme)
         async with self._writing:
-            document = await async_write_out(self.hass, screen["document"])
+            document = press_as_tap(await async_write_out(self.hass, screen["document"]))  # as a panel is sent it
         if self.closed or self.stopped:  # the editor left while this compiled
             return
         display = board_display(board_ref(self.ref))

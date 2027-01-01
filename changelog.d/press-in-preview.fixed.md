@@ -1,0 +1,1 @@
+- A button whose action is written as `press` also works in the editor's preview and on a dashboard card, as a tap.
