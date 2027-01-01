@@ -569,8 +569,9 @@ class Screen extends HTMLElement {
         this._noteTimer = setTimeout(() => { this._scaled.hidden = true; }, NOTE_MS);
     }
 
-    /* The bars beside a screen of another shape take the colour of its corner. */
+    /* The bars beside a screen of another shape take the colour of its corner; a round one's corners are not there. */
     _bars(ctx) {
+        if (this._canvas.style.borderRadius) return;
         try {
             const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
             if (a) this._stage.style.background = `rgb(${r}, ${g}, ${b})`;
@@ -819,6 +820,7 @@ class Screen extends HTMLElement {
             await new Promise(requestAnimationFrame);   // laid out, so size() measures the page
             if (gen !== this._gen) return;
             const display = this.mirrorOf ? info.display : this.size();
+            this._canvas.style.borderRadius = display?.shape === "round" ? "50%" : "";   // what a round glass does not show
             this._stage.style.background = "";
             const type = this.mirrorOf ? WS.mirror : WS.connect;
             const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null, pictures: () => this._showStatus(gen) };

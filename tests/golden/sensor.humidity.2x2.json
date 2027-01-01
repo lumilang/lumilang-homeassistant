@@ -940,6 +940,7 @@
         }
        ],
        "height": "7.5mm",
+       "min-height": 44,
        "padding": 0,
        "type": "box",
        "width": "fill"
@@ -1161,6 +1162,7 @@
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
+     "min-height": 22,
      "type": "row",
      "width": "fill"
     },

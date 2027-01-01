@@ -84,10 +84,14 @@ def _bands(card: Display, header: str | None) -> dict[str, float]:
 PAGE_DOTS = {
     "page_dot": {"background-color": "surface-3", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
     "page_dot_on": {"background-color": "fg", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
+    "page_dot_far": {"background-color": "surface-3", "border-radius": "0.45mm", "width": "0.9mm", "height": "0.9mm"},
 }
+# On a round glass both bands are low and what they say stands at their inner edge, where the circle is wider; the
+# tile between them has no frame, for a box that fills the circle would lose its corners.  @req HA-99
+ROUND_BAND, ROUND_WIDE = 12.5, 84  # % of the glass
 CLEAR = {
-    "head": {"round": {"height": "15.5%", "justify": "center"}, "tiny": {"hidden": True}},
-    "dots": {"round": {"height": "15.5%"}, "tiny": {"hidden": True}},
+    "head": {"round": {"height": f"{ROUND_BAND}%", "justify": "center", "align": "end"}, "tiny": {"hidden": True}},
+    "dots": {"round": {"type": "box", "height": f"{ROUND_BAND}%"}, "tiny": {"hidden": True}},
 }
 # What the tiles are made for, whatever the screen: touch, and what a panel needs to draw the document.
 CAPS = frozenset({"mdi", "tint_state", WHILE_CAP})
@@ -121,7 +125,9 @@ def room(display: Display, header: str | None = None) -> tuple[float, float]:
     """The mm a page has on a screen, between the edges and the two bands."""
     wide, high = display.mm
     bands = BARE + 3.5 if header == "none" else 8.0
-    return (wide * 0.795, high * 0.69) if display.shape == "round" else (wide - 5.0, high - bands - 0.5)
+    if display.shape == "round":
+        return ((wide - 2) * 0.7, (high - 2) * 0.7)  # the square inside the circle, clear of its edge
+    return (wide - 5.0, high - bands - 0.5)
 
 
 GONE = -1  # the page of a heading that a screen has no room for
@@ -467,16 +473,22 @@ def _arranged(
     return places, ends
 
 
-def _place(nodes: list[dict[str, Any]], places: list[Place], n: int, shape: str, first: int, paged: bool) -> None:
+def _place(
+    nodes: list[dict[str, Any]], places: list[Place], n: int, shape: str, first: int, paged: bool, drawn: set[str]
+) -> None:
     """Puts each node of a design page where the `n`th size class shows it."""
     for node, place in zip(nodes, places, strict=True):
         off = specs._on_page(first + place.page) if paged else False
         at = _box(place, shape) | {"hidden": off if place.page != GONE else True}
+        if shape == "round" and node.get("id") in drawn:
+            at |= {"width": "78%", "height": "87%"}  # `room`'s square
         if place.low > 0:
             at["type"] = "row"
         elif node.get("when", {}).get("regular", {}).get("type"):
             at["type"] = "col"
-        if place.low < 0 or (shape == "round" and node.get("class") != "state"):  # its icon over its name
+        if shape == "round" and seated(COMPONENTS.get(str(node.get("type")), {})):
+            at.pop("type", None)  # `_round` says where its parts are
+        elif place.low < 0 or (shape == "round" and node.get("class") != "state"):  # its icon over its name
             at |= {"type": "col", "align": "center", "justify": "center"}
         _patch(node, n, shape, at)
 
@@ -495,22 +507,91 @@ def _patch(node: dict[str, Any], n: int, shape: str, at: dict[str, Any]) -> None
 
 
 def _centred(component: dict[str, Any], page: bool) -> dict[str, Any]:
-    """A tile of one row with its texts in the middle and its name large, where its icon stands over them: on a round
-    screen, and `page` (one key, alone on its page) on any."""  # @req HA-46
+    """A tile of one row, alone on its `page`: its texts in the middle, its name large under its icon."""  # @req HA-46
     root = component["root"]
-    for texts in root["children"] if root["type"] == "row" else []:
+    for texts in root["children"] if page and root["type"] == "row" else []:
         if "class" in texts or texts["type"] != "col":
             continue
         for x in texts["children"]:
             large = {"class": "big"} if x.get("class") == "name" else {}
             if x["type"] == "label":
-                said = {"text-align": "center", **large}
-                x |= said if page else {"when": {"round": said}}
+                x |= {"text-align": "center", **large}
+    return component
+
+
+def seated(component: dict[str, Any]) -> str:
+    """How a tile sits in a circle (HA-99): "key", its icon large in the middle between its name and its state; "part",
+    what it has beside them there, a line or a key; "control", its slider or keys there, its name and state over them
+    and its icon below; else "", as it is but in the middle."""
+    kids = component.get("root", {}).get("children") or []
+    if _headed(kids):
+        return {2: "key", 3: "part"}.get(len(kids), "")
+    return "control" if len(kids) > 1 and _headed(kids[0].get("children") or []) and _controls(kids[1]) else ""
+
+
+def _headed(kids: list[dict[str, Any]]) -> bool:
+    """An icon, then a name over a state."""
+    return (
+        len(kids) > 1
+        and "chip" in kids[0].get("class", ())
+        and {k["type"] for k in kids[1].get("children", [])} == {"label"}
+    )
+
+
+def _controls(v: dict[str, Any]) -> list[dict[str, Any]]:
+    return [k for k in (v, *(v.get("children") or [])) if k.get("class") in ("feature", "rail")]
+
+
+def _round(component: dict[str, Any]) -> dict[str, Any]:
+    """A component with its parts where a round glass has the most room for each."""  # @req HA-99
+    how, kids = seated(component), component["root"].get("children") or []
+
+    def on(node: dict[str, Any], **at: Any) -> None:
+        node["when"] = {**node.get("when", {}), "round": {**node.get("when", {}).get("round", {}), **at}}
+
+    if not how:
+        for texts in (
+            k for v in kids for k in (v, *(v.get("children") or [])) if k["type"] == "col" and "class" not in k
+        ):
+            for line in texts.get("children", []):
+                if line["type"] in ("label", "row"):
+                    on(line, **({"text-align": "center"} if line["type"] == "label" else {"justify": "center"}))
+        return component
+    on(component["root"], type="box", padding=0)
+    chip, texts = (kids[0]["children"] if how == "control" else kids)[:2]
+    lines = texts["children"]
+    for line in lines:
+        on(line, **{"text-align": "center"})
+    if how == "key":
+        on(texts, at=[50, 48.5], width="76%", height="95%", justify="space-between")
+        on(chip, at=[50, 53], width="10.5mm", height="10.5mm")
+        if lines[-1].get("class") != "big":  # no reading, which alone is large there
+            on(lines[0], **{"class": "big"})
+            on(lines[-1], **{"class": "big" if len(lines) < 2 else "status"})
+            return component
+    else:
+        on(texts, at=[50, 50.5], width="76%", height="99%", justify="start", gap=0)
+        on(lines[0], **{"max-lines": 1})
+    on(lines[0], **{"class": "status"})
+    if how == "part":
+        on(chip, hidden=True)
+        on(kids[2], at=[50, 64], **({"width": "83%", "height": "42%"} if kids[2]["type"] == "line" else {}))
+    if how == "control":
+        on(chip, at=[50, 81], width="9mm", height="9mm")
+        on(kids[0], type="box", width="fill", height="fill", at=[50, 50])
+        for more in kids[2:]:
+            on(more, hidden=True)
+        rails = [k for k in _controls(kids[1]) if k["class"] == "rail"]
+        closer = {} if kids[1]["type"] == "box" else {"gap": 0}
+        on(kids[1], at=[50, 41.5], **closer, **({"width": "83%"} if rails else {}))
+        for part in kids[1]["children"] if rails and kids[1] is not rails[0] else []:
+            if part is not rails[0]:  # what a slider is called, and a second one: the device's sheet has them
+                on(part, hidden=True)
     return component
 
 
 def _smaller(v: Any) -> Any:
-    """A component on a round or a tiny screen, which leaves out what it has no room for."""
+    """A component on a tiny screen, which leaves out what it has no room for."""
     if isinstance(v, list):
         return [_smaller(x) for x in v]
     if not isinstance(v, dict):
@@ -518,14 +599,11 @@ def _smaller(v: Any) -> Any:
     v = {k: _smaller(x) for k, x in v.items()}
     kids, row = v.get("children") or [], v.get("type") == "row"
     keys = row and any(k.get("class") == "feature" for k in kids)
-    more = {"round": {"gap": "1mm"}} if v.get("class") == "tile" else {}
-    if rail := row and any(k.get("class") == "rail" for k in kids):
-        more["round"] = {"hidden": True}  # no room for it with what is above it: a tap opens the sheet
-    if rail or keys or v.get("class") == "rail":
+    more = {"round": {"class": "open", "padding": "2.8mm", "gap": "1mm"}} if v.get("class") == "tile" else {}
+    if (row and any(k.get("class") == "rail" for k in kids)) or keys or v.get("class") == "rail":
         more["tiny"] = {"hidden": True}
     if keys and any(k.get("type") == "spacer" for k in kids):
         v["gap"] = "0.5mm"
-        more["round"] = {"gap": 0}  # three keys side by side
     return {**v, "when": {**v.get("when", {}), **more}} if more else v
 
 
@@ -552,10 +630,11 @@ def _document(
     most = max(e[-1] for e in ends.values())
     head = _head(header, titles)
     grids = []
+    drawn = {tid for tid, p in parts.items() if p["tile"].get("tile") == "lumilang"}
     for k, page in enumerate(nodes):
         if page:
             for n, (shape, (places, end)) in enumerate(arranged.items()):
-                _place(page, places[k], n, shape, end[k], end[-1] > 1)
+                _place(page, places[k], n, shape, end[k], end[-1] > 1, drawn)
             for node in page:
                 node.pop("span", None)
             grid = {"type": "box", "width": "fill", "height": "fill", "children": page}
@@ -564,13 +643,18 @@ def _document(
             note |= {"text": spec.get("empty") or ctx.texts["empty"]}
             grid = {"type": "col", "class": "state", "width": "fill", "height": "fill", "children": [note]}
         grids.append({**grid, **ASIDE, "id": f"grid{k}"})
-        _patch(grids[-1], 1, "round", {"width": "79.5%", "margin-left": 0, "margin-right": 0})
+        _patch(grids[-1], 1, "round", {"width": f"{ROUND_WIDE}%", "margin-left": 0, "margin-right": 0})
         for shown in [grids[-1], *(head["children"][k : k + 1] if header == "title" else [])] if len(nodes) > 1 else []:
             for n, (shape, end) in enumerate(ends.items()):  # a design page is hidden while another one is shown
                 before = [f"{specs.SHOWN} < {end[k]}"] if k else []
                 after = [f"{specs.SHOWN} >= {end[k + 1]}"] if k + 1 < len(nodes) else []
                 _patch(shown, n, shape, {"hidden": calc(" || ".join(before + after))})
-    foot = {"type": "row", "id": "dots", "align": "center", **(_dots(most) if most > 1 else {})}
+    foot = {
+        "type": "row",
+        "id": "dots",
+        "align": "center",
+        **(_dots(most, ends["round"][-1] if "round" in ends else 0) if most > 1 else {}),
+    }
     kids = [head, *grids, foot]
     kids = [{**k, **ASIDE, "width": "fill", "height": BANDS[k["id"]]} if k["id"] in BANDS else k for k in kids]
     if card:
@@ -578,6 +662,7 @@ def _document(
         for k, high in zip((kids[0], kids[-1]), _bands(card, header).values(), strict=True):
             k["height"] = f"{high:g}mm"
     if head.get("children"):
+        kids[0]["min-height"] = 22  # px: its line of text on a browser panel's 96 dpi
         kids = [{**k, "when": CLEAR[k["id"]]} if k["id"] in CLEAR else k for k in kids]
     elif not card:
         kids[0]["height"] = f"{BARE:g}mm"
@@ -605,16 +690,14 @@ def _document(
         doc["globals"] = dict(CLOCK_GLOBALS)
     doc = as_mdi(marked(doc, ctx.texts["decimal"]))
     made = doc.get("components") or {}
-    doc["components"] = {k: _centred(c, tiles[0].low < 0) for k, c in _smaller(made).items()}
+    doc["components"] = {k: _centred(_round(c), tiles[0].low < 0) for k, c in _smaller(made).items()}
     _keep_components(doc, old, kept)
     if layers := list(_layers(tiles)):
         doc["layers"] = as_mdi({"layers": layers})["layers"]
     said = json.dumps([doc["root"], doc.get("components"), doc.get("layers")])
-    status = {shape: {"font": "title"} for shape in ("compact", "regular", "round")}  # a band with room for it
+    status = {shape: {"font": "title"} for shape in ("compact", "regular")}  # a band with room for it
     classes = {**doc["classes"], "status": {"font": "body", "color": "fg", "when": status}}
-    for k in ("chip", "feature"):  # two keys and the number between them
-        classes[k] = {**classes[k], "when": {"round": {"width": "7mm", "height": "7mm"}}}
-    classes["tile"] = {**classes["tile"], "when": {**classes["tile"].get("when", {}), "round": {"padding": "2.1mm"}}}
+    classes["open"] = {"background-opacity": 0}  # a tile on a round glass, where a frame would lose its corners
     classes |= {k: {**classes[k], "border-radius": "12mm"} for k in ("chip", "feature")}  # round at either size
     classes["feature"] |= dict.fromkeys(("width", "height"), ROW_KEY)  # whole in a line of one row
     classes |= {k: v for k, v in (old.get("classes") or {}).items() if k not in classes}
@@ -629,10 +712,13 @@ def _head(header: str, titles: list[str | None]) -> dict[str, Any]:
     # @req HA-50
     band: dict[str, Any] = {"type": "row", "id": "head", "align": "center"}
     if header == "status":
-        return band | {"children": [specs.STATUS]}
+        return band | {"children": [specs.STATUS | {"when": {"round": {"height": "fill", "align": "end"}}}]}
     if header == "title":
         line = {"type": "label", "class": "status", "width": "fill", "max-lines": 1}
-        return band | {"children": [line | {"text": t or ""} for t in titles]}
+        line |= {
+            "when": {"round": {"class": "name", "width": "38%", "text-align": "center", "text-overflow": "ellipsis"}}
+        }
+        return band | {"children": [deepcopy(line) | {"text": t or ""} for t in titles]}
     return band
 
 
@@ -645,7 +731,7 @@ def _ground(tile: Tile, header: str) -> dict[str, Any] | None:
     return {"background-color": colour} if whole and header == "none" else None
 
 
-def _dots(most: int) -> dict[str, Any]:
+def _dots(most: int, on_round: int = 0) -> dict[str, Any]:
     """A dot for each page this size class has, lit at the page shown; past MAX_DOTS a count. They only show where the
     screen is: a swipe turns the page. A dot to tap would be a 6.5 mm target, in a band that would then take a row."""
     shown, many = specs.SHOWN, f" || {LAST} >= {specs.MAX_DOTS}" if most > specs.MAX_DOTS else ""
@@ -657,7 +743,28 @@ def _dots(most: int) -> dict[str, Any]:
     if many:
         text = f"{{{shown} + 1}} / {{{LAST} + 1}}"
         kids.append({"type": "label", "class": "state", "text": text, "hidden": calc(f"{LAST} < {specs.MAX_DOTS}")})
+    if on_round:
+        _window(kids, on_round)
     return {"justify": "center", "gap": "1.5mm", "children": kids}
+
+
+ROUND_DOTS = 5  # as many as the lower edge of a round glass has room for
+
+
+def _window(kids: list[dict[str, Any]], pages: int) -> None:
+    """The dots on a round glass: a window on its pages which moves with the one shown, so that one is always in it,
+    and which ends in a small dot where there are more."""  # @req HA-99
+    shown, more = specs.SHOWN, pages - ROUND_DOTS
+    first = f"clamp({shown} - {ROUND_DOTS // 2}, 0, {more})"
+    for k, kid in enumerate(kids):
+        row = min(pages, ROUND_DOTS)
+        here: dict[str, Any] = {"hidden": True} if k >= row or pages < 2 else {"hidden": False}
+        here |= {"at": [50 + (k - (row - 1) / 2) * 8.5, 32]}
+        if more > 0 and not here["hidden"]:
+            far = {0: f"{first} > 0", ROUND_DOTS - 1: f"{first} < {more}"}.get(k)
+            rest = f"{far} ? 'page_dot_far' : 'page_dot'" if far else "'page_dot'"
+            here["class"] = f"{{{shown} == {first} + {k} ? 'page_dot_on' : {rest}}}"
+        kid["when"] = {"round": here}
 
 
 def _keep_components(doc: dict[str, Any], old: dict[str, Any], kept: list[Tile]) -> None:
@@ -775,9 +882,13 @@ def resolved(
             turned = {k: out.pop(k) for k in ("type", "align", "justify") if k in out}
             rest |= dict.fromkeys(("landscape", "portrait"), turned)
             out["type"] = v["type"]
+        elif out.get("type") == "box" != v.get("type"):  # a panel refuses a box what only a row or a column reads
+            out = {k: x for k, x in out.items() if k not in ("gap", "align", "justify")}
         return out | ({"when": rest} if rest else {})
 
-    return own(document, "")
+    out = own(document, "")
+    said = json.dumps({k: v for k, v in out.items() if k != "classes"})  # what another class of screen alone wears goes
+    return out | {"classes": {k: v for k, v in out.get("classes", {}).items() if f'"{k}"' in said or f"'{k}'" in said}}
 
 
 def _joined(document: dict[str, Any] | None, places: dict[str, dict[str, Any]]) -> dict[str, Any] | None:

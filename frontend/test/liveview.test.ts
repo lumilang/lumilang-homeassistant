@@ -66,6 +66,15 @@ describe("the live view", () => {
     await vi.waitFor(() => expect(m.calls.map((c) => c.type)).toContain("lumilang/panels/resend"));
   });
 
+  it("shows a round panel round, and any other whole", async () => { // @req HA-99
+    const round = { ...info, display: { w: 8, h: 8, dpi: 96, shape: "round" } };
+    for (const [is, radius] of [[round, "50%"], [info, ""]] as const) {
+      const m = mirror(async () => is);
+      await m.connected();
+      expect(m.root.querySelector("canvas")!.style.borderRadius).toBe(radius);
+    }
+  });
+
   it("says a panel is offline, and since when", async () => {
     const m = mirror(async () => info);
     await m.connected();

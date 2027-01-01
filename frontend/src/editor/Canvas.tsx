@@ -403,10 +403,11 @@ export function Canvas(p: CanvasProps) {
   // The width of a text of `n` letters drawn in `mm`-high lines, by the average letter (compile NAME_EM).
   const textMm = (n: number, lineMm: number, lines = 1) => (lines > 1 ? Infinity : n * 0.5 * lineMm / 1.2);
   const bandOn = p.mode === "edit" && !p.blank && p.design.header === "title" && p.page < p.design.pages.length && !!p.onPageTitle;
-  const radius = Math.min(3, g.rowMm * 0.2);
+  const radius = g.round ? g.rowMm / 2 : Math.min(3, g.rowMm * 0.2);
   const plain = (live?.level ?? 0) >= LEVELS;
   // The page dots as targets: kept while the page they turned to is still being drawn, so the keyboard's focus stays.
-  const drawnDots = p.mode === "edit" && !p.blank && !p.slots && !p.sizing && p.onPage && shown ? shown.dots : [];
+  const row = p.mode === "edit" && !p.blank && !p.slots && !p.sizing && p.onPage && shown ? shown.dots : [], end = row.at(-1);
+  const drawnDots = end && row.length < p.pages ? [{ ...row[0], w: end.x + end.w - row[0].x }] : row; // fewer than the pages (a round glass): one target whose halves step
   const dots = p.pages > 1 && (drawnDots.length === p.pages || drawnDots.length === 1) ? {
     dots: drawnDots.map((b) => ({ x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s })), width: g.wMm * s, at: Math.max(0, p.laid.page), pages: p.pages,
     onPage: (value: number) => p.onPage!({ verb: "page.show", value }),

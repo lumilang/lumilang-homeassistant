@@ -62,10 +62,6 @@
  },
  "document": {
   "classes": {
-   "big": {
-    "color": "fg",
-    "font": "title"
-   },
    "chip": {
     "background-color": "surface-2",
     "border-radius": "12mm",
@@ -636,6 +632,7 @@
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
+     "min-height": 22,
      "type": "row",
      "width": "fill"
     },

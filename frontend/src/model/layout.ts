@@ -49,7 +49,7 @@ export function roomOf(board: Board): { columns: number; rows: number } {
 /** document.py `_box`: the room of a page on `board` and its cells there; `of`: the rows it is divided into. */
 export function gridFor(board: Board, of?: number, header?: Header | null): Grid {
   const [w, h] = mm(board), round = board.shape === "round", { columns, rows: lines } = roomOf(board), rows = of || lines;
-  const [pad, top, bottom] = round ? [w * 0.1025, h * 0.155, h * 0.155] : [PAD, header === "none" ? BARE : TOP, BOTTOM];
+  const [pad, top, bottom] = round ? [w * 0.08, h * 0.125, h * 0.125] : [PAD, header === "none" ? BARE : TOP, BOTTOM];
   const room = h - top - bottom, x = (w - 2 * pad) / (columns * (COLUMN + GAP) - GAP), high = lines * (ROW_H + GAP), y = room / (high - GAP);
   return { columns, rows, columnMm: COLUMN * x, rowMm: (high / rows - GAP) * y, gapMm: GAP * x, gapRowMm: GAP * y, padMm: pad, topMm: top, bottomMm: bottom, roomMm: room, round, wMm: w, hMm: h };
 }

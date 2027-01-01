@@ -55,7 +55,7 @@ cell's picker, or arrows once picked up; one without a cell, or whose cell is ta
 | ESP32-2432S024 (2.4") | 48.7 × 36.5 mm | 1 × 2 | one column; a 2×1 or 2×2 tile is shown narrower |
 | Elecrow CrowPanel 3.5" (`dlc35010r`) | 73.9 × 49.3 mm | 2 columns × 3 rows | the default board for a new design |
 | ESP32-8048S070 (7") | 152.8 × 91.7 mm | 4 columns × 6 rows | |
-| GC9A01 round 1.28" | 32 mm round | one tile a page | its keys are in the sheet its symbol opens |
+| GC9A01 round 1.28" | 32 mm round | one tile a page | the name over its slider or keys, its symbol below |
 
 A page holding more tiles than its glass continues on an automatic next page. The design is one document with the columns,
 heights and pages of every size class in it (HA-311), so there is no layout to choose.

@@ -51,6 +51,8 @@ export const cellKey = (col: number, row: number) => row * 10 + col;
 export const LEVELS = 3;
 
 const GRIP_MM = 4;
+/** A tile of a round glass has round ends, as its corners lie outside the circle: how far in from a corner its line runs, by its height. */
+const ROUND_IN = 0.17;
 const mm = (v: number) => `${+v.toFixed(2)}mm`;
 
 function classes(c: MarkColours, radius: string, ink = false): Obj {
@@ -140,7 +142,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   // The resize grip: a ring inside the tile's bottom-right corner (a child is clipped to its tile), filled while it is held.
   const grip = (held: boolean, lt: LaidPage["tiles"][number]): Obj => {
     const { w, h } = tileBox(g, lt);
-    const d = GRIP_MM, off = d / 2 + 0.8;
+    const d = GRIP_MM, off = g.round ? h * ROUND_IN : d / 2 + 0.8;
     return { type: "box", class: held ? ["mk_grip", "mk_grip_on"] : ["mk_grip"], at: [+(100 - (off / w) * 100).toFixed(1), +(100 - (off / h) * 100).toFixed(1)], width: mm(d), height: mm(d) };
   };
   const tileMark = (lt: LaidPage["tiles"][number]): Obj => {
@@ -184,7 +186,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     return { type: "box", id: `w${lt.index}`, at, width, height, children: [{ ...rest, width: "fill", height: "fill" }, tileMark(lt)] };
   });
   if (s.cells && level < 2 && (empty || s.free)) wrapped.push(...freeCells(laid, g.columns, g.rows).map(cellMark));
-  const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
+  const radius = g.round ? mm(g.rowMm / 2) : doc.classes?.tile?.["border-radius"] ?? "2.5mm";
   return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
 }
 

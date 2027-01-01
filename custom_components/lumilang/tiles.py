@@ -983,6 +983,9 @@ def _history_head(headline: bool = False) -> dict[str, Any]:
         "type": "box",
         "width": "fill",
         "height": "11mm" if headline else f"{float(CLASSES['chip']['height'].removesuffix('mm')):g}mm",
+        "min-height": 60
+        if headline
+        else 44,  # px: its two lines, whose letters a browser panel's 96 dpi makes no smaller
         "padding": 0,
         "children": [
             _row(

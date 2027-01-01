@@ -32,10 +32,12 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
   const own = on(laid.page), { page, grid } = own.grid ? own : on(was.page); // a page it has none of yet: the frame of the one shown
   if (!grid || !laid.tiles.length) return null;
   // document.py `_place`: its slider beside its name in one row; its icon over its name on a round screen, or as it was.
-  const turned = (t: LaidPage["tiles"][number], had?: Obj) => {
+  const turned = (t: LaidPage["tiles"][number], type: string, had?: Obj) => {
+    const { root } = page.components?.[type] ?? D.kinds.components[type];
+    if (g.round && (root.type === "box" || root.when?.round?.type === "box")) return undefined; // its parts have places of their own there
     const over = g.round || (t.span === 1 && had?.when?.landscape?.justify);
-    const type = over ? { type: "col", align: "center", justify: "center" } : { type: t.low ? "row" : "col" };
-    return { landscape: type, portrait: type };
+    const way = over ? { type: "col", align: "center", justify: "center" } : { type: t.low ? "row" : "col" };
+    return { landscape: way, portrait: way };
   };
   const made: Made[] = [], used = new Set<string>();
   const children = laid.tiles.map((t) => {
@@ -44,7 +46,7 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
     if (own) {
       made.push(own);
       used.add(own.node.type);
-      return { ...own.node, ...at, ...(own.node.type in D.kinds.components ? { lines: 2, when: turned(t, had) } : {}) };
+      return { ...own.node, ...at, ...(own.node.type in D.kinds.components ? { lines: 2, when: turned(t, own.node.type, had) } : {}) };
     }
     if (!had) return { type: "col", class: "tile", id: `t${t.index}`, ...at, justify: "center", children: [{ type: "label", class: "name", text: nameOf(now[t.index]) }] };
     const { hidden: _, ...node } = named(had);

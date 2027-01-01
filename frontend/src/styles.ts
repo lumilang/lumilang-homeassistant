@@ -585,6 +585,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .name-hit:hover span, .name-hit:focus-visible span { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
 .inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+/* A tile on a round glass has round ends: its controls stand on them, inside the circle. */
+.glass.round .tile-x { top: calc(17% - 16px); right: calc(15% - 22px); }
+.glass.round .tile-pen { top: calc(17% - 16px); right: auto; left: calc(15% - 22px); }
+.glass.round .handle { bottom: calc(17% - 22px); right: calc(15% - 22px); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }
 .cell:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .cell.blank { border: 1px dashed var(--g-edit); border-radius: 8px; }
