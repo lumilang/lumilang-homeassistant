@@ -5,6 +5,7 @@ import {
 } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { getLocation, parse, parseTree } from "jsonc-parser";
+import { LUMINODE_MAX_DEPTH } from "@lumilang/check";
 import { describe, propertiesAt } from "@lumilang/check/schemacheck";
 import { COLOUR_KEYS, resolve, rgb, themeOf } from "./colour.js";
 import { checkDiagnostics, resolveFix } from "./locate.js";
@@ -29,7 +30,28 @@ const LUMILANG = /\.lumi\.(json|xml)$/;
  * (stable-text on a `$` key) leaves the server's warning and its fix standing. */
 const sameProblem = (a, b) => a.range && a.code === b.code && JSON.stringify(a.range) === JSON.stringify(b.range);
 
+/** How deep the brackets of a JSON text nest, counted in one pass without parsing (a string's own brackets do not count). */
+export function bracketDepth(text) {
+  let depth = 0, deepest = 0, inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) { if (ch === "\\") i++; else if (ch === '"') inString = false; }
+    else if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") { if (++depth > deepest) deepest = depth; }
+    else if ((ch === "}" || ch === "]") && depth) depth--;
+  }
+  return deepest;
+}
+
+/* Past this the tolerant parser itself would run out of stack: the document is refused unread, as the panel refuses it. */
+const PARSE_DEPTH_MAX = 256;
+
 export function diagnose(doc, c = {}) {
+  const nest = bracketDepth(doc.getText());
+  if (nest > PARSE_DEPTH_MAX) {
+    return [{ severity: DiagnosticSeverity.Error, source: "lumilangcheck", code: "depth",
+      message: `the JSON nests ${nest} levels deep, past the panel's ${LUMINODE_MAX_DEPTH}: the document is refused. Flatten the nesting` }];
+  }
   const { tree, data, diagnostics: found } = checkDiagnostics(doc, { libs: c.libs });
   if (!tree) return found;
   let own;
@@ -241,14 +263,24 @@ export function serve(connection, { readState = () => null, findLibs = () => [],
   };
   const check = (doc) => (isXml(doc) ? xmlDiagnose(doc, ctx(doc.uri), diagnose) : diagnose(doc, ctx(doc.uri)));
   const publish = (doc) => {
-    const all = check(doc);
+    let all;
+    try {
+      all = check(doc);
+    } catch (e) {
+      all = [{ severity: DiagnosticSeverity.Error, source: "lumilang-lsp", message: `the check stopped (${e.message}): nothing here was checked. Report this document to the lumilang-tools maintainers.` }];
+    }
     connection.sendNotification("lumilang/unlocated", { uri: doc.uri, version: doc.version,
       findings: all.filter((d) => !d.range).map(({ severity, message }) => ({ severity, message })) });
     connection.sendDiagnostics({ uri: doc.uri, version: doc.version, diagnostics: all.filter((d) => d.range) });
   };
   const on = (fn) => (p) => {
     const doc = docs.get(p.textDocument.uri);
-    return doc ? fn(doc, p, ctx(doc.uri)) : null;
+    if (!doc) return null;
+    try {
+      return fn(doc, p, ctx(doc.uri));
+    } catch {
+      return null;   // one request this text cannot answer (a document nested thousands deep) must not stop the server
+    }
   };
   connection.onInitialize(() => ({
     capabilities: {

@@ -55,7 +55,7 @@ from .lumilang import LumiLangError, count_nodes, emit_verbs, parse_document, st
 from .panel import DisplayPanel
 from .spec import PAGE_VERBS, SPEC_SCHEMA, SpecError, entity_ids, expand
 from .tiles import states_as_while
-from .write_out import async_write_out
+from .write_out import async_write_out, trend_before
 
 API_NAME = "LumiLang"
 NOT_EXPOSED = "not exposed to Assist"
@@ -580,7 +580,7 @@ class RenderDocument(_Tool):
         if screen.spec is not None:
             state = as_drawn(document, state)
         # A spec compiles for the panel's announced features; the checker reads current LumiLang.
-        arguments: dict[str, Any] = {"document": states_as_while(document), "state": state}
+        arguments: dict[str, Any] = {"document": trend_before(states_as_while(document)), "state": state}
         if (board := f"{screen.panel.display.w}x{screen.panel.display.h}") in MCP_BOARDS:
             arguments["boards"] = [board]
         result = await _mcp(hass, url, "render", arguments)

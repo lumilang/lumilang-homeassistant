@@ -205,6 +205,24 @@ async def test_a_document_with_nothing_to_write_out_is_the_same_object(hass):
     assert await async_write_out(hass, plain) is plain
 
 
+def _lines(document: dict) -> list[dict]:
+    return [node for node in _nodes(document) if node["type"] == "line"]
+
+
+@pytest.mark.parametrize("name", ["trend", "poc-trend"])
+@pytest.mark.parametrize("paint", [{}, {"stroke-color": "accent"}])
+async def test_a_line_keeps_its_history_on_a_panel_that_knows_the_old_name_alone(hass, name, paint):
+    """`trend` was `poc-trend`: software before the change refuses the new name, the one after reads both."""
+    readings = {"value": "{shot}", "count": 8}
+    line = {"type": "line", "id": "l", "width": 90, "height": 30, name: readings, "when": {"round": {name: readings}}}
+    document = {"lumilang": 1, "id": "d", "state": {"trend": 1}, "root": {**line, **paint}}
+    (sent,) = _lines(written := await async_write_out(hass, document))
+    assert sent["poc-trend"] == sent["when"]["round"]["poc-trend"] == readings
+    assert "trend" not in sent and "trend" not in sent["when"]["round"]
+    assert written["state"] == {"trend": 1}  # a key of the person's own
+    assert name in document["root"]  # theirs stays as written
+
+
 async def test_the_same_document_after_a_restart_is_not_sent_again(hass, mqtt_mock, panel_entry):
     await _saved(hass, "clock.lumi.json", DOCUMENTS["clock-face"])
     panel = panel_entry.runtime_data

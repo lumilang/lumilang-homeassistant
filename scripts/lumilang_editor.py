@@ -46,6 +46,7 @@ FILES = [
         f"lumilangcheck/{n}.js"
         for n in [
             "data.browser",
+            "draft07",
             "fixops",
             "fnumber",
             "fvalue",

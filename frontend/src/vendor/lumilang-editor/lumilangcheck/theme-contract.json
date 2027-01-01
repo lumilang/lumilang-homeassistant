@@ -1,5 +1,5 @@
 {
-  "_doc": "The theme tokens a panel firmware provides: the published contract between a firmware and the documents it draws (display-fleet #1440, FMT-8, FMT-9), in contract.schema.json's envelope (version, changelog, contracts) with `tokens` for keys; theme-contract.schema.json is its shape. LumiLang names tokens; this file says which exist, their type and default, and lumilang.schema.json's colour and font enums are its names. Bump `version` and add a `changelog` entry for any change; a token is never repurposed or removed within lumilang 1, a rename keeps the old name in `aliases`.",
+  "_doc": "The theme tokens a panel firmware provides: the published contract between a firmware and the documents it draws (#1440, FMT-8, FMT-9), in contract.schema.json's envelope (version, changelog, contracts) with `tokens` for keys; theme-contract.schema.json is its shape. LumiLang names tokens; this file says which exist, their type and default, and lumilang.schema.json's colour and font enums are its names. Bump `version` and add a `changelog` entry for any change; a token is never repurposed or removed within lumilang 1, a rename keeps the old name in `aliases`.",
   "name": "display-fleet-panel",
   "version": 4,
   "changelog": [
@@ -11,7 +11,7 @@
   "contracts": {
     "theme": {
       "owner": "panel/main/theme/lumilang_theme.c (derives), panel/main/plug_view.c (takes dn/lumilang/theme)",
-      "source": "the reference theme, Hearth (display-fleet lumilang/THEME.md, lumilang/theme.json), derived on the panel from a seed; a server replaces seed, mode and colours live",
+      "source": "the reference theme, Hearth (the engine's lumilang/THEME.md, lumilang/theme.json), derived on the panel from a seed; a server replaces seed, mode and colours live",
       "topic": "dn/lumilang/theme",
       "report": "up/lumilang/theme",
       "retained": true,

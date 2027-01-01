@@ -78,6 +78,23 @@ async def test_a_tile_design_leaves_with_slots_and_made_up_values(hass, store_en
         assert personal not in said, personal
 
 
+async def test_a_shared_tile_design_says_a_lines_history_as_an_older_home_reads_it(hass, store_env):
+    """Home Assistant from before `trend` hands a design's raw tiles to panels as they are. @req HA-101"""
+    store_env.link()
+    readings = {"value": "{t}", "count": 8}
+    line = {"type": "line", "id": "l", "width": 90, "height": 30, "trend": readings}
+    tile = {"tile": "lumilang", "node": line, "bindings": {"t": "sensor.hall_temperature"}}
+    hass.states.async_set("sensor.hall_temperature", "19.75", {"device_class": "temperature"})
+    own = await hass.data[DESIGNS].async_create({"name": "Hall", "spec": {"title": "Hall", "tiles": [tile]}})
+    got = (await store_env.ws("assist/ports", source=_source(own)))["result"]
+    (node,) = (t["node"] for page in got["design"]["design"]["pages"] for t in page["tiles"])
+    assert node["poc-trend"] == readings and "trend" not in node
+    assert "result" in await _publish(store_env, _source(own))
+    sent = b"".join(store_env.fake.sent())
+    assert b"poc-trend" in sent and b'"trend"' not in sent
+    assert '"trend"' in json.dumps(hass.data[DESIGNS].get(own["id"])["spec"]), "the person's own stays as written"
+
+
 async def test_the_press_sends_it_all_under_the_waiting_pages_number(hass, store_env, design):
     """@req HA-281"""
     store_env.link()

@@ -271,7 +271,7 @@
                     "width": "fill",
                     "grow": 1,
                     "when": { "round": { "hidden": true } },
-                    "poc-trend": { "value": { "$": "shot_ml" }, "count": 16, "min": 0, "max": 40 }
+                    "trend": { "value": { "$": "shot_ml" }, "count": 16, "min": 0, "max": 40 }
                   }
                 ]
               }

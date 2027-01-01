@@ -111,7 +111,7 @@ function settle(source, index = null) {
   return folded;
 }
 
-const FLAGS = new Set(["hidden", "disabled", "checked"]);
+const FLAGS = new Set(["hidden", "disabled", "checked", "pause"]);
 /** `value` with its value strings folded; `index` is the innermost repeat with an `as` and a literal count around them. */
 function foldTree(value, key = null, index = null) {
   if (Array.isArray(value)) return value.map((item) => foldTree(item, key, index));

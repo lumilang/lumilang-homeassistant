@@ -1,5 +1,5 @@
 {
-  "_doc": "The globals a panel's firmware or the Android app provides: the published contract between firmware and documents (display-fleet SPEC.md 'Global state', UI-89, HA-40). Its shape is contract.schema.json. Bump `version` and add a `changelog` entry for any change; a key is never repurposed or removed within lumilang 1.",
+  "_doc": "The globals a panel's firmware or the Android app provides: the published contract between firmware and documents (the engine's SPEC.md 'Global state', UI-89, HA-40). Its shape is contract.schema.json. Bump `version` and add a `changelog` entry for any change; a key is never repurposed or removed within lumilang 1.",
   "version": 5,
   "changelog": [
     { "version": 1, "date": "2026-10-02", "change": "first contract: g.time.* (hour, minute, second, weekday, day, month, year, valid)" },
@@ -14,7 +14,7 @@
       "source": "the panel's own SNTP clock in the zone Home Assistant gave it; Home Assistant never publishes ticks",
       "zone_topic": "disp/<id>/dn/config/time",
       "zone_payload": { "tz": "Europe/Berlin", "posix": "CET-1CEST,M3.5.0,M10.5.0/3" },
-      "zone_rules": "retained; display-fleet-ha publishes it on connect and when hass.config.time_zone changes, `posix` from the zone's TZif footer; the panel applies `posix`, keeps it in flash, and uses CET-1CEST,M3.5.0,M10.5.0/3 until first told; DST follows the POSIX rule, so the hour steps at the transition",
+      "zone_rules": "retained; the Home Assistant integration publishes it on connect and when hass.config.time_zone changes, `posix` from the zone's TZif footer; the panel applies `posix`, keeps it in flash, and uses CET-1CEST,M3.5.0,M10.5.0/3 until first told; DST follows the POSIX rule, so the hour steps at the transition",
       "health": "up/health carries \"time\":1 once the clock is synced, else 0",
       "offline": "the clock keeps running from its last sync; before the first sync g.time.valid is 0 and every other g.time key is cleared, so a document shows its declared defaults"
     },
@@ -35,7 +35,7 @@
     "screen": {
       "owner": "android/native/android_os.c (feeds), android/app Panel.java (asks the keyguard, reads the launcher's offsets)",
       "source": "the phone's keyguard and its launcher's wallpaper offsets; only the Android app feeds them, no panel firmware does",
-      "pages": "the launcher's four keys are sent at most every 16 ms and only when one moved; no offsets, the lock screen, a hidden wallpaper and the app's own screen read 1, 0, 0 and 0 (display-fleet android/README.md, APP-27)"
+      "pages": "the launcher's four keys are sent at most every 16 ms and only when one moved; no offsets, the lock screen, a hidden wallpaper and the app's own screen read 1, 0, 0 and 0 (the engine android/README.md, APP-27)"
     }
   },
   "keys": {

@@ -3,7 +3,7 @@
  * checks a JSON document, which lumilang-mcp's `verify` shares. */
 import { DiagnosticSeverity } from "vscode-languageserver";
 import { applyEdits, modify, parseTree, printParseErrorCode } from "jsonc-parser";
-import { check, line } from "@lumilang/check";
+import { checkText, line } from "@lumilang/check";
 import { EXPR_FUNCS } from "@lumilang/check/lumiexpr";
 import { VALUE_FUNCTIONS } from "@lumilang/check/fvalue";
 import { propertiesAt } from "@lumilang/check/schemacheck";
@@ -235,7 +235,7 @@ export function checkDiagnostics(doc, opts = {}) {
   const data = JSON.parse(text);
   let findings;
   try {
-    findings = check(data, opts);
+    findings = checkText(text, opts);   // as the command does: a name said twice in one object is refused first, which the parsed copy no longer shows
   } catch (e) {
     findings = [{ severity: "error", rule: "lumilangcheck", where: null, message: `the checker stopped (${e.message}): nothing here was checked`, fix: "Report this document to the lumilang-tools maintainers" }];
   }
