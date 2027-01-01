@@ -1068,7 +1068,7 @@
         "step": {
           "update": {
             "title": "{panel} aktualisieren",
-            "description": "**Warum:** Die Firmware auf {panel} ist zu alt für diese Version von LumiLang in Home Assistant. Das Panel behält bis zum Update seinen letzten Bildschirm. Home Assistant hat es schon um ein Update gebeten.\n\n**Lösung:** Drücke auf *Absenden*, um erneut darum zu bitten. Das Panel lädt das Update von lumilang.ai und startet neu."
+            "description": "**Warum:** Die Firmware auf {panel} ist zu alt für diese Version von LumiLang in Home Assistant. Das Panel behält bis zum Update seinen letzten Bildschirm. Home Assistant hat es schon um ein Update gebeten.\n\n**Lösung:** Drücke auf *OK*, um erneut darum zu bitten. Das Panel lädt das Update von lumilang.ai und startet neu."
           }
         },
         "abort": {
@@ -1093,7 +1093,7 @@
         "step": {
           "update": {
             "title": "{panel} aktualisieren",
-            "description": "**Warum:** Der Bildschirm nutzt etwas, das die Firmware auf {panel} noch nicht kennt, deshalb fehlt dieser Teil. Der Rest funktioniert.\n\n**Lösung:** Drücke auf *Absenden*, um das Panel zu aktualisieren. Es lädt das Update von lumilang.ai und startet neu."
+            "description": "**Warum:** Der Bildschirm nutzt etwas, das die Firmware auf {panel} noch nicht kennt, deshalb fehlt dieser Teil. Der Rest funktioniert.\n\n**Lösung:** Drücke auf *OK*, um das Panel zu aktualisieren. Es lädt das Update von lumilang.ai und startet neu."
           }
         },
         "abort": {

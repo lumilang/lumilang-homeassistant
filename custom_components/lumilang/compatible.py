@@ -75,6 +75,8 @@ def _notice(panel: DisplayPanel) -> str | None:
 @callback
 def async_judge(panel: DisplayPanel) -> None:
     """One notice for the panel, or none; one too old to talk to is asked to update, once for each firmware it runs."""
+    if not panel.data.announce:
+        return  # not heard yet: nothing is known of it
     entry, notice = panel.config_entry, _notice(panel)
     for other in NOTICES:
         if other != notice:

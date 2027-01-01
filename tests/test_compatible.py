@@ -76,6 +76,20 @@ async def test_a_home_too_old_says_so_keeps_the_last_screen_and_ends_with_the_up
     assert len(published(mqtt_mock, "dn/lumilang/doc")) > sent, "the held screen never went out"
 
 
+async def test_a_panel_that_announces_itself_before_it_is_online_is_asked_too(
+    hass, mqtt_mock, panel_entry, announce, monkeypatch
+):
+    monkeypatch.setattr(compatible, "SPEAKS", (2, 2))
+    fire(hass, "up/announce", announce)
+    await settle()
+    assert notices(hass) == ["panel_outdated"] and asked(mqtt_mock) == []
+    fire(hass, "up/status", "online")
+    await settle()
+    fire(hass, "up/update", "0 updates are off on this panel")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert asked(mqtt_mock) == [compatible.UPDATE_PAGE]
+
+
 async def test_a_panel_too_old_is_asked_once_for_each_firmware(hass, mqtt_mock, panel_entry, announce, monkeypatch):
     monkeypatch.setattr(compatible, "SPEAKS", (2, 2))
     fire(hass, "up/status", "online")

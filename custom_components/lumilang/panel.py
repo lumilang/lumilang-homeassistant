@@ -699,6 +699,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if online != self.data.online:
             self._update(online=online)
             self._watch_away()
+            if online:
+                compatible.async_judge(self)  # its announce came while it was not known to be there
 
     @callback
     def _watch_away(self) -> None:
