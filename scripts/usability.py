@@ -26,15 +26,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from xml.etree import ElementTree
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import release_file
+
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "tests" / "usability"
 BROWSER = "tests/e2e/test_usability.py"
-RELEASES = "https://github.com/lumilang/lumilang-homeassistant/releases/download"
 RESULTS = ("pass", "difficult", "fail", "not possible")
 KINDS = ("browser", "fresh-eyes", "informed")
 WORST = ("fail", "not possible", "difficult", "not run", "pass")
@@ -172,17 +174,10 @@ def chain_text(chain: dict) -> str:
     return "\n".join(out)
 
 
-def fetch(tag: str, into: Path) -> tuple[Path, str]:
+def fetch(tag: str) -> tuple[Path, str]:
     """The published zip of a release, checked against its published sum."""
-    into.mkdir(parents=True, exist_ok=True)
-    zipped = into / "lumilang.zip"
-    urllib.request.urlretrieve(f"{RELEASES}/{tag}/lumilang.zip", zipped)
-    with urllib.request.urlopen(f"{RELEASES}/{tag}/lumilang.zip.sha256") as answer:
-        published = answer.read().decode().split()[0]
-    found = hashlib.sha256(zipped.read_bytes()).hexdigest()
-    if found != published:
-        raise SystemExit(f"{tag}: the zip's sha256 {found} is not the published {published}")
-    return zipped, found
+    zipped = release_file.kept(tag)
+    return zipped, hashlib.sha256(zipped.read_bytes()).hexdigest()
 
 
 def outcomes(report: Path) -> dict[str, str]:
@@ -250,7 +245,7 @@ def run(tag: str | None, ha: str, record: bool) -> int:
     others = sorted(t for t in extra if t.startswith("tests/e2e/"))
     env, zero, target = {"E2E": "1", "HA_VERSION": ha}, {"FROM_ZERO": "1"}, ""
     if tag:
-        zipped, digest = fetch(tag, work)
+        zipped, digest = fetch(tag)
         env |= {"E2E_INSTALL": str(zipped), "USABILITY_RELEASE": tag}
         zero["FROM_ZERO_ZIP"] = str(zipped)
         target = f"release {tag} (lumilang.zip sha256 {digest[:12]})"
@@ -286,7 +281,7 @@ def run(tag: str | None, ha: str, record: bool) -> int:
 def serve(tag: str | None, ha: str) -> int:
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}  # the address is read from a log as often as from a terminal
     if tag:
-        env["E2E_INSTALL"] = str(fetch(tag, Path(tempfile.mkdtemp(prefix="lumilang-usability-")))[0])
+        env["E2E_INSTALL"] = str(fetch(tag)[0])
     return subprocess.run([sys.executable, str(ROOT / "harness/stack.py"), "serve", "--ha", ha], env=env).returncode
 
 
