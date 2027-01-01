@@ -1190,10 +1190,6 @@
       "title": "Panels on your own MQTT server need Home Assistant's MQTT integration",
       "description": "**Why:** a panel was connected to your own MQTT server by hand, and Home Assistant does not reach that server yet.\n\n**Fix:** add the MQTT integration under Settings → Devices & services. Or choose Forget server on the panel and pair it with the code it shows; it then needs no MQTT integration."
     },
-    "local_broker_old_port": {
-      "title": "These panels still use the old port: {panels}",
-      "description": "**Why:** LumiLang's broker used to listen on port {port} of its own. It stays open for the panels that were on it and for nothing else, and closes for good once the last one signs in over Home Assistant's own address. A panel that found Home Assistant on the network moves by itself; these were given the old address by an install link and keep it until their firmware can be told a new one: {panels}\n\n**Fix:** nothing is needed. To move a panel now, open Displays → Install a panel and install it again."
-    },
     "no_panel_address": {
       "title": "Panels have no address to reach Home Assistant at",
       "description": "**Why:** Home Assistant has no address on your home network, so nothing is announced and a panel cannot be told where to sign in.\n\n**Fix:** open Settings → System → Network and enable the adapter that carries your home network. This repair closes itself once an address is there."

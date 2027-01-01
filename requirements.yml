@@ -696,14 +696,6 @@ requirements:
     depends_on: [HA-109]
     text: requirements/HA-107.md
 
-  - id: HA-108
-    title: "An updated installation keeps the old port for the panels on it until each has moved, then closes it"
-    status: next
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-109, PROV-2]
-    text: requirements/HA-108.md
-
   - id: HA-109
     title: "Panels reach Home Assistant over its own WebSocket, beside those a person connected to its MQTT server by hand"
     status: next

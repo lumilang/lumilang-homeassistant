@@ -1190,10 +1190,6 @@
       "title": "Panels auf deinem eigenen MQTT-Server brauchen die MQTT-Integration von Home Assistant",
       "description": "**Warum:** Ein Panel wurde von Hand mit deinem eigenen MQTT-Server verbunden, und Home Assistant erreicht diesen Server noch nicht.\n\n**Lösung:** Füge die MQTT-Integration unter Einstellungen → Geräte & Dienste hinzu. Oder wähle am Panel „Server vergessen“ und koppele es mit dem Code, den es zeigt; dann braucht es keine MQTT-Integration."
     },
-    "local_broker_old_port": {
-      "title": "Diese Panels nutzen noch den alten Port: {panels}",
-      "description": "**Warum:** Der Broker von LumiLang hat früher auf dem eigenen Port {port} gelauscht. Er bleibt für die Panels offen, die darauf waren, und für nichts sonst, und schließt endgültig, sobald sich das letzte über die eigene Adresse von Home Assistant anmeldet. Ein Panel, das Home Assistant im Netzwerk gefunden hat, wechselt von selbst; diese haben die alte Adresse aus einem Installationslink bekommen und behalten sie, bis ihre Firmware eine neue Adresse annehmen kann: {panels}\n\n**Lösung:** Es ist nichts nötig. Um ein Panel jetzt zu wechseln, öffne Displays → Panel installieren und installiere es erneut."
-    },
     "no_panel_address": {
       "title": "Panels haben keine Adresse, unter der sie Home Assistant erreichen",
       "description": "**Warum:** Home Assistant hat keine Adresse im Heimnetz, deshalb wird nichts angekündigt, und ein Panel erfährt nicht, wo es sich anmelden soll.\n\n**Lösung:** Öffne Einstellungen → System → Netzwerk und aktiviere den Adapter des Heimnetzes. Diese Meldung schließt sich, sobald eine Adresse vorhanden ist."

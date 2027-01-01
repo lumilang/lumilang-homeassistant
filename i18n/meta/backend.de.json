@@ -2268,16 +2268,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "issues.local_broker_old_port.title": {
-    "sha": "8c8e22a39a92",
-    "review": "machine",
-    "by": "claude"
-  },
-  "issues.local_broker_old_port.description": {
-    "sha": "c9c39d409642",
-    "review": "machine",
-    "by": "claude"
-  },
   "issues.no_panel_address.title": {
     "sha": "57a021b7980e",
     "review": "machine",

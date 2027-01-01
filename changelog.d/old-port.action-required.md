@@ -1,0 +1,1 @@
+- Gone: the port of its own that LumiLang listened on before 0.4.0, kept until now for panels that had not moved. Such a panel shows a code after *Forget server*; type it under Displays → Panels.

@@ -5,8 +5,7 @@
     "tests/e2e/test_handoff.py",
     "tests/e2e/test_pages.py",
     "tests/e2e/test_icon_address.py",
-    "tests/e2e/test_builder.py",
-    "tests/e2e/test_upgrade_old_port.py"
+    "tests/e2e/test_builder.py"
   ],
   "b": [
     "tests/e2e/test_acceptance.py",

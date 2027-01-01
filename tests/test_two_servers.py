@@ -314,14 +314,11 @@ async def test_an_output_a_panel_names_with_a_control_character_is_left_out(hass
 
 
 def test_nothing_can_turn_a_listening_port_on_again():
-    """The old port opens for the panels an update found on it and for nothing else: no setting, no verb, no page."""
+    """The broker opens no port of its own: no setting, no verb, no page."""
     integration = Path(wslink.__file__).parent
     source = "".join((integration / name).read_text(encoding="utf-8") for name in sorted(BROKER_FILES))
-    for forbidden in ("async_enable_tcp", "async_disable_tcp", "create_server", "socket("):
+    for forbidden in ("async_enable_tcp", "async_disable_tcp", "create_server", "start_server", "socket("):
         assert forbidden not in source, forbidden
-    for path in integration.glob("*.py"):  # only the broker's own files know the old port at all
-        text = path.read_text(encoding="utf-8")
-        assert path.name in BROKER_FILES or ("async_start_tcp" not in text and "tcp_port" not in text), path.name
 
 
 async def test_no_repair_asks_for_mqtt_when_no_panel_is_on_it(hass, link):
