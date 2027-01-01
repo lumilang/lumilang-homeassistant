@@ -1693,6 +1693,7 @@
   "size.copy": "Kopie in dieser Größe anlegen",
   "size.on_panel": "{panels} zeigt dieses Design und zeichnet es auf seinem eigenen Bildschirm mit {size} px. Für eine andere Größe lege eine Kopie an.",
   "size.view": "So ansehen wie auf",
+  "size.one_design": "Es ist ein Design für alle Größen. Du siehst es gerade auf „{name}“, und jede Änderung gilt überall.",
   "size.button": "Bildschirmgröße und -typ: {w} × {h}",
   "path.reads": "Deine KI liest dein Zuhause und deine Designs. Sie steuert nie etwas. Nichts wird gespeichert, bevor du es sagst. Text und Werte in deinen Designs werden so gelesen, wie sie dort stehen.",
   "cai.asked": "Dein Assistent möchte Version {n} als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst.",

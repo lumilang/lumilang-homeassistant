@@ -9,6 +9,7 @@
     "tests/e2e/test_upgrade_old_port.py"
   ],
   "b": [
+    "tests/e2e/test_back_and_forth.py",
     "tests/e2e/test_acceptance.py",
     "tests/e2e/test_add_display.py",
     "tests/e2e/test_add_to_dashboard.py",

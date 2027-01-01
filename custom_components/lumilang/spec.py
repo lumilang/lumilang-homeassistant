@@ -252,6 +252,7 @@ PAGE_SCHEMA = vol.Schema(
         vol.Optional("title"): cv.string,
         vol.Optional("layout"): vol.In(LAYOUTS),
         vol.Optional("fill"): bool,  # a grid page's tiles grow over the cells it leaves free
+        vol.Optional("keys"): bool,  # its 1x1 tiles are keys in a row, as under a bedside page's clock
         vol.Required("tiles"): [TILE_SCHEMA],
     }
 )
@@ -268,7 +269,7 @@ PART_SCHEMA = vol.Schema(
         vol.Required("mark"): cv.string,
     }
 )
-SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string, vol.Optional("fill"): bool})
+SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string, vol.Optional("fill"): bool, vol.Optional("keys"): bool})
 
 
 def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
@@ -293,14 +294,20 @@ def _one_form(spec: dict[str, Any]) -> dict[str, Any]:
         kind, tiles = page.get("layout") or spec.get("layout"), page["tiles"]
         if kind != documents.LAYOUT:  # a clock was as large as its words until then
             tiles = [{**t, "size": "2x1"} if t.get("tile") == "clock" and t.get("size") == "2x2" else t for t in tiles]
-        if kind == "bedside" and not any(t.get("tile") == "clock" for t in tiles):
-            tiles = [dict(BEDSIDE), *tiles]
+        if kind == "bedside":
+            tiles = [{k: v for k, v in t.items() if k != "size"} for t in tiles if t.get("tile") != "clock"]
+            page, tiles = {**page, "keys": True}, [dict(BEDSIDE), *tiles]
+            spec = {"header": HEADERS[2], **spec}  # the time is the page's own
         if kind == "focus" and len(tiles) == 1:  # one tile a screen: it fills it
             page, kind = {**page, "fill": True}, "grid"
         gone = {"layout"} if kind in (None, "grid", documents.LAYOUT) else {"layout", "fill", "at"}
         tiles = [{k: v for k, v in t.items() if k not in gone} for t in tiles]
         pages.append({**{k: v for k, v in page.items() if k not in gone}, "tiles": tiles})
-    now = {"pages": pages} if "pages" in spec else {"tiles": pages[0]["tiles"]} if pages else {}
+    if "pages" in spec or (pages and pages[0].keys() & {"fill", "keys"}):  # only a page holds those
+        now = {"pages": [{k: v for k, v in page.items() if k in PAGE_SCHEMA.schema} for page in pages]}
+        spec = {k: v for k, v in spec.items() if k != "tiles"}
+    else:
+        now = {"tiles": pages[0]["tiles"]} if pages else {}
     return {**spec, **now, "layout": documents.LAYOUT}
 
 
@@ -964,7 +971,7 @@ def compile_spec(
     worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     screen = documents.show(spec, display, ctx, page, design_page)
     document = _dressed(screen["document"], spec, display, ctx, screen["bindings"], drawn, mode, colours)
-    screen["document"] = looks.apply(document, worn, colours)
+    screen["document"] = documents.enlarged(looks.apply(document, worn, colours), screen.pop("large"))
     screen["dead"] = _dead(screen["document"], list(enumerate(screen.pop("nodes"))), screen)
     return screen
 

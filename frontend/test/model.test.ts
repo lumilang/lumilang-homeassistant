@@ -6,12 +6,22 @@ import {
   designPageOf, flatIndex, fromFlat, gridFor, insertAt, localCompile, movedUp, pagesOf, tileBox,
 } from "../src/model/layout";
 import { resizeFate } from "../src/model/resize";
-import { defaultKind, defaultSize, features, offer } from "../src/model/tiles";
+import { defaultKind, defaultSize, features, offer, sizesOf } from "../src/model/tiles";
 import { D } from "../src/compile/data";
 import { fakeHass } from "./fixtures";
 
 const B = (id: string) => boardById(FALLBACK_BOARDS, id);
 const design = (tiles: Design["pages"][0]["tiles"], board = "dlc35010r"): Design => ({ id: "d", name: "Kitchen", board, rev: 1, pages: [{ title: "Kitchen", tiles }], panels: [] });
+
+describe("the sizes a tile is offered at", () => {
+  const lamp = (attributes: Record<string, unknown>) => ({ entity_id: "light.a", state: "on", attributes }) as never;
+  it("leaves the larger ones out for a lamp that only switches, and keeps the size it has", () => {
+    expect(sizesOf({ entity: "light.a" }, lamp({ supported_color_modes: ["onoff"] }))).toEqual(["1x1"]);
+    expect(sizesOf({ entity: "light.a", size: "2x1" }, lamp({ supported_color_modes: ["onoff"] }))).toEqual(["1x1", "2x1"]);
+    expect(sizesOf({ entity: "light.a" }, lamp({ supported_color_modes: ["brightness"] }))).toEqual(["1x1", "2x1", "2x2"]);
+    expect(sizesOf({ entity: "switch.a" }, undefined)).toEqual(["1x1", "2x1", "2x2"]);
+  });
+});
 
 describe("local layout", () => {
   const hass = fakeHass();

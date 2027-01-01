@@ -40,7 +40,7 @@ export const ALL_FEATURED: Featured[] = [
   { id: "energy", pages: () => [{ fill: true, tiles: [{ tile: "energy" }, { tile: "clock" }] }] },
   {
     id: "bedside",
-    pages: (hass, area, ids) => [{ tiles: [{ tile: "clock", size: "2x2" }, ...lightsOf(hass, area, ids, 3).map((id) => newTile(id, hass.states[id]))] }],
+    pages: (hass, area, ids) => [{ keys: true, tiles: [{ tile: "clock", size: "2x2" }, ...lightsOf(hass, area, ids, 3).map((id): Tile => ({ ...newTile(id, hass.states[id]), size: "1x1" }))] }],
   },
 ];
 

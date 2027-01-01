@@ -40,7 +40,7 @@ describe("a design that is one document", () => {
     for (const { mm: [w, h], round, sizes, at, fill, places } of ARRANGED) {
       const shape = sizeClass({ w: 10 * w, h: 10 * h, dpi: 254, shape: round ? "round" : "rect" });
       const seats = arrange(sizes.map(([span, rows, low]: number[], i: number) => ({ span, rows, low, at: at[i] ?? undefined })), shape, fill);
-      expect(seats.map((p) => [p.page, p.col, p.row, p.span, p.rows, p.of, ...p.seat])).toEqual(places);
+      expect(seats.map((p) => [p.page, p.col, p.row, p.span, p.rows, p.cols, p.of, ...p.seat])).toEqual(places);
     }
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.columns, l.tiles.length])))
@@ -77,7 +77,7 @@ describe("a design that is one document", () => {
     const at = (k: number) => ({ at: [50, 31.67], width: "100.00%", height: "63.33%", hidden: `{floor(page) != ${k}}` });
     const doc = { root: { type: "col", children: [{ type: "box", id: "grid0", children: [{ type: "slider", id: "t0", ...at(0) }, { type: "reading", id: "t1", ...at(0) }, { type: "climate", id: "t2", ...at(1) }] },
       { type: "box", id: "grid1", hidden: "{floor(page) < 2 || floor(page) >= 3}", children: [] }] } };
-    const spec = { grid: gridFor(b, laid.rows), free: true, first: 0, n: 3, cells: true, selected: 0, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours: {} } as unknown as MarkSpec;
+    const spec = { grid: gridFor(b, laid), free: true, first: 0, n: 3, cells: true, selected: 0, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours: {} } as unknown as MarkSpec;
     const kids = (marked(doc, laid, spec, 0) as any).root.children;
     expect(kids.map((k: any) => k.id)).toEqual(["grid"]);
     expect(kids[0].children.map(({ id, at, height }: any) => [id, at, height])).toEqual([["w2", [50, 31.67], "63.33%"], ["c0_2", [24.29, 85], "30.00%"], ["c1_2", [75.71, 85], "30.00%"]]);

@@ -5,7 +5,7 @@ import type { Board, ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile
 import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById, boardOfPanel, boardOfScreen, shownOn } from "../model/boards";
+import { boardById, boardOfPanel, boardOfScreen, hasGlass, shownOn } from "../model/boards";
 import { localCompile } from "../model/layout";
 import { RenderedThumb } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
@@ -103,15 +103,15 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   let remembered: string | null = null;
   try { remembered = localStorage.getItem(REMEMBERED); } catch { /* storage blocked */ }
 
-  /** A new design for `p`, from what it shows now: its devices step at once, in the panel's colours. The board step first
-   * where its glass is not known, or an earlier release does not say what it shows. */
+  /** A new design for `p`, from what it shows now: its devices step at once, in the panel's colours, or the
+   * layout step where it shows none. The board step first where its glass is not known. */
   const startFrom = async (p: Panel) => {
     setChange(null);
     const from = (await api.panelLook?.(p.panel_id).catch(() => null))?.shows;
     const start = { panel_id: p.panel_id, area_id: p.area_id ?? null };
-    if (!from || !p.display?.w || !p.display.h) return setPicker(start);
+    if (!hasGlass(p)) return setPicker(start);
     const name = freeName((p.area_id && hass.areas?.[p.area_id]?.name) || p.name, designs!.map((d) => d.name));
-    setSetup({ ...start, name, board: boardOfPanel(p, boards), from, panel_name: p.name });
+    setSetup({ ...start, name, board: boardOfPanel(p, boards), ...(from && { from }), panel_name: p.name });
   };
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */

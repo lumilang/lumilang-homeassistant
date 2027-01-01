@@ -62,7 +62,14 @@ SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to"
 
 def _version(design: dict[str, Any]) -> dict[str, Any]:
     """A design as its history keeps it."""
-    return {"rev": design["rev"], "saved": design["updated"], **copy.deepcopy({k: design[k] for k in FIELDS})}
+    fields = copy.deepcopy({k: design[k] for k in FIELDS})
+    return {"rev": design["rev"], "saved": design["updated"], **documents.both(fields)}
+
+
+def _read(design: dict[str, Any]) -> dict[str, Any]:
+    """A stored design, as its document where it has one that no older release saved over."""
+    now = documents.newest(design)
+    return {**now, "format": format_of(now["spec"])} if "document" in now["spec"] else now
 
 
 def board_ref(value: Any) -> str | dict[str, Any]:
@@ -183,13 +190,12 @@ class DesignStore:
     async def async_load(self) -> None:
         """The stored designs, each migrated to FORMAT and its tiles bound; then renames are followed."""
         stored = await self._store.async_load() or {}
-        self._designs = stored.get("designs", {})
+        self._designs = {k: _read(d) for k, d in stored.get("designs", {}).items()}
         self._seeded = bool(stored.get("seeded")) or bool(self._designs)
         old: Store[dict[str, Any]] = Store(self.hass, 1, f"{DOMAIN}.design_history")  # all designs' in one, to 0.4.12
         if (history := await old.async_load()) is not None:
             theirs = {k: v for k, v in history.get("designs", {}).items() if k in self._designs}
-            if await self._versions.async_take_over(theirs):
-                await old.async_remove()
+            await self._versions.async_take_over(theirs)  # and it stays, for a way back
         changed = set()
         for design_id, design in self._designs.items():
             before = copy.deepcopy(design)
@@ -217,7 +223,11 @@ class DesignStore:
         return await self.async_create({"name": name, "board": displays.RECOMMENDED, "spec": spec})
 
     def _data(self) -> dict[str, Any]:
-        return {"designs": self._designs, "seeded": self._seeded}
+        designs = {}
+        for design_id, design in self._designs.items():
+            kept = documents.both(design)
+            designs[design_id] = {**kept, "format": format_of(kept["spec"])} if "newer" in kept else design
+        return {"designs": designs, "seeded": self._seeded}
 
     def _pin(self, spec: dict[str, Any]) -> None:
         """A design saved without a library pin is pinned to the one in use: it compiles with that copy from then on,
@@ -442,6 +452,7 @@ class DesignStore:
         current = self._require(design_id)
         for v in self._with_before(design_id, (await self._async_kept(design_id))["versions"]):
             if v["rev"] == rev:
+                v = documents.newest(v)
                 lower_raw_tiles(v["spec"])  # as current as the design is
                 return {k: v[k] for k in FIELDS}
         raise VersionNotFound("no_version", name=current["name"], rev=rev)

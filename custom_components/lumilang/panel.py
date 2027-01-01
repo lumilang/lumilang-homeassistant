@@ -418,7 +418,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._unsubs.append(custom.async_listen(self._on_custom_themes))
             self._unsubs.append(async_track_state_change_event(self.hass, [SUN], self._on_sun))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._on_core_config))
+        stored = documents.newest(stored)
         self.before_ai = stored.pop("before_ai", None)
+        if self.before_ai is not None:
+            self.before_ai = documents.newest(self.before_ai)
         self.alert_kept = stored.pop("alert", None)
         self._layered = bool(stored.pop("layered", False))
         self.clock.resume(stored.pop("clock", 0))
@@ -1794,7 +1797,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _save_data(self) -> dict[str, Any]:  # @req HA-200
         """What the store holds for this panel; also what the delayed save takes when its time comes."""
         self._seen_kept = False
-        data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}
+        data = {**documents.both(self.screen or {})}
+        if self.before_ai is not None:
+            data["before_ai"] = documents.both(self.before_ai)
         if self.alert_kept is not None:
             data["alert"] = self.alert_kept
         if self.firmware_refused is not None:

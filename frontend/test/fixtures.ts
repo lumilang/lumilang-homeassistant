@@ -75,7 +75,7 @@ export function nativeApi(opts: Parameters<typeof mockApi>[0] = {}): Api {
       const laid = o?.preview && page != null ? c.layout.find((l) => l.page === page) : undefined;
       if (!laid) return c;
       const b = boardById(boards, board ?? design.board);
-      const g = gridFor(b, laid.rows, design.header);
+      const g = gridFor(b, laid, design.header);
       const px = (m: Box) => ({ x: m.x * (b.w / g.wMm), y: m.y * (b.h / g.hMm), w: m.w * (b.w / g.wMm), h: m.h * (b.h / g.hMm) });
       const whole = px({ x: g.padMm, y: g.topMm, w: g.wMm - 2 * g.padMm, h: g.roomMm });
       // What the renderer lays out of marks.ts's overlay: a "+" in every free cell.

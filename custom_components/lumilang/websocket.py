@@ -461,7 +461,8 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
     where = [(p, i) for p, i, _ in tiles]
     layout, big = [], []
     for n, placed in enumerate(screen["placed"]):
-        page = {"page": n, "title": screen["titles"][n], "tiles": [], "columns": screen["columns"]}
+        columns = placed[0]["cols"] if placed else screen["columns"]
+        page = {"page": n, "title": screen["titles"][n], "tiles": [], "columns": columns}
         page |= {"shape": screen["shape"], "rows": placed[0]["of"]} if placed else {"shape": screen["shape"]}
         for t in placed:
             p, i, tile = tiles[t["index"]]

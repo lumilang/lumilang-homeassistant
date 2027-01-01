@@ -1,5 +1,6 @@
 import type { Size, Tile, WhileEntry } from "../api/types";
 import type { HassEntityState } from "../hass";
+import { SIZES } from "../api/types";
 import { D } from "../compile/data";
 import { PARTS, partOffered } from "../compile/tiles";
 import { check } from "../compile/value";
@@ -165,6 +166,12 @@ export function newTile(entityId: string, st?: HassEntityState): Tile {
 export const sizedAs = (t: Tile, size: Size, st: HassEntityState | undefined): Partial<Tile> => {
   const parts = features(st).map((f) => f.key);
   return size === "2x2" && t.size !== size && !t.features && parts.includes("history") ? { size, features: parts.filter((k) => k !== "history") } : { size };
+};
+
+/** The sizes a tile is offered at: a lamp that only switches has nothing to show in a larger one. */
+export const sizesOf = (t: Tile, st: HassEntityState | undefined): Size[] => {
+  const only = st && defaultKind(domainOf(st.entity_id)) === "light" && (t.tile ?? "light") === "light" && !partOffered("brightness", { entity_id: st.entity_id, name: "", attributes: st.attributes }, "2x2");
+  return SIZES.filter((s) => !only || s === "1x1" || s === t.size);
 };
 
 export const sizeSpan = (s: Size): [number, number] => (s === "1x1" ? [1, 1] : s === "2x1" ? [2, 1] : [2, 2]);

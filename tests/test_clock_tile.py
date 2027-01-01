@@ -42,13 +42,15 @@ def test_the_large_clock_reads_the_time_and_dashes_before_the_panel_has_it(time,
 
 
 @pytest.mark.parametrize("board", sorted(displays.BOARDS))
-def test_an_old_bedside_page_is_a_large_clock_and_its_tiles(board):  # @req HA-47
+def test_an_old_bedside_page_is_a_large_clock_over_its_keys(board):  # @req HA-47
     keys = ["light.kitchen", "lock.front", "alarm_control_panel.home"]
     old = {"layout": "bedside", "tiles": keys}
     screen = compile_spec(old, displays.BOARDS[board], CTX)
     _ok(screen)
-    assert screen["document"]["globals"] == CLOCK_GLOBALS and "clock_large" in screen["document"]["components"]
-    new = {"layout": "flow", "tiles": [{"tile": "clock", "size": "2x2"}, *keys]}
+    used = {name.removesuffix("_l") for name in screen["document"]["components"]}
+    assert screen["document"]["globals"] == CLOCK_GLOBALS and used & {"clock_large", "clock_large_key"}
+    new = {"layout": "flow", "header": "none"}
+    new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *keys]}]
     assert compile_spec(new, displays.BOARDS[board], CTX)["document"] == screen["document"]
 
 

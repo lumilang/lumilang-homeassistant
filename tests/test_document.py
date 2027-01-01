@@ -187,7 +187,7 @@ def test_a_tile_keeps_the_cell_it_was_given_and_the_others_go_around_it() -> Non
     ]  # taken: the first free one
     assert at([small], "regular", [[3, 5]]) == [(0, 0, 0, 1, 1)]  # a smaller screen has no such cell
     # filled: as many rows as the tiles take, each grown to the right, then down, over what is free
-    assert at([wide, small, small], "4x6", fill=True) == [(0, 0, 0, 2, 2), (0, 2, 0, 1, 2), (0, 3, 0, 1, 2)]
+    assert at([wide, small, small], "4x6", fill=True) == [(0, 0, 0, 2, 2), (0, 0, 2, 1, 1), (0, 1, 2, 1, 1)]
     assert at([small], "4x6", fill=True) == [(0, 0, 0, 4, 1)]
 
 
@@ -203,7 +203,7 @@ def test_the_editor_arranges_as_the_document() -> None:
             sizes = [rng.choice(KINDS) for _ in range(n)]
             cells = [rng.choice([None, None, [rng.randint(0, 3), rng.randint(0, 3)]]) for _ in sizes]
             places = documents.arrange(sizes, shape, cells, fill := n % 2 == 1)
-            said = [[p.page, p.col, p.row, p.span, p.rows, p.of, *p.seat] for p in places]
+            said = [[p.page, p.col, p.row, p.span, p.rows, p.cols, p.of, *p.seat] for p in places]
             cases.append(
                 {"mm": mm, "round": shape == "round", "sizes": sizes, "at": cells, "fill": fill, "places": said}
             )
@@ -758,3 +758,37 @@ async def test_a_design_page_of_many_tiles_goes_on_over_many_pages(hass: HomeAss
     for name in ("c3", "three", "small"):
         check_document(screens[name]["document"])
         assert screens[name]["local"] and screens[name]["pages"] > 5, name
+
+
+async def test_a_large_screen_draws_few_tiles_large_and_in_a_sensible_shape(hass: HomeAssistant) -> None:  # @req HA-50
+    lamps = ["light.ceiling", "light.desk", "light.kitchen", "climate.living", "sensor.outside"]
+    spec = {"layout": "flow", "pages": [{"fill": True, "tiles": [{"entity": e} for e in lamps]}]}
+    await _screens(hass, SPEC)
+    for (w, h, dpi), large in (((1280, 800, 96), True), ((480, 320, 165), False)):
+        board = displays.Display(w, h, dpi, nodes=32767, caps=CAPS)
+        screen = compile_spec(SPEC_SCHEMA(spec), board, await async_context(hass, spec))
+        check_document(screen["document"])
+        (page, *more) = screen["placed"]
+        if large:
+            wide, high = documents.room(board)
+            shapes = [(t["span"] * wide / t["cols"]) / (t["rows"] * high / t["of"]) for t in page]
+            assert not more and all(0.7 < shape < 5 for shape in shapes), shapes
+        types = {n["type"] for g in documents._grids(screen["document"]) for n in g["children"]}
+        assert all(t.endswith("_l") for t in types) is large, types
+
+
+def test_tiles_keep_their_order_over_the_pages_unless_a_page_is_saved() -> None:  # @req HA-50
+    tall, one = (2, 2, 0), (1, 1, 0)  # on two columns of three rows: a tall one leaves room for two
+    assert [p.page for p in documents.arrange([tall, tall, one], "regular")] == [0, 1, 1]
+    assert [p.page for p in documents.arrange([tall, tall, one, one, one], "regular")] == [0, 1, 0, 0, 1]  # else three
+
+
+async def test_a_reading_in_a_low_row_is_drawn_inside_its_tile(hass: HomeAssistant) -> None:  # @req HA-110 @req HA-211
+    spec = SPEC_SCHEMA({"layout": "flow", "pages": [{"tiles": ["sensor.outside", "light.desk"]}]})
+    card = displays.Display(331, 375, 119, nodes=200, caps=CAPS, card="pages")
+    await _screens(hass, SPEC)
+    screen = compile_spec(spec, card, await async_context(hass, spec))
+    check_document(screen["document"])
+    reading = next(n for g in documents._grids(screen["document"]) for n in g["children"] if n["id"] == "t0")
+    assert reading["type"].endswith("_s") and reading.get("lines", 1) == 1
+    assert '"font": "body"' in json.dumps(screen["document"]["components"][reading["type"]])

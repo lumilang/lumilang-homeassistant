@@ -132,7 +132,8 @@
   ],
   "climate": [
     { "rows": 2, "with": ["tone", "sheet"],
-      "node": { "type": "climate", "step": "<<step>>", "lo": "<<a.min_temp|7>>", "hi": "<<a.max_temp|35>>", "say": "{<<tid>>.mode}{<<tid>>.cur == '' ? '' : ' · {<<tid>>.cur} <<unit>>'}" },
+      "node": { "type": "climate", "step": "<<step>>", "lo": "<<a.min_temp|7>>", "hi": "<<a.max_temp|35>>", "say": "{<<tid>>.mode}{<<tid>>.cur == '' ? '' : ' · {<<tid>>.cur} <<unit>>'}",
+        "now": "{<<tid>>.cur}", "unit": "<<unit>>" },
       "bind": {
         "sp": { "entity_id": "<<id>>", "attribute": "temperature", "as": "number", "default": 20 },
         "cur": { "entity_id": "<<id>>", "attribute": "current_temperature", "as": "reading", "decimal": "<<t.decimal>>", "default": "" },

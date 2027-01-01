@@ -104,8 +104,15 @@ const sameGlass = (a: { w: number; h: number; shape?: string }, b: { w: number; 
 
 /** A panel's glass in words: `480 × 320 px`, then `round` (in the reader's language) where it is round. */
 export const glassWords = (d: { w: number; h: number; shape?: string }, round: string) => `${d.w} × ${d.h} px${d.shape === "round" ? `, ${round}` : ""}`;
+/** What a browser panel nobody has opened yet is taken for until it says its size: a tablet on the wall. */
+const TABLET: Glass = { w: 1280, h: 800, dpi: 96, shape: "rect" };
+
+/** Whether a panel's glass is known, or as good as. */
+export const hasGlass = (p: Panel): boolean => p.sized === false || !!(p.display?.w && p.display.h);
+
 /** The board a panel draws on: its own where the catalogue has it, else a custom glass of what it announced. */
 export function boardOfPanel(p: Panel, boards: Board[]): string {
+  if (p.virtual && p.sized === false) return customId(TABLET);
   const d = p.display!;
   const own = boards.find((b) => b.id === p.board);
   // Its catalogue board only where that is the glass it announced (not a rotated or overridden one).

@@ -1724,7 +1724,7 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         ),
     },
     "climate": {
-        "params": _CLIMATE,
+        "params": {**_CLIMATE, "now": "", "unit": ""},
         "root": _featured(_chip(opens=True), _row(_setpoint("-"), _SP, _setpoint("+"), width="fill")),
     },
     # Read-only: what is playing, one row.
@@ -1961,15 +1961,26 @@ for _c in COMPONENTS.values():
 RUN_COMPONENTS = frozenset(n for c in ("run", "run_setting", "run_opener", "run_switch") for n in (c, ROWS.get(c)) if n)
 
 
-def _round(component: dict[str, Any]) -> dict[str, Any] | None:  # @req HA-47
-    """A one-row tile as a bedside page's round key (HA-47): its icon circle, taking the tile's tap and `checked`;
-    the document's `round_key` class sizes it."""
+_FRAMELESS = {"class": ["tile", "open"], "style": {"border-width": 0}}
+
+
+def _under(component: dict[str, Any]) -> dict[str, Any] | None:  # @req HA-47
+    """A one-row tile as a key under a bedside page's clock (without a frame, as it is): its icon over one line, its
+    reading or else its name."""
     root = component["root"]
-    chip = root["children"][0]
+    chip, texts = (root["children"] + [{}, {}])[:2]
     if root["type"] != "row" or root.get("class") != "tile" or chip.get("class", [None])[:1] != ["chip"]:
         return None
-    tap = {k: root[k] for k in ("on", "checked") if k in root}
-    return {**component, "root": {**chip, "class": ["chip", "round_key", *chip["class"][1:]], **tap}}
+    lines = [k for k in texts.get("children", []) if k["type"] == "label"]
+    line = next((k for k in lines if k.get("class") == "big"), lines[0] if lines else None)
+    if line is None:
+        return None
+    small = {"when": {"compact": {"style": {"font": "caption"}}}}
+    texts = {**texts, "children": [{**line, "max-lines": 1, "text-align": "center", **small}]}
+    chip = {**chip, "width": "10.5mm", "height": "10.5mm", "style": {"border-radius": "5.3mm"}}
+    chip |= {"when": {"compact": {"width": "8.5mm", "height": "8.5mm"}}}
+    stack = {"type": "col", "gap": "1mm", "padding": 0, "children": [chip, texts], "justify": "center"}
+    return {**component, "root": {**root, **stack, **_FRAMELESS}}
 
 
 def _unopened(v: Any) -> Any:
@@ -1984,12 +1995,13 @@ def _unopened(v: Any) -> Any:
 STILL = "_still"
 COMPONENTS |= {f"{n}{STILL}": _unopened(COMPONENTS[n]) for n in ("camera_card", "camera_chip", "camera_wide")}
 
-# Every one-row tile's round key, `<name>_round`.
-ROUNDS: dict[str, str] = {}
+# Every one-row tile as such a key, `<name>_key`.
+COMPONENTS["clock_large_key"] = {"params": {}, "root": {**COMPONENTS["clock_large"]["root"], **_FRAMELESS}}
+KEYS: dict[str, str] = {"clock_large": "clock_large_key"}
 for _name, _c in list(COMPONENTS.items()):
-    if (_r := _round(_c)) is not None:
-        COMPONENTS[f"{_name}_round"] = _r
-        ROUNDS[_name] = f"{_name}_round"
+    if (_k := _under(_c)) is not None:
+        COMPONENTS[f"{_name}_key"] = _k
+        KEYS[_name] = f"{_name}_key"
 
 
 def _chipped(v: Any) -> bool:

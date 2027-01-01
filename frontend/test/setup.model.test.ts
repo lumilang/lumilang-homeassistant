@@ -74,7 +74,7 @@ describe("the setup's model", () => {
       const roll = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
       for (const tiles of [sizes, ...Array.from({ length: 60 }, () => Array.from({ length: 2 + roll(8) }, () => sizes[roll(3)]))]) {
         const pages = arrange([{ title: "Room", tiles: tiles.map((size) => ({ entity: light, size })) }], base, hass, b);
-        for (const s of localCompile({ ...base, pages }, b, hass).layout) expect([tiles, s.tiles.reduce((sum, t) => sum + t.span * t.rows, 0)]).toEqual([tiles, s.rows! * roomOf(b).columns]);
+        for (const s of localCompile({ ...base, pages }, b, hass).layout) expect([tiles, s.tiles.reduce((sum, t) => sum + t.span * t.rows, 0)]).toEqual([tiles, s.rows! * s.columns!]);
       }
     });
 
@@ -93,7 +93,7 @@ describe("the setup's model", () => {
         const laid = localCompile({ ...base, pages: arrange([room("Room", n)], base, hass, b) }, b, hass).layout;
         for (const s of laid) {
           const cells = s.tiles.reduce((sum, t) => sum + t.span * t.rows, 0);
-          expect([b.id, n, cells]).toEqual([b.id, n, s.rows! * roomOf(b).columns]);
+          expect([b.id, n, cells]).toEqual([b.id, n, s.rows! * s.columns!]);
         }
       }
     });

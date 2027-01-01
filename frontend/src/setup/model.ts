@@ -107,7 +107,8 @@ export function pagesFrom(c: Pick<Choice, "name" | "area_id" | "picked">, hass: 
   return out[0].tiles.length || out.length === 1 ? out : out.slice(1);
 }
 
-/** A page with this few tiles has room for a light's slider: more sliders leave a finger little to swipe a page by. */
+/** A page has room for this many sliders of its lights, one of two columns for as many tiles: more leave a finger little
+ * to swipe a page by, and no cell for the next device. */
 const FEW = 3;
 
 /**
@@ -130,12 +131,12 @@ export function arrange(pages: Page[], base: Design, hass: Hass, board: Board): 
       out[out.length - 1] = { ...last, title: `${last.title} · ${page.title}`, tiles: [...last.tiles, ...page.tiles] };
     } else out.push({ ...page, shares });
   }
-  const holes = (tiles: Tile[]) => screens(tiles).some((s) => s.tiles.reduce((cells, t) => cells + t.span * t.rows, 0) < s.rows! * columns);
+  const holes = (tiles: Tile[]) => screens(tiles).some((s) => s.tiles.reduce((cells, t) => cells + t.span * t.rows, 0) < s.rows! * s.columns!);
   return out.map(({ shares: _, ...page }) => {
     const sized = (from: Size, when: (t: Tile) => boolean) => page.tiles.map((t): Tile => (t.size === from && when(t) ? { ...t, size: "2x1" } : t));
     const now = screens(page.tiles).length;
     const wide = sized("1x1", (t) => features(hass.states[t.entity ?? ""]).some((f) => f.key === "brightness")), low = sized("2x2", () => true);
-    const tiles = screens(low).length < now ? low : columns > 1 && page.tiles.length <= FEW && screens(wide).length === now ? wide : page.tiles;
+    const tiles = screens(low).length < now ? low : columns > 1 && (columns > 2 ? wide.filter((t, i) => t !== page.tiles[i]) : wide).length <= FEW && screens(wide).length === now ? wide : page.tiles;
     // Big tiles a row apart can close a cell in that no tile reaches: seated first, they start in the same rows.
     const big = [...tiles].sort((a, b) => sizeSpan(b.size ?? "1x1")[1] - sizeSpan(a.size ?? "1x1")[1]);
     return { ...page, fill: true, tiles: holes(tiles) && !holes(big) && screens(big).length <= screens(tiles).length ? big : tiles };

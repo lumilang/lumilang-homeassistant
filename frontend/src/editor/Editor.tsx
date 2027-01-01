@@ -16,7 +16,7 @@ import { interim } from "./interim";
 import { D } from "../compile/data";
 import { make } from "../model/kinds";
 import { resizeFate, type ResizeFate } from "../model/resize";
-import { domainOf, kindFor, newTile, sizeSpan, sizedAs, tileSize } from "../model/tiles";
+import { domainOf, kindFor, newTile, sizeSpan, sizedAs, sizesOf, tileSize } from "../model/tiles";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
@@ -365,7 +365,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const base = useRef<{ board: string; c: Compiled; d: Design } | null>(null); // Home Assistant's last screen, whose frame the browser's own take
   const meanwhile = (from: { d: Design; c: Compiled }, d: Design, b: Board, c: Compiled, pg: number) => {
     const at = c.layout.find((l) => l.page === pg);
-    return from.c.screen && at ? interim(from.c.screen, from.d, d, at, c.pages, gridFor(b, at.rows, d.header), b.touch, (x) => x.name || (x.entity ? friendlyName(hass, x.entity) : t("drawing.name")), (x, tid, icon) => {
+    return from.c.screen && at ? interim(from.c.screen, from.d, d, at, c.pages, gridFor(b, at, d.header), b.touch, (x) => x.name || (x.entity ? friendlyName(hass, x.entity) : t("drawing.name")), (x, tid, icon) => {
       const st = hass.states[x.entity ?? ""], own = D.kinds.icons;
       if (!st) return null;
       const size = tileSize(x, st), alone = size === "2x2" && d.pages.some((p) => p.tiles.length === 1 && p.tiles[0] === x);
@@ -593,7 +593,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setSub(0);
   };
   shownLaid.current = laid;
-  const g = gridFor(board, laid.rows, design.header);
+  const g = gridFor(board, laid, design.header);
   // A "+" or a drop gives the tile that cell (HA-50), which only the page's first screen has; elsewhere it says the order.
   const inCells = (l: LaidPage) => placesFreely(l, board) && subRef.current === 0;
   const findings = new Map<number, Finding>();
@@ -970,7 +970,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
 
   // Resize by the corner handle: snaps between 1×1, 2×1 and 2×2 as the pointer crosses half a cell.
   const startResize = (index: number, e: PointerEvent, s: number) => {
-    const start = tileSize(flat[index], hass.states[flat[index].entity ?? ""]);
+    const st = hass.states[flat[index].entity ?? ""], start = tileSize(flat[index], st), fits = sizesOf(flat[index], st);
     const [c0, r0] = sizeSpan(start);
     const x0 = e.clientX, y0 = e.clientY, own = g;
     const onPage = [pageRef.current, subRef.current];
@@ -984,7 +984,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       onMove: (x, y) => {
         const cols = Math.max(1, Math.min(2, c0 + Math.round((x - x0) / ((own.columnMm + own.gapMm) * s))));
         const rows = Math.max(1, Math.min(2, r0 + Math.round((y - y0) / ((own.rowMm + own.gapRowMm) * s))));
-        last = sizeFrom(cols, rows);
+        const next = sizeFrom(cols, rows);
+        last = fits.includes(next) ? next : "1x1";
         if (sizingRef.current?.size !== last) setSizing({ index, size: last });
       },
       onEnd: (_x, _y, cancelled) => {
@@ -1022,7 +1023,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       e.preventDefault();
       if (isDrawing(flat[index])) return; // its size is chosen in the inspector (HA-171)
       const next = e.key === "ArrowRight" ? sizeFrom(2, h) : e.key === "ArrowLeft" ? sizeFrom(1, 1) : e.key === "ArrowDown" ? sizeFrom(2, 2) : sizeFrom(w, 1);
-      resize(index, next);
+      if (sizesOf(flat[index], hass.states[flat[index].entity ?? ""]).includes(next)) resize(index, next);
       return;
     }
     if (step && inCells(laid)) {
@@ -1370,7 +1371,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             board={board}
             compiled={compiled}
             panels={panels}
-            viewAs={viewAs}
+            viewAs={viewAs && <>{viewAs}<p class="fine">{t("size.one_design", { name: board.name })}</p></>}
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
             onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}

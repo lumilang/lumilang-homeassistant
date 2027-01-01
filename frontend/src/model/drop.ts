@@ -32,7 +32,7 @@ export function dropInCell(d: Design, laid: LaidPage, what: { from: number } | {
   }
   // Where it goes in the order: before the first tile it pushes on, else where a tile clicked into that cell would.
   let i = covered.size ? Math.min(...covered) : insertAt(laid, first, n, { col: c0, row: r0 });
-  if (page >= next.pages.length) next.pages.push({ title: "", tiles: [] });
+  if (page >= next.pages.length) next.pages.push({ title: "", tiles: [], ...(next.pages.at(-1)?.fill ? { fill: true } : {}) });
   const tiles = next.pages[page].tiles;
   const pushed = tiles.map((t, k) => (covered.has(k) ? t : null));
   if (from) {

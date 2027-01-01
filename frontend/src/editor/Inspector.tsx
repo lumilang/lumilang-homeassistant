@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
 import { PROPOSED } from "../setup/model";
 import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
-import { SIZES } from "../api/types";
 import { D } from "../compile/data";
 import { lookOf } from "../compile/looks";
 import { check } from "../compile/value";
@@ -14,7 +13,7 @@ import { friendlyName } from "../hass";
 import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
 import { roomOf } from "../model/layout";
-import { defaultLooks, domainOf, features, newTile, sizeSpan, sizedAs, tileSize, tone } from "../model/tiles";
+import { defaultLooks, domainOf, features, newTile, sizeSpan, sizedAs, sizesOf, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import { useKeyboard } from "../ui/useKeyboard";
 import type { Obj } from "../compile/py";
@@ -386,7 +385,7 @@ export function Inspector(p: InspectorProps) {
       )}
       <h3>{t("inspector.size")}</h3>
       <div class="sizes" role="group" aria-label={t("inspector.size")}>
-        {SIZES.map((s) => (
+        {sizesOf(tile, st).map((s) => (
           <button aria-pressed={size === s} onClick={() => p.onTile(sizedAs(tile, s, st))}>
             <SizePicto size={s} />
             {s.replace("x", "×")}

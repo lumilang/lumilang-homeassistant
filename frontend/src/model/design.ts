@@ -93,7 +93,8 @@ export const fillPlaceholder = (d: Design, at: Place, tile: Tile): Design =>
 /** Swap the entity, keeping size, name override and actions (editor.md "Changing keeps size, name override and actions"). */
 export const replaceEntity = (d: Design, at: Place, entity: string): Design => updateTile(d, at, { entity, features: undefined });
 
-export const addPage = (d: Design, title: string): Design => withPages(d, (p) => p.push({ title, tiles: [] }));
+/** A page more, filled by its tiles where the page before it is: a lone tile is then as large on every page. */
+export const addPage = (d: Design, title: string): Design => withPages(d, (p) => p.push({ title, tiles: [], ...(p.at(-1)?.fill ? { fill: true } : {}) }));
 export const renamePage = (d: Design, page: number, title: string): Design => withPages(d, (p) => (p[page].title = title));
 export const deletePage = (d: Design, page: number): Design =>
   withPages(d, (p) => {

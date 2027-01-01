@@ -29,7 +29,7 @@ HISTORY_BYTES = 32 * 1024 * 1024
 # Looks back over the version before also where one is large: with the preset's own 256 KB a design of 1 MB took 15 MB.
 PACK = [{"id": lzma.FILTER_LZMA2, "preset": 0, "dict_size": 4 * 1024 * 1024}]
 FOLDER = (".storage", f"{DOMAIN}.design_versions")
-# {"versions": [{rev, saved, ...}], oldest first, "saves": all there were, "taken": those of the old store are in it}
+# {"versions": [{rev, saved, ...}], oldest first, "saves": all there were, "taken": the last of the old store in it}
 type Kept = dict[str, Any]
 
 
@@ -122,13 +122,13 @@ class Versions:
 
     async def async_take_over(self, old: dict[str, Kept]) -> bool:
         """The versions of the one store all designs shared (up to 0.4.12), before those kept since. Whether every one
-        is on the disk now, so that store may go."""
+        is on the disk now."""
 
         def take(kept: Kept, was: Kept) -> None:
-            have = {v["rev"] for v in kept["versions"]}
-            more = [v for v in was["versions"] if v["rev"] not in have]
-            before = 0 if kept.get("taken") else max(0, was["saves"] - len(was["versions"]))
-            kept["taken"] = True
+            have, last = {v["rev"] for v in kept["versions"]}, int(kept.get("taken") or 0)
+            more = [v for v in was["versions"] if v["rev"] not in have and v["rev"] > last]
+            before = 0 if last else max(0, was["saves"] - len(was["versions"]))
+            kept["taken"] = max((last, *(v["rev"] for v in was["versions"])))
             kept["versions"] = sorted([*kept["versions"], *more], key=lambda v: v["rev"])
             kept["saves"] += before + len(more)
 

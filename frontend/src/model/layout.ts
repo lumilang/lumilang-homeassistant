@@ -46,44 +46,93 @@ export function roomOf(board: Board): { columns: number; rows: number } {
   return { columns, rows };
 }
 
-/** document.py `_box`: the room of a page on `board` and its cells there; `of`: the rows it is divided into. */
-export function gridFor(board: Board, of?: number, header?: Header | null): Grid {
-  const [w, h] = mm(board), round = board.shape === "round", { columns, rows: lines } = roomOf(board), rows = of || lines;
+/** document.py `_box`: the room of a page on `board` and its cells there, `laid` being the page: the columns and rows it
+ * is divided into, else as many as `board` has room for. */
+export function gridFor(board: Board, laid?: Pick<LaidPage, "columns" | "rows"> | null, header?: Header | null): Grid {
+  const [w, h] = mm(board), round = board.shape === "round", { columns: most, rows: lines } = roomOf(board);
+  const columns = laid?.columns || most, rows = laid?.rows || lines;
   const [pad, top, bottom] = round ? [w * 0.08, h * 0.125, h * 0.125] : [PAD, header === "none" ? BARE : TOP, BOTTOM];
-  const room = h - top - bottom, x = (w - 2 * pad) / (columns * (COLUMN + GAP) - GAP), high = lines * (ROW_H + GAP), y = room / (high - GAP);
-  return { columns, rows, columnMm: COLUMN * x, rowMm: (high / rows - GAP) * y, gapMm: GAP * x, gapRowMm: GAP * y, padMm: pad, topMm: top, bottomMm: bottom, roomMm: room, round, wMm: w, hMm: h };
+  const room = h - top - bottom, wide = most * (COLUMN + GAP), x = (w - 2 * pad) / (wide - GAP), high = lines * (ROW_H + GAP), y = room / (high - GAP);
+  return { columns, rows, columnMm: (wide / columns - GAP) * x, rowMm: (high / rows - GAP) * y, gapMm: GAP * x, gapRowMm: GAP * y, padMm: pad, topMm: top, bottomMm: bottom, roomMm: room, round, wMm: w, hMm: h };
 }
 
-interface Seat { page: number; col: number; row: number; span: number; rows: number; of: number; seat: [number, number] }
+interface Seat { page: number; col: number; row: number; span: number; rows: number; cols: number; of: number; seat: [number, number] }
+interface Sized { span: number; rows: number; low?: number; at?: [number, number] }
 
 /** document.py `arrange`, for a page without headings: a tile with a cell of its own (`at`) keeps it where that is free,
- * each other one takes the first free cells in reading order; on a filled page they grow over the cells left free. @req HA-50 */
-export function arrange(sizes: { span: number; rows: number; low?: number; at?: [number, number] }[], shape: string, fill = false): Seat[] {
-  const [columns, lines] = SHAPES[shape], taken = new Set<number>(), out: Seat[] = [];
-  // Asked for every cell of every page on each edit: cells as numbers, and nothing made for one that is taken.
-  const claim = ({ page, col, row, span, rows }: Seat) => {
-    const first = (page * lines + row) * columns + col;
-    for (let k = 0; k < span * rows; k++) if (taken.has(first + (k % span) + Math.floor(k / span) * columns)) return false;
-    for (let k = 0; k < span * rows; k++) taken.add(first + (k % span) + Math.floor(k / span) * columns);
-    return true;
-  };
+ * each other one takes the first free cells in reading order, on the page of the
+ * one before it or, where that saves a page, on an earlier one; a filled page is divided into the columns and rows that
+ * give its tiles the best shape, and they grow over the cells left free. @req HA-50 */
+export function arrange(sizes: Sized[], shape: string, fill = false, keys = false): Seat[] {
+  let [most, lines] = SHAPES[shape];
+  keys = keys && most * lines > 1;
+  if (keys) { // up to three tiles of 1x1 in a row under the large one (HA-47)
+    const small = (t: Sized) => t.span * t.rows === 1;
+    most = Math.max(1, Math.min(3, sizes.filter(small).length)); lines = 5;
+    sizes = sizes.map((t) => ({ span: small(t) ? 1 : 3, rows: small(t) ? 2 : 3, at: t.at }));
+  }
+  const last = (all: Seat[]) => Math.max(0, ...all.map((p) => p.page)), own = sizes.map((t) => t.at), wide = SHAPES[shape][0];
+  let out = seats(sizes, most, lines, wide, own);
+  if (last(out)) { const packed = seats(sizes, most, lines, wide, own, true); if (last(packed) < last(out)) out = packed; }
+  if (!fill && !keys) return out;
+  for (let page = Math.max(-1, ...out.map((p) => p.page)); page >= 0; page--) {
+    const ids = out.flatMap((p, i) => (p.page === page ? [i] : [])), here = ids.map((i) => out[i]);
+    const own = ids.map((i) => { const { at } = sizes[i], p = out[i]; return page === 0 && at && at[0] === p.col && at[1] === p.row ? at : undefined; });
+    grow(here, lines);
+    let best = shapely(here, shape);
+    for (let columns = most - 1; most > 2 && !keys && columns > 0; columns--) {
+      const tried = seats(ids.map((i) => sizes[i]), columns, lines, most, own);
+      if (tried.some((p, k) => p.page || (own[k] && (own[k]![0] !== p.col || own[k]![1] !== p.row)))) continue;
+      grow(tried, lines);
+      const score = shapely(tried, shape);
+      if (score < best) { best = score; ids.forEach((i, k) => { out[i] = { ...tried[k], page }; }); }
+    }
+  }
+  return out;
+}
+
+// Asked for every cell of every page on each edit: cells as numbers, and nothing made for one that is taken.
+function claim(taken: Set<number>, { page, col, row, span, rows, cols }: Seat, lines: number): boolean {
+  const first = (page * lines + row) * cols + col;
+  for (let k = 0; k < span * rows; k++) if (taken.has(first + (k % span) + Math.floor(k / span) * cols)) return false;
+  for (let k = 0; k < span * rows; k++) taken.add(first + (k % span) + Math.floor(k / span) * cols);
+  return true;
+}
+
+function seats(sizes: Sized[], columns: number, lines: number, most: number, own: ([number, number] | undefined)[], dense = false): Seat[] {
+  const taken = new Set<number>(), out: Seat[] = [];
   const take = (i: number, page: number, col: number, row: number): boolean => {
-    const { span, rows, low } = sizes[i], seat: [number, number] = [Math.min(span, columns), Math.min((low! > 0 && (columns === 2 || lines === 1) ? low! : rows), lines)];
-    const p = { page, col, row, span: seat[0], rows: seat[1], of: lines, seat };
-    if (col + p.span > columns || row + p.rows > lines || !claim(p)) return false;
+    const { span, rows, low } = sizes[i], seat: [number, number] = [Math.min(span, columns), Math.min((low! > 0 && (most === 2 || lines === 1) ? low! : rows), lines)];
+    const p = { page, col, row, span: seat[0], rows: seat[1], cols: columns, of: lines, seat };
+    if (col + p.span > columns || row + p.rows > lines || !claim(taken, p, lines)) return false;
     out[i] = p;
     return true;
   };
-  sizes.forEach(({ at }, i) => at && take(i, 0, ...at));
-  sizes.forEach((_, i) => { for (let k = 0; !out[i]; k++) take(i, Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines); });
-  if (!fill) return out;
-  const end = (page: number) => Math.max(...out.filter((q) => q.page === page).map((q) => q.row + q.rows));
-  for (const p of [...out].sort((a, b) => a.page - b.page || a.row - b.row || a.col - b.col)) {
-    while (p.col + p.span < columns && claim({ ...p, col: p.col + p.span, span: 1 })) p.span++;
-    while (p.row + p.rows < end(p.page) && claim({ ...p, row: p.row + p.rows, rows: 1 })) p.rows++;
-  }
-  for (const p of out) p.of = end(p.page);
+  own.forEach((at, i) => at && take(i, 0, ...at));
+  let from = 0; // the page of the tile before: those after it stay after it
+  sizes.forEach((_, i) => {
+    if (out[i]) return;
+    for (let k = from * columns * lines; !out[i]; k++) take(i, Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines);
+    if (!dense) from = out[i].page;
+  });
   return out;
+}
+
+/** document.py `_grow`: each tile of a page over the cells left free, and the page divided into the rows they take. */
+function grow(page: Seat[], lines: number): void {
+  const taken = new Set<number>(), end = Math.max(...page.map((p) => p.row + p.rows));
+  for (const p of page) claim(taken, p, lines);
+  for (const p of [...page].sort((a, b) => a.row - b.row || a.col - b.col)) {
+    while (p.col + p.span < p.cols && claim(taken, { ...p, col: p.col + p.span, span: 1 }, lines)) p.span++;
+    while (p.row + p.rows < end && claim(taken, { ...p, row: p.row + p.rows, rows: 1 }, lines)) p.rows++;
+    p.of = end;
+  }
+}
+
+/** document.py `_shapely`: how far a page's tiles are from twice as wide as high. */
+function shapely(page: Seat[], shape: string): number {
+  const [columns, lines] = SHAPES[shape], wide = columns * (COLUMN + GAP), high = lines * (ROW_H + GAP);
+  return +page.reduce((sum, p) => sum + Math.abs(Math.log(((p.span * wide) / p.cols - GAP) / ((p.rows * high) / p.of - GAP) / 2)), 0).toFixed(6);
 }
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -113,11 +162,11 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
       if (t.entity && hass && !st) findings.push({ severity: "warning", code: "missing_entity", index, page: pi, message: t.entity });
       return { index: index++, page: pi, page_index: ti, entity: t.entity, span: sizeSpan(size)[0], rows, low: size === "2x1" && low ? 1 : 0, at: t.at, size };
     });
-    const seats = arrange(tiles, key, page.fill), first = layout.length;
-    for (let n = Math.max(0, ...seats.map((p) => p.page)); n >= 0; n--) layout[first + n] = { page: first + n, title: page.title, shape: key, columns, tiles: [] };
-    seats.forEach(({ page: n, of, ...at }, i) => {
+    const placed = arrange(tiles, key, page.fill, page.keys), first = layout.length;
+    for (let n = Math.max(0, ...placed.map((p) => p.page)); n >= 0; n--) layout[first + n] = { page: first + n, title: page.title, shape: key, columns, tiles: [] };
+    placed.forEach(({ page: n, of, cols, ...at }, i) => {
       const { index, page, page_index, entity, size } = tiles[i], laid = layout[first + n];
-      laid.rows = of;
+      [laid.rows, laid.columns] = [of, cols];
       laid.tiles.push({ index, page, page_index, tid: `t${index}`, entity, size, shown_size: size, ...at, ...(tiles[i].low && at.seat[1] === 1 ? { low: true } : {}) });
     });
     for (const laid of layout.slice(first)) laid.tiles.sort((a, b) => a.row - b.row || a.col - b.col);

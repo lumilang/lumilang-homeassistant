@@ -11,7 +11,7 @@ const colours = { primary: "#111111", onPrimary: "#222222", hover: "#333333", wa
 
 function compile(name: string) {
   const { board, tiles, laid, document: doc } = screens[name];
-  const g = gridFor(boardById(FALLBACK_BOARDS, board), laid.rows);
+  const g = gridFor(boardById(FALLBACK_BOARDS, board), laid);
   const spec: MarkSpec = { grid: g, free: true, first: 0, n: tiles.length, cells: true, selected: null, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours };
   return { doc: doc as Record<string, any>, laid, spec, g };
 }
