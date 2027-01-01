@@ -38,16 +38,16 @@ export const TILE = "tile:";
 export const tileKind = (id: string): string | null => (id.startsWith(TILE) ? id.slice(TILE.length) : null);
 export const BUILTIN_STYLES = ["ha", "ha_light", "ha_dark", "panel"] as const;
 
-/** The layout a new design starts on: the grid, which a round or narrow glass shows one tile a screen by itself (one tile
- * at a time is no choice any more, HA-58). */
-export const naturalLayout = (_board: Board): Layout => "grid";
+/** The layout a new design starts on: one document for every touch screen (HA-311); the grid where nothing scrolls, which
+ * a round or narrow glass shows one tile a screen by itself (one tile at a time is no choice any more, HA-58). */
+export const naturalLayout = (board: Board): Layout => (board.touch && !gridFor(board, undefined, undefined, false).focus ? "flow" : "grid");
 
 /** The style a new design starts on: the one in Home Assistant's light or dark mode, else the one that follows it. */
 export const styleFor = (hass: Pick<Hass, "themes">): string =>
   hass.themes?.darkMode === true ? "ha_dark" : hass.themes?.darkMode === false ? "ha_light" : DEFAULT_STYLE;
 
 export const initialChoice = (s: Start, board: Board, theme: string = DEFAULT_STYLE): Choice => ({
-  ...s, layout: s.from?.layout ?? naturalLayout(board), theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
+  ...s, layout: s.from ? s.from.layout ?? "grid" : naturalLayout(board), theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
   ...(s.from?.look ? { look: s.from.look } : {}),
 });
 
@@ -174,7 +174,7 @@ export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devi
   }
   // A Clock tile shows the time: the line over the grid shows the page's title instead, so the time is not there twice.
   if (!base.header && !c.from && d.pages.some((p) => p.tiles.some((x) => x.tile === "clock"))) d.header = "title";
-  if (c.layout !== naturalLayout(board)) d.layout = c.layout;
+  if (c.layout !== "grid") d.layout = c.layout;
   else delete d.layout;
   if (c.theme !== DEFAULT_STYLE || base.theme) d.theme = c.theme;
   if (c.look && c.look !== STANDARD) d.look = c.look;

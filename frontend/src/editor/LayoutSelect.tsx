@@ -32,7 +32,7 @@ export function LayoutSelect(p: LayoutSelectProps) {
       onChange={(e) => p.onChange(((e.target as HTMLSelectElement).value || undefined) as Layout | undefined)}
     >
       {p.inherited ? <option value="">{t("layout.as_design", { layout: name(p.inherited) })}</option> : <option value="">{name("grid")}</option>}
-      {OFFERED.filter((l) => p.inherited || l !== "grid").map((l) => <option value={l}>{name(l)}</option>)}
+      {OFFERED.filter((l) => l !== (p.inherited ? "flow" : "grid")).map((l) => <option value={l}>{name(l)}</option>)}
       {/* One tile at a time is offered no more; a design that chose it keeps it, said, until another is picked. */}
       {p.value === "focus" && <option value="focus">{t("layout.focus_kept")}</option>}
     </select>

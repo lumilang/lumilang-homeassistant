@@ -34,7 +34,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import display as displays, drawn_for, kept_screen, messages, picture_sources, stamps, styles, theme as looks
+from . import display as displays, drawn_for, flow, kept_screen, messages, picture_sources, stamps, styles, theme as looks
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
 from .bindings import (
     BindingSet,
@@ -399,10 +399,13 @@ async def async_compile(
         ctx = replace(ctx, outlines={})
     screen = compile_spec(full, display, ctx, None, page, colours, design_page)
     screen = await picture_sources.async_held_screen(hass, spec, screen)
+    grid = Grid.for_display(display, full.get("header"))
+    if "flow" in screen.get("layouts", []):
+        grid = replace(grid, columns=flow.columns(*display.mm))
     return {
         **screen,
         "full": full,
-        "grid": Grid.for_display(display, full.get("header")),
+        "grid": grid,
         "ctx": ctx,
         "display": display,
     }
@@ -545,7 +548,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
     tall = {
         i: t
         for i, (*_, tile) in enumerate(tiles)
-        if (t := size_fits(tile, screen["display"], screen["ctx"], full.get("header")))
+        if "flow" not in kinds and (t := size_fits(tile, screen["display"], screen["ctx"], full.get("header")))
     }
     return {
         "verdict": verdict,

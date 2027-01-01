@@ -230,8 +230,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const carousel = s.layout === "carousel";
     // A tile in the scroller: a box of the span (or width) it had, holding the tile and the marks over it.
     const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
-      const { span, ...rest } = inner;
-      const size = carousel ? { width: inner.width } : { ...(lt.span > 1 || span > 1 ? { span } : {}) };
+      const { span, when, ...rest } = inner;
+      const size = carousel ? { width: inner.width } : { ...(span > 1 ? { span } : {}), ...(when ? { when } : {}) };
       return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
     };
     const laidOf = (k: Obj) => laid.tiles.find((lt) => `t${lt.index}` === k.id);

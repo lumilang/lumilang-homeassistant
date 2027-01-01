@@ -1105,7 +1105,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   const hdr: Header = spec.header || HEADERS[0];
   titled = titled || pagesOf(spec).some((p) => !!p.title);
   const base = gridOf(d, hdr, titled);
-  const grids: Record<Layout, Grid> = { grid: base, scroll: base, carousel: base, focus: focused(base), hero: base, list: listed(base), split: base, sections: base, bedside: focused(base) };
+  const grids: Record<Layout, Grid> = { grid: base, scroll: base, carousel: base, focus: focused(base), hero: base, list: listed(base), split: base, sections: base, bedside: focused(base), flow: base };
   const mdi = mdiCapable(d.caps);
   const budget = d.nodes - CHROME[hdr] - (drawn === styles.GLASS && !isPaper(d) ? styles.BACKDROP_NODES : 0);
   const room = base.room_mm;

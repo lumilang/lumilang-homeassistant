@@ -1,4 +1,4 @@
-import { SCROLLING, type Board, type Compiled, type Design, type Finding, type Header, type LaidPage, type LaidTile, type Layout, type Size, type Verdict } from "../api/types";
+import { SCROLLING, type Board, type Compiled, type Design, type Finding, type Header, type LaidPage, type LaidTile, type Layout, type Page, type Size, type Verdict } from "../api/types";
 import { isDrawing } from "./drawing";
 import type { Hass } from "../hass";
 import { D } from "../compile/data";
@@ -80,6 +80,10 @@ export function gridFor(board: Board, header: Header | null | undefined, kind: L
   const columnMm = !focus ? cell : natural ? usable : columns * cell + (columns - 1) * GAP;
   const rowMm = focus ? room : (room - GAP * (rows - 1)) / rows;
   const list = kind === "list" && !focus;
+  if (kind === "flow") { // flow.py `columns`, its row
+    const n = h > w || Math.min(w, h) < 42 ? 1 : w > 100 ? 3 : 2;
+    return { columns: n, rows, columnMm: (usable - GAP * (n - 1)) / n, rowMm: ROW_H, padMm: pad, topMm: top, bottomMm: bottom, headPx, roomMm: room, focus, wMm: w, hMm: h, dpi: board.dpi };
+  }
   return { columns: focus || list ? 1 : columns, rows, columnMm: list ? columns * cell + (columns - 1) * GAP : columnMm, rowMm, padMm: pad, topMm: top, bottomMm: bottom, headPx, roomMm: room, focus, wMm: w, hMm: h, dpi: board.dpi };
 }
 
@@ -107,8 +111,8 @@ export type Why = "touch" | "round" | "narrow";
 /** spec.py `pick`: the layout a page gets on `board`, and why it is not the one asked for. */
 export function pickLayout(asked: Layout | undefined, board: Board, g = gridFor(board, undefined, undefined, false)): [Layout, Why | null] {
   const scrolls = !!asked && SCROLLING.includes(asked);
-  if (g.focus && asked !== "bedside") return ["focus", asked && asked !== "grid" && asked !== "focus" ? (board.shape === "round" ? "round" : "narrow") : null];
-  if (scrolls && !board.touch) return ["grid", "touch"];
+  if (g.focus && asked !== "bedside") return ["focus", asked && !["grid", "focus", "flow"].includes(asked) ? (board.shape === "round" ? "round" : "narrow") : null];
+  if (scrolls && !board.touch) return ["grid", asked === "flow" ? null : "touch"];
   if (asked === "split" && !leadOf(g)) return ["grid", "narrow"];
   return [asked ?? "grid", null];
 }
@@ -127,10 +131,13 @@ export function bedKeys(board: Board): number {
 /** spec.py `SECTIONS`: a sections page's group of a tile, by its entity's domain. */
 export const sectionOf = (entity?: string) => (D.spec.SECTIONS as Record<string, string>)[(entity ?? "").split(".")[0]] ?? "other";
 
+/** The layout page `p` asks for: its own over the design's, but `flow` holds for every page. */
+const layoutOf = (design: Design, p: Page) => (design.layout === "flow" ? "flow" : p.layout ?? design.layout);
+
 /** The layout each of `design`'s pages gets on `board`. */
 export function kindsOf(design: Design, board: Board): Layout[] {
   const g = gridFor(board, undefined, undefined, false);
-  const kinds = design.pages.map((p) => pickLayout(p.layout ?? design.layout, board, g)[0]);
+  const kinds = design.pages.map((p) => pickLayout(layoutOf(design, p), board, g)[0]);
   return kinds[0] === "grid" && lone(design.pages) ? ["focus"] : kinds;
 }
 
@@ -303,9 +310,9 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
   const fit = g.rows;
   const findings: Finding[] = [];
   const tall: Record<string, Partial<Record<Size, number>>> = {};
-  const picks = design.pages.map((p) => pickLayout(p.layout ?? design.layout, board, g));
+  const picks = design.pages.map((p) => pickLayout(layoutOf(design, p), board, g));
   const kinds = kindsOf(design, board);
-  const own = (k: Layout) => (k === "focus" || k === "list" || k === "bedside" ? gridFor(board, design.header, k, titled) : g);
+  const own = (k: Layout) => (k === "focus" || k === "list" || k === "bedside" || k === "flow" ? gridFor(board, design.header, k, titled) : g);
   picks.forEach(([to, why], pi) => {
     const asked = design.pages[pi].layout ?? design.layout;
     if (why) findings.push({ severity: "warning", code: "layout_fallback", page: pi, layout: asked ?? null, to, why, message: `${asked} is shown as ${to}: ${why}` });
@@ -367,7 +374,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
   const natural: Layout = g.focus ? "focus" : "grid";
   const differs = pages.some(({ kind }) => kind !== natural);
   const layout: LaidPage[] = pages.map(({ title, chunk, kind, fill }, n) => {
-    const tiles = place(chunk, kind === "focus" || kind === "bedside" || kind === "list" ? own(kind) : drawn, kind);
+    const tiles = place(chunk, ["focus", "bedside", "list", "flow"].includes(kind) ? own(kind) : drawn, kind);
     const grown = fill ? grow(tiles.map((t) => [t.col, t.row, t.span, t.rows]), g.columns) : null;
     return {
       page: n, title, tiles: grown ? tiles.map((t, k) => ({ ...t, span: grown.tiles[k][2], rows: grown.tiles[k][3], seat: [t.span, t.rows] as [number, number] })) : tiles,

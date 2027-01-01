@@ -2379,6 +2379,16 @@
     "review": "machine",
     "by": "legacy"
   },
+  "config_panel.panel.heating": {
+    "sha": "fd1f32a1cfbd",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.cooling": {
+    "sha": "cc3a3a5798a8",
+    "review": "machine",
+    "by": "legacy"
+  },
   "config_panel.panel.disarm": {
     "sha": "0449aa195af9",
     "review": "machine",

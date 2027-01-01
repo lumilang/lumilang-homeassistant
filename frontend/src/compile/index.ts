@@ -91,6 +91,7 @@ export function compileDesign(design: Design, board: Board, info: CompilerInfo, 
   if (design.pages.some((p) => p.tiles.some((t) => t.tile === "lumilang" || (!t.entity && !["clock", "page"].includes(t.tile ?? "") && !(t.tile === "energy" && info.energy))))) {
     throw new SpecError("a raw LumiLang tile is compiled by the integration");
   }
+  if (design.layout === "flow") throw new SpecError("one document for every screen is made by the integration");
   const spec = specOf(design);
   const d = displayOf(board);
   const states = hass.states as unknown as States;

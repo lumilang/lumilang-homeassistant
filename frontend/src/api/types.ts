@@ -62,15 +62,16 @@ export interface Tile {
 
 /** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
  * strip, one tile a screen, a grid under its first tile drawn across the glass (hero), one scrolling column (list), the
- * first tile as tall as the page beside a grid (split), or one scrolling grid in groups under headings (sections). */
-export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside";
-export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside"];
+ * first tile as tall as the page beside a grid (split), one scrolling grid in groups under headings (sections), or one
+ * document for every screen size, whose panel finds the columns itself (flow, for all pages of a design). */
+export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside" | "flow";
+export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow"];
 /** The layouts a person is offered ("one tile per page" read as one huge tile): `focus` is
  * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
  * glass still shows one tile a screen by itself (HA-58). */
 export const OFFERED: Layout[] = LAYOUTS.filter((l) => l !== "focus");
 /** The layouts that keep every tile on one screen and scroll it. */
-export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections"];
+export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections", "flow"];
 
 export type Header = "status" | "title" | "none";
 

@@ -43,7 +43,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import energy, history as histories, icons, legacy, styles, theme as looks, vector_icons
+from . import energy, flow, history as histories, icons, legacy, styles, theme as looks, vector_icons
 from .calls import scripts as script_services
 from .camera_feed import FITS
 from .const import DOMAIN, TEXTS_CATEGORY
@@ -206,9 +206,10 @@ AREA_THIS = "this"
 # `carousel` one strip that snaps to a tile, `focus` one tile a page, `hero` a 2x2 first tile across the glass above a
 # grid, `list` one scrolling column, `split` the first tile as tall as the page beside a grid, `sections` one scrolling
 # grid in groups under headings, `bedside` the panel's own time over up to three round keys (docs/ux/layouts.md).
+# `flow` is one document for every screen, in which the panel itself finds the columns (flow.py), for all its pages.
 # Unchosen is `grid`, and a round or narrow glass is `focus` whatever is chosen but `bedside`.
-LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside")
-SCROLLING = ("scroll", "carousel", "list", "sections")
+LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
+SCROLLING = ("scroll", "carousel", "list", "sections", "flow")
 FILLS = ("focus", "bedside")  # a page of these is one tile, or the time, filling the room: one cell
 KEYS = ("light", "toggle", "button")  # on a focus page, one key the size of the glass whatever their size  @req HA-46
 # A bedside page (HA-47): its time is seven-segment digits in `shapes` groups (UI-59), each segment placed in % of its
@@ -717,9 +718,9 @@ def pick(asked: str | None, grid: Grid, display: Display) -> tuple[str, str | No
     """The layout a page gets on `display`, and why it is not the one asked for: `round`, `narrow` or `touch`."""
     if grid.focus and asked != "bedside":  # one tile a screen whatever else was asked, said to be lost
         why = "round" if display.shape == "round" else "narrow"
-        return "focus", why if asked not in (None, "grid", "focus") else None
+        return "focus", why if asked not in (None, "grid", "focus", "flow") else None
     if asked in SCROLLING and not display.touch:
-        return "grid", "touch"  # nothing to drag: it pages, and rotates
+        return "grid", None if asked == "flow" else "touch"  # nothing to drag: it pages, and rotates
     if asked == "split" and not grid.lead():
         return "grid", "narrow"  # one column: nothing goes beside the first tile
     return asked or "grid", None
@@ -913,7 +914,7 @@ def _scrolled(node: dict[str, Any], high: float) -> None:
 def _tile(
     tile: dict[str, Any],
     tid: str,
-    grid: Grid,
+    grid: Grid | flow.Cell,
     ctx: Context,
     titles: list[str | None],
     touch: bool = True,
@@ -927,6 +928,7 @@ def _tile(
     room: float = 0.0,  # mm between the bands: what a focus page's energy tile fills
     plain: bool = False,  # its one-row form, whose tap does what it does: a bedside page's round key
     card: bool = False,  # on a dashboard card (HA-110)
+    flowing: bool = False,  # one document for every screen (flow.py)
 ) -> Tile:
     kind, fill = tile.get("tile"), 0.0
     if kind == "lumilang":
@@ -992,6 +994,7 @@ def _tile(
         row_mm=grid.row_mm,
         gap_mm=GAP,
         card=card,
+        flow=flowing,
     )
     built = make(b, span)
     short = False
@@ -1004,7 +1007,7 @@ def _tile(
     while not grid.focus:  # a focus page is one tile, as tall as the glass
         # Two columns (a 3.5"): a 2x1 featured tile puts its feature beside its name, one row tall; and any
         # two-row tile does, rather than lose its feature, where the glass shows fewer rows than it needs.
-        one_row = touch and grid.columns == 2 and b.size == "2x1" and not card
+        one_row = touch and grid.columns == 2 and b.size == "2x1" and not card and not flowing
         if (one_row or built.rows > rows_fit) and built.rows == 2 and built.node.get("type") in ROWS:
             if not _beside(built.node["type"], b.width_mm) and not b.plain:  # its keys would leave no name
                 b.size, b.plain = "1x1", True
@@ -1099,6 +1102,7 @@ def _two_lines(rows: int, dpi: int, name: str = "", width_mm: float = math.inf) 
 
 
 READING_TYPES = (
+    "value",
     "reading",
     "reading_toned",
 )  # tiles.py: a sensor's tile, whose name wraps only to be read in full (HA-211)
@@ -1590,7 +1594,9 @@ def compile_spec(
         "split": base,
         "sections": base,
         "bedside": base.focused(),
+        "flow": flow.Cell(),
     }
+    flowing = pick(spec.get("layout"), base, display)[0] == "flow"  # every page, whatever its own layout says
     mdi = icons.mdi_capable(display.caps)
     walled = drawn == styles.GLASS and not display.paper  # e-paper has no backdrop
     budget = display.nodes - CHROME[header] - (styles.BACKDROP_NODES if walled else 0)
@@ -1609,7 +1615,7 @@ def compile_spec(
     drawn_least: dict[int, dict[str, int]] = {}  # id(Tile) -> a drawing's least cells
     too_big: dict[int, str] = {}  # id(Tile) -> "scroll" or "cut": bigger than the whole glass
     for pi, p in enumerate(_pages(spec)):
-        kind = pick(p.get("layout") or spec.get("layout"), base, display)[0]
+        kind = "flow" if flowing else pick(p.get("layout") or spec.get("layout"), base, display)[0]
         if kind == "grid" and _lone(spec) and not display.card:  # a card is as low as its tile needs
             kind = "focus"
         grid = grids[kind]
@@ -1634,12 +1640,13 @@ def compile_spec(
                 titles,
                 display.touch,
                 mdi,
-                display.dpi,
-                base.rows,
+                flow.DPI if flowing else display.dpi,
+                grid.rows if flowing else base.rows,
                 lib_params,
                 big,
                 room,
                 card=bool(display.card),
+                flowing=flowing,
             )
 
         made = [build(k) for k in range(len(cells))] if kind != "bedside" else []
@@ -1682,7 +1689,7 @@ def compile_spec(
                 owner[f"t{n}"] = t["entity"]
             index[id(tile)] = n
             n += 1
-            c = 1 if grid.focus else _cost(tile, components)
+            c = 1 if grid.focus else count_nodes(tile.node, components) if flowing else _cost(tile, components)
             if c > budget:
                 raise SpecError(
                     f"tile {t.get('entity') or t.get('tile')} alone needs {c} widgets; this panel takes {budget}"
@@ -1713,6 +1720,8 @@ def compile_spec(
             dense = display.touch and kind != "sections"
             if kind == "bedside":  # its keys, a screen's worth at a time, each screen with the time
                 parts = [tiles_[k : k + bed.keys] for k in range(0, len(tiles_), bed.keys)] or [[]]
+            elif kind == "flow":
+                parts = flow.screens(tiles_, costs, (most, pool))
             elif kind == "grid":  # each tile in a cell: the cell it asks for, else the first free one
                 parts = _cells(tiles_, costs, grids[kind], (most, pool), lay)
             else:
@@ -1744,7 +1753,8 @@ def compile_spec(
             _filled(ts, grids["grid"], lay)
     for _, ts, k in pages:
         for t in ts if k != "bedside" else ():
-            settle_camera(t, *_seat_mm(t, k, grids[k], lay, ts), display.mm, display.dpi)
+            seat = (flow.Cell().width(_span(t)), flow.Cell().tall(t.rows)) if flowing else _seat_mm(t, k, grids[k], lay, ts)
+            settle_camera(t, *seat, display.mm, display.dpi)
     every = [t for _, ts, _, _ in built for t in ts]
     for t in every:
         if t.goto is not None and display.touch:
@@ -1759,7 +1769,7 @@ def compile_spec(
     def inline(ts: list[Tile]) -> tuple[dict[str, Any], dict[str, Any]]:
         return lib.inline({t.node["type"] for t in ts if t.node["type"].startswith(LIB_PREFIX)}) if lib else ({}, {})
 
-    laid = [(t, _order(ts, k, grids[k], lay), k) for t, ts, k in pages]
+    laid = [(t, ts if flowing else _order(ts, k, grids[k], lay), k) for t, ts, k in pages]
     shown = [t for _, ts, _ in laid for t in ts]
     document, why = None, None
     if len(pages) > 1:
@@ -1774,7 +1784,7 @@ def compile_spec(
             doc_id + (f"_{page + 1}" if len(pages) > 1 else ""),
             title,
             shown,
-            grid,
+            base if flowing else grid,
             kind,
             len(pages),
             empty,
@@ -1900,7 +1910,7 @@ def _all_pages(
     if len(focus) > 1:  # a tile's component is stacked on a focus page and not elsewhere: one name, two shapes
         return None, "focus pages beside others"
     sheets = sum(len(t.layers) for _, ts, _ in pages for t in ts)
-    if sheets > MAX_SHEETS:
+    if sheets > MAX_SHEETS and pages[0][2] != "flow":  # flow.py opens them all in one
         return None, f"{sheets} sheets across the pages; a document takes {MAX_SHEETS}"
     grid = grids["focus" if focus.pop() else "grid"]
     shared = STATE_STAMP_CAP in display.caps
@@ -2056,6 +2066,8 @@ def _content(
     lay = lay or Lay()
     if kind == "bedside":
         return [_bedside(tiles, lay, grid_id)]
+    if kind == "flow" and tiles:
+        return [flow.page(grid_id, [t.node for t in tiles])]
     width = _mm(grid.width(grid.columns))
     if tiles and id(tiles[0]) in lay.leads:
         lead, beside = tiles[0], grid.beside()
@@ -2239,7 +2251,7 @@ def _document(
         doc["root"]["style"] = ground
         if lay.header != "none":
             doc["classes"]["status"]["color"] = _ink(ground)
-    return _timed(doc, lay)
+    return _timed(flow.settled(doc) if kind == "flow" else doc, lay)
 
 
 def pushed(page: int, before: Any) -> float:
@@ -2285,4 +2297,5 @@ def _paged_document(
     swipe = touch and {"left": _turn(1, n), "right": _turn(-1, n)}
     doc = _shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib, banded=not bare)
     doc = doc if bare else _timed(doc, lay)
+    doc = flow.settled(doc) if pages[0][2] == "flow" else doc
     return {**doc, "shared": [PAGE_KEY]} if shared else doc

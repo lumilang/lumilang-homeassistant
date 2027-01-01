@@ -292,10 +292,10 @@ export function Inspector(p: InspectorProps) {
                   onChange={(e) => p.onPageTitle!((e.target as HTMLInputElement).value.trim())} />
               </div>
             )}
-            <div class="fld">
+            {p.design.layout !== "flow" && <div class="fld">
               <label for="df-p-layout">{t("layout.page")}</label>
               <LayoutSelect id="df-p-layout" board={p.board} value={p.design.pages[p.page]?.layout} inherited={p.design.layout ?? "grid"} onChange={p.onPageLayout} />
-            </div>
+            </div>}
             {p.onPageDelete && p.design.pages.length > 1 && (
               <button class="btn text danger" style={{ justifySelf: "start" }} onClick={p.onPageDelete}><Icon name="delete-outline" />{t("inspector.page_delete")}</button>
             )}
