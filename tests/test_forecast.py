@@ -146,7 +146,8 @@ def test_alone_the_weather_has_the_whole_page(glass):  # @req HA-44
     root = screen["document"]["root"]
     node = json.dumps(root)
     # No week component: the page's own column, its temperature in the display face, its days named by the tile's keys.
-    assert '"type": "week' not in node and '"font": "display"' in node and f'"{{i >= {days}}}"' in node
+    assert '"type": "week' not in node and f'"{{i >= {days}}}"' in node
+    assert f'"font": "{"title" if glass.shape == "round" else "display"}"' in node
     assert '"$": "t0.days"' in node and '"{has == 0}"' in node and '"{t0.detail}"' in node and '"shown"' not in node
     b = screen["bindings"]
     assert {b[f"t0.{p}"]["days"] for p in PARTS} == {days} and "humidity" in b["t0.detail"]["template"]
