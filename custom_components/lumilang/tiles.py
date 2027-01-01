@@ -1951,7 +1951,7 @@ def _large_clock() -> dict[str, Any]:
             kids.append(
                 {"type": "box", "class": f"seg_{'h' if seg in 'adg' else 'v'}", "at": [x0 + x, y], "hidden": hidden}
             )
-    return {"type": "shapes", "width": "fill", "height": "fill", "children": kids}
+    return {"type": "shapes", "width": "fill", "height": "fill", "children": kids, "when": {"round": {"height": "45%"}}}
 
 
 _SEG = {"background-color": "fg", "border-radius": "50mm"}  # a radius past half its width: a pill

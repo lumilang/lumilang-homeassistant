@@ -55,7 +55,8 @@ SHAPES = {"compact": (1, 26.0, 12), "regular": (2, 40.0, 12), "wide": (4, 54.0, 
 # LumiLang has no class of its own for a 7" screen and larger: what differs there stands beside the document.
 ROOMY = {"large": (4, 82.0, 14), "upright": (2, 124.0, 12)}
 ROOMY["huge"] = ROOMY["large"]  # arranged as a large one, everything in it HUGE times as big
-ROOMY["round"] = (1, 25.0, 12)  # a tile a page, in the square inside the circle
+# A tile a page: in the square inside a circle, and on a screen with no room for the bands.
+ROOMY["round"] = ROOMY["tiny"] = (1, 25.0, 12)
 HUGE = 1.8
 SHAPES |= ROOMY
 ROW_MM, GAP_MM = 12.0, 2.0
@@ -134,8 +135,9 @@ PAGE_DOTS = {
 }
 # On a large screen the clock stands as far from the edge as the tiles do; the dots' band gives most of that back.
 CLEAR = {
-    "head": {shape: {"margin-top": "1.5mm"} for shape in ROOMY} | {"round": {"height": "14%", "justify": "center"}},
-    "dots": {shape: {"height": "2.5mm"} for shape in ROOMY} | {"round": {"height": "14%"}},
+    "head": {shape: {"margin-top": "1.5mm"} for shape in ROOMY}
+    | {"round": {"height": "14%", "justify": "center"}, "tiny": {"hidden": True}},
+    "dots": {shape: {"height": "2.5mm"} for shape in ROOMY} | {"round": {"height": "14%"}, "tiny": {"hidden": True}},
 }
 # What the tiles are made for, whatever the screen: touch, and what a panel needs to draw the document.
 CAPS = frozenset({"mdi", "tint_state", WHILE_CAP})
@@ -146,6 +148,8 @@ def size_class(width_mm: float, height_mm: float, shape: str = "rect") -> str:
     """The places a screen takes: its size class's, or another's that fit its room better."""
     if shape == "round":
         return "round"
+    if height_mm < 20:
+        return "tiny"
     if height_mm > width_mm:
         return "portrait" if width_mm < 72 else "upright" if height_mm >= 135 else "regular"
     return (
@@ -164,7 +168,7 @@ def size_class(width_mm: float, height_mm: float, shape: str = "rect") -> str:
 def room(display: Display) -> tuple[float, float]:
     """The mm a page has on a screen, between the edges and the two bands."""
     wide, high = display.mm
-    return (wide * 0.7, high * 0.72) if display.shape == "round" else (wide - 5.0, high - 9.5)
+    return (wide * 0.78, high * 0.72) if display.shape == "round" else (wide - 5.0, high - 9.5)
 
 
 @dataclass(frozen=True)
@@ -503,9 +507,10 @@ def _place(nodes: list[dict[str, Any]], sizes: list[tuple[int, int, int]], ends:
                 at["type"] = "col"
             if size[1]:
                 most = FEW.get(place.lines, GROWS) if shape in ROOMY else GROWS
+                if shape in ("round", "tiny"):
+                    most = 9
                 if shape == "round":  # its icon over its name
                     at |= {"type": "col", "align": "center", "justify": "center"}
-                    most = 9
                 at |= {"height": f"{math.floor(100 * share)}%", "max-height": f"{most * place.line_mm:g}mm"}
             _patch(node, n, shape, {key: v for key, v in at.items() if key not in keeps})
     return grid
@@ -576,7 +581,7 @@ def _document(
             grid = {"type": "col", "class": "state", "width": "fill", "height": "fill", "children": [note]}
         # What scrolls keeps its bar's lane free at the right, which is as wide as the margin.
         grids.append({**grid, **(ASIDE if not page else {"margin-left": ASIDE["margin-left"]}), "id": f"grid{k}"})
-        _patch(grids[-1], 1, "round", {"width": "70%", "margin-left": 0})
+        _patch(grids[-1], 1, "round", {"width": "78%", "margin-left": 0})
         for shown in [grids[-1], *(head["children"][k : k + 1] if header == "title" else [])] if len(nodes) > 1 else []:
             for n, (shape, end) in enumerate(ends.items()):  # a design page is hidden while another one is shown
                 before = [f"{specs.SHOWN} < {end[k]}"] if k else []
@@ -631,6 +636,8 @@ def _document(
         for k, more in _larger_classes(shape, few).items():
             if k in classes:
                 classes[k] = {**classes[k], "when": {**classes[k].get("when", {}), shape: more}}
+    for k in ("chip", "feature"):  # two keys and the number between them
+        classes[k]["when"]["round"] = {"width": "7mm", "height": "7mm"}
     classes |= {k: {**classes[k], "border-radius": "12mm"} for k in ("chip", "feature")}  # round at either size
     classes["feature"] |= dict.fromkeys(("width", "height"), ROW_KEY)  # whole in a line of one row
     if any(columns == SHAPES["large"][0] for columns, _ in large):  # a long word would be broken in two
@@ -779,7 +786,8 @@ def resolved(document: dict[str, Any], display: Display, places: dict[str, Any] 
         rest = {k: x for k, x in when.items() if k not in SHAPES}
         out |= when.get(shape, {}) | beside.get(at, {})
         if out.get("type") in ("row", "col") and v.get("type") != out["type"]:  # a component's: only `when` changes it
-            rest |= {way: {"type": out["type"]} for way in ("landscape", "portrait")}
+            turned = {k: out.pop(k) for k in ("type", "align", "justify") if k in out}
+            rest |= dict.fromkeys(("landscape", "portrait"), turned)
             out["type"] = v["type"]
         return out | ({"when": rest} if rest else {})
 
