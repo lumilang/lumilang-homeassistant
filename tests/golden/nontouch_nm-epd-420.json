@@ -341,6 +341,18 @@
       "color": "fg",
       "font": "label"
      },
+     "page_dot": {
+      "background-color": "surface-3",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
+     "page_dot_on": {
+      "background-color": "fg",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
@@ -2024,14 +2036,53 @@
        "align": "center",
        "children": [
         {
+         "class": "{floor(page) == 0 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 1 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 2 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 2 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 3 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 3 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 4 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 4 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 5 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 5 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 6 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 6 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 7 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 7 || last >= 8}",
+         "type": "box"
+        },
+        {
          "class": "state",
-         "hidden": "{last < 1}",
+         "hidden": "{last < 8}",
          "text": "{floor(page) + 1} / {last + 1}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
+         "type": "label"
         }
        ],
+       "gap": "1.5mm",
        "height": "3.5mm",
        "id": "dots",
        "justify": "center",
@@ -2406,6 +2457,18 @@
       "color": "fg",
       "font": "label"
      },
+     "page_dot": {
+      "background-color": "surface-3",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
+     "page_dot_on": {
+      "background-color": "fg",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
@@ -4089,14 +4152,53 @@
        "align": "center",
        "children": [
         {
+         "class": "{floor(page) == 0 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 1 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 2 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 2 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 3 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 3 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 4 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 4 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 5 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 5 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 6 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 6 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 7 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 7 || last >= 8}",
+         "type": "box"
+        },
+        {
          "class": "state",
-         "hidden": "{last < 1}",
+         "hidden": "{last < 8}",
          "text": "{floor(page) + 1} / {last + 1}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
+         "type": "label"
         }
        ],
+       "gap": "1.5mm",
        "height": "3.5mm",
        "id": "dots",
        "justify": "center",
@@ -4471,6 +4573,18 @@
       "color": "fg",
       "font": "label"
      },
+     "page_dot": {
+      "background-color": "surface-3",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
+     "page_dot_on": {
+      "background-color": "fg",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
@@ -6154,14 +6268,53 @@
        "align": "center",
        "children": [
         {
+         "class": "{floor(page) == 0 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 1 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 2 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 2 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 3 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 3 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 4 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 4 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 5 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 5 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 6 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 6 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 7 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 7 || last >= 8}",
+         "type": "box"
+        },
+        {
          "class": "state",
-         "hidden": "{last < 1}",
+         "hidden": "{last < 8}",
          "text": "{floor(page) + 1} / {last + 1}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
+         "type": "label"
         }
        ],
+       "gap": "1.5mm",
        "height": "3.5mm",
        "id": "dots",
        "justify": "center",
@@ -6536,6 +6689,18 @@
       "color": "fg",
       "font": "label"
      },
+     "page_dot": {
+      "background-color": "surface-3",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
+     "page_dot_on": {
+      "background-color": "fg",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
@@ -8219,14 +8384,53 @@
        "align": "center",
        "children": [
         {
+         "class": "{floor(page) == 0 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 1 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 2 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 2 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 3 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 3 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 4 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 4 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 5 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 5 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 6 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 6 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 7 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 7 || last >= 8}",
+         "type": "box"
+        },
+        {
          "class": "state",
-         "hidden": "{last < 1}",
+         "hidden": "{last < 8}",
          "text": "{floor(page) + 1} / {last + 1}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
+         "type": "label"
         }
        ],
+       "gap": "1.5mm",
        "height": "3.5mm",
        "id": "dots",
        "justify": "center",
@@ -8601,6 +8805,18 @@
       "color": "fg",
       "font": "label"
      },
+     "page_dot": {
+      "background-color": "surface-3",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
+     "page_dot_on": {
+      "background-color": "fg",
+      "border-radius": "0.75mm",
+      "height": "1.5mm",
+      "width": "1.5mm"
+     },
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
@@ -10284,14 +10500,53 @@
        "align": "center",
        "children": [
         {
+         "class": "{floor(page) == 0 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 1 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 1 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 2 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 2 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 3 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 3 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 4 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 4 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 5 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 5 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 6 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 6 || last >= 8}",
+         "type": "box"
+        },
+        {
+         "class": "{floor(page) == 7 ? 'page_dot_on' : 'page_dot'}",
+         "hidden": "{last < 7 || last >= 8}",
+         "type": "box"
+        },
+        {
          "class": "state",
-         "hidden": "{last < 1}",
+         "hidden": "{last < 8}",
          "text": "{floor(page) + 1} / {last + 1}",
-         "text-align": "center",
-         "type": "label",
-         "width": "fill"
+         "type": "label"
         }
        ],
+       "gap": "1.5mm",
        "height": "3.5mm",
        "id": "dots",
        "justify": "center",
