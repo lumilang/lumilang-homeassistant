@@ -167,6 +167,7 @@
   "look.material.hint": "Tonale Karten mit runden Tasten; eine eingeschaltete Kachel füllt sich mit ihrer Farbe.",
   "look.glass": "Glas",
   "look.glass.hint": "Mattierte Karten vor einem weichen Hintergrund in deinen Farben.",
+  "setup.hint.flow": "Lässt sich scrollen, wenn nicht alles passt. Große Messwerte. Dasselbe Design passt auf kleine und große Bildschirme.",
   "setup.hint.grid": "Seiten mit Kacheln, ein Raum oder Thema pro Seite. Wischen zum Blättern.",
   "setup.hint.scroll": "Ein langes scrollendes Raster: alles auf einem Bildschirm.",
   "setup.hint.carousel": "Große Karten, die du seitwärts durchblätterst: Szenen, Medien, Kameras.",

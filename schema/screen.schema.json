@@ -42,7 +42,8 @@
         "list",
         "split",
         "sections",
-        "bedside"
+        "bedside",
+        "flow"
       ],
       "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or sections (one scrolling grid in groups under headings); a page's own wins"
     },
@@ -308,7 +309,8 @@
               "list",
               "split",
               "sections",
-              "bedside"
+              "bedside",
+              "flow"
             ],
             "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or sections (one scrolling grid in groups under headings); a page's own wins"
           },

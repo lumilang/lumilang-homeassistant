@@ -69,7 +69,7 @@ export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero",
 /** The layouts a person is offered ("one tile per page" read as one huge tile): `focus` is
  * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
  * glass still shows one tile a screen by itself (HA-58). */
-export const OFFERED: Layout[] = LAYOUTS.filter((l) => l !== "focus");
+export const OFFERED: Layout[] = ["flow", ...LAYOUTS.filter((l) => l !== "focus" && l !== "flow")];
 /** The layouts that keep every tile on one screen and scroll it. */
 export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections", "flow"];
 

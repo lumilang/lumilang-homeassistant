@@ -1689,7 +1689,7 @@ def compile_spec(
                 owner[f"t{n}"] = t["entity"]
             index[id(tile)] = n
             n += 1
-            c = 1 if grid.focus else count_nodes(tile.node, components) if flowing else _cost(tile, components)
+            c = 1 if grid.focus else _cost(tile, components)
             if c > budget:
                 raise SpecError(
                     f"tile {t.get('entity') or t.get('tile')} alone needs {c} widgets; this panel takes {budget}"

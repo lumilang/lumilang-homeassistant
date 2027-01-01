@@ -118,12 +118,16 @@ const SHARED: Layout[] = ["grid", "scroll", "carousel", "list", "sections"];
 /** A page with this few tiles has room for a light's slider: more sliders leave a finger little to swipe a page by. */
 const FEW = 3;
 
+const dims = (hass: Hass) => (t: Tile) => features(hass.states[t.entity ?? ""]).some((f) => f.key === "brightness");
+
 /**
  * A room's page as the glass is best used: neighbouring rooms that each take at most half a screen share one while they
  * fit it ("Pantry · Study"), and a grid page fills the glass: its few lights with their slider where that costs no screen, its
  * biggest tiles lower where that saves one.
  */
 export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, layout: Layout): Page[] {
+  // A page that scrolls: each room its own, its few lights with their slider.
+  if (layout === "flow") return pages.map((p) => (p.tiles.filter(dims(hass)).length > FEW ? p : { ...p, tiles: p.tiles.map((t) => (dims(hass)(t) ? { ...t, size: "2x1" } : t)) }));
   const grid = gridFor(board, base.header, undefined, typedTitled(base));
   if (grid.focus || !SHARED.includes(layout)) return pages;
   // Beside another page, so its dots take their band.
@@ -149,7 +153,7 @@ export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, l
     if (pickLayout(layout, board, grid)[0] !== "grid") return;
     const sized = (from: Size, when: (t: Tile) => boolean) => page.tiles.map((t): Tile => (t.size === from && when(t) ? { ...t, size: "2x1" } : t));
     const now = screens(page.tiles).length;
-    const wide = sized("1x1", (t) => features(hass.states[t.entity ?? ""]).some((f) => f.key === "brightness")), low = sized("2x2", () => true);
+    const wide = sized("1x1", dims(hass)), low = sized("2x2", () => true);
     const tiles = screens(low).length < now && turns(k, low) ? low
       : grid.columns > 1 && page.tiles.length <= FEW && screens(wide).length === now && turns(k, wide) ? wide : page.tiles;
     // Big tiles a row apart can close a cell in that no tile reaches: seated first, they start in the same rows.

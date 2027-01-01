@@ -31,7 +31,8 @@ describe("the setup's model", () => {
   });
 
   it("starts from the layout the board shows anyway, and Home Assistant's look", () => {
-    expect(initialChoice({ name: "K", board: "dlc35010r", area_id: null }, board("dlc35010r"))).toMatchObject({ layout: "grid", theme: "ha", picked: [] });
+    expect(initialChoice({ name: "K", board: "dlc35010r", area_id: null }, board("dlc35010r"))).toMatchObject({ layout: "flow", theme: "ha", picked: [] });
+    expect(naturalLayout(board("nm-epd-420"))).toBe("grid"); // nothing scrolls without touch
     expect(naturalLayout(board("gc9a01"))).toBe("grid"); // a round glass shows the grid a tile at a time by itself
   });
 
@@ -176,7 +177,7 @@ describe("the cards are never blank", () => {
 
   it("draws the weather card as the design it makes: the large weather tile, its days and its wind filled", async () => {
     const b = board("dlc35010r"), hass = { states: { ...states, ...demoFeatured(((k: string) => k) as any) } } as any;
-    const c = { ...initialChoice({ name: "W", board: b.id, area_id: null }, b), start: "weather" };
+    const c = { ...initialChoice({ name: "W", board: b.id, area_id: null }, b), layout: "grid" as const, start: "weather" };
     const design = designOf(c, draft(c), hass, b, []);
     expect(design).toMatchObject({ pages: [{ layout: "focus", tiles: [{ entity: "weather.home", size: "2x2" }] }] });
     const own = compileDesign(design, b, info, hass, 0, undefined, demoKnown(((k: string) => k) as any));

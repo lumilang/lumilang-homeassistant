@@ -858,6 +858,11 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-06"
   },
+  "setup.hint.flow": {
+    "sha": "127d578ba1fc",
+    "review": "machine",
+    "by": "legacy"
+  },
   "setup.hint.grid": {
     "sha": "be2c8cfc1fbe",
     "review": "machine",

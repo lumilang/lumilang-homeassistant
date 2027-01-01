@@ -40,7 +40,7 @@ const radios = (group: string) => within(screen.getByRole("radiogroup", { name: 
 const checked = (group: string) => within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { checked: true });
 
 /** From the home through the board step (on `board`, in `room`) to the layout and style step. */
-async function toLook(api: Api, opts: { board?: string; room?: string; name?: string; hass?: any } = {}) {
+async function toLook(api: Api, opts: { grid?: boolean; board?: string; room?: string; name?: string; hass?: any } = {}) {
   const r = render(<Harness api={api} hass={opts.hass ?? fakeHass()} />);
   fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
   if (opts.board) fireEvent.click(document.querySelector(`[data-board="${opts.board}"]`)!);
@@ -53,13 +53,13 @@ async function toLook(api: Api, opts: { board?: string; room?: string; name?: st
 const allDrawn = () => waitFor(() => expect(document.querySelectorAll('.thumbs [data-drawn="true"]').length).toBe(document.querySelectorAll(".thumbs .shotwrap").length), { timeout: 5000 });
 
 describe("the setup's layout and style (S1-S3)", () => {
-  it("offers every layout but one tile at a time, with a line on what it is for, grid and Home Assistant's look chosen", async () => {
+  it("offers every layout but one tile at a time, with a line on what it is for, the one that fits every screen and Home Assistant's look chosen", async () => {
     await toLook(nativeApi(), { room: "kitchen" });
     expect(screen.getByText("Step 2 of 3: Layout and style")).toBeTruthy();
     expect(radios("Layout").map((r) => r.dataset.value)).toEqual(OFFERED);
     expect(radios("Layout").some((r) => r.dataset.value === "focus")).toBe(false);
-    expect(checked("Layout").dataset.value).toBe("grid");
-    expect(checked("Layout").textContent).toContain("Pages of tiles, one room or theme a page.");
+    expect(checked("Layout").dataset.value).toBe("flow");
+    expect(checked("Layout").textContent).toContain("Scrolls when there is more than fits.");
     expect(radios("Style").map((r) => r.dataset.value)).toEqual(["ha", "ha_light", "ha_dark", "panel"]);
     expect(checked("Style").dataset.value).toBe("ha");
   });
@@ -204,6 +204,7 @@ describe("finishing the setup (S7)", () => {
 /** On to the devices step from the layout and style step. */
 async function toDevices(api: Api, opts: Parameters<typeof toLook>[1] = {}) {
   await toLook(api, opts);
+  if (opts.grid) fireEvent.click(radios("Layout").find((r) => r.dataset.value === "grid")!);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByText("Step 3 of 3: Devices");
 }
@@ -259,7 +260,7 @@ describe("the setup's devices (S4-S6)", () => {
 
   it("puts two small rooms on one page, a device with no room with the first, and removes them again", async () => {
     const api = nativeApi();
-    await toDevices(api, { room: "kitchen" });
+    await toDevices(api, { room: "kitchen", grid: true });
     add("Ceiling");
     add("Floor lamp");
     add("Good morning");
@@ -276,7 +277,7 @@ describe("the setup's devices (S4-S6)", () => {
   });
 
   it("adds widgets in order without placing them, and the preview is swiped, not tabbed (HA-59)", async () => {
-    await toDevices(nativeApi(), { room: "kitchen" });
+    await toDevices(nativeApi(), { room: "kitchen", grid: true });
     for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning", "Blind", "Movie night"]) add(n);
     const dlg = screen.getByRole("dialog");
     expect(dlg.querySelectorAll('[draggable="true"], .cell, .handle, .ghost').length).toBe(0);
@@ -299,7 +300,7 @@ describe("the setup's devices (S4-S6)", () => {
   });
 
   it("says when a screen is full and that the next device continues on the next screen (3.5\" grid, 6 a screen)", async () => {
-    await toDevices(nativeApi(), { room: "kitchen" });
+    await toDevices(nativeApi(), { room: "kitchen", grid: true });
     for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning"]) add(n);
     expect(fill()).toBe("Kitchen: 4 devices on one screen.");
     add("Blind"); // two cells wide: the third row
