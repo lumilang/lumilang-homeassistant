@@ -24,9 +24,9 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
   pair((o, t) => o === t);
   pair((o, t) => JSON.stringify(o) === JSON.stringify(t));
   pair((o, t) => !!t.entity && o.entity === t.entity); // the same device in another size
-  // A tile's parts are named by its place in the design (`t3`, `t3.on`): everywhere the new place, a removed one's out of the way.
-  const s: Screen = JSON.parse(JSON.stringify(was).replace(/\bt(\d+)(?=[._"\\])/g, (_, k) => `t${to.get(+k) ?? 1000 + +k}`));
-  const doc = s.document as Obj, all: Obj[] = (doc?.root?.children ?? []).filter((k: Obj) => /^grid\w*$/.test(k.id)).flatMap((k: Obj) => k.children ?? []);
+  // A tile's parts are named by its place in the design (`t3`, `t3.on`): the new place in all that is taken over, a removed one's out of the way.
+  const named = (v: any) => v && JSON.parse(JSON.stringify(v).replace(/\bt(\d+)(?=[._"\\])/g, (_, k) => `t${to.get(+k) ?? 1000 + +k}`));
+  const doc = was.document as Obj, all: Obj[] = (doc?.root?.children ?? []).filter((k: Obj) => /^grid\w*$/.test(k.id)).flatMap((k: Obj) => k.children ?? []);
   const nodes = new Map(all.map((n) => [n.id, atShape(n, shape)]));
   const on = (n: number) => { const page = onePage(doc, n, shape); return { page, grid: page?.root?.children?.find((k: Obj) => k.id === "grid") as Obj | undefined }; };
   const own = on(laid.page), { page, grid } = own.grid ? own : on(was.page); // a page it has none of yet: the frame of the one shown
@@ -39,7 +39,7 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
   };
   const made: Made[] = [], used = new Set<string>();
   const children = laid.tiles.map((t) => {
-    const at = placeOf(g, t), had = nodes.get(`t${t.index}`), fresh = make(now[t.index], `t${t.index}`, had?.icon);
+    const at = placeOf(g, t), had = nodes.get(`t${of.get(t.index)}`), fresh = make(now[t.index], `t${t.index}`, had?.icon);
     const own = fresh && (fresh.node.type in D.kinds.components || fresh.node.type in (page.components ?? {})) ? fresh : null; // else nothing would draw it
     if (own) {
       made.push(own);
@@ -47,13 +47,13 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
       return { ...own.node, ...at, ...(own.node.type in D.kinds.components ? { lines: 2, when: turned(t, had) } : {}) };
     }
     if (!had) return { type: "col", class: "tile", id: `t${t.index}`, ...at, justify: "center", children: [{ type: "label", class: "name", text: nameOf(now[t.index]) }] };
-    const { hidden: _, ...node } = had;
+    const { hidden: _, ...node } = named(had);
     return { ...node, ...at };
   });
-  const root = { ...page.root, children: page.root.children.map((k: Obj) => (k === grid ? { ...grid, type: "box", children } : k)) };
+  const root = { ...page.root, children: page.root.children.map((k: Obj) => (k === grid ? { ...grid, type: "box", children } : named(k))) };
   const held = (v: Obj): Obj => (touch ? v : still(v));
-  return { ...s, page: laid.page, state: { ...s.state, ...Object.assign({}, ...made.map((m) => m.state)), page: laid.page, last: pages - 1 }, document: {
-      ...page, root: held(root), ...(touch ? { layers: [...(page.layers ?? []), ...made.flatMap((m) => m.layers)] } : {}),
+  return { ...was, values: named(was.values), page: laid.page, state: { ...named(was.state), ...Object.assign({}, ...made.map((m) => m.state)), page: laid.page, last: pages - 1 }, document: {
+      ...page, root: held(root), ...(touch ? { layers: [...named(page.layers ?? []), ...made.flatMap((m) => m.layers)] } : {}),
       classes: { ...D.kinds.classes, ...page.classes },
       components: { ...held(Object.fromEntries([...used].filter((k) => k in D.kinds.components).map((k) => [k, D.kinds.components[k]]))), ...page.components },
     } };

@@ -79,10 +79,10 @@ async function screens(page, n) {
       for (let i = 0; i < 40 && (await where()).join() === was; i++) await page.waitForTimeout(50);
       if ((await where())[0] !== 0) break;
     }
-    await page.waitForFunction(() => { // the glass has turned to the screen the editor shows
+    await page.waitForFunction((was) => { // the glass has turned to the screen the editor shows, which shares no tile with the last
       const r = document.querySelector("lumilang-displays").shadowRoot, hits = [...r.querySelectorAll(".glass .tile.hit")].map((t) => t.dataset.index);
-      return hits.length && hits.sort().join() === r.querySelector("section.center").dataset.tiles.split(",").sort().join();
-    }, null, { timeout: 30000 });
+      return hits.length && !hits.some((i) => was.includes(Number(i))) && hits.sort().join() === r.querySelector("section.center").dataset.tiles.split(",").sort().join();
+    }, seen.at(-1) ?? [], { timeout: 30000 });
     await page.waitForTimeout(150);
     const g = await glass(page);
     assert.equal(g.alert, null, `screen ${k + 1}: ${g.alert}`);

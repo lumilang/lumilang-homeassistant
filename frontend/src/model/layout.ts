@@ -59,9 +59,14 @@ interface Seat { page: number; col: number; row: number; span: number; rows: num
 /** document.py `arrange`, for a page without headings: a tile with a cell of its own (`at`) keeps it where that is free,
  * each other one takes the first free cells in reading order; on a filled page they grow over the cells left free. @req HA-50 */
 export function arrange(sizes: { span: number; rows: number; low?: number; at?: [number, number] }[], shape: string, fill = false): Seat[] {
-  const [columns, lines] = SHAPES[shape], taken = new Set<string>(), out: Seat[] = [];
-  const held = ({ page, col, row, span, rows }: Seat) => Array.from({ length: span * rows }, (_, k) => `${page},${col + (k % span)},${row + Math.floor(k / span)}`);
-  const claim = (p: Seat) => { const own = held(p), free = own.every((c) => !taken.has(c)); if (free) own.forEach((c) => taken.add(c)); return free; };
+  const [columns, lines] = SHAPES[shape], taken = new Set<number>(), out: Seat[] = [];
+  // Asked for every cell of every page on each edit: cells as numbers, and nothing made for one that is taken.
+  const claim = ({ page, col, row, span, rows }: Seat) => {
+    const first = (page * lines + row) * columns + col;
+    for (let k = 0; k < span * rows; k++) if (taken.has(first + (k % span) + Math.floor(k / span) * columns)) return false;
+    for (let k = 0; k < span * rows; k++) taken.add(first + (k % span) + Math.floor(k / span) * columns);
+    return true;
+  };
   const take = (i: number, page: number, col: number, row: number): boolean => {
     const { span, rows, low } = sizes[i], seat: [number, number] = [Math.min(span, columns), Math.min((low! > 0 && (columns === 2 || lines === 1) ? low! : rows), lines)];
     const p = { page, col, row, span: seat[0], rows: seat[1], of: lines, seat };
