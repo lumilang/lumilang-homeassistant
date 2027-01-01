@@ -195,6 +195,8 @@ describe("a sideways drag on the real renderer", () => {
       const g = await shown(pages("one", "two"));
       await g.turned(1);
       expect([await g.tap(), await g.tap()]).toEqual([["two"], ["two"]]);
+      await g.turned(0);
+      expect([await g.tap(), await g.tap()]).toEqual([["one"], ["one"]]);
     });
 
     it.each([

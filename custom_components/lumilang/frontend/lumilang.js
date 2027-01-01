@@ -147,10 +147,11 @@ export function heard(session, leaf, text) {
         session.hold?.pictures?.();
     }
     else if (typeof v?.page === "number") {
-        if (v.page === screen.sent) return [[leaf, JSON.stringify({ ...v, page: screen.page })]];
-        screen.page = v.page;
         // A whole page and nothing else is a board without stamps turning itself (virtual.py `turned`): HA never sent it.
-        if (leaf !== "lumilang/patch" || v.page % 1 || Object.keys(v).length > 1) screen.sent = v.page;
+        const turned = leaf === "lumilang/patch" && v.page % 1 === 0 && Object.keys(v).length === 1;
+        if (!turned && v.page === screen.sent) return [[leaf, JSON.stringify({ ...v, page: screen.page })]];
+        screen.page = v.page;
+        if (!turned) screen.sent = v.page;
     }
     return pass;
 }
