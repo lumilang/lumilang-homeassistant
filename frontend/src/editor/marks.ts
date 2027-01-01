@@ -66,8 +66,6 @@ export const cellKey = (col: number, row: number) => row * 10 + col;
 export const LEVELS = 3;
 
 const GRIP_MM = 4;
-/** A reading's texts (tiles.py `_value`), in the tile's padding of 1.5 mm. */
-const VALUE_PX = 64;
 const mm = (v: number) => `${+v.toFixed(2)}mm`;
 /** spec.py `_pct`: a centre, in % of the grid's box. */
 const pct = (v: number) => Math.floor(v * 100 + 0.5) / 100;
@@ -128,13 +126,16 @@ function spacer(k: Obj): Obj {
   return { type: type === "label" ? "label" : "box", width: width ?? "fill", text, "text-align": textAlign, font, class: [...asList(k.class), "mk_ghost"] };
 }
 
-const OTHER = /^\{floor\(page\) != (\d+)\}$/;
+const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{floor\(page\) < (\d+) \|\| floor\(page\) >= (\d+)\}$/;
 /**
  * A document of every page (spec.py `_paged_document`) as page `page` alone, the shape the marks are laid over: the
  * other pages' nodes gone, this page's grid named `grid` and its focus holder unwrapped. Any other document as it is.
  */
 export function onePage(doc: Obj, page: number): Obj {
-  const on = (n: Obj): number | null => { const m = OTHER.exec(typeof n?.hidden === "string" ? n.hidden : ""); return m ? +m[1] : null; };
+  const on = (n: Obj): number | null => {
+    const hidden = typeof n?.hidden === "string" ? n.hidden : "", m = OTHER.exec(hidden), range = BEYOND.exec(hidden);
+    return m ? +m[1] : range ? (page >= +range[1] && page < +range[2] ? page : -1) : null; // a page of a document goes on over a range
+  };
   const walk = (n: Obj): Obj[] => {
     if (!n || typeof n !== "object" || Array.isArray(n)) return [n];
     const k = on(n);
@@ -142,8 +143,8 @@ export function onePage(doc: Obj, page: number): Obj {
     const { hidden, ...rest } = n;
     const out: Obj = k === null ? n : rest;
     if (k !== null && out.type === "col" && out.id === undefined && Array.isArray(out.children)) return out.children;
-    if (k !== null && out.id === `grid${page}`) out.id = "grid";
-    return [out.children ? { ...out, children: out.children.flatMap(walk) } : out];
+    const named = /^grid\d+$/.test(out.id) ? { ...out, id: "grid" } : out;
+    return [out.children ? { ...named, children: out.children.flatMap(walk) } : named];
   };
   return doc?.root ? { ...doc, root: walk(doc.root)[0] } : doc;
 }
@@ -161,7 +162,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   const gi = kids.findIndex((k) => k.id === "grid");
   const focus = s.focus;
   const grid: Obj = gi >= 0 ? kids[gi] : {};
-  const wrap = !!s.layout && SCROLLING.includes(s.layout) && !!grid.children?.length;
+  const wrap = !!s.layout && [...SCROLLING, "flow"].includes(s.layout) && !!grid.children?.length;
   // A mark that fills the box holding it: a focus glass's, or a wrapper's around a scroller's tile.
   const fill = focus || wrap;
   const extras = level < 1;
@@ -232,16 +233,19 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     const carousel = s.layout === "carousel";
     // A tile in the scroller: a box of the span (or width) it had, holding the tile and the marks over it.
     const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
-      const { span, when, ...rest } = inner;
-      const size = carousel ? { width: inner.width } : { ...(span > 1 ? { span } : {}), ...(when ? { when } : {}) };
-      return { type: "box", id: `w${lt.index}`, ...size, ...(s.layout === "flow" ? { "min-height": inner["min-height"] ?? mm(Math.max(s.rowMm, VALUE_PX * s.pxMm + 3)) } : { height: inner.height ?? tall(lt.rows) }), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
+      const { span, "min-height": _, ...rest } = inner;
+      const size = carousel ? { width: inner.width } : { ...(span > 1 ? { span } : {}) };
+      return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), ...(inner["min-height"] ? { "min-height": inner["min-height"] } : {}), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
     };
     const laidOf = (k: Obj) => laid.tiles.find((lt) => `t${lt.index}` === k.id);
     const wrapped: Obj[] = cards.map((k) => { const lt = laidOf(k); return lt ? around(lt, k, tileMark(lt, k)) : k; });
     // The "+" after the last tile, on the screen that holds it, where the panel's grid has a row for it (a full screen
     // takes one more tile on the next: the canvas's "+" beside the glass).
     const plus = s.cells && level < 2 && (!s.n || laid.tiles.some((t) => t.index === s.first + s.n - 1)) ? cellMark(trailingCell(laid, s.columns, s.layout!)) : null;
-    if (plus && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
+    // A page of a document is full once its last line is: its lines share the height.
+    const last = s.layout === "flow" ? cards.at(-1) : undefined;
+    if (plus && last) Object.assign(plus, { height: last.height, "min-height": last["min-height"] });
+    if (plus && !(last && trailingCell(laid, s.columns, "flow").col === 0) && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
     const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
     return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, children: wrapped } : k)) } };
   }

@@ -40,6 +40,8 @@ export interface Grid {
   headPx: number;
   roomMm: number;
   focus: boolean;
+  /** One document for every screen: a tile may have any size, whatever the columns. */
+  flow?: boolean;
   wMm: number;
   hMm: number;
   dpi: number;
@@ -80,18 +82,38 @@ export function gridFor(board: Board, header: Header | null | undefined, kind: L
   const columnMm = !focus ? cell : natural ? usable : columns * cell + (columns - 1) * GAP;
   const rowMm = focus ? room : (room - GAP * (rows - 1)) / rows;
   const list = kind === "list" && !focus;
-  if (kind === "flow") { // flow.py `columns`, its row
-    const n = h > w || Math.min(w, h) < 42 ? 1 : w > 100 ? 3 : 2;
-    return { columns: n, rows, columnMm: (usable - GAP * (n - 1)) / n, rowMm: ROW_H, padMm: pad, topMm: top, bottomMm: bottom, headPx, roomMm: room, focus, wMm: w, hMm: h, dpi: board.dpi };
-  }
+  if (kind === "flow") return { columns: 1, rows, columnMm: usable, rowMm: ROW_H, padMm: pad, topMm: top, bottomMm: bottom, headPx, roomMm: room, focus, flow: true, wMm: w, hMm: h, dpi: board.dpi };
   return { columns: focus || list ? 1 : columns, rows, columnMm: list ? columns * cell + (columns - 1) * GAP : columnMm, rowMm, padMm: pad, topMm: top, bottomMm: bottom, headPx, roomMm: room, focus, wMm: w, hMm: h, dpi: board.dpi };
 }
 
 /** Whether a page of the design has a title a person typed: the grid keeps air around it (spec.py `titled`, HA-212). */
 export const typedTitled = (design: Pick<Design, "pages">): boolean => design.pages.some((p) => !!p.title);
 
-/** The grid of a filled screen: `rows` of them share the room (spec.py `_filled`). */
-export const gridOfRows = (g: Grid, rows?: number): Grid => (rows && !g.focus ? { ...g, rows, rowMm: (g.roomMm - GAP * (rows - 1)) / rows } : g);
+/** The grid of a filled screen: `rows` of them share the room (spec.py `_filled`); of a page of a document, its `columns`. */
+export const gridOfRows = (g: Grid, rows?: number, columns?: number): Grid =>
+  g.flow && columns ? { ...g, columns, columnMm: (g.columnMm - GAP * (columns - 1)) / columns }
+  : rows && !g.focus ? { ...g, rows, rowMm: (g.roomMm - GAP * (rows - 1)) / rows } : g;
+
+const SHAPES = D.document.SHAPES;
+/** document.py `arrange` (`_packed`), for tiles without headings: the columns a page of them has on this board, and the
+ * tiles of each of its screens. @req HA-311 */
+export function arrange(sizes: { span: number; rows: number }[], g: Pick<Grid, "wMm" | "hMm">): { columns: number; pages: number[][] } {
+  const [most, room] = SHAPES[g.hMm > g.wMm ? (g.wMm >= 72 ? "regular" : "portrait") : g.wMm > 100 && g.hMm >= 62 ? "wide" : g.hMm >= 48 ? "regular" : "compact"];
+  const packed = (columns: number) => {
+    const pages: number[][] = [];
+    let free = 0, line = 0, above = 0; // the last line's height, and that of the lines over it with their gaps
+    sizes.forEach((t, i) => {
+      const span = Math.min(t.span, columns), tall = Math.min(t.rows * ROW_H + (t.rows - 1) * GAP, room), beside = pages.length > 0 && span <= free;
+      const over = beside ? above : above + line + GAP, high = beside ? Math.max(line, tall) : tall;
+      if (pages.length && over + high <= room) { pages.at(-1)!.push(i); above = over; line = high; if (!beside) free = columns; }
+      else { pages.push([i]); above = 0; line = tall; free = columns; }
+      free -= span;
+    });
+    return { columns, pages };
+  };
+  const tries = most === 1 || sizes.length < 2 ? [packed(1)] : Array.from({ length: most - 1 }, (_, k) => packed(k + 2));
+  return tries.reduce((a, b) => (b.pages.length - a.pages.length || a.pages[0]?.length - b.pages[0]?.length) < 0 ? b : a);
+}
 
 /** The lines a tile's name may take (spec.py `_two_lines`): two on a taller tile, or where one row holds them. */
 export const nameLines = (rows: number, g: Grid): 1 | 2 => (rows > 1 || ((ROW_H - 2 * TILE_PAD) * g.dpi) / 25.4 >= NAME_TWO_LINES_PX ? 2 : 1);
@@ -112,7 +134,8 @@ export type Why = "touch" | "round" | "narrow";
 export function pickLayout(asked: Layout | undefined, board: Board, g = gridFor(board, undefined, undefined, false)): [Layout, Why | null] {
   const scrolls = !!asked && SCROLLING.includes(asked);
   if (g.focus && asked !== "bedside") return ["focus", asked && !["grid", "focus", "flow"].includes(asked) ? (board.shape === "round" ? "round" : "narrow") : null];
-  if (scrolls && !board.touch) return ["grid", asked === "flow" ? null : "touch"];
+  if (scrolls && !board.touch) return ["grid", "touch"];
+  if (asked === "flow" && !board.touch) return ["grid", null];
   if (asked === "split" && !leadOf(g)) return ["grid", "narrow"];
   return [asked ?? "grid", null];
 }
@@ -280,14 +303,14 @@ function place(page: Piece[], g: Grid, kind: Layout = "grid"): LaidTile[] {
   let col = 0, row = 0, line = 0, left = 0;
   const wide = kind === "carousel" || kind === "bedside" ? Infinity : g.columns;
   let group: string | undefined;
-  for (const t of g.focus || kind === "carousel" || kind === "grid" ? page : arranged(page, g.columns, kind)) {
+  for (const t of g.focus || g.flow || kind === "carousel" || kind === "grid" ? page : arranged(page, g.columns, kind)) {
     const span = g.focus ? 1 : Math.min(t.span, g.columns);
     const begins = kind === "sections" && t.group !== group;
     group = t.group;
     if (col + span > wide || (begins && col > left)) { col = left; row += line; line = 0; }
     if (t.cell) [col, row] = t.cell;
     // A tile taller than the glass is made smaller by the compile (`short`), so none is taller than its page.
-    const rows = g.focus ? 1 : SCROLLING.includes(kind) ? t.rows : Math.min(t.rows, g.rows);
+    const rows = g.focus ? 1 : g.flow || SCROLLING.includes(kind) ? t.rows : Math.min(t.rows, g.rows);
     out.push({
       index: t.index, page: t.page, page_index: t.page_index, tid: `t${t.index}`, entity: t.entity, col, row, span, rows,
       size: t.size, shown_size: t.shown, ...(t.short ? { short: true, fitted: t.fitted } : {}), ...(t.lead ? { lead: true } : {}),
@@ -297,6 +320,12 @@ function place(page: Piece[], g: Grid, kind: Layout = "grid"): LaidTile[] {
     if (col >= wide) { col = left; row += line; line = 0; }
   }
   return out;
+}
+
+/** A tile's shape as document.py makes it: for three columns and any height, a 2x2 three rows high. */
+function flowShape(t: Page["tiles"][number], st: Parameters<typeof shape>[1], g: Grid) {
+  const s = shape(t, st, { ...g, columns: 3, columnMm: 33 }, true, 99);
+  return t.size === "2x2" ? { ...s, rows: Math.max(s.rows, 3) } : s;
 }
 
 /**
@@ -328,12 +357,12 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
       const big = ti === 0 ? (kinds[pi] === "hero" ? gk.columns : lead && leadOf(gk) > 1 ? leadOf(gk) : 0) : 0;
       const gt = split && ti > 0 ? { ...gk, columns: gk.columns - leadOf(gk) } : lead ? { ...gk, columns: 1 } : gk;
       const size = big ? "2x2" : lead ? "1x1" : tileSize(t, st);
-      const shown = gt.focus ? "1x1" : big ? size : narrow(size, gt.columns);
+      const shown = gt.focus ? "1x1" : big || gt.flow ? size : narrow(size, gt.columns);
       const span = big || sizeSpan(shown)[0];
       // A bedside page's round key is its tile's one-row form, never made smaller (spec.py `_round_key`).
       // A drawing takes the rows it asks for; the compile gives it those it needs (spec.py drawn_cells).
-      const s = isDrawing(t) ? { rows: t.rows ?? 1, sheets: 0, fitted: size, short: false } : kinds[pi] === "bedside" ? { rows: 1, sheets: 0, fitted: "1x1" as Size, short: false } : shape(big || lead ? { ...t, size } : t, st, gt, board.touch, fit);
-      const sizes = tallSizes(t, st, gt, board.touch, fit);
+      const s = isDrawing(t) ? { rows: t.rows ?? 1, sheets: 0, fitted: size, short: false } : kinds[pi] === "bedside" ? { rows: 1, sheets: 0, fitted: "1x1" as Size, short: false } : gt.flow ? flowShape(t, st, gt) : shape(big || lead ? { ...t, size } : t, st, gt, board.touch, fit);
+      const sizes = gt.flow ? {} : tallSizes(t, st, gt, board.touch, fit);
       if (Object.keys(sizes).length) tall[String(index)] = sizes;
       if (t.entity && hass && !hass.states[t.entity]) {
         findings.push({ severity: "warning", code: "missing_entity", index, page: pi, message: t.entity });
@@ -363,6 +392,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
     const gk = own(kinds[pi]), scrolls = SCROLLING.includes(kinds[pi]);
     const keys = kinds[pi] === "bedside" ? bedKeys(board) : 0; // a bedside page: a screen's keys at a time, each with the time
     const parts = keys ? Array.from({ length: Math.ceil(pieces[pi].length / keys) }, (_, j) => pieces[pi].slice(j * keys, (j + 1) * keys))
+      : gk.flow ? arrange(pieces[pi], gk).pages.map((ids) => ids.map((i) => pieces[pi][i]))
       : kinds[pi] === "grid" && !gk.focus ? cells(pieces[pi], gk.columns, gk.rows)
       : paginate(pieces[pi], gk.columns, scrolls ? Infinity : room, gk.focus, dense && kinds[pi] !== "sections", kinds[pi], gk.rowMm);
     const fill = !!page.fill && kinds[pi] === "grid" && !gk.focus;
@@ -374,11 +404,12 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
   const natural: Layout = g.focus ? "focus" : "grid";
   const differs = pages.some(({ kind }) => kind !== natural);
   const layout: LaidPage[] = pages.map(({ title, chunk, kind, fill }, n) => {
-    const tiles = place(chunk, ["focus", "bedside", "list", "flow"].includes(kind) ? own(kind) : drawn, kind);
+    const columns = kind === "flow" ? arrange(pieces[chunk[0]?.page] ?? [], g).columns : undefined;
+    const tiles = place(chunk, ["focus", "bedside", "list", "flow"].includes(kind) ? gridOfRows(own(kind), undefined, columns) : drawn, kind);
     const grown = fill ? grow(tiles.map((t) => [t.col, t.row, t.span, t.rows]), g.columns) : null;
     return {
       page: n, title, tiles: grown ? tiles.map((t, k) => ({ ...t, span: grown.tiles[k][2], rows: grown.tiles[k][3], seat: [t.span, t.rows] as [number, number] })) : tiles,
-      ...(differs ? { layout: kind } : {}), ...(grown ? { rows: grown.rows } : {}),
+      ...(differs ? { layout: kind } : {}), ...(grown ? { rows: grown.rows } : {}), ...(columns ? { columns } : {}),
     };
   });
   let verdict: Verdict = g.focus ? "focus" : layout.length > design.pages.length ? "split" : "fits";
@@ -391,6 +422,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
  * than the rows it shows (the compile's `tall`: the rows that size needs). The size picker offers only these.
  */
 export function sizeFits(compiled: Compiled | null, g: Grid, index: number, size: Size): { ok: true } | { ok: false; why: "wide" } | { ok: false; why: "tall"; rows: number; fit: number } {
+  if (g.flow) return { ok: true };
   if (g.focus ? size !== "1x1" : sizeSpan(size)[0] > g.columns) return { ok: false, why: "wide" };
   const rows = compiled?.tall?.[String(index)]?.[size];
   return rows ? { ok: false, why: "tall", rows, fit: compiled?.rows_fit ?? g.rows } : { ok: true };

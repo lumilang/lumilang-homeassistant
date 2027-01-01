@@ -7,6 +7,7 @@ from dataclasses import replace
 import json
 import os
 from pathlib import Path
+import random
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -30,6 +31,9 @@ CAPS = frozenset({*library.CAPS, "mdi"})
 BOARDS = {
     "c3": replace(displays.BOARDS["esp32c3"], caps=CAPS),
     "seven": replace(displays.BOARDS["esp32_8048s070c"], caps=CAPS),
+    "three": replace(displays.BOARDS["esp32s3"], caps=CAPS),
+    "wall": displays.Display(1280, 800, 170, nodes=200, caps=CAPS),
+    "small": displays.Display(320, 240, 143, nodes=200, caps=CAPS),  # a 2.8": regular, with no room for three rows
     "tab5": displays.Display(1280, 720, 294, nodes=200, caps=CAPS),
     "upright": displays.Display(480, 800, 133, nodes=200, caps=CAPS),
 }
@@ -96,38 +100,74 @@ async def _drawn_from(hass: HomeAssistant, out: str) -> None:
                 Path(out, f"{kind}-{name}-{page}.json").write_text(json.dumps(data, ensure_ascii=False))  # noqa: ASYNC240
 
 
+PAGES = {  # each size class turns what its screen has no room for onto a next page
+    "c3": [[0], [1, 2], [3], [4], [5, 6], [7]],
+    "three": [[0, 1, 2], [3, 4], [5, 6, 7]],
+}
+TWO = [[0, 1, 2, 3, 4], [5, 6, 7]]
+
+
 async def test_every_screen_gets_the_same_document(hass: HomeAssistant) -> None:
     if out := os.environ.get("FLOW_OUT"):
         await _drawn_from(hass, out)
     screens = await _screens(hass, SPEC)
     first = screens["seven"]
+    small = screens["small"]
+    for name in ("small", "upright"):  # other places than those of its own size class fit it better
+        assert screens.pop(name)["document"] == documents.resolved(first["document"], BOARDS[name]) != first["document"]
+    assert [len(page) for page in small["placed"]] == [len(page) for page in PAGES["c3"]]
     for name, screen in screens.items():
         assert screen["document"] == first["document"], name
         assert screen["bindings"] == first["bindings"] and screen["actions"] == first["actions"]
-        assert screen["pages"] == 2 and screen["local"]  # the panel turns them itself
-        assert [[t["index"] for t in page] for page in screen["placed"]] == [[0, 1, 2, 3, 4], [5, 6, 7]]
-    for document, screen in ((first["document"], first),):
-        check_document(document)
-        ACTIONS_SCHEMA(screen["actions"])
-        assert not screen["dead"]
-        assert not emit_verbs(document) - set(screen["actions"]) - {"page.show", "page.next", "page.prev"}
-        unfed = state_keys(document) - set(screen["bindings"]) - set(screen["state"])
-        assert all(key.endswith(".busy") for key in unfed)  # never sent for a reading: it has nothing to wait for
+        assert [[t["index"] for t in page] for page in screen["placed"]] == PAGES.get(name, TWO), name
+        assert screen["local"] and screen["state"]["last"] == screen["pages"] - 1  # the panel turns them itself
+    document = first["document"]
+    check_document(document)
+    ACTIONS_SCHEMA(first["actions"])
+    assert not first["dead"]
+    assert not emit_verbs(document) - set(first["actions"]) - {"page.show", "page.next", "page.prev"}
+    unfed = state_keys(document) - set(first["bindings"]) - set(first["state"])
+    assert all(key.endswith(".busy") for key in unfed)  # never sent for a reading: it has nothing to wait for
 
 
-@pytest.mark.parametrize(
-    ("language", "heating", "off", "outside", "power"),
-    [
-        ("de", "Heizt · 20,5 °C", "Aus · 19 °C", ("4,2", "°C"), ("1,235", "MW")),
-        ("en", "Heating · 20.5 °C", "Off · 19 °C", ("4.2", "°C"), ("1.235", "MW")),
-    ],
-)
-async def test_readings_are_words_and_units_of_the_homes_language(
-    hass: HomeAssistant, language: str, heating: str, off: str, outside: tuple[str, str], power: tuple[str, str]
-) -> None:
-    values = _values(hass, (await _screens(hass, SPEC, language))["seven"])
-    assert (values["t3.txt"], values["t7.txt"]) == (heating, off)
-    assert [(values[f"{t}.txt"], values[f"{t}.unit"]) for t in ("t1", "t6")] == [outside, power]
+@pytest.mark.parametrize("shape", documents.SHAPES)
+def test_no_page_is_higher_than_its_screen_and_every_tile_is_on_one(shape: str) -> None:
+    rng = random.Random(shape)
+    for _ in range(300):
+        sizes = [(rng.choice((1, 2)), rng.choice((1, 1, 2, 3))) for _ in range(rng.randint(1, 20))]
+        for k in sorted(rng.sample(range(len(sizes)), rng.randint(0, 2) % len(sizes)), reverse=True):
+            sizes.insert(k, (1, 0))  # a heading
+        columns, places = documents.arrange(sizes, shape)
+        most, room = documents.SHAPES[shape]
+        assert columns <= most and [p.page for p in places] == sorted(p.page for p in places)
+        for place in places:
+            high = place.page_mm + documents.GAP_MM * (place.lines - 1)
+            assert place.span <= columns and (high <= room or place.lines == 2)  # a high tile under its heading scrolls
+        for (_, rows), a, b in zip(sizes, places, places[1:], strict=False):
+            assert rows or a.page == b.page  # a heading is never alone at a page's end
+
+
+def test_the_editor_arranges_as_the_document() -> None:
+    """The browser's copy (frontend/src/model/layout.ts `arrange`) is checked against the same file."""
+    rng, cases = random.Random(1), []
+    boards = {"compact": (48, 36), "regular": (74, 49), "wide": (150, 90), "portrait": (49, 74)}
+    for shape, mm in boards.items():
+        assert documents.size_class(*mm) == shape
+        for n in (1, 2, 3, 5, 8, 13, 20):
+            sizes = [(rng.choice((1, 1, 2)), rng.choice((1, 1, 2, 3))) for _ in range(n)]
+            columns, places = documents.arrange(sizes, shape)
+            pages = [[i for i, p in enumerate(places) if p.page == k] for k in range(places[-1].page + 1)]
+            cases.append({"mm": mm, "sizes": sizes, "columns": columns, "pages": pages})
+    said = json.dumps(cases) + "\n"
+    path = Path(__file__).parent / "fixtures/arranged.json"
+    if os.environ.get("WRITE"):
+        path.write_text(said)
+    assert path.read_text() == said
+
+
+async def test_words_and_readings_are_those_of_the_grid(hass: HomeAssistant) -> None:
+    new, grid = [(await _screens(hass, {**SPEC, "layout": k}))["seven"] for k in ("flow", "grid")]
+    assert _values(hass, new) == _values(hass, grid)
 
 
 async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: HomeAssistant) -> None:
@@ -139,12 +179,30 @@ async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: Hom
 async def test_the_sheets_of_many_tiles_are_one_layer(hass: HomeAssistant) -> None:
     screen = (await _screens(hass, {"layout": "flow", "tiles": ["climate.living"] * 5}))["tab5"]
     check_document(screen["document"])
-    assert screen["pages"] == 1 and len(screen["document"]["layers"]) == 1  # a panel takes four
+    assert len(screen["document"]["layers"]) == 1  # a panel takes four
 
 
-async def test_a_long_page_goes_on_where_a_panels_grid_ends(hass: HomeAssistant) -> None:
-    screen = (await _screens(hass, {"layout": "flow", "tiles": ["sensor.outside"] * 20}))["tab5"]
-    assert [len(page) for page in screen["placed"]] == [16, 4]
+async def test_groups_keep_their_headings_and_the_editor_its_order(hass: HomeAssistant) -> None:
+    hass.config.language = "de"
+    tiles = ["sensor.outside", "light.desk", "sensor.humidity"]
+    await _screens(hass, SPEC)
+    before = await documents.async_settled(hass, {"layout": "sections", "tiles": tiles})
+    saved = await documents.async_settled(hass, {"layout": "flow", "tiles": tiles}, before)
+    again = await documents.async_settled(hass, {"layout": "flow", "tiles": tiles}, saved)
+    assert again == saved and [t["entity"] for t in pages_of(saved)[0]["tiles"]] == tiles
+    kids = documents._grids(saved["document"])[0]["children"]
+    assert [k.get("id") or k["text"] for k in kids] == ["Sensoren", "t0", "t2", "Licht", "t1"]
+    shown = (await _screens(hass, saved))["seven"]
+    assert [t["index"] for t in shown["placed"][0]] == [0, 2, 1]
+
+
+async def test_a_control_the_old_screen_left_out_is_said_before_saving(hass: HomeAssistant) -> None:
+    await _screens(hass, SPEC)
+    old = {"layout": "focus", "tiles": ["sensor.outside", {"entity": "light.desk", "size": "2x1"}]}
+    ctx = await async_context(hass, old)
+    a, b = compile_spec(old, BOARDS["c3"], ctx), compile_spec({**old, "layout": "flow"}, BOARDS["c3"], ctx)
+    assert [(f["index"], f["what"]) for f in documents.gained(a, b)] == [(1, ["brightness"])]
+    assert documents.gained(b, b) == []
 
 
 async def test_a_screen_without_touch_shows_it_as_the_grid(hass: HomeAssistant) -> None:
@@ -177,11 +235,17 @@ async def test_a_moved_tile_stays_and_a_new_one_is_made(hass: HomeAssistant) -> 
     saved = await _settled(hass, SPEC)
     pages = pages_of(saved)
     pages[0]["tiles"] = [*pages[0]["tiles"][::-1][:-1], {"entity": "light.kitchen", "name": "Neu"}]
-    del saved["parts"]["t1"]["bindings"]["t1.unit"]  # by hand: what the maker would write again
+    saved["parts"]["t1"]["bindings"]["t1.txt"]["template"] = "meins"  # by hand
+    _nodes(saved)["t1"]["min-height"] = "30mm"
     moved = await _settled(hass, {**SPEC, "pages": pages}, saved)
-    assert [k["id"] for k in documents._grids(moved["document"])[0]["children"]] == ["t4", "t3", "t2", "t1", "t8"]
-    assert _nodes(moved)["t1"] == _nodes(saved)["t1"] and "t1.unit" not in moved["parts"]["t1"]["bindings"]
-    assert moved["parts"]["t8"]["tile"]["name"] == "Neu"
+    assert [k["id"] for k in documents._grids(moved["document"])[0]["children"]] == [f"t{n}" for n in range(5)]
+    assert (
+        _nodes(moved)["t3"]["min-height"] == "30mm"
+        and moved["parts"]["t3"]["bindings"]["t3.txt"]["template"] == "meins"
+    )
+    assert moved["parts"]["t4"]["tile"]["name"] == "Neu" and not (await _screens(hass, moved))["seven"]["dead"]
+    back = await _settled(hass, {**SPEC, "pages": [{**p, "tiles": p["tiles"][::-1]} for p in pages_of(moved)]}, moved)
+    assert _nodes(back)["t1"]["min-height"] == "30mm" and back["parts"]["t1"]["mark"] == saved["parts"]["t1"]["mark"]
 
 
 async def test_a_changed_device_renews_its_tile_but_not_one_changed_by_hand(hass: HomeAssistant) -> None:
@@ -303,11 +367,10 @@ async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neig
     }
     alone = await _settled(hass, {"layout": "flow", "tiles": [drawn]})
     page = documents._grids(alone["document"])[0]
-    assert page["type"] == "col" and page["children"][0]["height"] == "fill"
+    assert page["children"][0]["height"] == "100%"
     both = await _settled(hass, {"layout": "flow", "tiles": [drawn, "light.desk"]}, alone)
     page = documents._grids(both["document"])[0]
-    assert page["columns"] == 1 and "height" not in page["children"][0]
-    assert both["parts"]["t0"] == alone["parts"]["t0"]
+    assert page["children"][0]["height"] != "100%" and both["parts"]["t0"]["mark"] == alone["parts"]["t0"]["mark"]
 
 
 async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssistant) -> None:

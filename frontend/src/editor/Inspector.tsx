@@ -199,6 +199,8 @@ export interface InspectorProps {
   onTile: (patch: Partial<Tile>) => void;
   onChangeEntity: (anchor: DOMRect) => void;
   onRemove: () => void;
+  /** Moves the tile one place on in its page's order. */
+  onMove?: (step: 1 | -1) => void;
   /** "Change with AI" on the selected drawing an AI drew (HA-174). */
   onChangeAi?: () => void;
   onDesign: (patch: Partial<Content>) => void;
@@ -220,6 +222,16 @@ export interface InspectorProps {
   onThemes?: () => void;
   /** Opens the size and type of the glass (SizeDialog). */
   onSize?: () => void;
+}
+
+function MoveKeys({ onMove }: { onMove: (step: 1 | -1) => void }) {
+  const { t } = useApp();
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+      <button class="btn out" onClick={() => onMove(-1)}><Icon name="chevron-left" />{t("inspector.move_forward")}</button>
+      <button class="btn out" onClick={() => onMove(1)}><Icon name="chevron-right" />{t("inspector.move_back")}</button>
+    </div>
+  );
 }
 
 /** The widgets a tile can be without an entity (setup/model.ts PROPOSED), named by `setup.tile.<kind>`. */
@@ -337,8 +349,8 @@ export function Inspector(p: InspectorProps) {
     );
   }
   const { tile } = p.selected;
-  if (isDrawing(tile)) return <DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
-    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />;
+  if (isDrawing(tile)) return <><DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
+    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />{p.onMove && <MoveKeys onMove={p.onMove} />}</>;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it
@@ -408,6 +420,7 @@ export function Inspector(p: InspectorProps) {
           </button>
         ))}
       </div>
+      {p.onMove && <MoveKeys onMove={p.onMove} />}
       <h3>{t("inspector.name")}</h3>
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>

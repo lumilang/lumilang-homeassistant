@@ -1236,8 +1236,6 @@
       "open_lock": "Open",
       "cancel": "Cancel",
       "target": "Target",
-      "heating": "Heating",
-      "cooling": "Cooling",
       "heats_to": "Heats to",
       "cools_to": "Cools to",
       "disarm": "Disarm",

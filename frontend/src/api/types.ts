@@ -71,7 +71,7 @@ export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero",
  * glass still shows one tile a screen by itself (HA-58). */
 export const OFFERED: Layout[] = ["flow", ...LAYOUTS.filter((l) => l !== "focus" && l !== "flow")];
 /** The layouts that keep every tile on one screen and scroll it. */
-export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections", "flow"];
+export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections"];
 
 export type Header = "status" | "title" | "none";
 
@@ -152,6 +152,8 @@ export interface Finding {
   /** `shortened`: the size asked, and the size it's shown at. */
   size?: Size;
   fitted?: Size;
+  /** `more_controls`: the controls a tile gets that it did not have here (document.py CONTROLS). */
+  what?: string[];
   /** `binding_*`: the tile's input the check is about (wiring.py KIND_INPUTS' name: setpoint, brightness…). */
   binding?: string;
   /** `binding_missing`: the entity, its attribute or the action Home Assistant lacks. */
@@ -189,6 +191,8 @@ export interface LaidPage {
   layout?: Layout;
   /** A filled screen's rows, sharing the glass's height; absent: the glass's own. */
   rows?: number;
+  /** The columns this page of a design that is one document has on this board. */
+  columns?: number;
   tiles: LaidTile[];
 }
 
