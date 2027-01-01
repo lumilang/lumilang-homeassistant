@@ -1,5 +1,5 @@
 {
-  "commit": "498731238f672cf1d954f9ff2ad7a938c513d9e7",
+  "commit": "129321deda6a13bd987c18581d23cf3594b60ac3",
   "files": {
     "lumilang-format/format.js": "81576a877dc2b5a9e714ff6fdb38ce54e59e46a93db982a78e4de59d3a723536",
     "lumilang-lsp/colour.js": "dea70a6a2bcca7083b0d93a62e683b5c557e40964534d449a68e57d36f6d9650",
@@ -29,19 +29,19 @@
     "lumilangcheck/looks.js": "84fb7a824028df8de92d6abcf62d55c226f4a14853d17f41e4e4722ff8696eef",
     "lumilangcheck/lower.js": "25aa5a48a5e21f3dcfb65e63f7185c1518e12a9765a4e4c3db313e41f59d7246",
     "lumilangcheck/lumiexpr.js": "2d10bf5159bda88a7527b1c5aea8ab71cee83b47660a817223cb4fa74f774ee1",
-    "lumilangcheck/lumilang.schema.json": "09fd39a83e437dc57ad9215494a5ff04b37bc0b1f2af49d7a7e3bd6226021551",
-    "lumilangcheck/lumilangcheck.js": "02107ded9fa030508df3d18ffccf84673b77afb899b541eeac6466211bbdf1aa",
+    "lumilangcheck/lumilang.schema.json": "3f3079d4fb64cafb902e2493541838417f85b15c4acdab771b028cf211a582ba",
+    "lumilangcheck/lumilangcheck.js": "70ef4c92894bcea56230de57db8ccca165b58e7b1adf3682c91f1ffbfac56b01",
     "lumilangcheck/lumilangexpand.js": "118876de786df422c6ddd08a5455f1a81778e8463ed1486918993892eb37e5db",
     "lumilangcheck/lumilanglib.js": "0060a2e0cf13214b8a024823f571a91ecd752baa1656e0c0b104ed8b46f8dee6",
     "lumilangcheck/lumilangnames.js": "e702bccb8cba43ccf096686eea5c14b102c92f7fd0c5702feb1d5a3bc214195c",
     "lumilangcheck/lumilangwalk.js": "29ea0296cf065a8e376b6fd813f1a5ebc2aee46c820177d7917c2be40b6ae6e6",
-    "lumilangcheck/lumilangwords.js": "2631763a1fe4a2dd735fd4cafe47106e6f20ed9a145ccef043e9873d6a00b288",
+    "lumilangcheck/lumilangwords.js": "cf483606c8f571395ef768a2b996fbd5ee195f641ef1e9696780e3d123ffcaab",
     "lumilangcheck/motion.json": "721b627a44a80958ebcd220cdf97c8b0670aebec4e961d64b0ed7df33aefa4d1",
     "lumilangcheck/old-form-exceptions.json": "5600a3ce5efcc3f5abc54a7b0b544f3169d0deda9cfc1803eb30712522908d21",
     "lumilangcheck/paintonnode.js": "1392757f1fc7989bcee2604151c111c7a717efdf523fd9dd675461314141fe95",
     "lumilangcheck/prune.js": "03c917ca4d0d488621dd3e3ee20913e975d13d6b40326f7c24517f355e7c3f9b",
     "lumilangcheck/route.json": "bbfabb6500c082d4bff9fc0f9d1ce9281159fe9f6c83ddd6453e1a392cc3323e",
-    "lumilangcheck/schemacheck.js": "f59f1debfb9ee1559b836dbb829af92495cb0b2aaef407788575b58daba317ef",
+    "lumilangcheck/schemacheck.js": "468607a95fc3eec2a7d0bb902bce9c76b7d59d962c18a08e244a6b7e324b0148",
     "lumilangcheck/specialise.js": "65490ba8697d7211d2cab7092d40579c588e131bac5c28d1e8b4f29727640e84",
     "lumilangcheck/theme-contract.json": "37f26db4fcdfc0b94656ea809f623f87d655f3cc4996b4c7d365da5347ccabd7",
     "lumilangcheck/theme-contract.schema.json": "40e29d5c29470ec13b82825c485e22c106302bdac556ac7716cbe5c3a442e017",
@@ -49,8 +49,8 @@
     "lumilangcheck/touch.js": "3144b9aaaad796397e4d179275c9c078c2584bbe576d4d5f3fadd70ff2bbc90b",
     "lumilangcheck/touch.json": "b027f1ef64e4d6ed92fddae7892e0555b10df5ac39e4f951da50c0be39351109",
     "lumilangcheck/unfence.js": "0c4a565a1d19a67f5cb7a1c375bf007c56d877cd7c1122df639c3940b05ab23b",
-    "lumilangcheck/valuesyntax.js": "7f87ed28f11bf9768022569b490bf5cfbc3add67bb026619c06296243ca53811",
+    "lumilangcheck/valuesyntax.js": "2beb8e42c0144eda65edf73495724dd100d2247b2cb798cd668c7f92e384f2a0",
     "lumilangcheck/written-words.json": "5d00b1c77368dc5fb5343aa33912a0ee118c1a6f64b739b9054273e0f32755ac",
-    "lumilangcheck/writtenfixes.js": "515f6d189b3a17868fd09e82bbaf9540703adb231ce393a54c45fbe90183c0a2"
+    "lumilangcheck/writtenfixes.js": "351f72c4bb7dc51c999ebe732a511a92cae689dee514451fdba03e6f8979839d"
   }
 }

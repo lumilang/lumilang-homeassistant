@@ -1157,6 +1157,9 @@ const SHADOWING = EXPR_CONTEXTS.point_repeat.names.filter((n) => !EXPR_BUILTINS.
 
 /** The rule names an expression reads that its context does not bind, each with its first token. */
 const unboundRuleNames = (src, names) => readNames(src, (n) => isRuleName(n) && !names.has(n));
+/* A rule name the state holds too: whoever wrote it means the state's value, so the way out is another name, not less of the expression. */
+const heldWord = (name, state, why, fix) => (state && Object.hasOwn(state, name)
+  ? [`'${name}' is a word of the language, so the state's '${name}' is not read here`, `Rename the state key, for example '${name}_value', and what reads and sets it`] : [why, fix]);
 const byName = (m) => [...m].sort(([a], [b]) => a.localeCompare(b));
 
 // --- bindings ---------------------------------------------------------------
@@ -1186,6 +1189,16 @@ function checkReservedNameCollisions(doc, state, problems) {
   for (const name of [...declared].filter((n) => shadowed.has(n)).sort()) {
     problems.push(warn("binding", { state: name }, `state '${name}' has the name a line's point expression gives its own value (${shadowed.get(name)})`,
       "that expression reads the line's value, never the state", "Rename the state key"));
+  }
+  const sized = new Map();
+  for (const site of docExprs(doc)) {
+    if (!site.scope.inShapes && !site.points) continue;
+    const names = exprNames(site.src);
+    for (const n of ["w", "h"]) if (names.has(n) && declared.has(n) && !(names.has(n === "w" ? "h" : "w") && !declared.has(n === "w" ? "h" : "w")) && !sized.has(n)) sized.set(n, `${site.path}${site.suffix}`);
+  }
+  for (const [name, place] of [...sized].sort()) {
+    problems.push(warn("binding", { state: name }, `state '${name}' has the name of the drawing's ${name === "w" ? "width" : "height"} (${place})`,
+      "that expression reads the size, never the state", `Rename the state key, for example '${name}_value', and what reads and sets it`));
   }
   for (const [, key] of ageKeys(doc)) declared.add(key);   // the panel writes it: the state need not hold it
   return declared;
@@ -2755,7 +2768,7 @@ export function checkScene3d(doc, problems) {
       problems.push(err("scene3d", here(path), `a ${n.type} is drawn only in a shapes group with a \`camera\``, "the document is refused", "Move it into a 3D scene's group", { ref: "UI-104" }));
     }
     if (n.type === "label" && ("position" in n || "on-face" in n) && !scenes.some((s) => path.startsWith(s))) {
-      problems.push(err("scene3d", here(path, { property: ["position" in n ? "position" : "on-face"] }), "a label is placed by `position` or `on-face` only in a shapes group with a `camera`", "the panel centres it on `at`", "Place it with `at`, or move it into a 3D scene", { ref: "UI-130" }));
+      problems.push(err("scene3d", here(path, { property: ["position" in n ? "position" : "on-face"] }), "a label is placed by `position` or `on-face` only in a shapes group with a `camera`", "the panel centres it on `at`", "Place it with `at`", { ref: "UI-130" }));
     }
     if (n.type !== "shapes" || !isObj(n.camera)) continue;
     const sum = { items: 0, vertices: 0, faces: 0 }, ramps = new Set();
@@ -2785,10 +2798,12 @@ export function checkScene3d(doc, problems) {
         problems.push(err("scene3d", here(at, { property: ["points"] }), "this polyline has one point and no `lead`", "nothing is drawn", "Give it a second point, or a `lead`", { ref: "UI-104" }));
       }
       if (k.type === "label" && "at" in k) {
-        problems.push(err("scene3d", here(at, { property: ["at"] }), "a label in a 3D scene is placed by `position`, not `at`", "the panel ignores `at`", "Give it a `position`, or `on-face` on a solid", { ref: "UI-130" }));
+        problems.push(err("scene3d", here(at, { property: ["at"] }), "a label in a 3D scene is not placed by `at`", "the panel ignores `at`", "Put it after the group, over the scene", { ref: "UI-130" }));
+      } else if (k.type === "label" && !k.lie) {
+        problems.push(warn("scene3d", here(at), "an upright label inside a 3D scene is not drawn", "the panel draws a scene's text only flat on a solid's side", "Put it after the group, over the scene, or give it `on-face` and `lie`", { ref: "UI-130" }));
       }
       if (k.type === "label" && k.lie && !("on-face" in k)) {
-        problems.push(err("scene3d", here(at, { property: ["lie"] }), "this label has no face to lie on", "the panel draws it upright at the origin instead", "Give it `on-face` on a solid, or remove `lie`", { ref: "UI-136" }));
+        problems.push(err("scene3d", here(at, { property: ["lie"] }), "this label has no face to lie on", "the panel leaves the text undrawn", "Give it `on-face` on a solid, or put it after the group, over the scene", { ref: "UI-136" }));
       }
       if (k.type === "label" && k.lie && "position" in k) {
         problems.push(err("scene3d", here(at, { property: ["position"] }), "a label that lies on a face takes its quad from that face, not `position`", "the panel ignores `position`", "Remove `position`, or remove `lie`", { ref: "UI-136" }));
@@ -2884,7 +2899,8 @@ const drawsBody = (paint) => Object.keys(paint).some((key) => key === "backgroun
 export function checkTextOnly(doc, problems) {
   for (const [path, node] of walkDoc(doc)) {
     const tappable = node.type === "button" || (node.type === "box" && isObj(node.on) && Object.keys(node.on).some((event) => ["tap", "hold", "press"].includes(event)));
-    if (!tappable || (node.type === "box" && !Array.isArray(node.children))) continue;
+    /* `hit-items`: the solids it names are the shape to tap */
+    if (!tappable || node["hit-items"] !== undefined || (node.type === "box" && !Array.isArray(node.children))) continue;
     const kids = Array.isArray(node.children) ? node.children : [];
     const text = typeof node.text === "string" || kids.some((kid) => isObj(kid) && kid.type === "label");
     if (!text || kids.some((kid) => !isObj(kid) || kid.type !== "label" || drawsBody(paintOf(doc, kid)))) continue;
@@ -2987,12 +3003,13 @@ function checkPointsSize(doc, problems) {
 // --- expressions, each where it sits (UI-41/UI-43/UI-44/UI-50/UI-51) --------
 
 /* A bound `height`/`rotate`/`hidden`/`disabled`/`checked`: no per-frame or resize trigger. */
-export function checkHExprOne(path, h, problems, inRepeat = false, prop = "height", property = [prop], where = undefined, names = null) {
+export function checkHExprOne(path, h, problems, inRepeat = false, prop = "height", property = [prop], where = undefined, names = null, state = null) {
   exprFindings(h.expr, here(path, where ? { where, property } : { property }), problems);
   const refused = unboundRuleNames(h.expr, names ?? new Set(inRepeat ? EXPR_CONTEXTS.bound.repeat : []));
   for (const [name, token] of byName(refused)) {
+    const [why, fix] = heldWord(name, state, "the value would freeze until the next state change", `Remove '${name}', or move it where it is updated`);
     problems.push(err("schema", here(path, { property, token }), `the \`${prop}\` expression reads '${name}', which never changes here`,
-      "the value would freeze until the next state change", `Remove '${name}', or move it where it is updated`));
+      why, fix));
   }
 }
 
@@ -3029,13 +3046,14 @@ function checkNoUnits(site, problems) {
 }
 
 /* A points coordinate: desugared units; `progress` only in a `repeat` block, bound by its `period`. */
-function checkPointsExpr(site, problems) {
+function checkPointsExpr(site, problems, state) {
   const loc = here(site.path, { where: site.path + site.suffix, property: site.property });
   exprFindings(site.src, loc, problems, true);
   if (scanExpr(site.src, true).error) return;
   for (const [name, token] of unboundRuleNames(site.src, site.names)) {
+    const [why, fix] = heldWord(name, state, "it is always 0 here", `Move it into a repeat block with a \`period\`, or remove '${name}'`);
     problems.push(err("schema", { ...loc, token }, `this point reads '${name}' outside a repeat block with a \`period\``,
-      "it is always 0 here", `Move it into a repeat block with a \`period\`, or remove '${name}'`));
+      why, fix));
   }
   const progress = readNames(site.src, (n) => n === "progress").get("progress");
   if (progress && site.names.has("progress") && !site.node.points[site.property[1]].repeat.period) {
@@ -3045,28 +3063,29 @@ function checkPointsExpr(site, problems) {
 }
 
 /* A `set` value, read once at the tap: state, and in a repeat its instance's `i`, `total` and `binding` names. */
-function checkSetExpr(site, problems) {
+function checkSetExpr(site, problems, state) {
   const loc = here(site.path, { where: site.path + site.suffix, property: site.property });
   exprFindings(site.src, loc, problems);
   for (const [name, token] of byName(unboundRuleNames(site.src, site.names))) {
+    const [why, fix] = heldWord(name, state, "it reads state, and a repeat's `i`, `total` and `binding` names", `Remove '${name}' from the expression`);
     problems.push(err("schema", { ...loc, token }, `this \`set\` reads '${name}', which has no value at the ${site.path === "on" ? "swipe" : "tap"}`,
-      "it reads state, and a repeat's `i`, `total` and `binding` names", `Remove '${name}' from the expression`));
+      why, fix));
   }
 }
 
-export function checkExprs(doc, problems) {
-  for (const site of swipeSetExprs(doc)) checkSetExpr(site, problems);
+export function checkExprs(doc, problems, state = null) {
+  for (const site of swipeSetExprs(doc)) checkSetExpr(site, problems, state);
   for (const site of docExprs(doc)) {
     if (site.kind === "set") {
-      checkSetExpr(site, problems);
+      checkSetExpr(site, problems, state);
       continue;
     }
     const prop = site.property[0];
     if (site.kind === "bound") {
-      checkHExprOne(site.path, { expr: site.src }, problems, site.scope.inRepeat, prop, site.property, prop === "text" ? site.path + site.suffix : undefined, site.names);
+      checkHExprOne(site.path, { expr: site.src }, problems, site.scope.inRepeat, prop, site.property, prop === "text" ? site.path + site.suffix : undefined, site.names, state);
     } else if (site.kind === "at") {
       checkHExprOne(site.path, { expr: site.src }, problems, site.scope.inRepeat, site.suffix.slice(1), site.property,
-        site.path + site.suffix, site.names);
+        site.path + site.suffix, site.names, state);
     }
     if (EXPR_CONTEXTS[site.kind].units === false) checkNoUnits(site, problems);
     if (site.kind === "bound" && (prop === "width" || prop === "height")) checkSizePct(site.path, prop, site.src, problems);
@@ -3075,13 +3094,13 @@ export function checkExprs(doc, problems) {
         "no ease slot is kept for a line's point, a group, a list row or a plain repeat's value",
         "Read it outside them, or in a component"));
     }
-    if (site.points) checkPointsExpr(site, problems);
+    if (site.points) checkPointsExpr(site, problems, state);
   }
   /* A class's `while` conditions read state as a node's do. */
   for (const [name, st] of Object.entries(isObj(doc.classes) ? doc.classes : {})) {
     (Array.isArray(st?.while) ? st.while : []).forEach((en, i) => {
       if (isObj(en) && typeof en.expr === "string") {
-        checkHExprOne(`classes/${name}`, { expr: en.expr }, problems, false, "while", ["while", i], `style '${name}'.while[${i}]`);
+        checkHExprOne(`classes/${name}`, { expr: en.expr }, problems, false, "while", ["while", i], `style '${name}'.while[${i}]`, null, state);
       }
     });
   }
@@ -3211,7 +3230,13 @@ function checkFillColor(doc, problems) {
     if (!UNFILLED.has(n.type)) continue;
     const target = fillKeyFor(n.type), own = isObj(n.style) ? n.style : {};
     const has = (key) => key in own || lineStyleHas(doc, n, key);
-    if (!has("fill-color") || has("fill-pattern") || has(target)) continue;
+    const part = n.type === "bar" || n.type === "slider";
+    if (!has("fill-color") || has("fill-pattern") || (!part && has(target))) continue;
+    if (part) {   // with a `background-color` beside it, it means the filled part, which no key colours
+      problems.push(warn("paint", here(path), `this ${n.type} gets a \`fill-color\``, "its filled part is always the theme's accent",
+        n.type === "bar" ? "Remove it, or draw the bar as a box in a box whose width follows the value" : "Remove it, or set the theme's `accent`"));
+      continue;
+    }
     problems.push(warn("paint", here(path), `this ${n.type} gets a \`fill-color\``, "only a polygon or fill-pattern marks read it", `Write \`${target}\` instead`));
   }
 }
@@ -3932,6 +3957,23 @@ function* actionsOf(doc) {
   for (const [direction, action] of Object.entries(isObj(doc.on?.swipe) ? doc.on.swipe : {})) yield [here("on", { property: ["swipe", direction] }), `swipe.${direction}`, action];
 }
 
+/** A number written as text ("page": "1") equals no number: the page or look a `set` should choose never comes, and
+ * nothing says so. The fix is offered, not made: the key may be read as a text elsewhere. Seen where a value is the plain compare `KEY != N`, as a page's `hidden` is; the state's own values are
+ * held to their kind by checkBindings. */
+const NUMBER_MATCH = /^ *([A-Za-z_.][A-Za-z0-9_.]*) *[=!]= *-?\d+(\.\d+)? *$/;
+export function checkQuotedNumbers(doc, problems) {
+  const compared = new Set([...docExprs(doc)].map((site) => NUMBER_MATCH.exec(site.src)?.[1]));
+  for (const [at, , action] of actionsOf(doc)) {
+    for (const [key, v] of Object.entries(isObj(action?.set) ? action.set : {})) {
+      if (!compared.has(key) || typeof v !== "string" || !/^-?\d+(\.\d+)?$/.test(v) || String(Number(v)) !== v) continue;   // "007" is a text on purpose
+      const property = [...at.property, "set", key];
+      problems.push(warn("quoted-number", { ...at, property }, `'${key}' is set to the text "${v}" and compared with a number`,
+        "a text never equals a number, so the comparison never matches", `Write ${Number(v)} without quotes`,
+        { ref: "UI-142", fixLater: { op: "replace", property, value: Number(v) } }));
+    }
+  }
+}
+
 /** One action writes at most SET_KEYS_MAX keys; the panel logs and drops the rest. */
 export function checkSetLimits(doc, problems) {
   for (const [at, trigger, action] of actionsOf(doc)) {
@@ -4504,7 +4546,9 @@ function checkPressLook(node, at, classes, problems) {
   }
   if (!tappable(node) || OWN_PRESS_LOOK.has(node.type) || pressLookWithin(node, classes)) return;
   problems.push(warn("while", here(at), "this tap target has no `pressed` look", "nothing shows the press, and on e-paper that is the only feedback",
-    "Give it or a child a pressed look: \"while\": [{\"state\": \"pressed\", \"background-color\": \"surface-3\"}]", { ref: "TOUCH.md 6" }));
+    node["hit-items"] !== undefined
+      ? "Give a label in it a pressed look: \"while\": [{\"state\": \"pressed\", \"color\": \"accent\"}]; a background would cover the scene"
+      : "Give it or a child a pressed look: \"while\": [{\"state\": \"pressed\", \"background-color\": \"surface-3\"}]", { ref: "TOUCH.md 6" }));
 }
 
 /** `states` and `animate` are gone: say where their looks went. */
@@ -5318,7 +5362,7 @@ function checkRaw(written, opts = {}) {
   /* A specific word on a `while` entry or an `on` motion stands for the schema's generic ones under it. */
   for (let i = problems.length - 1; i >= 0; i--) {
     const f = problems[i];
-    if (f.rule === "schema" && f.data && [...shaped].some((p) => f.path === p || f.path?.startsWith(`${p}/`))) problems.splice(i, 1);
+    if (f.rule === "schema" && f.data && [...shaped].some((p) => [f.path, f.where].some((at) => at === p || at?.startsWith(`${p}/`)))) problems.splice(i, 1);
   }
   if (problems.some((f) => f.rule === "schema")) {
     if (isObj(written)) replacePortWordRefusals(written, problems);
@@ -5333,7 +5377,7 @@ function checkRaw(written, opts = {}) {
   checkAbsolute(doc, problems);
   checkArc(doc, problems);
   checkLine(doc, problems);
-  checkExprs(doc, problems);
+  checkExprs(doc, problems, opts.state ?? null);
   checkEase(doc, problems);
   checkHeldRepeat(doc, problems);
   checkRepeatRuns(written, problems);
@@ -5359,6 +5403,7 @@ function checkRaw(written, opts = {}) {
   checkPercentOfHug(doc, problems);
   checkDrag(doc, opts.manifest ?? null, problems);
   checkSetLimits(doc, problems);
+  checkQuotedNumbers(doc, problems);
   checkSystemVerbs(doc, opts.manifest ?? null, problems);
   checkHit(doc, problems);
   checkTouch(doc, opts.manifest ?? null, problems);

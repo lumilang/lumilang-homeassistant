@@ -39,16 +39,6 @@ function hiddenOntoChildren(repeat, pointer) {
   return ops;
 }
 
-/** A choice whose every result is a percent text (`{on?'13%':'9%'}`) as the number it means, the unit inside: `{(on?13:9)*1%}`;
- * null for any other shape, so no number or comparison in it changes unit. */
-function percentPick(inner) {
-  const PERCENT = /^\s*'(\d+(?:\.\d+)?)%'\s*$/, results = [];
-  let rest = inner;
-  for (let match; (match = /^([^?:'"]+)\?\s*'(\d+(?:\.\d+)?)%'\s*:(.*)$/s.exec(rest)); rest = match[3]) results.push(`${match[1]}?${match[2]}:`);
-  const last = PERCENT.exec(rest);
-  return results.length && last ? `{(${results.join("")}${last[1]})*1%}` : null;
-}
-
 /** Each finding in `found` that one of these forms explains gets its words and, where the fix keeps the meaning, safe `fix_ops`. */
 export function writtenFixes(written, found) {
   for (const finding of found) {
@@ -71,15 +61,9 @@ export function writtenFixes(written, found) {
       say("this label has no `text`, so it draws nothing", "Given an empty `text`: write the words it shows, or remove it", [{ op: "add", path: `${pointer}/text`, value: "" }], "label-without-text");
     } else if (code === "form" && typeof value === "number" && !Number.isInteger(value) && value >= 0.5 && PIXEL_KEYS.has(key)) {
       say(`\`${key}\` is ${value}, and pixels are whole numbers`, `Write ${Math.round(value)} for pixels, or "${value}%" for a percent of the box`, [{ op: "replace", path: pointer, value: Math.round(value) }], "fractional-pixels");
-    } else if (code === "form" && typeof value === "string" && /^\{[^{}]*\}%$/.test(value.trim())) {
-      const sized = `{(${value.trim().slice(1, -2)})*1%}`;
-      say(`\`${key}\` puts % after the braces`, `Write "${sized}": the unit goes inside the calculation`, [{ op: "replace", path: pointer, value: sized }], "percent-after-braces");
     } else if (code === "form") say(`\`${key}\` matches none of the forms it takes`, Array.isArray(value) ? "Write one value, not a list: a key in braces, \"{level}\", or a calculation" : finding.fix);
     else if (code === "bare-expr" && key === "class" && typeof value === "string") {
       say("`class` is one calculation where a list of names goes", `Write it in a list: "class": [${JSON.stringify(value)}]`, [{ op: "replace", path: pointer, value: [value] }], "class-not-list");
-    } else if (code === "bare-expr" && braced(value) !== null && percentPick(braced(value))) {
-      const picked = percentPick(braced(value));
-      say(`\`${key}\` picks percent texts in a calculation`, `Write "${picked}": the calculation gives the number, the unit goes inside`, [{ op: "replace", path: pointer, value: picked }], "percent-pick");
     } else if (code === "bare-expr" && !/\/text$/.test(pointer)) say(`\`${key}\` cannot be calculated here`, finding.fix);
   }
   return found;

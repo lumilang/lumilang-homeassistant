@@ -50,7 +50,7 @@ from .studio import STUDIO
 from .transport import read_message
 from .trying import SIREN
 from .websocket import BOARD, SESSION, SYSTEM_PREFIX, TRIES, TrySession
-from .write_out import async_write_out
+from .write_out import async_write_out, press_as_tap
 
 T = f"{DOMAIN}/assist"
 
@@ -307,7 +307,7 @@ class WaitingLook(TrySession):
         entry = self.entry
         side = {"bindings": entry["bindings"], "state": entry["state"]}
         async with self._writing:
-            document = await async_write_out(self.hass, parse_document(entry["document"]))
+            document = press_as_tap(await async_write_out(self.hass, parse_document(entry["document"])))
             document = await self.hass.async_add_executor_job(picture_sources.held, document, side, [])
         if self.closed:
             return

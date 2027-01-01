@@ -1465,6 +1465,14 @@ requirements:
     depends_on: [HA-46, HA-110]
     text: requirements/HA-310.md
 
+  - id: HA-313
+    title: "A change is tried with the last released version of the other side before it is merged, from nothing and over an update"
+    status: done
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-109]
+    text: requirements/HA-313.md
+
   - id: HA-314
     title: "When a panel and Home Assistant are of different ages, one notice says which needs an update and offers it"
     status: done

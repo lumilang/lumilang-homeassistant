@@ -367,3 +367,23 @@ async def test_a_key_inside_a_library_part_is_checked_too(hass, mqtt_mock, panel
     await _saved(hass, "lamp.lumi.json", json.dumps({**PLAIN, "use": {"ha": "ha@4"}, "root": lamp}))
     assert "living_room_lamp" in await _repair(hass)
     assert hass.data[FILES].screens["lamp.lumi.json"] is good
+
+
+def _pressing(on):
+    key = {"type": "box", "id": "key", "width": 200, "height": 100, "on": on}
+    return {"lumilang": 1, "id": "keys", "root": {"type": "box", "width": "fill", "height": "fill", "children": [key]}}
+
+
+@pytest.mark.parametrize("action", [{"emit": "lamp.toggle"}, {"set": {"k": 1}}, "lamp.toggle"])
+async def test_a_saved_press_reaches_the_panel_as_a_tap_and_the_file_stays(hass, mqtt_mock, panel_entry, action):
+    text = json.dumps(_pressing({"press": action}))
+    await _saved(hass, "keys.lumi.json", text)
+    await panel_entry.runtime_data.async_show_file("keys.lumi.json")
+    assert _sent(mqtt_mock)["root"]["children"][0]["on"] == {"tap": action}
+    assert (Path(hass.config.path(*SCREENS_DIR)) / "keys.lumi.json").read_text() == text
+
+
+def test_a_press_beside_a_tap_and_a_document_without_one_stay_as_they_are():
+    for on in ({"press": "a", "tap": "b"}, {"tap": "b"}, {"press": {"opacity": 50}}):
+        document = _pressing(on)
+        assert write_out.press_as_tap(document) is document

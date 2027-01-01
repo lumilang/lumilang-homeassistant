@@ -1,0 +1,1 @@
+- A button whose action is written as `press` works on the panel, as a tap. The saved design is not changed.
