@@ -495,17 +495,17 @@ def _patch(node: dict[str, Any], n: int, shape: str, at: dict[str, Any]) -> None
 
 
 def _centred(component: dict[str, Any], page: bool) -> dict[str, Any]:
-    """A tile of one row with its texts in the middle, where its icon stands over them: on a round screen, and `page`
-    (one key, alone on its page) on any, its name large."""  # @req HA-46
+    """A tile of one row with its texts in the middle and its name large, where its icon stands over them: on a round
+    screen, and `page` (one key, alone on its page) on any."""  # @req HA-46
     root = component["root"]
     for texts in root["children"] if root["type"] == "row" else []:
         if "class" in texts or texts["type"] != "col":
             continue
         for x in texts["children"]:
+            large = {"class": "big"} if x.get("class") == "name" else {}
             if x["type"] == "label":
-                x |= {"text-align": "center"} if page else {"when": {"round": {"text-align": "center"}}}
-            if page and x.get("class") == "name":
-                x["class"] = "big"
+                said = {"text-align": "center", **large}
+                x |= said if page else {"when": {"round": said}}
     return component
 
 
