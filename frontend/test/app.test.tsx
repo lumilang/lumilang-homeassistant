@@ -601,8 +601,10 @@ describe("the editor", () => {
     }
   });
 
-  it("steps a tile over one that holds a chosen cell", async () => {
-    const tiles_ = [{ entity: "switch.coffee", at: [0, 0] }, { entity: "light.kitchen_ceiling", size: "2x1", at: [0, 1] }];
+  it.each([
+    [{ entity: "switch.coffee", at: [0, 0] }, { entity: "light.kitchen_ceiling", size: "2x1", at: [0, 1] }],
+    [{ entity: "light.kitchen_ceiling", size: "2x1", at: [0, 1] }, { entity: "switch.coffee" }],
+  ])("steps a tile over another where a cell was chosen before", async (...tiles_) => {
     const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: tiles_ }] } as any] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);

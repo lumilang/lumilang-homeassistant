@@ -809,7 +809,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     for (let k = Math.max(0, Math.min(last, at.i + step)); k >= 0 && k <= last && k !== at.i; k += Math.sign(step)) {
       if (order(ops.moveTile(d, at, to(k))) !== was) return moveTo(index, to(k));
     }
-    // Cells chosen before hold the two where they are: they give them up.
+    // A cell chosen before holds it, or the one it passes, where it is: that is given up.
+    const own = ops.placeTile(d, at, undefined), seat = (x: Design) => localCompile(x, board, hass).layout.flatMap((l) => l.tiles).findIndex((k) => k.index === index);
+    if ((seat(own) - seat(d)) * step > 0) {
+      edit(() => own, t("editor.moved", { name: nameOf(flat[index]), n: seat(own) + 1 }));
+      return select(index, true);
+    }
     for (let k = at.i + step; k >= 0 && k <= last; k += Math.sign(step)) {
       const loose = ops.placeTile(ops.placeTile(d, at, undefined), { page: at.page, i: k }, undefined);
       if (order(ops.moveTile(loose, at, to(k))) !== order(loose)) return moveTo(index, { ...to(k), past: k });
