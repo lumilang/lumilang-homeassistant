@@ -11,11 +11,13 @@ JSON that lumilangxml.js's xmlToJson produces (tests/test_lumilang.py holds pair
 
 from __future__ import annotations
 
+from collections.abc import Container, Mapping
 import json
 import re
 from typing import Any
 from xml.etree import ElementTree as ET
 
+from .own_picture import rewritten
 from .values import keys_in
 
 NODE_TYPES = frozenset(
@@ -97,10 +99,12 @@ def parse_outside(value: Any) -> dict[str, Any]:
     return document
 
 
-def parse_document(value: Any) -> dict[str, Any]:
-    """A document from a mapping, JSON text or XML text, checked and without its notes."""
+def parse_document(value: Any, bindings: Mapping[str, Any] | None = None, given: Container[str] = ()) -> dict[str, Any]:
+    """A document from a mapping, JSON text or XML text, checked and without its notes. A picture that names a camera
+    reads its picture (own_picture.py), unless `bindings` or `given`, the keys of its values, fill that name."""
     try:
-        return _parsed(value)
+        document, _ = rewritten(_parsed(value), bindings, given)
+        return document
     except (AttributeError, TypeError, RecursionError) as err:  # a list where an object belongs, a text without end
         raise LumiLangError(f"not a document: {err}") from err
 
@@ -315,7 +319,7 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
 
 def written_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the panel writes itself (a `set` action's, a drag part's, the one a drag holds while a finger is
-    down), scoped by component instance."""
+    down, an image's `age`), scoped by component instance."""
     keys: set[str] = set()
     for prefix, tree, _ in _instances(doc):
 
@@ -323,6 +327,7 @@ def written_keys(doc: dict[str, Any]) -> set[str]:
             written = v.get("set")
             names = list(written) if isinstance(written, dict) else [written]
             names.append(drag.get("pressed") if isinstance(drag := v.get("drag"), dict) else None)
+            names.append(v.get("age") if v.get("type") == "image" else None)
             keys.update(_scoped(prefix, k) for k in names if isinstance(k, str))
 
         _walk(tree, visit)

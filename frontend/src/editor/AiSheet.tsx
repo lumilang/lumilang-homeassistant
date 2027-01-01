@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Design, LaidPage, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { BadAnswer, type Bad, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
 import { localCompile, pagesOf } from "../model/layout";
@@ -91,6 +91,24 @@ function actionsOf(v: unknown, states: States): ActionSeq | undefined {
   return ok ? (v as ActionSeq) : undefined;
 }
 
+/** What a device's buttons are called, in English and German, and the icon that says it. The first that fits counts. */
+const KEY_ICONS: [RegExp, string][] = [
+  [/\b(stop|stopp|stoppen|cancel|abort|abbrechen|abbruch)\b/, "stop"],
+  [/\b(pause|pausieren|anhalten)\b/, "pause"],
+  [/\b(resume|play|start|starten|continue|weiter|fortsetzen)\b/, "play"],
+  [/\b(up|hoch|rauf)$/, "arrow-up"], [/\b(down|runter)$/, "arrow-down"], [/\b(left|links)$/, "arrow-left"], [/\b(right|rechts)$/, "arrow-right"],
+  [/\bhome( (x|y|z|xy|xyz|all|axes|alle|achsen))?$/, "home"],  // at the end only: a device may be called Home
+];
+/** The icon of a button that has none in Home Assistant, by what its tile or the button itself is called: every button had the same tick.  @req HA-308 */
+export function keyIcon(id: string, state: unknown, name?: string): { icon?: string } {
+  if (!/^(input_)?button\./.test(id) || (state as { attributes?: { icon?: string } })?.attributes?.icon) return {};
+  for (const text of [name ?? "", id.slice(id.indexOf(".") + 1)]) {
+    const said = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), found = KEY_ICONS.find(([word]) => word.test(said));
+    if (found) return { icon: `mdi:${found[1]}` };
+  }
+  return {};
+}
+
 /** The name, icon, tap and hold of an answer's tile, each only where the design can keep it. */
 function ownOf(x: any, states: States): Partial<Tile> {
   const out: Partial<Tile> = {};
@@ -114,21 +132,46 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
 }
 
 /** A wish that asks for a page of its own: "a new page with ...", "auf einer zweiten Seite". */
-const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})/iu;
+const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})|(?<!\p{L})(pages|seiten)(?!\p{L})/iu;
 
-/** The design's pages with a draft beside what page `at` shows, in its first free places: "a card for the camera too"
- * means next to the others. What the page has already is not put there twice. Null where the draft needs pages of its own:
- * it has several, it does not fit without one more screen, it brings nothing new, or the wish asks for one.  @req HA-294 */
+const cutTiles = (l: LaidPage[]) => l.flatMap((p) => p.tiles).filter((x) => x.short).length;
+/** Whether page `at` holds these tiles too, on as many screens as before and none cut smaller. */
+function holds(d: Design, tiles: Tile[], at: number, board: Board, hass: Hass): boolean {
+  const screens = (x: Design) => pagesOf(localCompile(x, board, hass), x, at);
+  const before = screens(d), after = screens({ ...d, pages: d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...tiles] } : p)) });
+  return after.length <= before.length && cutTiles(after) <= cutTiles(before);
+}
+
+/** How many small tiles page `at` still has a place for.  @req HA-308 */
+export function roomOn(d: Design, at: number, board: Board, hass: Hass): number {
+  const one = Object.keys(hass.states).find((id) => id.startsWith("sensor.")) ?? Object.keys(hass.states)[0];
+  if (!d.pages[at]?.tiles.length || !one) return 0;
+  let n = 0;
+  while (n < 12 && holds(d, Array.from({ length: n + 1 }, () => ({ entity: one, size: "1x1" }) as Tile), at, board, hass)) n++;
+  return n;
+}
+
+/** What of a draft the page does not have yet. */
+const freshOf = (draft: Page[], has: Set<string>) => draft.flatMap((p) => p.tiles).filter((x) => !x.entity || !has.has(x.entity));
+
+/** The design's pages with a draft beside what page `at` shows: its tiles take the free places in their order, and what
+ * finds none goes on a page after the person's own. What the page has already is not put there twice. Null where the
+ * draft needs pages of its own: nothing of its first page fits, that brings nothing new, or the wish asks for one.
+ * @req HA-294 HA-308 */
 export function besides(d: Design, draft: Page[], at: number, board: Board, hass: Hass, wish: string): Page[] | null {
   const here = d.pages[at];
-  if (draft.length !== 1 || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
+  if (!draft.length || !here?.tiles.length || OWN_PAGE.test(wish)) return null;
   const has = new Set(here.tiles.flatMap((x) => x.entity ?? []));
-  const fresh = draft[0].tiles.filter((x) => !x.entity || !has.has(x.entity)).map((x) => movedHold(x, (n) => n + at));
-  if (!fresh.length) return null;
-  const screens = (x: Design) => pagesOf(localCompile(x, board, hass), x, at);
-  const pages = d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...fresh] } : p));
-  const before = screens(d), after = screens({ ...d, pages }), cut = (l: LaidPage[]) => l.flatMap((p) => p.tiles).filter((x) => x.short).length;
-  return after.length <= before.length && cut(after) <= cut(before) ? pages : null;
+  const [first, ...later] = draft.map((p, i) => ({ ...p, i, tiles: freshOf([p], has) }));
+  const put: Tile[] = [], rest: Tile[] = [];
+  for (const x of first.tiles) (holds(d, [...put, x], at, board, hass) ? put : rest).push(x);
+  if (!put.length) return null;
+  const added = [{ ...first, tiles: rest }, ...later].filter((p) => p.tiles.length);
+  // A hold that opens a page of the answer (counted from 1): its first is the page shown, a later one has its new place, one that brought
+  // nothing new is gone.
+  const place = (n: number) => { const k = added.findIndex((p) => p.i === n - 1); return n === 1 ? at + 1 : k < 0 ? undefined : d.pages.length + k + 1; };
+  const moved = (tiles: Tile[]) => tiles.map((x) => movedHold(x, place));
+  return [...d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...moved(put)] } : p)), ...added.map(({ i: _, ...p }) => ({ ...p, tiles: moved(p.tiles) }))];
 }
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a
@@ -207,13 +250,11 @@ function resolve(x: unknown, states: States, devices?: Device[]): { id?: string;
   return { fault: same.length > 1 ? `"${ask.slice(0, 80)}" names more than one device: give the \`entity\` id` : `"${ask.slice(0, 80)}" is not one of the devices listed` };
 }
 
+/** Said to the agent where its answer cannot be read as a design at all. */
+const UNREAD = "the answer holds no JSON object with `pages` and tiles of the listed devices";
+
 /** A draft's pages from an agent's answer (the first JSON object in it with `pages` or `tiles`), only devices that are
  * shared (all entities, when no list is given), and what was wrong with the answer, to be said to the agent once.  @req HA-210 */
-/** Home Assistant says it in its own words, in its language: the provider stopped at the token limit. It sends no code for it. */
-export function cutOff(error: string): boolean {
-  return /(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max output tokens reached|max_tokens|ausgabe-?token|uitvoertokens/i.test(error);
-}
-
 /** The answer holds a JSON object that never closes: it stopped in the middle. Some providers cut an answer off at their
  * limit and say nothing. A closed code fence shows the answer was finished, only broken.  @req HA-290 */
 export function unfinished(answer: string): boolean {
@@ -256,7 +297,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
           if (fault && faults.length < 8 && !faults.includes(fault)) faults.push(fault);
           if (!id) return [];
           const size = typeof x === "object" && ["1x1", "2x1", "2x2"].includes(x.size) ? { size: x.size } : {};
-          return [{ ...newTile(id, states[id] as any), ...size, ...ownOf(x, states) }];
+          return [{ ...newTile(id, states[id] as any), ...size, ...keyIcon(id, states[id], typeof x?.name === "string" ? x.name : undefined), ...ownOf(x, states) }];
         }),
       }));
       // A page without a known device is left out; a hold's page follows the pages that are left.
@@ -267,7 +308,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
     }
   }
   if (empty && !faults.length) return { pages: null, faults: [], empty: true };
-  return { pages: null, faults: faults.length ? faults : ["the answer holds no JSON object with `pages` and tiles of the listed devices"] };
+  return { pages: null, faults: faults.length ? faults : [UNREAD] };
 }
 
 export const draftOf = (answer: string, states: Record<string, unknown>, devices?: Device[]): Page[] | null => readDraft(answer, states, devices).pages;
@@ -335,13 +376,72 @@ export function made(pages: Page[] | null, fits: Fits, states: States, t: T): Pa
   return "camera" in fits && !seen && last ? [...out.slice(0, -1), { ...last, tiles: [...last.tiles, tileOf("camera")] }] : out;
 }
 
+/** Why a provider gave no answer, as the integration tells it: a kind it knows, never the provider's own words. */
+export interface Refusal { why?: string }
+const WHY = { credit: "ai.why.credit", key: "ai.why.key", busy: "ai.why.busy", limited: "ai.why.limited", away: "ai.why.away", model: "ai.why.model", long: "ai.why.long", pictures: "ai.why.pictures",
+  form: "ai.why.form", right: "ai.why.right", rules: "ai.why.rules", fault: "ai.why.fault" } as const;
+export const refusalSaid = ({ why }: Refusal, t: T): string => t(WHY[why as keyof typeof WHY] ?? "ai.failed");
+
+/** What the AI's answer left out, by code, never as a sentence: `asked` is the AI's own word for it. */
+export interface Left { asked: string; entity_id?: string; reason: "not_offered" | "no_such_device" | "already_there" }
+/** What is known of an answer once it is read: the page's words for it are its own.  @req HA-308 */
+export interface Facts { not_added: Left[]; cut_off: boolean; empty: boolean }
+/** What a wish changed in the design. Pages and slots count from 1. */
+export interface Happened extends Facts {
+  added: { page: number; slot: number; entity_id: string | null; name: string | null; kind: "device" | "drawing" | "gap" }[];
+  /** The page the part went to that found no place on the page shown; null where all of it did, or the draft has its own pages. */
+  moved_to_page: number | null;
+  new_pages: number[];
+}
+export const noFacts = (): Facts => ({ not_added: [], cut_off: false, empty: false });
+
+/** What an answer held and the design did not take: devices it was not offered, gaps it left, and what the page has. */
+export function leftOut(faults: string[], pages: Page[] | null, placed: string[]): Left[] {
+  const strange = faults.flatMap((f): Left[] => { const m = /^"(.*)" (is not one of|names more than one)/s.exec(f); return m ? [{ asked: m[1], reason: "not_offered" }] : []; });
+  const tiles = (pages ?? []).flatMap((p) => p.tiles);
+  return [...strange,
+    ...tiles.flatMap((x): Left[] => (waitsFor(x) ? [{ asked: x.name || waitsFor(x)!, reason: "no_such_device" }] : [])),
+    ...tiles.flatMap((x): Left[] => (x.entity && placed.includes(x.entity) ? [{ asked: x.name || x.entity, entity_id: x.entity, reason: "already_there" }] : []))];
+}
+
+/** The design before and after a draft was put beside or behind what it had (`besides`, `withDraft` without replacing). */
+export function happenedOf(before: Page[], after: Page[], facts: Facts): Happened {
+  const had = before.some((p) => p.tiles.length) ? before : [];
+  const added = after.flatMap((p, i) => p.tiles.slice(had[i]?.tiles.length ?? 0).map((x, j): Happened["added"][number] => ({
+    page: i + 1, slot: (had[i]?.tiles.length ?? 0) + j + 1, entity_id: x.entity ?? null, name: x.name ?? null, kind: waitsFor(x) ? "gap" : x.entity ? "device" : "drawing",
+  })));
+  const new_pages = after.map((_, i) => i + 1).slice(had.length), beside = added.some((x) => x.page <= had.length);
+  return { ...facts, added, moved_to_page: beside && new_pages.length ? new_pages[0] : null, new_pages };
+}
+
+/** The entities of the devices the page shows that are not on it yet. */
+function partsOf(devices: Device[], placed: string[], hass: Pick<Hass, "entities">): Device[] {
+  const of = (id: string) => hass.entities?.[id]?.device_id;
+  const shown = new Set(placed.flatMap((id) => of(id) ?? []));
+  return devices.filter((d) => !placed.includes(d.entity) && shown.has(of(d.entity) ?? ""));
+}
+export const partsFirst = (devices: Device[], placed: string[], hass: Pick<Hass, "entities">): Device[] => {
+  const parts = new Set(partsOf(devices, placed, hass));
+  return [...parts, ...devices.filter((d) => !parts.has(d))];
+};
+
+/** What the AI is told of the page it adds to: what is there, which device "controls" means, and how much still fits.  @req HA-308 */
+export function ontoOf(devices: Device[], placed: string[], free: number, hass: Pick<Hass, "entities">, t: T): string {
+  const shown = devices.filter((d) => placed.includes(d.entity)).map((d) => d.entity);
+  if (!shown.length) return "";
+  const parts = partsOf(devices, placed, hass).slice(0, 30).map((d) => d.entity);
+  return [t("ai.only_new", { shown: shown.join(", ") }), parts.length && t("ai.same_device", { parts: parts.join(", ") }), free > 0 && t("ai.free", { n: free })].filter(Boolean).map((x) => ` ${x}`).join("");
+}
+
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
-export function useAsk(name: string, board: Board, agent: string, placed: string[] = []) {
+export function useAsk(name: string, board: Board, agent: string, placed: string[] = [], free?: () => number, filled = false) {
   const { hass, t, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-  const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
+  const [bad, setBad] = useState<Bad | null>(null);  // what kind of bad answer is said: its way out goes with it
   const [waited, setWaited] = useState(0);
+  const [step, setStep] = useState<"asked" | "checking" | "second_try" | null>(null);  // only what has really begun
+  const facts = useRef<Facts>(noFacts());  // of the last answer, for `happenedOf`
   const live = useRef(true);  // the sheet is open: once it closes, what comes back is thrown away
   useEffect(() => () => { live.current = false; }, []);
   useEffect(() => {
@@ -353,8 +453,12 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
   const ask = async (what: string, present?: Page[], onto = false): Promise<Page[] | null> => {
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
-    setCut(false);
-    const short = (key: "ai.cut_off" | "ai.unfinished") => { setCut(true); setSaid(t(key)); };
+    setBad(null);
+    const tell = (text: string, kind: Bad) => { setBad(kind); setSaid(text); };
+    const none = () => tell(t("ai.nothing"), "poor");
+    const refused = (no: Refusal) => (no.why === "cut" ? tell(t("ai.cut_off"), "cut") : tell(refusalSaid(no, t), "service"));
+    facts.current = noFacts();
+    const short = (key: "ai.cut_off" | "ai.unfinished") => { facts.current.cut_off = true; tell(t(key), "cut"); };
     // The design's pages go along on Replace; a design too large for that is said, not asked about unchanged.
     if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { setSaid(t("ai.too_big")); return null; }
     setBusy(true);
@@ -364,56 +468,66 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
     const has = [...new Set((present ?? []).flatMap((p) => p.tiles.flatMap((x) => x.entity ?? [])))].map((entity) => ({ entity, name: entity }));  // stay allowed, shared or not
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
       // What the page shows already, of the devices the AI is told of: a wish to add brings what is new alone.
-      const shown = onto ? devices.filter((d) => placed.includes(d.entity)).map((d) => d.entity) : [];
-      const only = shown.length ? ` ${t("ai.only_new", { shown: shown.join(", ") })}` : "";
-      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head + only, devices, before), agent_id: agent, language: hass.language });
+      const only = onto ? ontoOf(devices, placed, free?.() ?? 0, hass, t) : "";
+      // Asked through the integration, which keeps the provider's keys, addresses and account data out of an error (draft_refused.py).
+      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string } & Refusal; speech?: { plain?: { speech?: string } } } }>({ type: "lumilang/draft/ask", text: requestOf(head + only, onto ? partsFirst(devices, placed, hass) : devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
-      if (r?.response?.response_type === "error") return { answer, failed: true, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };
-      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, [...devices, ...has], t) };
+      if (r?.response?.response_type === "error") return { answer, failed: true, empty: false, no: r.response.data ?? {}, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[], read: null as Page[] | null, same: false };
+      if (alive()) setStep("checking");
+      const read = readDraft(answer, hass.states, [...devices, ...has], t);
+      // To a page only something new can be added: an answer that repeats it is asked again, and is no page of its own.
+      const same = onto && !!read.pages && !OWN_PAGE.test(what) && !freshOf(read.pages, new Set(placed)).length;
+      return { answer, failed: false, no: {}, intent: r?.response?.data?.code, ...read, read: read.pages, same, ...(same ? { pages: null, faults: ["every device of the answer is on the page already: bring other ones of the list"] } : {}) };
     };
     try {
       const { devices, more, fits = {} } = await hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: what.trim().slice(0, 1000), used: placed });
       if (!devices.length) { setSaid(t("ai.nothing_shared")); return null; }
       if (more) toast(t("ai.named_more", { n: more }));
+      setStep("asked");
       const first = await talk(devices);
       if (!alive()) return null;
       // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), never quoted;
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
       if (!first.failed && wasWords(first.answer)) {
         const own = made(null, fits, hass.states, t);
-        if (!own) setSaid(t("ai.declined"));
+        if (!own) none();
         return own;
       }
+      if (!first.failed && !first.answer.trim()) { none(); return null; }  // some services say nothing where the limit was reached
       // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is no design.
       if (first.failed) {
-        if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined"));
-        else if (cutOff(first.answer)) short("ai.cut_off");
-        else setSaid(t("ai.refused"));
+        if (first.intent && first.intent !== "unknown") none();
+        else refused(first.no);
         return null;
       }
       // Cut off without a word about it: asking again would be billed and cut off the same way.
       if (!first.pages && unfinished(first.answer)) { short("ai.unfinished"); return null; }
-      if (first.empty) { setSaid(t("ai.nothing_drawn")); return null; }   // pages with no tile: no result, nothing to ask again
+      if (first.empty) { facts.current.empty = true; none(); return null; }   // pages with no tile: no result, nothing to ask again
       let got = first;
       if (!first.pages || first.faults.length) {
         // One more try, with what was wrong; a first draft that was only partly wrong stands if the second gets none.
-        try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { if (cutOff(again.answer)) short("ai.cut_off"); else setSaid(t("ai.refused")); return null; } else if (!first.pages && unfinished(again.answer)) { short("ai.unfinished"); return null; } } catch (e) { if (!first.pages) throw e; }
+        setStep("second_try");
+        try { const again = await talk(devices, first); if (again.pages || again.same) got = again; else if (again.failed && !first.pages) { refused(again.no); return null; } else if (!first.pages && unfinished(again.answer)) { short("ai.unfinished"); return null; } } catch (e) { if (!first.pages) throw e; }
       }
       if (!alive()) return null;
+      facts.current.not_added = leftOut(got.faults, got.read, onto ? placed : []);
+      facts.current.empty = got.same;
       if (got.pages) return made(got.pages, fits, hass.states, t);
-      setSaid(t("ai.no_draft"));
+      if (got.same) { tell(t("ai.nothing_new"), "poor"); return null; }
+      tell([t(got.faults.includes(UNREAD) ? "ai.faulty" : "ai.no_draft"), filled ? t("ai.kept") : ""].filter(Boolean).join(" "), "poor");
       return null;
     } catch (e) {
-      if (alive()) setSaid(t("ai.failed", { reason: (await apiError(hass, e)).message }));
+      console.warn("LumiLang: the AI could not be asked:", (await apiError(hass, e)).message);
+      if (alive()) tell(t("ai.failed"), "service");
       return null;
     } finally {
-      if (alive()) setBusy(false);
+      if (alive()) { setBusy(false); setStep(null); }
     }
   };
   /** Stop waiting: the answer that comes later is thrown away (the provider may still finish it). */
-  const cancel = () => { run.current++; setBusy(false); };
-  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null) };
+  const cancel = () => { run.current++; setBusy(false); setStep(null); };
+  return { ask, busy, step, facts, said, bad: said !== null ? bad : null, waited, cancel, clear: () => setSaid(null) };
 }
 
 /** What goes to the AI, in one line, and the exact list behind it with the switch for the whole home.  @req HA-294 */
@@ -465,14 +579,17 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const [text, setText] = useState("");
   const [replace, setReplace] = useState(false);
   const placed = placedOn(present ?? []);
-  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent, placed);
-  const limit = useLimit(agent);
+  const { ask: wish, busy, said, bad, waited, clear } = useAsk(name, board, agent, placed, undefined, filled);
+  const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
+  const limit = useLimit(agent, bad === "cut" || !!steps);
+  const field = useRef<HTMLTextAreaElement>(null);
   const ask = async () => {
+    if (limit?.small) return setSteps("held");
     const pages = await wish(text, replace ? present : undefined);
     if (pages) { onDraft(pages, replace); onClose(); }
   };
   const none = agents !== null && agents.length === 0;
-  return (
+  return <>
     <Dialog title={t("ai.title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       <button class="btn" disabled={busy || none || !text.trim() || !agent} onClick={ask}>{busy ? t("ai.drafting") : t("ai.draft")}</button>
@@ -505,11 +622,13 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
               </select>
             </div>
           )}
-          <LimitWarning limit={limit} of="agent" />
+          {!said && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
           <div class="fld">
             <label for="df-ai-text">{t("ai.what")}</label>
-            <textarea id="df-ai-text" rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+            <textarea id="df-ai-text" ref={field} rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           </div>
+          {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
+          {said && <BadAnswer key={agent} said={said} bad={bad} limit={limit} onOpen={() => setSteps(true)} onClose={clear} />}
           <AiSends wish={text} placed={placed} />
           <p class="fine">{t("ai.guarded")}</p>
           {filled && (
@@ -523,9 +642,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
           {onLink && <OwnAi onOpen={onLink} />}
         </>
       )}
-      {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
-      {cut && !limit && <p><LimitDocs /></p>}
     </Dialog>
-  );
+    {steps && <LimitDialog limit={limit} field={() => field.current} onSend={steps === "held" ? () => void ask() : undefined} onClose={() => setSteps(false)} />}
+  </>;
 }

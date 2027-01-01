@@ -3,11 +3,12 @@
 The three texts are whole and stamped, one core, the request quotes the numbers the text names, and the safety line is
 in every one."""
 
+import hashlib
 from pathlib import Path
 import re
 
 from custom_components.lumilang import draft
-from custom_components.lumilang.instructions import read_guide, request_of, stamp_of, text_hash, without_stamp
+from custom_components.lumilang.instructions import STAMP, read_guide, request_of, without_stamp
 
 from .test_draft import answer, home, ws  # noqa: F401
 
@@ -20,10 +21,10 @@ def test_each_text_is_stamped_with_its_surface_and_the_hash_of_what_follows():
     stamps = {}
     for surface, name in TEXTS.items():
         text = (HERE / name).read_text("utf-8")
-        found = stamp_of(text)
+        found = STAMP.match(text)
         assert found is not None, name
-        version, said, core, digest = found
-        assert said == surface and digest == text_hash(text), name
+        version, said, core, digest = found.groups()
+        assert said == surface and digest == hashlib.sha256(without_stamp(text).encode()).hexdigest()[:12], name
         stamps[surface] = (version, core)
     assert (
         len({v for v, _ in stamps.values()}) == 1 and len({c for _, c in stamps.values()}) == 1

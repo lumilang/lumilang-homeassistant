@@ -14,7 +14,7 @@ import re
 import time
 from typing import Any
 
-from playwright.sync_api import Browser, Page
+from playwright.sync_api import Browser, Locator, Page
 import pytest
 
 from .fixtures import ROOT, wait_for
@@ -39,6 +39,10 @@ def _toggle(ha, entity: str) -> str:
     return ha.state(entity)["state"]
 
 
+def _called(ha, entity: str) -> str:
+    return ha.state(entity)["attributes"].get("friendly_name", entity)
+
+
 @pytest.fixture(scope="module")
 def glass(stack, ha, chrome) -> Iterator[ChromePanel]:  # noqa: F811
     """A browser panel: what the person looks at and touches."""
@@ -53,6 +57,30 @@ def _name(ha, glass) -> str:
     return next(p["name"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
 
 
+def _open(sheet: Locator, key: str) -> Locator:
+    """The line of one value or button in the Connect sheet, opened by a press on it where it is shut."""
+    line = sheet.locator(f'[data-row="{key}"]')
+    head = line.locator(".crow-head")
+    head.wait_for()
+    if head.get_attribute("aria-expanded") != "true":
+        head.click()
+    line.get_by_role("searchbox").wait_for()
+    return line
+
+
+def _pick(sheet: Locator, key: str, choice: str, name: str) -> None:
+    """Opens a line, types the device's name and presses it in the list; the line then says it. A device Home Assistant
+    filled in by itself is on the line already, and no choice."""
+    line = _open(sheet, key)
+    source = line.locator(".crow-head .from")
+    line.get_by_role("searchbox").fill(name)
+    line.get_by_text(re.compile(r"^\d+ match(es)?$")).wait_for()
+    offered = line.locator(f'[data-choice="{choice}"]')
+    if offered.count():
+        offered.click()
+    wait_for(lambda: name in source.inner_text(), f"{name} on the line of {key}", 5)
+
+
 def _connect(page: Page, ha, glass, values: dict[str, str], buttons: dict[str, str], look: bool = True) -> None:
     """Choose in the open Connect sheet what fills each value and button, then press its show button; with `look`,
     after the sheet has answered the last choice, as a person who reads it does."""
@@ -61,9 +89,9 @@ def _connect(page: Page, ha, glass, values: dict[str, str], buttons: dict[str, s
     if panel.count():
         panel.select_option(glass.id)
     for key, entity in values.items():
-        sheet.locator(f"[data-port={key}] select").first.select_option(entity)
+        _pick(sheet, key, entity, _called(ha, entity))
     for verb, control in buttons.items():
-        sheet.locator(f'[data-button="{verb}"] select').select_option(control)
+        _pick(sheet, verb, control, _called(ha, ".".join(control.split(".")[:2])))
     if look:
         page.wait_for_timeout(2000)  # the sheet asks Home Assistant again after each choice and fits units and scales
     sheet.get_by_role("button", name="Allow and show").click()
@@ -86,7 +114,7 @@ def connected(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
         page.get_by_role("button", name="Import from file").click()
         page.locator("#df-imp-file").set_input_files(str(SCREEN))
         page.get_by_role("button", name="Import", exact=True).click()
-        page.get_by_role("dialog").get_by_text("What the design needs").wait_for()
+        page.get_by_role("dialog").locator("[data-row]").first.wait_for()
         _connect(page, ha, glass, VALUES, BUTTONS)
         wait_for(lambda: glass.doc.get("id") == "lounge", "the lounge screen on the panel", 30)
         wait_for(lambda: glass.state.get("lamp_level") is not None, "its values")
@@ -131,14 +159,14 @@ def test_s04_the_button_lists_hold_every_device_that_can_run_them(stack, ha, chr
         page.get_by_role("button", name="Connect a design").click()
         sheet = page.get_by_role("dialog")
         sheet.locator("textarea").fill(SCREEN.read_text())
-        options = sheet.locator('[data-button="coffee.toggle"] select option')
-        sheet.locator('[data-button="coffee.toggle"] select').wait_for()
-        offered = set(options.evaluate_all("all => all.map(o => o.value)"))
+        line = _open(sheet, "coffee.toggle")
+        search = line.get_by_role("searchbox")
         states = ha.rest("GET", "/api/states")
         for domain in ("light", "switch"):
             for entity in (s["entity_id"] for s in states if s["entity_id"].startswith(f"{domain}.")):
-                if _state_ok(states, entity):
-                    assert f"{entity}.toggle" in offered, entity
+                if _state_ok(states, entity):  # by typing its name, as every one that is not a likely match
+                    search.fill(_called(ha, entity))
+                    line.locator(f'[data-choice="{entity}.toggle"]').wait_for(timeout=5_000)
     finally:
         page.context.close()
 
@@ -163,7 +191,7 @@ def test_s05_what_is_not_connected_is_dimmed_and_says_so(ha, connected):
     before = _toggle(ha, "switch.coffee")
     connected.command("tap spare")
     try:
-        wait_for(lambda: "Not connected" in json.dumps(connected.doc), "the panel saying so", 10)
+        wait_for(lambda: "Not allowed yet" in json.dumps(connected.doc), "the panel saying so", 10)
         assert _toggle(ha, "switch.coffee") == before
         connected.command("tap no")
         wait_for(lambda: connected.doc.get("id") == "lounge", "the screen back", 30)
@@ -206,7 +234,7 @@ def test_s07_connecting_again_moves_a_button_to_the_new_device(stack, ha, chrome
     try:
         page.locator(".prow2", has_text=_name(ha, connected)).get_by_role("button", name="Change design").click()
         page.get_by_role("button", name="Connect lounge").click()
-        page.get_by_role("dialog").get_by_text("What the design needs").wait_for()
+        page.get_by_role("dialog").locator("[data-row]").first.wait_for()
         _connect(page, ha, connected, {}, {"coffee.toggle": "input_boolean.hall.toggle"})
     finally:
         page.context.close()
@@ -227,7 +255,7 @@ def test_s03_a_press_right_after_choosing_still_fits_the_value(stack, ha, chrome
         page.get_by_role("button", name="Connect a design").click()
         sheet = page.get_by_role("dialog")
         sheet.locator("textarea").fill(SCREEN.read_text())
-        sheet.get_by_text("What the design needs").wait_for()
+        sheet.locator("[data-row]").first.wait_for()
         sheet.locator("input[maxlength='80']").fill("hasty")
         _connect(page, ha, connected, VALUES, BUTTONS, look=False)
         wait_for(lambda: connected.state.get("lamp_level") is not None, "the screen's values")
@@ -376,7 +404,9 @@ def test_s17_connect_works_by_touch_at_phone_width(stack, ha, chrome, glass):  #
         page.get_by_role("button", name="Connect a design").tap()
         sheet = page.get_by_role("dialog")
         sheet.locator("textarea").fill(SCREEN.read_text().replace('"lounge"', '"phone"'))
-        search = sheet.locator('[data-button="coffee.toggle"] input[type=search]')
+        line = sheet.locator('[data-row="coffee.toggle"]')
+        line.locator(".crow-head").tap()
+        search = line.get_by_role("searchbox")
         search.tap()
         search.press_sequentially("coffee", delay=50)
         assert search.input_value() == "coffee" and search.is_visible(), "the filter box went while typing"
@@ -493,7 +523,7 @@ def hallway(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
         page.get_by_role("button", name="Import from file").click()
         page.locator("#df-imp-file").set_input_files(str(HALLWAY))
         page.get_by_role("button", name="Import", exact=True).click()
-        page.get_by_role("dialog").get_by_text("What the design needs").wait_for()
+        page.get_by_role("dialog").locator("[data-row]").first.wait_for()
         _connect(page, ha, glass, {}, {"coffee.toggle": "switch.coffee.toggle"})
         wait_for(lambda: glass.doc.get("id") == "hallway", "the hallway screen on the panel", 30)
     finally:

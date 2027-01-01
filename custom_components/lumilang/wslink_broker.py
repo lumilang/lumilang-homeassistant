@@ -450,10 +450,6 @@ class Link:
             except Exception:  # one listener's fault must not keep the others from the message
                 _LOGGER.exception("local broker: a listener failed on %s", topic)
 
-    def kick(self, panel_id: str) -> None:
-        if panel := self.live.get(panel_id):
-            panel.connection.abort()
-
     async def async_close(self, panel_id: str) -> None:
         """End a panel's connection at once, and wait for its task to let go."""
         if panel := self.live.get(panel_id):

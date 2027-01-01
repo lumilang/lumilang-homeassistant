@@ -205,14 +205,14 @@
     "by": "legacy"
   },
   "config.step.join_again.title": {
-    "sha": "3236c46dff9f",
+    "sha": "f21ff7d1d0a0",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "config.step.join_again.description": {
-    "sha": "2c2e58778f2d",
+    "sha": "b7cc3abdc224",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "config.step.join_again.data.code": {
     "sha": "340f463033e0",
@@ -391,9 +391,9 @@
     "by": "claude"
   },
   "config.abort.join_renewed": {
-    "sha": "a12b847b2c6a",
+    "sha": "adb6424d5878",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "config.abort.invalid_discovery_info": {
     "sha": "80aefdfb503c",
@@ -2044,9 +2044,9 @@
     "by": "claude"
   },
   "issues.panels_waiting.description": {
-    "sha": "cac6a0c492e6",
+    "sha": "e5df6c625d48",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-opus-5-6"
   },
   "issues.panel_away.title": {
     "sha": "8ffd48c4d4e4",

@@ -26,11 +26,11 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, connect_hints, controls, screen_text
-from .bindings import async_values, parse_bindings
+from . import assistant_document, connect_hints, controls, kept_screen, messages, screen_text
+from .bindings import async_values, parse_bindings, pictures_named
 from .calls import async_problems
 from .const import DOMAIN
-from .files import FILES, SIDECAR, SIDECAR_SCHEMA
+from .files import FILES, SIDECAR, SIDECAR_SCHEMA, ScreenFile
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .store_install import NAME
 from .store_ports import unmapped_state
@@ -148,12 +148,13 @@ def _size(text: str) -> int:
     return len(text)
 
 
-def _parse(text: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """(the document a panel would take, the document as written)."""
+def _parse(text: str, side: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(the document a panel would take with what `side` fills, the document as written)."""
     if _size(text) > MAX_TEXT:
         raise EditError("bad_document", f"more than {MAX_TEXT // 1024} KB")
     try:
-        return parse_document(text), screen_text.raw(text)
+        given = {} if "claim" in (held := side or {}) else held.get("state") or {}
+        return parse_document(text, held.get("bindings"), given), screen_text.raw(text)
     except (LumiLangError, ValueError) as err:
         raise EditError("bad_document", str(err)) from err
 
@@ -296,8 +297,8 @@ def sidecar_after(
     them. The claim, the actions and every template stay."""
     from .screen_connect import ConnectError, _bindings, _control, _value_of  # it keeps a version through `keep`
 
-    document = _parse(new)[0]
-    before = _parse(old)[0]
+    document = _parse(new, side)[0]
+    before = _parse(old, side)[0]
     keys, verbs = state_keys(before) - state_keys(document), emit_verbs(before) - emit_verbs(document)
     out = copy.deepcopy(side)
     values = {k: v for k, v in added["values"].items() if k in state_keys(document)}
@@ -305,6 +306,8 @@ def sidecar_after(
     bindings = {k: b for k, b in (out.get("bindings") or {}).items() if not (k in keys and _value_of(b) is not None)}
     try:
         bindings |= _bindings(hass, document, [], values)
+        new = state_keys(document) - state_keys(before)
+        bindings |= pictures_named(hass, new, {*bindings, *(side.get("state") or {})})
         new_controls = {verb: _control(hass, document, verb, spec) for verb, spec in allowed.items()}
     except ConnectError as err:
         raise EditError("bad_mapping", err.detail) from err
@@ -322,12 +325,13 @@ async def _view(hass: HomeAssistant, text: str, side: dict[str, Any], added: dic
     """The text, its parts and what a panel would draw of it; `problem` for one that does not read."""
     out: dict[str, Any] = {"text": text, "added": added, "parts": [], "document": None, "state": {}, "problem": None}
     try:
-        document, written = _parse(text)
+        document, written = _parse(text, side)
     except EditError as err:
         return out | {"problem": err.detail}
     out["parts"] = _parts(written, side, added)
     out["document"] = await async_readable(hass, document)
     bindings = {**(side.get("bindings") or {}), **added["values"]}
+    bindings |= pictures_named(hass, state_keys(document), {*bindings, *(side.get("state") or {})})
     state = {**(side.get("state") or {}), **unmapped_state({**side, "bindings": bindings}, document)}
     try:
         state |= async_values(hass, parse_bindings(hass, bindings))
@@ -359,7 +363,7 @@ async def _async_save(hass: HomeAssistant, file: str, text: str, base: str, adde
         raise EditError("changed", file)
     if "\r\n" in old and "\r" not in text:  # a browser's text box gives a Windows file back with bare line ends
         text = text.replace("\n", "\r\n")
-    document = _parse(text)[0]
+    document = _parse(text, side)[0]
     sidecar = sidecar_after(hass, old, text, side, added) if _reads(old) else side
     try:
         checked = SIDECAR_SCHEMA(copy.deepcopy(sidecar))
@@ -368,7 +372,7 @@ async def _async_save(hass: HomeAssistant, file: str, text: str, base: str, adde
     except (vol.Invalid, WriteOutError) as err:
         raise EditError("bad_document", str(err)) from err
     if "claim" in sidecar and (why := await hass.async_add_executor_job(assistant_document.refusal, written, checked)):
-        raise EditError("bad_document", why)
+        raise EditError("bad_document", await messages.async_reason(hass, why))
     if found := await async_problems(hass, checked["actions"], document):
         raise EditError("bad_document", "; ".join(found))
     new_side = dump(sidecar) if sidecar != side else side_text
@@ -415,6 +419,9 @@ async def async_restore(hass: HomeAssistant, file: str, version: str) -> dict[st
 async def _async_opened(hass: HomeAssistant, file: str) -> dict[str, Any]:
     folder, text, side_text, side = await _open(hass, file)
     out = await _view(hass, text, side, {"values": {}, "controls": {}})
+    if out["document"] is not None:  # the buttons that do nothing until the person allows them
+        screen = ScreenFile(file, document=_parse(text)[0], sidecar=SIDECAR_SCHEMA(copy.deepcopy(side)))
+        out["idle"] = kept_screen.waiting(hass, screen)
     out["base"] = _digest(text, side_text)
     out["versions"] = await hass.async_add_executor_job(versions, folder, file)
     return out

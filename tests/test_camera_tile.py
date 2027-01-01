@@ -69,8 +69,29 @@ def test_a_camera_tile_binds_the_picture_at_the_size_it_draws(board, size):
     node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
     root = screen["document"]["components"][node["type"]]["root"]
     image = next(n for n in _walk(root) if n.get("type") == "image")
-    assert "pic" in str(image["src"]) and image["hidden"] == "{pic_on == 0 || pic == ''}"
+    assert "pic" in str(image["src"]) and image["hidden"] == "{pic_on == 0 || pic == '' || pic_age > 30}"
     assert "t0.why" in screen["bindings"] and "t0.pic_on" in screen["bindings"]
+
+
+@pytest.mark.parametrize("size", ["1x1", "2x1", "2x2"])
+def test_a_panel_cut_off_from_home_assistant_shows_no_old_picture(size):  # @req HA-170
+    """Nothing Home Assistant sends reaches it: the panel counts the seconds since the last answer, and what stands in
+    the picture's place shows exactly while the picture does not. An older firmware leaves the key at -1."""
+    screen = _screen("800x480", size)
+    node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
+    nodes = list(_walk(screen["document"]["components"][node["type"]]["root"]))
+    image = next(n for n in nodes if n.get("type") == "image")
+    assert image["age"] == "pic_age" and screen["state"]["t0.pic_age"] == -1
+    assert camera_feed.STAND_SECONDS == 30 and image["hidden"].endswith("pic_age > 30}")
+    assert [n["hidden"] for n in nodes if "pic_age <= 30" in str(n.get("hidden"))] == [
+        "{pic_on == 1 && pic != '' && pic_age <= 30}"
+    ]
+    full = [n for layer in screen["document"].get("layers", []) for n in _walk(layer)]
+    if big := next((n for n in full if n.get("type") == "image"), None):
+        assert big["age"] == "t0.big_age" and big["hidden"] == "{t0.big == '' || t0.big_age > 30}"
+        assert screen["state"]["t0.big_age"] == -1
+        assert any(n.get("hidden") == "{t0.big != '' && t0.big_age <= 30}" for n in full)
+    assert big or size != "1x1"
 
 
 def test_the_picture_is_asked_for_only_while_the_camera_has_one():

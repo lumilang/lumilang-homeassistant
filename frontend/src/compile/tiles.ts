@@ -3,7 +3,7 @@
 import { D } from "./data";
 import { face, glyph } from "./icons";
 import { dumps, format, get, has, repr, round, type Json, type Obj } from "./py";
-import { calc, check, read } from "./value";
+import { calc, check, cmp, read, tenths } from "./value";
 
 const T = D.tiles;
 export const PREFIX = D.library.PREFIX;
@@ -407,15 +407,14 @@ function cover(b: Build): Tile {
 
 function lock(b: Build): Tile {
   let t = toggle(b);
-  if (b.tap !== "toggle") return t;
+  if (b.tap !== "toggle" || !supports(b.entity, T.LOCK_OPEN)) return t; // Home Assistant asks; the sheet is only a choice
   t = as(t, "guard", []);
   const ask = format(b.texts.unlock_ask, { name: b.name });
   const k = key(b, "sheet");
   const cancel = press(`${b.tid}s_n`, b.texts.cancel, { set: { [k]: 0 } });
   const unlock = press(`${b.tid}s_y`, b.texts.unlock, { set: { [k]: 0 }, emit: key(b, "unlock") });
-  const keys = [cancel, unlock];
-  if (supports(b.entity, T.LOCK_OPEN)) keys.push(press(`${b.tid}s_o`, b.texts.open_lock, { set: { [k]: 0 }, emit: key(b, "open") }));
-  return add(t, sheet(b, ask, [row(keys, { width: "fill" })], "center"));
+  const latch = press(`${b.tid}s_o`, b.texts.open_lock, { set: { [k]: 0 }, emit: key(b, "open") });
+  return add(t, sheet(b, ask, [row([cancel, unlock, latch], { width: "fill" })], "center"));
 }
 
 const button = (b: Build): Tile => (b.script ? script(b) : tile(instance(b, "action")));
@@ -682,7 +681,7 @@ function climatePage(b: Build, t: Tile, modes: string[], labels: Record<string, 
   const label = { type: "label", class: "state" };
   const reading = row([{ type: "label", style: { font: "display", color: "fg" }, text: read(key(b, "now")) }, { type: "label", class: "big", text: b.temp_unit }],
     { id: `${b.tid}_now`, align: "start", width: "hug", on: { tap: { set: { [key(b, "sheet")]: 1 } } } });
-  const target = row([{ ...label, text: b.texts.target }, { ...label, text: read(key(b, "sp"), step) }, { ...label, text: b.temp_unit }], { width: "hug", gap: "1mm" });
+  const target = row([{ ...label, text: b.texts.target }, { ...label, text: tenths(key(b, "sp"), b.texts.decimal, step) }, { ...label, text: b.temp_unit }], { width: "hug", gap: "1mm" });
   const kids: Obj[] = [{ type: "label", class: "name", text: b.name }, reading, target];
   const shown = modes.slice(0, T.MAX_OPTIONS);
   if (shown.length > 1) {
@@ -703,7 +702,7 @@ function climatePage(b: Build, t: Tile, modes: string[], labels: Record<string, 
 function spKeys(b: Build, lo: number, hi: number, step: number): Obj {
   const sp = key(b, "sp");
   const k = (op: string) => keyNode(`${b.tid}s_${op === "-" ? "dn" : "up"}`, op === "-" ? "minus" : "plus", { set: { [sp]: calc(`clamp(${sp} ${op} ${step}, ${lo}, ${hi})`) }, emit: sp });
-  const value = { type: "label", class: "big", width: "fill", "text-align": "center", text: read(sp, step) };
+  const value = { type: "label", class: "big", width: "fill", "text-align": "center", text: tenths(sp, b.texts.decimal, step) };
   return row([k("-"), value, k("+")], { width: "fill" });
 }
 
@@ -739,6 +738,19 @@ const pictureBinding = (b: Build): Obj => (chosen(b) ? {} : { fit: "cover" });
 function artFitted(b: Build, t: Tile): Tile {
   if (chosen(b)) [t.node.art_fit, t.node.art_position] = pictureStyle(b);
   return t;
+}
+
+/** tiles.py `marked`: the components' setpoints with the language's decimal mark.  @req HA-310 */
+export function marked(document: Obj, mark: string): Obj {
+  if (mark === "." || !document.components) return document;
+  const said = (v: any): any => {
+    if (Array.isArray(v)) return v.map(said);
+    if (!v || typeof v !== "object") return v;
+    const out: Obj = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, said(x)]));
+    if (typeof out.text === "string" && has(T.MARKED, out.text)) out.text = T.MARKED[out.text].replace(T.MARK, () => mark);
+    return out;
+  };
+  return { ...document, components: Object.fromEntries(Object.entries(document.components as Obj).map(([k, c]) => [k, has(COMPONENTS, k) ? said(c) : c])) }; // a library's stay
 }
 
 /** tiles.py `pictured`: the components an instance chose a picture's sitting for, taking it as parameters. */
@@ -808,7 +820,7 @@ export function settleCamera(t: Tile, width: number, height: number, glass: [num
   t.node = { ...t.node, type: t.node.type + T.CAMERA.STILL };
   t.layers = [];
   t.bindings = without(t.bindings, `${id}.big`);
-  t.state = without(t.state, `${id}.sheet`, `${id}.big_since`);
+  t.state = without(t.state, `${id}.sheet`, `${id}.big_since`, `${id}.big_age`);
 }
 
 /** tiles.py `camera`: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which
@@ -834,22 +846,23 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
+  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "", [key(b, "pic_age")]: -1 } }));
   if (!b.touch) return t;
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain" } });
-  const link = key(b, "big"), since = key(b, "big_since");
-  const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
+  const link = key(b, "big"), since = key(b, "big_since"), age = key(b, "big_age");
+  const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill",
+    age, hidden: `{${cmp(link, "==", "").text} || ${cmp(age, ">", C.STAND).text}}` };
   const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
   const said = [ // full screen never shows an old picture as if it were of now (tiles.py, HA-170)
     { ...line, text: read(since), hidden: check(since, "==", "") },
     { ...line, text: read(key(b, "why")), hidden: check(since, "!=", "") },
   ];
   const missing = { type: "col", width: "fill", height: "fill", align: "center", justify: "center", gap: "2mm",
-    children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: check(link, "!=", "") };
+    children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: `{${cmp(link, "!=", "").text} && ${cmp(age, "<=", C.STAND).text}}` };
   // A tap on it, or on why there is none, closes it as the X does (tiles.py).
   const shown = { type: "col", id: `${b.tid}s_pic`, width: "fill", height: "fill", class: "head", on: { tap: { set: { [key(b, "sheet")]: 0 } } }, children: [picture, missing] };
   const big = sheet(b, b.name, [shown], "fill");
-  Object.assign(big.state, { [since]: "" });
+  Object.assign(big.state, { [since]: "", [age]: -1 });
   return add(t, big, full);
 }
 

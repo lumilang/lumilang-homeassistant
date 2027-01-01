@@ -7,21 +7,25 @@ import { useRef, useState } from "preact/hooks";
 import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
-import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
+import { BadWay, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
 import { AiSends, OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
+export function AiLine({ name, board, filled, placed = [], free, drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
   /** Gets the line and the `aside` (draft, answer, error) to put in the add buttons' place, so that nothing grows. */
   children: (ai: { line: ComponentChildren; aside: ComponentChildren }) => ComponentChildren;
   /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
   unseen?: boolean;
   name: string;
   board: Board;
+  /** The design has tiles of its own: a bad answer says that they are as they were. */
+  filled?: boolean;
   /** The entities on the page shown: the rest of their devices goes to the AI with a wish. */
   placed?: string[];
+  /** How many small tiles still fit on that page, asked when a wish is sent. */
+  free?: () => number;
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
   /** Which devices an answer brought that can open, unlock or disarm, as a sentence: they wait for a yes. Empty for none. */
@@ -35,13 +39,15 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent, placed);
-  const limit = useLimit(agent);
+  const { ask, busy, said, bad, waited, cancel, clear } = useAsk(name, board, agent, placed, free, filled);
+  const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
+  const limit = useLimit(agent, bad === "cut" || !!steps);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim() || busy || none || !agent) return;
+    if (limit?.small) return setSteps("held");
     const pages = await ask(text, undefined, true);
     if (pages) { setText(""); onDraft(pages, text); }
   };
@@ -55,11 +61,13 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
     </div>
   ) : said ? (
-    <div class="alert warn" role="alert" title={said}>
+    <div class={`alert warn${bad ? " cut" : ""}`} role="alert" title={said}>
       <Icon name="alert-circle-outline" />
       <span class="grow">{said}</span>
-      {cut && <LimitDocs />}
+      <BadWay key={agent} bad={bad} limit={limit} onOpen={() => setSteps(true)} />
       <button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button>
+      {/* The wish is still in the field and can be sent again as it is, to another AI too: what goes along stands here. */}
+      {!none && text.trim() && <AiSends wish={text} placed={placed} />}
     </div>
   ) : drafted || opens ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
@@ -70,11 +78,11 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
     </div>
   ) : null;
   const line = (
-    <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
+    <form class={`ailine${unseen ? " unseen" : ""}${drafted || opens ? " waits" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
         <Icon name="creation" />
         <input id={AI_LINE} ref={input} type="text" value={text} aria-label={t("ailine.label")} placeholder={t("ailine.label")} autocomplete="off"
-          onInput={(e) => { setText((e.target as HTMLInputElement).value); if (said) clear(); }} />
+          onInput={(e) => setText((e.target as HTMLInputElement).value)} />
         {agents && agents.length > 1 && (
           <select aria-label={t("ai.agent")} value={agent} onChange={(e) => setAgent((e.target as HTMLSelectElement).value)}>
             {agents.map((a) => <option value={a.id}>{a.name}</option>)}
@@ -102,9 +110,9 @@ export function AiLine({ name, board, placed = [], drafted, opens, unseen, onDra
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      <LimitWarning limit={limit} of="agent" />
-      {!none && (text.trim() && !busy ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
+      {!none && <LimitWarning limit={limit} unseen={!!said} onOpen={() => setSteps(true)} />}
+      {!none && (text.trim() && !busy && !said ? <AiSends wish={text} placed={placed} /> : onOwn && <OwnAi onOpen={onOwn} />)}
     </form>
   );
-  return <>{children({ line, aside })}</>;
+  return <>{children({ line, aside })}{steps && <LimitDialog limit={limit} field={() => input.current} onSend={steps === "held" ? () => void send() : undefined} onClose={() => setSteps(false)} />}</>;
 }

@@ -162,6 +162,7 @@ export function AddDialog({ f, onClose, onBack, onDone, note }: { f: FoundPanel;
       <button class="btn text" onClick={onBack ?? onClose}>{t(onBack ? "guide.back" : "common.cancel")}</button>
       <button class="btn" disabled={busy || !ready} onClick={add}>{t(f.again ? "panels.again_pair" : "panels.add")}</button>
     </>}>
+      {f.again && <p style={{ margin: "0 0 12px" }}>{t("panels.again_fine")}</p>}
       {f.code && (
         <div class="fld">
           <label for="df-a-code">{t("panels.code")}</label>
@@ -180,7 +181,7 @@ export function AddDialog({ f, onClose, onBack, onDone, note }: { f: FoundPanel;
           <span id="df-a-connection-hint" class="fine">{t("panels.connection_hint")}</span>
         </div>
       )}
-      {f.again ? <p class="fine" style={{ margin: "4px 0 0" }}>{t(f.disabled ? "panels.again_disabled" : "panels.again_fine")}</p> : <>
+      {f.again ? f.disabled && <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.again_disabled")}</p> : <>
         <div class="row" style={{ gap: 16, flexWrap: "wrap" }}>
           <div class="fld grow" style={{ minWidth: 180 }}>
             <label for="df-a-name">{t("panels.name")}</label>

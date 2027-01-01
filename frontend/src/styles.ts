@@ -28,6 +28,10 @@ button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .muted { color: var(--secondary-text-color); }
+.ai-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--secondary-text-color); }
+.ai-note > svg { flex: none; }
+.own-line { display: block; width: fit-content; padding: 6px 0; font-size: 14px; font-weight: 500; color: var(--primary-color); text-decoration: none; }
+.own-line:hover { text-decoration: underline; }
 .fine { font-size: 12px; color: var(--secondary-text-color); }
 
 /* app bar, like HA's */
@@ -177,7 +181,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .check.warn svg { fill: var(--warning-color); }
 .check.err svg { fill: var(--error-color); }
 @media (max-width: 600px) { .plist .prow2 { grid-template-columns: auto 1fr; } .plist .pacts { grid-column: 2; justify-content: flex-start; } }
-.menu-pop { position: fixed; z-index: 40; min-width: 180px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: var(--df-shadow); padding: 6px 0; }
+.menu-pop { position: fixed; z-index: 40; min-width: 180px; width: max-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: var(--df-shadow); padding: 6px 0; }
 .menu-pop button { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; background: none; padding: 10px 16px; cursor: pointer; text-align: left; }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--df-hover); outline: none; }
 .menu-pop button.danger { color: var(--error-color); }
@@ -205,6 +209,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: color-mix(in srgb, var(--primary-text-color) 88%, var(--primary-background-color));
   color: var(--primary-background-color); border-radius: 6px; padding: 12px 16px; display: flex; align-items: center; gap: 16px; z-index: 60; box-shadow: var(--df-shadow); max-width: calc(100% - 32px); animation: rise .18s ease-out; }
+@media (max-width: 760px) { .toast { bottom: 96px; } } /* over a dialog's buttons, never on them */
 .toast button { background: none; border: 0; color: color-mix(in srgb, var(--primary-color) 60%, var(--primary-background-color)); font-weight: 500; cursor: pointer; text-transform: uppercase; letter-spacing: .3px; }
 
 /* board picker */
@@ -359,6 +364,12 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .pager.small .page-key svg { width: 36px; height: 36px; }
 .pager.small.adds > .pager-at { height: 46px; margin-top: 2px; }
 .pager.small .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.small .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
+.pg-at:has(> .pg-name) { overflow: visible; }
+.pg-name { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } /* a touch on it reaches beyond the line */
+.pg-name::after { content: ""; position: absolute; inset: -6px -10px; }
+.pager.small .pg-name::after { inset: -2px -12px -7px; } /* up to the design, and down over what the key to add a page can spare */
+.pg-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pg-name svg { flex: none; width: 14px; height: 14px; fill: var(--secondary-text-color); }
 .pager.small .pg-at { font-size: 14px; line-height: 20px; }
 @container (max-width: 559px) {
   .pager.auto > .pager-in { column-gap: 2px; grid-template-columns: 44px auto 44px; }
@@ -367,7 +378,12 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
   .pager.auto.adds > .pager-at { height: 46px; margin-top: 2px; }
   .pager.auto .page-add { position: relative; left: 0; top: 0; transform: none; display: flex; height: 26px; margin: 0 auto; } .pager.auto .page-add::after { content: ""; position: absolute; inset: 0 -12px -14px; }
   .pager.auto .pg-at { font-size: 14px; line-height: 20px; }
+  .pager.auto .pg-name::after { inset: -2px -12px -7px; }
 }
+.pager.keys-under { min-width: 0; }
+.pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 44px / 44px 1fr 44px; column-gap: 0; row-gap: 6px; }
+.pager.keys-under > .pager-at { margin-top: -34px; margin-bottom: 10px; }
+.pager.keys-under .pager-line { max-width: calc(100% - 104px); }
 .pager.lone > .pager-in { grid-template-columns: 0 auto 0; column-gap: 0; }
 .icb.sm { width: 32px; height: 32px; }
 .banner { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
@@ -446,8 +462,8 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .stage.edge-r .frame { box-shadow: 6px 0 0 0 var(--primary-color), var(--df-shadow); }
 .glass > .slide.springing { transition: transform 180ms ease-out; }
 .glass canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; }
-.would-run { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 16px;
-  background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); z-index: 5; pointer-events: none; }
+.would-run { flex: none; align-self: center; box-sizing: border-box; max-width: calc(100% - 32px); margin: 0 0 8px; padding: 6px 14px; border-radius: 16px;
+  background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); }
 /* What became of a tap in Try it, beside the finger: a tile's answer is read where the tile was pressed. */
 .try-say { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35;
   background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
@@ -463,7 +479,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .trybar .seg button { height: 38px; }
 @media (max-width: 700px) { .trybar { gap: 8px; } .trybar .said { font-size: 13px; } .trybar .said.long { font-size: 12px; line-height: 1.1; } .trybar .said svg { display: none; } .trybar .seg button { padding: 0 10px; } }
 .picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
-.picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
+.picture-fault .held { overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
 /* The glass before its first picture, and when it can't have one: never blank (PanelPreview's Phase). */
 .glass .pstate { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -474,6 +490,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .glass .pstate .ring { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--g-line); border-top-color: var(--primary-color); animation: spin 1s linear infinite; }
 .glass .pstate.failed { pointer-events: auto; }
 .glass .pstate.failed > svg { width: 24px; height: 24px; fill: var(--error-color); }
+.pg-sect { margin-bottom: 14px; } .pg-sect > h3 { scroll-margin-top: 14px; outline-offset: 4px; }
 details.more { margin-top: 16px; border-top: 1px solid var(--divider-color); padding-top: 8px; }
 details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-height: 32px; color: var(--primary-color); }
 .glass .pnote { position: absolute; right: 6px; bottom: 6px; z-index: 4; padding: 2px 8px; border-radius: 10px; font-size: 11px; pointer-events: none;
@@ -583,12 +600,21 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
   .ailine .own-ai:not(.named) { display: none !important; }
+  /* What goes to the AI stands in the add keys' place while a wish is typed, so that the glass stays. The keys of a picked tile are not given up for it. */
+  .ailine { position: relative; }
+  section.center:not(:has(.selkeys)) .ailine:not(.waits) .own-ai.named { position: absolute; inset: auto 16px 100%; z-index: 2; min-height: 40px; background: var(--df-canvas); }
+  section.center:has(.ailine:not(.waits) .own-ai.named) .addrow { visibility: hidden; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
-  .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
+  .under { gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
-  .checks .lbl, .under .chk .lbl { display: none; }
+  .checks .lbl { display: none; }
+  .under .chk .lbl { font-size: 13px; line-height: 1.15; width: min-content; }
+  .under .seg { flex: none; } .under .seg button { white-space: nowrap; }
+  /* "Go to page 2" beside them: the two keys give up their icons before the row takes a second line from the design. */
+  .under:has(> .btn.out) .seg button > * { display: none; }
+  .under:has(> .btn.out) .seg button { padding: 0 6px; } .under > .btn.out { padding: 0 10px; }
 }
-@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .stage { padding: 8px 2px var(--pb); } }
+@media (max-height: 780px) and (max-width: 700px) { .stage { padding: 8px 2px var(--pb); } }
 .addslot { display: grid; grid-template-rows: 100%; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
@@ -615,10 +641,30 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert { flex-wrap: wrap; }
 .ailine .alert > .grow { flex: 1 1 100%; min-width: 0; }
 .ailine .alert > a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.alert.ai-limit { flex-wrap: wrap; align-items: center; border: 1px solid var(--warning-color); margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
+.alert.ai-limit > span { flex: 1 1 200px; min-width: 0; }
+.ailine .alert.ai-limit { margin: 0; padding: 8px 10px; gap: 6px 10px; }
+.ailine .alert.ai-limit > span { flex: 1 1 calc(100% - 40px); }
+@media (min-width: 701px) { .ailine .alert.ai-limit > span { flex-basis: 0; } }
+@media (max-height: 780px) { /* a low window: the key beside the sentence, so that the design stays large */
+  .ailine .alert.ai-limit { flex-wrap: nowrap; padding: 3px 8px; font-size: 13px; line-height: 1.25; }
+  .ailine .alert.ai-limit > span { flex: 1 1 0; }
+}
+ol.steps { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
 .addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot { position: relative; } /* why a wish brought nothing is read whole: it grows up over the glass, which stays where it is, until it is closed */
 .addslot .alert.warn { position: absolute; inset: auto 12px 0 0; z-index: 3; height: auto; min-height: 40px; max-height: 200px; padding: 6px 8px; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+.addslot .alert.warn:has(.own-ai) { flex-wrap: wrap; }
+.addslot .alert.warn:has(.own-ai) .grow { max-height: 110px; } /* a long error scrolls by itself: what goes to the AI stays in sight */
+.addslot .alert .own-ai { flex: 1 1 100%; margin: 0; display: flex; align-items: center; gap: 0 6px; }
+.addslot .alert .own-ai > span { flex: 1; min-width: 0; }
+.addslot .alert.warn.cut { flex-wrap: wrap; gap: 8px; padding: 8px 8px 10px; max-height: 260px; } /* its words over the whole width, the way out below them */
+.addslot .alert.warn.cut .grow { flex: 1 1 calc(100% - 100px); }
+.alert.warn.bad { flex-wrap: wrap; align-items: center; margin-bottom: 12px; } /* in a window: the sentence and its close key, the way out below them */
+.alert.warn.bad > span { flex: 1 1 calc(100% - 110px); min-width: 0; }
+.addslot .alert.warn.cut > .btn, .addslot .alert.warn.cut > strong { order: 1; margin-left: 30px; min-height: 36px; }
+.addslot .alert.warn.cut .own-ai { order: 2; } /* what goes to the AI comes last */
 .addslot .alert.draft { background: var(--df-sel); }
 .addslot .alert.draft.opens { align-self: end; height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; padding: 8px; background: color-mix(in srgb, var(--warning-color) 16%, var(--card-background-color)); color: var(--primary-text-color); z-index: 1; overflow: visible; }
 .addslot .alert.draft.opens .grow { flex: 1 1 260px; max-height: none; overflow: visible; }
@@ -962,6 +1008,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .top .btn.tb { width: 40px; padding: 0; flex: none; }
   .top .btn.tb svg { width: 24px; height: 24px; }
   .top .btn.tb span { display: none; }
+  /* The note sits under the editor's bar, over the upper edge of what is there: at the bottom it lay over Save, Discard and the
+     tabs. Nothing moves for it, or a press at that moment would hit another row. */
+  .app:has(.ed) ~ .toast { top: 64px; bottom: auto; left: 8px; right: 8px; transform: none; justify-content: space-between; max-width: none; box-sizing: border-box; min-height: 48px; animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .row.wrap { flex-wrap: wrap; }
@@ -987,10 +1036,76 @@ textarea.inp { height: auto; padding: 8px 10px; resize: vertical; width: 100%; b
 textarea.inp.code { font-size: 12.5px; }
 .adopt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 20px; }
 .adopt-preview .gl { display: grid; place-items: center; }
-@media (max-width: 760px) { .adopt { grid-template-columns: 1fr; } }
+.adopt-form { min-width: 0; } /* a long line of code scrolls in its box, the dialog keeps the phone's width */
+.adopt.places .adopt-preview { position: sticky; top: -8px; margin-top: -8px; padding-top: 8px; align-self: start; z-index: 2; background: var(--card-background-color); }
+.adopt.places { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.dlg.wide:has(.adopt.places) { max-width: 1280px; }
+.connect-paste > summary { cursor: pointer; color: var(--primary-color); padding: 10px 0; }
+.connect-glass .parts { overflow: visible; z-index: 3; position: absolute; inset: 0; width: 100%; height: 100%; }
+.crow, .fold, .connect-glass { --lit: color-mix(in srgb, var(--primary-color) 74%, black); }
+.parts .keep { fill: white; }
+.parts .cut { fill: black; }
+.parts .dim { fill: black; opacity: .25; pointer-events: none; }
+.parts .part { fill: transparent; stroke: none; cursor: pointer; }
+@media (hover: hover) { .parts .part:hover { fill: color-mix(in srgb, var(--primary-color) 14%, transparent); } }
+.parts .part.lit { fill: color-mix(in srgb, var(--primary-color) 26%, transparent); }
+.parts .part.small { fill: transparent; }
+.parts .corner { fill: none; stroke: white; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.parts .corner.under { stroke: black; stroke-width: 3.5px; stroke-opacity: .75; }
+.parts.picked .corner { opacity: .2; }
+.parts .ring { pointer-events: none; }
+.parts .ring rect { fill: none; vector-effect: non-scaling-stroke; }
+.parts .ring .edge { stroke: white; stroke-width: 6px; }
+.parts .ring .line { stroke: var(--lit); stroke-width: 3px; }
+.part-name { z-index: 3; position: absolute; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; padding: 2px 8px; border-radius: 6px; background: var(--lit); color: white; font-size: 13px; font-weight: 500; line-height: 18px; box-shadow: 0 0 0 1.5px white; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .parts .ring { animation: part-pulse .45s ease-out; }
+  @keyframes part-pulse { 0% { opacity: .2; } 45% { opacity: 1; } 70% { opacity: .55; } 100% { opacity: 1; } }
+}
+.crow { border-bottom: 1px solid var(--divider-color); }
+.crow > button.crow-head { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; gap: 2px 10px; align-items: center; width: 100%; min-height: 56px; padding: 8px 10px; cursor: pointer; border-radius: 8px; }
+.crow > button.crow-head:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.crow-head b, .crow-head .from { overflow: hidden; text-overflow: ellipsis; }
+.crow-head .from { grid-column: 1; font-size: 13px; color: var(--secondary-text-color); }
+.crow-head .from.none { color: var(--warning-color); }
+.crow-head .val { grid-column: 2; grid-row: 1 / span 3; font-weight: 500; white-space: nowrap; }
+.crow-head > :last-child { grid-column: 3; grid-row: 1 / span 3; }
+.crow-head .where { grid-column: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--secondary-text-color); --mdc-icon-size: 16px; }
+.crow-head .where > * { flex: none; }
+.crow.lit > button.crow-head, .crow.lit > button.crow-head :is(.from, .val, .where) { background: var(--lit, var(--primary-color)); color: white; }
+.crow.lit > button.crow-head :is(.from, .val, .where) { background: none; }
+.offarrow { position: absolute; z-index: 5; max-width: 60%; padding: 5px 10px; border-radius: 14px; background: var(--primary-color); color: var(--text-primary-color, white); font-size: 13px; pointer-events: none; }
+.offarrow.up { top: 6%; left: 50%; transform: translateX(-50%); }
+.offarrow.down { bottom: 6%; left: 50%; transform: translateX(-50%); }
+.offarrow.left { left: 4%; top: 50%; transform: translateY(-50%); }
+.offarrow.right { right: 4%; top: 50%; transform: translateY(-50%); }
+.offarrow.none { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.connect-glass.scrolls .glass { touch-action: none; }
+.connect-glass.turns .glass { touch-action: pan-y; }
+.fold { border-bottom: 1px solid var(--divider-color); }
+.fold-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px; border: 0; background: none; color: var(--primary-text-color); font: inherit; text-align: start; cursor: pointer; }
+.fold-head b { flex: 1; }
+.crow-offer { margin: 0 0 6px 4px; max-width: 100%; height: auto; min-height: 40px; white-space: normal; text-align: start; }
+.fold-head.lit, .fold-head.lit .muted { background: var(--lit); color: white; border-radius: 8px; }
+.crow-body { display: grid; gap: 8px; padding: 8px 10px 14px; }
+.crow-body p { margin: 0; }
+.cpick { display: grid; gap: 6px; }
+.cpick .inp { width: 100%; box-sizing: border-box; }
+.cpick-list { display: grid; max-height: 264px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; }
+.cpick-row { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.cpick-row + .cpick-row { border-top: 1px solid var(--divider-color); }
+.cpick-row:hover { background: color-mix(in srgb, var(--primary-color) 8%, transparent); }
+.cpick-row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.cpick-row b { white-space: nowrap; font-weight: 500; }
+.cpick-more { font-size: 13px; }
+.cpick-list .muted { padding: 8px 12px; }
+.cpick-off { justify-self: start; }
+.cshare .inp { width: 90px; display: inline-block; }
+.crow-key { font-size: 12px; color: var(--secondary-text-color); margin: 0; }
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .port-row select.inp { min-width: 0; flex: 1 1 220px; }
 .port-row .port-filter { max-width: 220px; }
+@media (max-width: 760px) { .adopt, .adopt.places { grid-template-columns: 1fr; } .adopt.places .adopt-preview { order: -1; padding-bottom: 8px; border-bottom: 1px solid var(--divider-color); } }
 .connect-open { color: var(--warning-color); }
 .connect-samples { font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }
 .adopt-actions li { overflow-wrap: anywhere; }

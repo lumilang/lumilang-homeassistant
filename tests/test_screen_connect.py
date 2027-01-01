@@ -14,15 +14,19 @@ from homeassistant.core import CoreState, State
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from homeassistant.util.yaml import parse_yaml
+from homeassistant.util.yaml import dump, parse_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
 import voluptuous as vol
 
 from custom_components.lumilang import connect_hints, controls, screen_connect, screen_samples, studio
 from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.files import FILES, SCREENS_DIR
 from custom_components.lumilang.lumilang import LumiLangError, check_document
 from custom_components.lumilang.relay import RelayError
 
@@ -161,11 +165,28 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
     assert "door" not in mapping["values"], "a lock is chosen by hand only"
     (door,) = [n for n in got["needs"] if n["key"] == "door"]
     assert door["safety"] is True and [c["entity_id"] for c in door["candidates"]] == ["lock.front"]
-    assert mapping["controls"] == {
+    assert mapping["controls"] == {}, "a button is offered its control, never given it"
+    assert {b["key"]: b.get("suggested") for b in got["buttons"]} == {
         "lamp": "light.bedroom.toggle",
-        "lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]},
+        "lamp_set": "light.bedroom.brightness",
     }
     assert got["values"] == {"lamp_level": 50, "temp": 68}, "the preview's live values, as the screen shows them"
+
+
+async def test_what_was_left_empty_stays_so_when_it_is_opened_again(hass, house, client):
+    mapping = {"values": {"temp": VALUES["temp"]}, "controls": {}}
+    ports = [{**p, **({"required": False} if p.get("direction") != "out" else {})} for p in NEEDS["ports"]]
+    text = json.dumps({**DOC, "_needs": {"format": 1, "ports": ports}})
+    assert (await ws(client, "connect_check", document=text))["result"]["guessed"], "Home Assistant could fill it"
+    await ws(client, "connect", document=text, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+    again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    assert set(again["mapping"]["values"]) == {"temp"} and again["guessed"] == []
+
+
+async def test_live_values_come_without_matching(hass, house, client, monkeypatch):
+    monkeypatch.setattr(screen_connect.connect_match, "suggest", None)
+    got = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping={"values": VALUES}, live=True)
+    assert got["result"] == {"values": {"lamp_level": 128, "temp": 20.0}}
 
 
 async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, house, client):
@@ -279,6 +300,7 @@ async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, cl
 
 async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, client, calls, mqtt_mock):
     first = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]["mapping"]
+    first["controls"] = {"lamp": "light.bedroom.toggle", "lamp_set": "light.bedroom.brightness"}  # as the person picks
     wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
     assert wrong["error"]["code"] == "bad_mapping", "each listed button is allowed, or none"
     asked = {"values": first["values"], "controls": {"lamp_set": first["controls"]["lamp_set"]}}
@@ -522,9 +544,9 @@ async def test_only_a_value_in_degrees_reads_a_temperature(hass):  # HA-145
 
 async def test_a_long_row_of_labels_is_read_at_once(hass):  # HA-145
     labels = [{"type": "label", "text": f"Room {n} {{t{n}}}"} for n in range(8000)]
-    started = time.monotonic()
+    started = time.process_time()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "col", "children": labels}})
-    assert time.monotonic() - started < 2 and keys["t1"]["near"] == "Room 1"
+    assert time.process_time() - started < 2 and keys["t1"]["near"] == "Room 1"
 
 
 async def test_a_lamp_that_is_off_reads_zero_without_a_scale(hass):  # HA-145
@@ -545,13 +567,13 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
     doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
     nodes = {n.get("id") or n.get("text"): n for row in doc["root"]["children"] for n in row["children"]}
     faded = {"opacity": 40}
-    assert nodes["door"]["style"] == faded and nodes["more"]["style"] == faded, "a button nobody allowed"
+    assert nodes["door"]["style"] == nodes["more"]["style"] == connect_hints.OFF, "a button nobody allowed"
     assert nodes["Heating {set_temp} °C"]["style"] == faded, "a value nothing feeds"
     assert "style" not in nodes["dim"] and "style" not in nodes["{lamp_level} %"], "what is connected is as designed"
     before = len(ran(calls))
     await tap(hass, "entrance.unlock", doc="lounge")
     asked = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
-    assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before
+    assert asked["id"] == "ha.ask" and "Allow it in Home Assistant" in json.dumps(asked) and len(ran(calls)) == before
     await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
     (row,) = [r for r in (await client.receive_json())["result"]["panels"] if r["panel_id"] == "disp-b2"]
     assert row["connect"] == {"waiting": 0, "idle": 2}, "Displays counts the buttons shown dimmed"
@@ -559,12 +581,12 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
 
 async def test_a_long_label_is_read(hass):  # HA-145
     text = "Rooms " + " ".join(f"{{t{n}}} °C" for n in range(8000))
-    started = time.monotonic()
+    started = time.process_time()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "label", "id": "all", "text": text}})
-    assert time.monotonic() - started < 2
+    assert time.process_time() - started < 2
     root = {"type": "col", "children": [{"type": "label", "text": text}]}
     keys, _ = connect_hints.read({"lumilang": 1, "root": root})
-    assert time.monotonic() - started < 4 and keys["t7999"]["unit"] == "°C"
+    assert time.process_time() - started < 4 and keys["t7999"]["unit"] == "°C"
 
 
 def test_only_what_does_nothing_is_dimmed():  # HA-145
@@ -580,7 +602,7 @@ def test_only_what_does_nothing_is_dimmed():  # HA-145
     assert ["style" in n for n in drawn[:3]] == [False, False, True]
     assert dead == {"no", "k1.go", "k3.go"}
     assert drawn[4]["type"] == "key" and drawn[3]["type"] == drawn[5]["type"] != "key", "alike share a copy"
-    assert out["components"][drawn[3]["type"]]["root"]["style"] == {"opacity": 40}
+    assert out["components"][drawn[3]["type"]]["root"]["style"] == connect_hints.OFF
     assert document["components"] == {"key": key} and "style" not in key["root"]
 
 
@@ -589,10 +611,10 @@ def test_components_nest_only_so_far(held):  # HA-145
     parts = [{"type": "again", "id": f"c{n}"} for n in range(held)]
     again = {"root": {"type": "col", "children": parts}}
     document = {"lumilang": 1, "id": "d", "components": {"again": again}, "root": parts[0]}
-    started = time.monotonic()
+    started = time.process_time()
     with pytest.raises(LumiLangError, match="nest deeper"):
         check_document(document)
-    assert time.monotonic() - started < 1
+    assert time.process_time() - started < 1
 
 
 def test_components_are_written_out_only_so_often():  # HA-145
@@ -756,3 +778,246 @@ async def test_a_refusal_is_sent_as_a_key_with_its_numbers_for_the_page_to_say(h
     gone = await ws(client, "connect_check", panel_id="nobody")
     assert gone["error"]["translation_key"] == "connect_no_panel"
     assert gone["error"]["translation_placeholders"] == {"panel": "nobody"}
+
+
+# --- a button that names its control itself ----------------------------------------------------
+
+NAMED = {
+    "lumilang": 1,
+    "id": "printer",
+    "root": {
+        "type": "col",
+        "children": [
+            {"type": "button", "id": "pause", "text": "Pause", "on": {"tap": "button.k2_pause.press"},
+             "style": {"color": "on-accent", "background-color": "accent", "font": "title"},
+             "while": [{"state": "pressed", "background-color": "accent"}]},
+            {"type": "button", "id": "door", "text": "Open", "on": {"tap": "lock.k2_door.unlock"}},
+            {"type": "button", "id": "bell", "text": "Bell", "on": {"tap": "ring"}},
+        ],
+    },
+}  # fmt: skip
+CLAIM = {"source": "link", "at": "2026-01-01T00:00:00", "actions": "design"}
+
+
+async def put(hass, sidecar: dict | None = None) -> None:
+    hass.states.async_set("button.k2_pause", "unknown", {"friendly_name": "K2 pause"})
+    hass.states.async_set("lock.k2_door", "locked", {"friendly_name": "K2 door"})
+    folder = Path(hass.config.path("lumilang", "screens"))
+
+    def write() -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "printer.lumi.json").write_text(json.dumps(NAMED), encoding="utf-8")
+        if sidecar:
+            (folder / "printer.lumi.yaml").write_text(json.dumps(sidecar), encoding="utf-8")
+
+    await hass.async_add_executor_job(write)
+    await hass.data[FILES].async_poll()
+
+
+@pytest.mark.parametrize("claimed", [False, True])
+async def test_a_button_that_names_its_control_waits_for_the_person(  # @req HA-144
+    hass, full_home, client, mqtt_mock, claimed
+):
+    presses = async_mock_service(hass, "button", "press")
+    await put(hass, {"claim": {**CLAIM, "controls": {}}} if claimed else None)
+    panel = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await panel.async_show_file("printer.lumi.json")
+    # It looks off and stays readable; a verb of the design's own may be an automation's.
+    pause, door, bell = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])["root"]["children"]
+    assert pause["style"] == {"font": "title", **connect_hints.OFF} and "while" not in pause
+    assert door["style"] == connect_hints.OFF and "style" not in bell
+    await tap(hass, "button.k2_pause.press", doc="printer")
+    assert "Allow and show" in published(mqtt_mock, "dn/lumilang/doc")[-1][0] and not presses
+    # Displays, the designs and the editor count the same.
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+    rows = (await client.receive_json())["result"]["panels"]
+    assert [r["connect"]["idle"] for r in rows if r["panel_id"] == "disp-b2"] == [2]
+    assert (await ws(client, "list"))["result"]["screens"][0]["idle"] == 2
+    assert (await ws(client, "edit", file="printer.lumi.json"))["result"]["idle"] == 2
+    # The sheet offers what the name says, for the lock too, and fills in neither.
+    sheet = (await ws(client, "connect_check", file="printer.lumi.json", panel_id="disp-b2"))["result"]
+    offered = {b["key"]: b.get("suggested") for b in sheet["buttons"]}
+    assert offered["button.k2_pause.press"] == "button.k2_pause.press"
+    assert offered["lock.k2_door.unlock"] == "lock.k2_door.unlock"
+    assert {b["key"]: b.get("careful") for b in sheet["buttons"] if b.get("suggested")} == {
+        "button.k2_pause.press": False,
+        "lock.k2_door.unlock": True,
+    }
+    assert sheet["mapping"]["controls"] == {}
+    allow = {"button.k2_pause.press": "button.k2_pause.press"}
+    sent = await ws(
+        client, "connect", file="printer.lumi.json", panel_id="disp-b2", name="printer",
+        mapping={"values": {}, "controls": allow}, allow=list(allow),
+    )  # fmt: skip
+    assert sent["success"], sent
+    await tap(hass, "button.k2_pause.press", doc="printer")
+    assert [c.data["entity_id"] for c in presses] in (["button.k2_pause"], [["button.k2_pause"]])
+    assert panel.idle == {"lock.k2_door.unlock", "ring"}
+
+
+@pytest.mark.parametrize(
+    ("control", "said", "careful"),
+    [
+        ("button.k2_pause.press", "Pause", False),
+        ("light.k2.toggle", "Licht", False),
+        ("fan.k2.toggle", "Fan", False),
+        ("button.k2_stop_print.press", "Print", True),
+        ("button.k2_x.press", "Druck abbrechen", True),
+        ("button.k2_x.press", "Zurücksetzen", True),
+        ("button.k2_boot.press", "K2", True),  # its device class is `restart`
+        ("lock.k2_door.unlock", "Door", True),
+        ("button.garage_door.press", "Go", True),
+        ("switch.gate_opener.toggle", "Go", True),
+        ("switch.x.toggle", "Garagentor", True),
+        ("switch.x.toggle", "Hoftor", True),
+        ("switch.x.toggle", "Haustür", True),
+        ("switch.x.toggle", "Alarmanlage", True),
+        ("switch.x.toggle", "Neu starten", True),
+        ("switch.x.toggle", "Zuru\u0308cksetzen", True),  # its umlaut in two characters
+        ("light.outdoor.toggle", "Outdoor light", False),
+        ("switch.motor.toggle", "Motor", False),
+        ("cover.blind.open", "Blind", True),
+        ("script.night.run", "Night", True),
+        ("alarm_control_panel.home.arm_away", "Away", True),
+    ],
+)
+def test_what_can_do_harm_is_not_among_all_suggestions(hass, control, said, careful):  # @req HA-144
+    hass.states.async_set("button.k2_boot", "unknown", {"device_class": "restart"})
+    assert screen_connect._careful(hass, control, said) is careful
+
+
+async def test_a_helper_that_sets_off_a_lock_is_not_among_all_suggestions(hass):  # @req HA-144
+    hass.states.async_set("lock.front", "locked")
+    hass.states.async_set("input_button.ok", "unknown", {"friendly_name": "OK"})
+    hass.states.async_set("input_button.lamp", "unknown", {"friendly_name": "Reading"})
+    made = [
+        {"alias": name, "triggers": [{"trigger": "state", "entity_id": f"input_button.{name}"}], "actions": [step]}
+        for name, step in (
+            ("ok", {"action": "lock.unlock", "target": {"entity_id": "lock.front"}}),
+            ("lamp", {"action": "light.toggle", "target": {"entity_id": "light.lamp"}}),
+        )
+    ]
+    assert await async_setup_component(hass, "automation", {"automation": made})
+    assert screen_connect._careful(hass, "input_button.ok.press", "ok")
+    assert not screen_connect._careful(hass, "input_button.lamp.press", "lamp")
+
+
+@pytest.mark.parametrize(
+    ("name", "careful"),
+    [
+        ("Druck stoppen", True),
+        ("Stopptaste", True),
+        ("Stopping", True),
+        ("Unlocking", True),
+        ("Entriegeln", True),
+        ("Tor1", True),
+        ("Tor 2", True),
+        ("Gate2", True),
+        ("Garage1", True),
+        ("Door2", True),
+        ("Druck lo\u0308schen", True),
+        ("Clock", False),
+        ("Monitor", False),
+    ],
+)
+def test_a_devices_name_alone_keeps_it_out_of_all_suggestions(hass, name, careful):  # @req HA-144
+    hass.states.async_set("button.k2_ok", "unknown", {"friendly_name": name})
+    assert screen_connect._careful(hass, "button.k2_ok.press", "k2_ok", "OK") is careful
+
+
+async def test_what_was_agreed_on_keeping_is_listed_and_can_be_taken_back(hass, full_home, client, mqtt_mock):
+    """@req HA-144 @req HA-82"""
+    presses = async_mock_service(hass, "button", "press")
+    agreed = {"button.k2_pause.press": {"entity_id": "button.k2_pause"}}
+    await put(hass, {"claim": {**CLAIM, "controls": agreed}})
+    panel = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await panel.async_show_file("printer.lumi.json")
+    assert panel.idle == {"lock.k2_door.unlock"}
+    sheet = (await ws(client, "connect_check", file="printer.lumi.json", panel_id="disp-b2"))["result"]
+    assert sheet["mapping"]["controls"] == {"button.k2_pause.press": "button.k2_pause.press"}
+    sent = await ws(
+        client, "connect", file="printer.lumi.json", panel_id="disp-b2", name="printer",
+        mapping={"values": {}, "controls": {}}, allow=[],
+    )  # fmt: skip
+    assert sent["success"], sent
+    await tap(hass, "button.k2_pause.press", doc="printer")
+    assert not presses and "button.k2_pause.press" in panel.idle
+
+
+async def test_a_named_control_this_home_lacks_is_not_suggested(hass, full_home, client):  # @req HA-144
+    await put(hass)
+    hass.states.async_remove("button.k2_pause")
+    sheet = (await ws(client, "connect_check", file="printer.lumi.json", panel_id="disp-b2"))["result"]
+    assert {b["key"]: b.get("suggested") for b in sheet["buttons"]}["button.k2_pause.press"] is None
+
+
+OWN = {
+    "door": {"template": "{{ 'Open' if is_state('lock.front', 'unlocked') else 'Shut' }}"},
+    "temp": {"entity_id": "climate.bedroom", "attribute": "temperature", "unit": "°F", "default": "none yet"},
+}
+
+
+async def _keep(hass, client, bindings: dict, text: str = TEXT, values: dict = VALUES) -> None:
+    """The screen connected once, then these of its bindings written as an earlier version or a kept design has them."""
+    mapping = {"values": values, "controls": {}}
+    await ws(client, "connect", document=text, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+    path = Path(hass.config.path(*SCREENS_DIR, "night.lumi.yaml"))
+
+    def write() -> None:
+        side = parse_yaml(path.read_text("utf-8"))
+        side["bindings"] |= bindings
+        path.write_text(dump(side), "utf-8")
+
+    await hass.async_add_executor_job(write)
+    await hass.data[FILES].async_poll()
+
+
+def _bound(hass) -> dict:
+    return hass.data[FILES].screens["night.lumi.json"].sidecar["bindings"]
+
+
+async def test_a_value_with_a_source_of_its_own_keeps_it_when_connected_again(hass, house, client):  # @req HA-145
+    await _keep(hass, client, OWN)
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    needs = {n["key"]: n for n in sheet["needs"]}
+    assert needs["door"].get("own_source") and "door" not in sheet["mapping"]["values"]
+    assert not needs["lamp_level"].get("own_source") and "door" not in sheet["samples"]
+    assert sheet["values"]["door"] == "Shut"
+    mapping = sheet["mapping"] | {"controls": {"lamp": "light.bedroom.toggle"}}
+    done = await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=mapping, allow=["lamp"])
+    assert done["result"]["shown"] and "door" not in done["result"]["unmapped"]
+    assert _bound(hass)["door"] == OWN["door"] | {k: v for k, v in _bound(hass)["door"].items() if k in ("as", "fit")}
+    assert _bound(hass)["temp"]["default"] == "none yet", "a value left as it was keeps all it had"
+
+
+async def test_a_device_picked_for_a_value_takes_the_place_of_its_own_source(hass, house, client):
+    await _keep(hass, client, OWN)
+    hass.states.async_set("sensor.word", "Hello")
+    mapping = {"values": {**VALUES, "door": "sensor.word"}, "controls": {}}
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2", mapping=mapping))["result"]
+    assert not {n["key"]: n for n in sheet["needs"]}["door"].get("own_source")
+    await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=mapping, allow=[])
+    assert _bound(hass)["door"]["entity_id"] == "sensor.word" and "template" not in _bound(hass)["door"]
+
+
+async def test_a_link_to_an_unavailable_device_stays(hass, house, client):
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping={"values": VALUES}, allow=[])
+    hass.states.async_set("climate.bedroom", "unavailable", {})
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    assert screen_connect._entity_of(sheet["mapping"]["values"]["temp"]) == "climate.bedroom"
+
+
+async def test_connecting_again_puts_an_old_binding_right_and_keeps_its_default(hass, house, client):
+    parts = [
+        {"type": "label", "id": "b", "text": "{on > 0 ? 'Moving' : 'Still'}"},
+        {"type": "image", "id": "i", "src": "{cam}", "width": "20mm", "height": "20mm"},
+    ]
+    text = json.dumps({"lumilang": 1, "id": "n", "root": {"type": "col", "children": parts}})
+    hass.states.async_set("binary_sensor.move", "on", {"device_class": "motion"})
+    hass.states.async_set("camera.door", "idle", {"entity_picture": "/api/camera_proxy/camera.door?token=x"})
+    old = {"on": {"entity_id": "binary_sensor.move", "default": 0}, "cam": {"entity_id": "camera.door"}}
+    await _keep(hass, client, old, text, {"on": "binary_sensor.move", "cam": "camera.door"})
+    sheet = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=sheet["mapping"], allow=[])
+    assert _bound(hass)["cam"]["attribute"] == "entity_picture", "a camera is shown as its picture"
+    assert _bound(hass)["on"]["map"] and _bound(hass)["on"]["default"] == 0

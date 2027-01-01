@@ -358,10 +358,12 @@ export interface ScreenDraft {
   /** With an opened or saved file: what a save is checked against, and the versions to put back. */
   base?: string;
   versions?: { id: string; at: string }[];
+  /** With an opened or saved file: how many of its buttons nobody allowed yet. */
+  idle?: number;
 }
 
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
-export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** Its size in px. */ glass?: { w: number; h: number }; /** It carries a `script`. */ code?: boolean }
+export interface ScreenFile { file: string; origin: "assistant" | "store" | "file"; /** The glass a kept one was drawn for; null or absent: nothing says it. */ board?: string | null; /** Its size in px. */ glass?: { w: number; h: number }; /** It carries a `script`. */ code?: boolean; /** How many of its buttons nobody allowed yet. */ idle?: number }
 
 /** Why a panel the broker shows can't be added by hand (seen.py). */
 export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";
@@ -745,7 +747,7 @@ export interface StoreItemDetail {
   account: boolean;
 }
 export type WhyMatch = "domain" | "device_class" | "unit" | "area" | "name";
-export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[] }
+export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[]; /** Another kind of thing than the value (a measured one for a target): never offered. */ unlike?: boolean; /** A door, or what may be one: offered by itself, never taken with others. */ by_hand?: boolean }
 export interface StorePort {
   key: string;
   direction: "in" | "out";
@@ -782,13 +784,14 @@ export type ConnectValue = string | { entity_id: string; attribute?: string; sca
 /** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
 export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
 export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
-export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean }
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; /** The design has a source of its own for it (a template, a forecast): kept until a device is picked. */ own_source?: boolean; near?: string; control?: string; degrees?: boolean;
+  /** The author's words for a person; why Home Assistant left it open. */ description?: string; group?: string; open?: "several" | "no_match" | "your_choice"; /** Nothing of the right kind is in this home. */ lacks?: "target" | "match" }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
-export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string }
-export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string; /** The control its own name or its words name: offered, never filled in. */ suggested?: string; /** It can do harm: taken only by itself. */ careful?: boolean }
+export interface ConnectCheck { /** The devices that could fill several of the values; `ask_device`: they fit alike, so the person says which. */ devices?: { id: string; name: string; n: number }[]; ask_device?: boolean; /** The values this answer filled. */ guessed?: string[]; /** Buttons of the design past the most that are listed. */ more_buttons?: number; needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
   /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;
-  findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
+  findings: { code: string; level: "error" | "warning"; detail?: string; /** The devices an earlier link had and has now. */ was?: string; now?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
 /** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
 export interface ConnectSource { document?: string; file?: string; panel_id?: string }
 export interface ConnectResult { file: string; shown: boolean; online: boolean; problem: string | null; buttons: string[]; unmapped: string[] }
@@ -873,7 +876,11 @@ export interface Api {
   /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
   storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
   /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
-  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
+  /** The links of the pictures of the cameras picked for a design, for its preview: at once and at each rotation. */
+  connectPictures?(input: { document: string; cameras: Record<string, string>; size: [number, number] }, cb: (values: Record<string, unknown>) => void): Promise<() => void>;
+  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean; device?: string; /** Values disconnected by hand. */ leave?: string[] }): Promise<ConnectCheck>;
+  /** Only what the connected devices say now. */
+  connectLive?(input: ConnectSource & { mapping: ConnectMapping }): Promise<{ values: Record<string, unknown> }>;
   /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
   connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[]; pictures?: boolean }): Promise<ConnectResult>;
   /** Open a screen file to edit it (no `text`), or make one change to the draft of it; nothing is written (HA-150). */

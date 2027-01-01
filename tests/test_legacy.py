@@ -57,7 +57,7 @@ async def test_a_saved_version_is_taken_to_value_strings_too(hass, hass_storage)
     }
     store = DesignStore(hass)
     await store.async_load()
-    version = store.version(DESIGN, 1)
+    version = await store.async_version(DESIGN, 1)
     assert legacy.old_forms(version["spec"]) == []
     assert [t["node"] for t in _raw(version["spec"])] == [{"type": "label", "text": "{k}"}]
 

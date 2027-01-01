@@ -554,6 +554,16 @@ def test_a_paged_screen_shows_where_it_is():
     assert [c["text"] for c in shown(many, 2)["root"]["children"][-1]["children"]] == ["3 / 10"]
 
 
+def test_the_dots_of_an_empty_page_stay_at_the_foot():
+    """Its text takes the grid's room; the dots stood right under the text, in the middle of the glass.  @req HA-60"""
+    spec = {"pages": [{"tiles": ["light.kitchen"]}, {"tiles": []}]}
+    doc = shown(compile_spec(spec, SIZES["480x320"], CTX, page=1)["document"], 1)
+    _, note, dots = doc["root"]["children"]
+    assert note["height"] == "fill" and note["children"][0]["text"]
+    assert dots["id"] == "dots" and len(dots["children"]) == 2
+    check_document(doc)
+
+
 @pytest.mark.parametrize("theme", ["ha", "ha_dark", "ha_light", "panel", "seed"])
 def test_themes(theme):
     doc = compile_spec({"tiles": ["light.kitchen"], "theme": theme}, SIZES["480x320"], CTX)["document"]
@@ -632,7 +642,7 @@ CONTROLS = {
     "timer.laundry": (None, "timer", {"pp", "cancel"}),
     "alarm_control_panel.home": (None, "opener", {"disarm", "arm_home", "arm_away"}),
     "alarm_control_panel.shed": (None, "opener", {"disarm", "arm_away"}),
-    "lock.front": (None, "guard", {"tap", "unlock"}),
+    "lock.front": (None, "tile", {"tap"}),  # Home Assistant asks (HA-103); the sheet is a latch's choice
     "sensor.humidity": ("2x1", "trend", set()),
     "screen.clock": (None, "clock", set()),
     "screen.page": (None, "action", {"tap"}),
@@ -834,6 +844,7 @@ def test_glass_texts_come_in_the_language_given():
     assert _label_texts(compile_spec({"tiles": [], "header": "none"}, SIZES["480x320"], ctx)) == [
         "Noch nichts anzuzeigen"
     ]
+    ctx.entities = {**ENTITIES, "lock.front": replace(ENTITIES["lock.front"], attributes={"supported_features": 1})}
     lock = compile_spec({"tiles": ["lock.front"]}, SIZES["480x320"], ctx)["document"]["layers"][0]
     assert _label_texts(lock["root"])[0] == "Front door entriegeln?"
 
@@ -991,3 +1002,23 @@ def test_a_drawn_tile_asks_for_no_more_rows_than_the_glass_has(size):  # @req HA
     screen = compile_spec({"tiles": [raw, "switch.coffee"]}, glass, CTX)
     (node,) = [n for n in _walk(screen["document"]) if n.get("text") == "porch"]
     assert float(node["height"].removesuffix("mm")) <= Grid.for_display(glass).room_mm
+
+
+@pytest.mark.parametrize("card", ["one", "pages"])
+@pytest.mark.parametrize("header", ["status", "none"])
+def test_a_cards_rows_are_never_lower_than_a_tile(card: str, header: str) -> None:
+    """The icon and both lines of text stand whole at every height of a dashboard card.  @req HA-115"""
+    least = spec_mod.CHIP_MM + 2 * spec_mod.TILE_PAD
+    for rows in range(2, 13):
+        for frame in (0, 2, 8):  # px a theme's frame takes
+            glass = displays.Display(498, rows * 64 - 8 - frame, 119, nodes=200, card=card)
+            grid = Grid.for_display(glass, header)
+            assert grid.row_mm >= least or grid.rows == 1, (rows, frame, grid.rows, grid.row_mm)
+            assert grid.tall(grid.rows) + grid.top_mm + grid.bottom_mm <= glass.mm[1] + 1e-6
+
+
+def test_five_tiles_stay_on_one_card_of_five_rows() -> None:
+    """The five tiles of a 480x320 design, a thermostat among them, share one page of their card.  @req HA-115"""
+    tiles = [{"entity": e} for e in ("light.kitchen", "switch.coffee", "cover.blind", "scene.evening")]
+    screen = SPEC_SCHEMA({"pages": [{"title": "Home", "tiles": [*tiles, {"entity": "climate.living"}]}]})
+    assert compile_spec(screen, displays.Display(498, 310, 119, nodes=200, card="one"), CTX)["pages"] == 1

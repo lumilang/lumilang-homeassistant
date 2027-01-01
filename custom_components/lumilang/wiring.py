@@ -38,7 +38,6 @@ OPTIONS = "options"  # one of a list of options is selected
 PAGE = "page"  # a page of the design
 TIME, DATE, NAV = "time", "date", "nav"  # the panel's own: its clock, its date, its page navigation
 TYPES = (ONOFF, NUMBER, VALUE, RUN, OPTIONS, PAGE, TIME, DATE, NAV)
-PANEL_SOURCES = (TIME, DATE, NAV)  # bound by the panel itself: they count as bound
 
 
 class Attr(NamedTuple):
@@ -250,10 +249,6 @@ def offers(entity: Entity, temp_unit: str = "°C", script: dict[str, Any] | None
             offer |= script
         out.append(offer)
     return out
-
-
-def types_of(entity: Entity) -> set[str]:
-    return {o["type"] for o in offers(entity)}
 
 
 def domains_of(kind: str) -> tuple[str, ...]:

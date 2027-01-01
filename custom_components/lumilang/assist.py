@@ -376,8 +376,8 @@ async def _shown(
     except (LumiLangError, AttributeError, TypeError) as err:  # what cannot be read cannot be judged either
         why = str(err)
     if why is None:
-        return entry
-    connection.send_error(msg["id"], "refused", why)
+        return {**entry, "document": document}
+    messages.send_reason(connection, msg["id"], "refused", why)
     return None
 
 
@@ -590,7 +590,8 @@ def _state_of(state: Any) -> tuple[dict[str, Any] | None, list[dict[str, str]]]:
 async def _everything(hass: HomeAssistant, document: dict[str, Any]) -> list[dict[str, str]]:
     domains, safety = catalog.counts(hass)
     seen = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
-    return await catalog.findings(hass, seen, document)
+    found = await catalog.findings(hass, seen, document)
+    return [{**f, "message": await messages.async_reason(hass, f["message"])} for f in found]
 
 
 @websocket_api.websocket_command(

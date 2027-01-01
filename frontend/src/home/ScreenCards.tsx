@@ -61,6 +61,7 @@ export function ScreenCard({ screen, panels, onShowOn, onDashboard, onConnect, o
           <b>{name}</b>
           <span class="muted">{t(FROM[screen.origin])}</span>
           {screen.code && <span class="muted">{t("screen.has_code")}</span>}
+          {!!screen.idle && <span class="row warn">{t("connect.idle", { n: screen.idle })}</span>}
           <span class={`chip ${mine.length ? "ok" : ""}`} style={{ justifySelf: "start" }}>
             {mine.length ? t("design.card.on", { panels: mine.map((p) => p.name).join(", ") }) : t("design.card.none")}
           </span>

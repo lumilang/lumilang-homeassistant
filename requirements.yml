@@ -1352,6 +1352,7 @@ requirements:
     projects: [ha]
     depends_on: [HA-174, HA-210, HA-292]
     text: requirements/HA-294.md
+
   - id: HA-295
     title: "A panel that lost its connection to the home comes back as the same panel"
     status: next
@@ -1424,6 +1425,14 @@ requirements:
     depends_on: [HA-170, PLG-95]
     text: requirements/HA-303.md
 
+  - id: HA-304
+    title: "A design keeps its last 100 versions, without slowing a save or filling the backups"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-304.md
+
   - id: HA-305
     title: "A screen a person kept from their AI works on a dashboard card as on a panel"
     status: next
@@ -1437,7 +1446,7 @@ requirements:
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-154, HA-155]
+    depends_on: [HA-103, HA-154, HA-155]
     text: requirements/HA-306.md
 
   - id: HA-307
@@ -1447,6 +1456,22 @@ requirements:
     projects: [ha]
     depends_on: [HA-110, HA-170]
     text: requirements/HA-307.md
+
+  - id: HA-308
+    title: "A request to add something to a page means the devices on it, fills its free places first, and says what came of it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-185, HA-290, HA-294]
+    text: requirements/HA-308.md
+
+  - id: HA-310
+    title: "A number on a panel is written with the decimal mark of the home's language, also while a finger changes it"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-46, HA-110]
+    text: requirements/HA-310.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

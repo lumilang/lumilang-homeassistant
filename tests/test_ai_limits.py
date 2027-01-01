@@ -1,6 +1,7 @@
 """@req HA-290 The model and output limit behind an AI task or conversation agent, and an answer that never closes."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigSubentryData
@@ -37,19 +38,27 @@ def agent(hass, platform, domain, data, model="Made-up model 1"):
     [
         ("anthropic", "ai_task", {"recommended": True}, 3000, True),
         ("anthropic", "ai_task", {"max_tokens": 30000}, 30000, False),
-        ("anthropic", "conversation", {"recommended": True}, 3000, False),  # Ask AI's answers are short
+        ("anthropic", "conversation", {"recommended": True}, 3000, True),  # the default warns for both kinds
         ("openai_conversation", "conversation", {"max_tokens": 500}, 500, True),
-        ("openai_conversation", "ai_task", {"max_tokens": 9999}, 9999, True),
-        ("openai_conversation", "ai_task", {"max_tokens": 10000}, 10000, False),
+        ("openai_conversation", "ai_task", {"max_tokens": 14999}, 14999, True),
+        ("openai_conversation", "ai_task", {"max_tokens": 15000}, 15000, False),
+        ("openai_conversation", "ai_task", {"max_tokens": 16000}, 16000, False),
         ("google_generative_ai_conversation", "ai_task", {}, 19400, False),
         ("google_generative_ai_conversation", "ai_task", {"max_tokens": 3000}, 3000, True),
-        ("google_generative_ai_conversation", "conversation", {}, 3000, False),
+        ("google_generative_ai_conversation", "conversation", {}, 3000, True),
         ("llama_cpp", "conversation", {"max_tokens": 1000}, 1000, True),
     ],
 )
 async def test_the_limit_is_the_set_one_or_the_integrations_default(hass, platform, domain, data, limit, small):
     entity = agent(hass, platform, domain, data)
-    assert ai_limits.limit_of(hass, entity) == {"model": "Made-up model 1", "limit": limit, "small": small}
+    entry = hass.config_entries.async_entries(platform)[0]
+    assert ai_limits.limit_of(hass, entity) == {
+        "model": "Made-up model 1",
+        "limit": limit,
+        "small": small,
+        "name": "One",
+        "settings": f"/config/integrations/integration/{platform}#config_entry={entry.entry_id}",
+    }
 
 
 @pytest.mark.parametrize("platform", ["cloud", "ollama", "open_router", "somebodys_ai"])
@@ -63,7 +72,8 @@ async def test_the_editor_reads_the_limit_over_the_websocket(hass, ws):  # noqa:
     entity = agent(hass, "anthropic", "ai_task", {}, model=None)
     client = await ws(hass)
     await client.send_json_auto_id({"type": "lumilang/draft/limit", "agent": entity})
-    assert (await client.receive_json())["result"] == {"model": None, "limit": 3000, "small": True}
+    told = (await client.receive_json())["result"]
+    assert (told["model"], told["limit"], told["small"], told["name"]) == (None, 3000, True, "One")
 
 
 @pytest.mark.parametrize(
@@ -93,3 +103,8 @@ async def test_an_answer_that_stops_in_the_middle_says_so_and_asks_once(home):  
         await draft._ask(home, "ai_task.one", "a card", None)
     assert told.value.key == "ai_unfinished" and len(asked) == 1
     assert json.dumps(told.value.placeholders) == "{}"
+
+
+def test_the_least_the_steps_name_is_what_the_warning_asks_for():
+    page = Path(__file__).parents[1] / "frontend/src/editor/AiLimit.tsx"
+    assert f"const LEAST = {ai_limits.NEEDS:_};" in page.read_text(encoding="utf-8")

@@ -1,0 +1,1 @@
+- On a phone the note after a change in the design editor, such as *Kitchen removed*, no longer lies over *Save*, *Discard* and the tabs. It shows under the top bar.

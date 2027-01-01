@@ -33,8 +33,9 @@ from . import (
     todo as todos,
 )
 from .calls import only_from
+from .const import PICTURE_STAND_SECONDS
 from .library import PREFIX
-from .values import Expr, calc, chain, check, cmp, lone_key, pick, read
+from .values import Expr, calc, chain, check, cmp, lone_key, pick, read, tenths
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -880,6 +881,7 @@ _ENDS = {
 # Four keys leave no room for two numbers on a narrow card: one key shows both and opens Home Assistant's dialog.
 _ENDS_NARROW = {"type": "button", "id": "ends", "class": "key", "width": "fill", "height": "9mm"}
 _ENDS_NARROW |= {"text": "{aim}", "on": {"tap": "more"}, "hidden": "{two == 0 || narrow == 0}"}
+_ONE_TARGET = "{one > 0 ? fixed(sp, digits) : aim}{one > 0 ? unit : ''}"
 _TARGET = _across(
     {**_setpoint("-"), "hidden": "{one == 0}"},
     {
@@ -890,7 +892,7 @@ _TARGET = _across(
             {
                 **_TARGET_TEXT,
                 "style": {"font": "body", "color": "fg"},
-                "text": "{one > 0 ? fixed(sp, digits) : aim}{one > 0 ? unit : ''}",
+                "text": _ONE_TARGET,
             },
         ],
     },
@@ -1542,6 +1544,11 @@ _AGENDA = {
 }
 
 
+# A camera's picture on a panel that Home Assistant does not reach: the panel itself counts the seconds since the last
+# answer for it (an image's `age`; an older firmware leaves the key at -1) and shows why in its place.  @req HA-170
+_OLD, _FRESH = f"pic_age > {PICTURE_STAND_SECONDS}", f"pic_age <= {PICTURE_STAND_SECONDS}"
+
+
 def _art(
     src: str = "art", on: str = "art_on", toned: bool = True, blank: bool = False, link: Any = None
 ) -> dict[str, Any]:
@@ -1562,9 +1569,10 @@ def _art(
     cover |= {
         "width": "fill",
         "height": "fill",
-        "hidden": f"{{{on} == 0 || {src} == ''}}" if blank else f"{{{on} == 0}}",
-    }
-    glyph = {**chip["children"][0], "hidden": f"{{{on} == 1 && {src} != ''}}" if blank else f"{{{on} == 1}}"}
+        "hidden": f"{{{on} == 0 || {src} == '' || {_OLD}}}" if blank else f"{{{on} == 0}}",
+    } | ({"age": "pic_age"} if blank else {})
+    shown = f"{{{on} == 1 && {src} != '' && {_FRESH}}}" if blank else f"{{{on} == 1}}"
+    glyph = {**chip["children"][0], "hidden": shown}
     return {**chip, "children": [glyph, cover]}
 
 
@@ -1594,7 +1602,9 @@ def _camera_frame() -> dict[str, Any]:
         "radius": RADIUS,
         "width": "fill",
         "height": "fill",
-        "hidden": "{pic_on == 0 || pic == ''}",  # no link: the feed has had no picture from the camera for a while
+        "age": "pic_age",
+        # No link: the feed has had no picture from the camera for a while. Old: the panel had no answer from the feed.
+        "hidden": f"{{pic_on == 0 || pic == '' || {_OLD}}}",
     }
     reason = {
         "type": "col",
@@ -1603,7 +1613,7 @@ def _camera_frame() -> dict[str, Any]:
         "align": "center",
         "justify": "center",
         "gap": "1mm",
-        "hidden": "{pic_on == 1 && pic != ''}",
+        "hidden": f"{{pic_on == 1 && pic != '' && {_FRESH}}}",
         "style": {"background-color": "surface-2", "border-radius": RADIUS},
         "children": [{"type": "label", "class": "glyph", "text": icons.glyph("camera")}, *_why("pic_since")],
     }
@@ -2406,27 +2416,25 @@ def cover(b: Build, span: int) -> Tile:
 def lock(b: Build, span: int) -> Tile:
     e = b.entity.entity_id
     t = toggle(b, span)
-    if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py), not in a sheet
+    if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py)
+        return t
+    # Home Assistant asks before a lock moves (asking.py), so the tile does not ask too. Only a door whose latch opens
+    # as well has a sheet: it chooses between the two, and its tap while locked only opened it.  @req HA-306
+    latched = _supports(b.entity, LOCK_OPEN)
+    unlocked = {"condition": "template", "value_template": f"{{{{ not is_state('{e}', 'locked') }}}}"}
+    step = {"if": [unlocked], "then": _call(b, "lock.lock")}
+    t.actions[b.key("tap")] = [step if latched else {**step, "else": _call(b, "lock.unlock")}]
+    if not latched:
         return t
     t = _as(t, "guard")
-    # Locked, the tap only opened the confirm; anything else, it locks.
-    t.actions[b.key("tap")] = [
-        {
-            "if": [{"condition": "template", "value_template": f"{{{{ not is_state('{e}', 'locked') }}}}"}],
-            "then": _call(b, "lock.lock"),
-        }
-    ]
     ask = b.texts["unlock_ask"].format(name=b.name)
     k = b.key("sheet")
     cancel = _press(f"{b.tid}s_n", b.texts["cancel"], {"set": {k: 0}})
     unlock = _press(f"{b.tid}s_y", b.texts["unlock"], {"set": {k: 0}, "emit": b.key("unlock")})
-    keys = [cancel, unlock]
-    if _supports(b.entity, LOCK_OPEN):  # a door whose latch opens too: HA's lock card offers Open
-        keys.append(_press(f"{b.tid}s_o", b.texts["open_lock"], {"set": {k: 0}, "emit": b.key("open")}))
-    sheet = _sheet(b, ask, _row(*keys, width="fill"), anchor="center")
+    latch = _press(f"{b.tid}s_o", b.texts["open_lock"], {"set": {k: 0}, "emit": b.key("open")})
+    sheet = _sheet(b, ask, _row(cancel, unlock, latch, width="fill"), anchor="center")
     sheet.actions[b.key("unlock")] = _call(b, "lock.unlock")
-    if len(keys) > 2:
-        sheet.actions[b.key("open")] = _call(b, "lock.open")
+    sheet.actions[b.key("open")] = _call(b, "lock.open")
     return _add(t, sheet)
 
 
@@ -2871,7 +2879,7 @@ def _climate_page(b: Build, t: Tile, modes: list[str], labels: dict[str, str], s
     )
     target = _row(
         {**label, "text": b.texts["target"]},
-        {**label, "text": read(k("sp"), step=step)},
+        {**label, "text": tenths(k("sp"), b.texts["decimal"], step)},
         {**label, "text": b.temp_unit},
         width="hug",
         gap="1mm",
@@ -2907,7 +2915,8 @@ def _sp_keys(b: Build, lo: float, hi: float, step: float) -> dict[str, Any]:
         to = calc(f"clamp({sp} {op} {_js(step)}, {_js(lo)}, {_js(hi)})")
         return _key(f"{b.tid}s_{nid}", glyph, {"set": {sp: to}, "emit": sp})
 
-    value = {"type": "label", "class": "big", "width": "fill", "text-align": "center", "text": read(sp, step=step)}
+    text = tenths(sp, b.texts["decimal"], step)
+    value = {"type": "label", "class": "big", "width": "fill", "text-align": "center", "text": text}
     return _row(key("-"), value, key("+"), width="fill")
 
 
@@ -2960,6 +2969,59 @@ def _fitted(b: Build, tile: Tile) -> Tile:
     if _picture_style(b) != ("cover", "center"):
         tile.node["art_fit"], tile.node["art_position"] = _picture_style(b)
     return tile
+
+
+def _split(key: str) -> str:
+    """A number at `digits` decimals (0 or 1) with the language's mark."""
+    ten = f"round(abs({key}) * 10)"
+    return (
+        f"{{{key} < 0 ? '-' : ''}}{{digits > 0 ? floor({ten} / 10) : round(abs({key}))}}"
+        f"{{digits > 0 ? '{MARK}' : ''}}{{digits > 0 ? {ten} % 10 : ''}}"
+    )
+
+
+def _shortest(key: str) -> str:
+    """A number at the decimals it has, two at most, with the language's mark: 21, 21,5 or 21,25."""
+    size = f"round(abs({key}) * 100)"
+    part = f"{size} % 100"
+    return (
+        f"{{{key} < 0 ? '-' : ''}}{{floor({size} / 100)}}{{{part} > 0 ? '{MARK}' : ''}}"
+        f"{{{part} > 0 ? pad({part} / ({size} % 10 > 0 ? 1 : 10), {size} % 10 > 0 ? 2 : 1) : ''}}"
+    )
+
+
+# The setpoint texts of the components, as a language with another decimal mark reads them. The panel changes these
+# numbers itself, so no text from Home Assistant can carry the mark. The panel reads a text of 253 letters at most
+# and draws a longer one as it is written; `pad` counts for its whole brace, on both sides of a choice.  @req HA-310
+MARK = "<mark>"
+MARKED = {
+    "{sp}": _shortest("sp"),
+    "{sp}°": f"{_shortest('sp')}°",
+    "{fixed(low, digits)}{unit}": f"{_split('low')}{{unit}}",
+    "{fixed(high, digits)}{unit}": f"{_split('high')}{{unit}}",
+    _ONE_TARGET: "{one > 0 && sp < 0 ? '-' : ''}"
+    "{one == 0 ? aim : digits > 0 ? floor(round(abs(sp) * 10) / 10) : round(abs(sp))}"
+    f"{{one * digits > 0 ? '{MARK}' : ''}}{{one * digits > 0 ? round(abs(sp) * 10) % 10 : ''}}{{one > 0 ? unit : ''}}",
+}
+
+
+def marked(document: dict[str, Any], mark: str) -> dict[str, Any]:
+    """`document` with its own components' setpoints written with the language's decimal mark; as it is for a point."""
+
+    def said(v: Any) -> Any:
+        if isinstance(v, list):
+            return [said(x) for x in v]
+        if not isinstance(v, dict):
+            return v
+        out = {k: said(x) for k, x in v.items()}
+        if isinstance(text := out.get("text"), str) and text in MARKED:
+            out["text"] = MARKED[text].replace(MARK, mark)
+        return out
+
+    if mark == "." or "components" not in document:
+        return document
+    # Our own components alone: a library's may use the same names for something else.
+    return {**document, "components": {k: said(c) if k in COMPONENTS else c for k, c in document["components"].items()}}
 
 
 def pictured(components: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -3066,7 +3128,7 @@ def settle_camera(t: Tile, width_mm: float, height_mm: float, glass_mm: tuple[fl
     t.node = t.node | {"type": f"{component}{STILL}"}
     t.layers = []
     t.bindings = {k: v for k, v in t.bindings.items() if k != f"{tid}.big"}
-    t.state = {k: v for k, v in t.state.items() if k not in (f"{tid}.sheet", f"{tid}.big_since")}
+    t.state = {k: v for k, v in t.state.items() if k not in (f"{tid}.sheet", f"{tid}.big_since", f"{tid}.big_age")}
 
 
 def camera(b: Build, span: int) -> Tile:
@@ -3089,13 +3151,15 @@ def camera(b: Build, span: int) -> Tile:
         },
     }
     component = CAMERA_COMPONENTS[b.size] + ("" if b.touch else STILL)
-    tile = _fitted(b, Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): ""}))
+    tile = _fitted(
+        b, Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): "", b.key("pic_age"): -1})
+    )
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         tile.state[b.key("sheet")] = 0
     if b.card or not b.touch:
         return tile
     full = {"camera": e, "fit": "contain"}  # no box: the panel's glass
-    link, since = b.key("big"), b.key("big_since")
+    link, since, age = b.key("big"), b.key("big_since"), b.key("big_age")
     picture = {"type": "image", "src": read(link), "alt": b.name, "fit": "contain", "width": "fill", "height": "fill"}
     line = {"type": "label", "class": "name", "width": "fill", "text-align": "center"}
     said = [  # as the tile's `_why`: full screen never shows an old picture as if it were of now (HA-170)
@@ -3104,15 +3168,17 @@ def camera(b: Build, span: int) -> Tile:
     ]
     gone_col = {"type": "col", "width": "fill", "height": "fill", "align": "center", "justify": "center", "gap": "2mm"}
     glyph = {"type": "label", "class": "glyph", "text": icons.glyph("camera")}
-    missing = gone_col | {"children": [glyph, *said], "hidden": check(link, "!=", "")}
+    missing = gone_col | {"children": [glyph, *said]}
+    missing["hidden"] = f"{{{cmp(link, '!=', '')} && {cmp(age, '<=', PICTURE_STAND_SECONDS)}}}"
+    picture |= {"age": age, "hidden": f"{{{cmp(link, '==', '')} || {cmp(age, '>', PICTURE_STAND_SECONDS)}}}"}
     # A tap on it, or on why there is none, closes it as the X does. A tap is a press that landed here and was
     # lifted: the one that opened the sheet landed on the tile, the one that closes it is over before the tile is back.
     shown = {"type": "col", "id": f"{b.tid}s_pic", "width": "fill", "height": "fill"}
     shown |= {"class": "head", "on": {"tap": {"set": {b.key("sheet"): 0}}}}
-    shown["children"] = [picture | {"hidden": check(link, "==", "")}, missing]
+    shown["children"] = [picture, missing]
     sheet = _sheet(b, b.name, shown, anchor="fill")
     sheet.bindings[link] = full
-    sheet.state[since] = ""
+    sheet.state |= {since: "", age: -1}
     return _add(tile, sheet)
 
 

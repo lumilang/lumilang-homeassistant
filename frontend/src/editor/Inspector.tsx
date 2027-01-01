@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
 import { PROPOSED } from "../setup/model";
 import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Layout, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
@@ -15,6 +15,7 @@ import { statusLine, useIssueTitle } from "../home/PanelRow";
 import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
+import { useKeyboard } from "../ui/useKeyboard";
 import type { Obj } from "../compile/py";
 import { toneVar } from "./Glass";
 import { isDrawing } from "../model/drawing";
@@ -207,6 +208,8 @@ export interface InspectorProps {
   /** The page shown is the glass's (HA-60): its title and its deletion are here, not on a tab. */
   onPageTitle?: (title: string) => void;
   onPageDelete?: () => void;
+  /** Counts the presses on the page's name under the panel: each brings the page's settings into view. */
+  pageAsked?: number;
   /** The glass as the page shown lays it out: sizes a tile can take follow it. */
   grid?: Grid;
   onPanels: (ids: string[]) => void;
@@ -224,6 +227,9 @@ const WIDGET_NAMES: readonly string[] = PROPOSED;
 
 export function Inspector(p: InspectorProps) {
   const { t, hass } = useApp();
+  const pageHead = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (p.pageAsked) { pageHead.current?.focus(); pageHead.current?.scrollIntoView?.({ block: "start" }); } }, [p.pageAsked]);
+  const keys = useKeyboard();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
   const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
@@ -276,12 +282,24 @@ export function Inspector(p: InspectorProps) {
             </div>
           )}
         </div>
-        {p.page < p.design.pages.length && p.onPageTitle && (
-          <div class="fld">
-            <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.page + 1 })}</label>
-            <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.page + 1 })}
-              onChange={(e) => p.onPageTitle!((e.target as HTMLInputElement).value.trim())} />
-          </div>
+        {p.page < p.design.pages.length && (
+          <section class="pg-sect" aria-labelledby="df-p-head">
+            <h3 id="df-p-head" tabIndex={-1} ref={pageHead}>{p.design.pages.length > 1 ? t("inspector.this_page", { n: p.page + 1, of: p.design.pages.length }) : t("inspector.this_page_only")}</h3>
+            {p.onPageTitle && (
+              <div class="fld">
+                <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.page + 1 })}</label>
+                <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.page + 1 })}
+                  onChange={(e) => p.onPageTitle!((e.target as HTMLInputElement).value.trim())} />
+              </div>
+            )}
+            <div class="fld">
+              <label for="df-p-layout">{t("layout.page")}</label>
+              <LayoutSelect id="df-p-layout" board={p.board} value={p.design.pages[p.page]?.layout} inherited={p.design.layout ?? "grid"} onChange={p.onPageLayout} />
+            </div>
+            {p.onPageDelete && p.design.pages.length > 1 && (
+              <button class="btn text danger" style={{ justifySelf: "start" }} onClick={p.onPageDelete}><Icon name="delete-outline" />{t("inspector.page_delete")}</button>
+            )}
+          </section>
         )}
         <div class="fld">
           <label for="df-d-room">{t("inspector.room")}</label>
@@ -308,23 +326,11 @@ export function Inspector(p: InspectorProps) {
             <label for="df-d-look">{t("look.title")}</label>
             <LookSegment id="df-d-look" value={p.design.look} onPick={(look) => p.onDesign({ look: look === "standard" ? undefined : look })} />
           </div>
-          {p.page < p.design.pages.length && (
-            <section class="pg-sect" aria-labelledby="df-p-head">
-              <h3 id="df-p-head">{p.design.pages.length > 1 ? t("inspector.this_page", { n: p.page + 1, of: p.design.pages.length }) : t("inspector.this_page_only")}</h3>
-              <div class="fld">
-                <label for="df-p-layout">{t("layout.page")}</label>
-                <LayoutSelect id="df-p-layout" board={p.board} value={p.design.pages[p.page]?.layout} inherited={p.design.layout ?? "grid"} onChange={p.onPageLayout} />
-              </div>
-              {p.onPageDelete && p.design.pages.length > 1 && (
-                <button class="btn text danger" style={{ justifySelf: "start" }} onClick={p.onPageDelete}><Icon name="delete-outline" />{t("inspector.page_delete")}</button>
-              )}
-            </section>
-          )}
         </details>
         <div class="emptyins" style={{ paddingTop: 24 }}>
           <Icon name="gesture-tap" />
           <div>{t("inspector.nothing")}</div>
-          <p class="fine">{t("editor.keys")}</p>
+          {keys && <p class="fine">{t("editor.keys")}</p>}
         </div>
       </div>
     );

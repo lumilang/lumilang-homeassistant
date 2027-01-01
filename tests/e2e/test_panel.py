@@ -81,11 +81,11 @@ def test_a_tap_changes_ha(ha, panel, tile, command, entity, want):
 
 
 def test_a_lock_opens_only_after_home_assistants_own_question(ha, panel):  # @req HA-103
-    """The tile's sheet asks for the tap; Home Assistant then asks on the panel, and its key alone unlocks."""
+    """The tile's tap brings Home Assistant's question onto the panel, and its key alone unlocks."""
     assert ha.state("lock.door")["state"] == "locked"
     assert panel.show("lock", "lock.door")["t"] == "built"
     shown = panel.doc["id"]
-    panel.command("tap t0s_y")
+    panel.command("tap t0")
     wait_for(lambda: panel.doc.get("id") == "ha.ask", "the question on the panel")
     assert ha.state("lock.door")["state"] == "locked"
     time.sleep(1)  # a new question takes no yes for 0.8 s: the second tap of a double tap

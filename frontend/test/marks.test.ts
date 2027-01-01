@@ -39,6 +39,14 @@ describe("marks over a compiled document", () => {
     });
   }
 
+  it("keeps an empty page's room free under the cells, so that the dots stay at the glass's foot (HA-60)", () => {
+    const { doc, laid, spec } = compile("dlc35010r", []);
+    const [base, over] = marked(doc, laid, spec, 0).root.children;
+    expect(base.children.map((k: any) => k.height)).toEqual([doc.root.children[0].height, "fill", doc.root.children[2].height]);
+    expect(JSON.stringify(base)).not.toContain(info.texts.empty);  // the cells stand where its text is
+    expect(over.children.map((k: any) => k.id === "cg")).toEqual([false, true, false]);
+  });
+
   it("draws places as outlines on a few-ink glass, never a see-through fill that comes out solid (HA-61, e-paper)", () => {
     const { doc, laid, spec } = compile("dlc35010r", [{ entity: "light.kitchen" }]);
     const see = (cls: Record<string, any>) => Object.entries(cls).filter(([k, v]) => k.startsWith("mk_") && v["background-color"] && (v["background-opacity"] ?? 100) < 100).map(([k]) => k);
