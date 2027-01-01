@@ -82,6 +82,7 @@ WORK_FACTOR = 2  # ... and all pictures together are made in at most half of one
 # REST_MOST s later: a new one is found soon after it is there, and one that never changes is hardly asked.
 REST_SHARE, REST_MOST = 1 / 4, 2.0
 LINK_REST = 1  # s from a picture to the next ask of a panel that opens a connection for each (`_Link.via`)
+HELD_BYTES = 32 * 1024 * 1024  # source pictures kept over all cameras; one dropped is asked for again when it is needed
 DECODERS = 2  # source pictures decoded at a time: one may take 150 MB while it is
 BATTERY_PACE = 5.0  # s between the pictures of a camera on a battery, which wakes for each
 LEAST_SIDE = 8  # px: an integration without a picture may give a tiny blank one in its place
@@ -477,16 +478,30 @@ class CameraFeed:
             self.decoding += 1
         else:
             self.turns.append(turn := self.hass.loop.create_future())
-            await turn
+            try:
+                await turn
+            except asyncio.CancelledError:
+                if not turn.cancelled():  # stopped just as it was given the place
+                    self._give_place()
+                raise
         try:
             yield
         finally:
-            waiting = [turn for turn in self.turns if not turn.done()]  # the rest were stopped
-            if waiting:
-                waiting.pop().set_result(None)
-            else:
-                self.decoding -= 1
-            self.turns = waiting
+            self._give_place()
+
+    def _give_place(self) -> None:
+        self.turns = [turn for turn in self.turns if not turn.done()]  # the rest were stopped
+        if self.turns:
+            self.turns.pop().set_result(None)
+        else:
+            self.decoding -= 1
+
+    def _spare(self) -> None:
+        """Keep the newest source pictures, HELD_BYTES in all."""
+        room = HELD_BYTES
+        for raw in sorted((raw for raw in self.raws.values() if raw.data), key=lambda raw: raw.at, reverse=True):
+            if (room := room - len(raw.data or b"")) < 0:
+                raw.data = None
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -649,6 +664,7 @@ class CameraFeed:
                 data = await _snapshot(self.hass, slot.entity_id, *raw.asked)
                 now = monotonic()
                 raw.note(data, now)
+                self._spare()
                 seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
                 seen.note(raw.asked, raw.digest, now)
                 if raw.asked == (None, None):
@@ -707,7 +723,7 @@ class CameraFeed:
         started, waited, why = monotonic(), 0.0, ""
         try:
             async with asyncio.timeout(FETCH_SECONDS):
-                raw, made = await self._raw(slot)
+                made = (await self._raw(slot))[1]  # the picture itself is not held while it waits to be decoded
             seen = self.seen.get(slot.entity_id)
             if seen and self._live(slot.entity_id) and monotonic() - seen.since >= self._limit(slot):
                 raise Refused(NO_NEW_PICTURE)
@@ -719,8 +735,12 @@ class CameraFeed:
                 slot.bodies = same.bodies
             else:
                 async with self._decoder():
+                    waited = monotonic() - queued
+                    raw, made = slot.raw.data, slot.raw.digest
+                    if raw is None:
+                        async with asyncio.timeout(FETCH_SECONDS):
+                            raw, made = await self._raw(slot)
                     began = monotonic()
-                    waited = began - queued
                     args = (raw, slot.box, slot.fit, slot.at, formats)
                     slot.bodies = await self.hass.async_add_executor_job(_encode, *args)
             slot.made = made
@@ -754,8 +774,8 @@ class CameraFeed:
         self, token: str, query: Any, etags: set[str], via: Any = None, hidden: bool = False
     ) -> web.StreamResponse:
         """`via`: the connection it came over. An asker that closed the one before opens one for each picture, which
-        keeps a small panel busy: it is told to rest between two. So is one whose own connection is `hidden` by a
-        proxy, unless its request says that it keeps it (`keep=1`)."""
+        keeps a small panel busy: it is told to rest between two. Behind a proxy `via` is None, since the connection is
+        the proxy's; a panel there (`hidden`) rests unless its request says that it keeps its own (`keep=1`)."""
         now = monotonic()
         self._prune(now)
         link = self.links.get(token)
@@ -767,7 +787,7 @@ class CameraFeed:
             box, fmt = _asked(query, link.box)
         except ValueError as err:
             return web.Response(status=HTTPStatus.BAD_REQUEST, text=str(err))
-        closed = link.via not in (None, via) and link.via.transport is None
+        closed = None not in (via, link.via) and link.via is not via and link.via.transport is None
         rest = link.rest if closed or (hidden and query.get("keep") != "1") else 0
         link.via = via
         slot = self._slot(link, box)
@@ -874,9 +894,10 @@ class CameraView(HomeAssistantView):
 
     async def get(self, request: web.Request, token: str) -> web.StreamResponse:
         etags = _etags(request.headers.get("If-None-Match", ""))
+        proxied = "X-Forwarded-For" in request.headers
         # A panel's requests name Espressif's client; a browser keeps its connection.
-        hidden = "X-Forwarded-For" in request.headers and request.headers.get("User-Agent", "").startswith("ESP32")
-        return await self.feed.answer(token, request.query, etags, request.protocol, hidden)
+        hidden = proxied and request.headers.get("User-Agent", "").startswith("ESP32")
+        return await self.feed.answer(token, request.query, etags, None if proxied else request.protocol, hidden)
 
 
 def _etags(header: str) -> set[str]:

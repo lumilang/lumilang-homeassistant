@@ -1210,26 +1210,72 @@ async def test_a_panel_that_opens_a_connection_for_each_picture_rests(hass, cloc
     assert int(answer.headers.get("Retry-After", 0)) == rest
 
 
+PANEL, PROXY = {"User-Agent": "ESP32 HTTP Client/1.0"}, {"X-Forwarded-For": "10.0.0.9"}
+
+
 @pytest.mark.parametrize(
-    ("headers", "says", "rest"),
+    ("headers", "says", "rests"),
     [
-        ({"User-Agent": "ESP32 HTTP Client/1.0", "X-Forwarded-For": "10.0.0.9"}, {}, 5),
-        ({"User-Agent": "ESP32 HTTP Client/1.0", "X-Forwarded-For": "10.0.0.9"}, {"keep": "1"}, 0),
-        ({"User-Agent": "ESP32 HTTP Client/1.0"}, {}, 0),
-        ({"User-Agent": "Mozilla/5.0", "X-Forwarded-For": "10.0.0.9"}, {}, 0),
+        (PANEL | PROXY, {}, [5, 5]),
+        (PANEL | PROXY, {"keep": "1"}, [0, 0]),
+        ({"User-Agent": "Mozilla/5.0"} | PROXY, {}, [0, 0]),
+        (PANEL, {}, [0, 5]),
     ],
-    ids=["proxy", "says", "direct", "browser"],
+    ids=["proxy", "says", "browser", "direct"],
 )
-async def test_a_panel_behind_a_proxy_rests_unless_it_says_it_keeps_its_connection(  # @req HA-303
-    hass, clock, headers, says, rest
-):
+async def test_behind_a_proxy_only_the_panels_own_word_counts(hass, clock, headers, says, rests):  # @req HA-303
+    """Each request comes over a new connection, the one before is closed: nginx does so for whoever is behind it."""
     feed = camera_feed.CameraFeed(hass)
-    request = SimpleNamespace(headers=headers, query=says, protocol=SimpleNamespace(transport=object()))
+    token, came = feed.link("camera.door", (320, 240), "contain", rest=5), []
     with patch.object(camera_feed, "_snapshot", changing(clock, 0.01)):
-        answer = await camera_feed.CameraView(feed).get(
-            request, feed.link("camera.door", (320, 240), "contain", rest=5)
-        )
-    assert int(answer.headers.get("Retry-After", 0)) == rest
+        for _ in rests:
+            request = SimpleNamespace(headers=headers, query=says, protocol=SimpleNamespace(transport=object()))
+            answer = await camera_feed.CameraView(feed).get(request, token)
+            came.append(int(answer.headers.get("Retry-After", 0)))
+            request.protocol.transport = None
+    assert came == rests
+
+
+async def test_a_picture_stopped_as_its_turn_comes_gives_its_place_back(hass):  # @req HA-303
+    feed = camera_feed.CameraFeed(hass)
+
+    async def decode() -> None:
+        async with feed._decoder():
+            pass
+
+    async with feed._decoder(), feed._decoder():
+        stopped = asyncio.create_task(decode())
+        await asyncio.sleep(0)
+        assert len(feed.turns) == 1
+    stopped.cancel()  # given the place, and not yet run
+    with pytest.raises(asyncio.CancelledError):
+        await stopped
+    assert feed.decoding == 0
+    await decode()
+
+
+async def test_source_pictures_take_a_fixed_room_and_all_are_made(hass, clock, monkeypatch):  # @req HA-303
+    feed, decoding = camera_feed.CameraFeed(hass), 2
+    monkeypatch.setattr(camera_feed, "HELD_BYTES", 3 * len(png()))
+    encode, gate, most = camera_feed._encode, threading.Event(), []
+
+    def held(*args):
+        most.append(sum(len(raw.data or b"") for raw in list(feed.raws.values())))
+        assert gate.wait(10)
+        return encode(*args)
+
+    monkeypatch.setattr(camera_feed, "_encode", held)
+    with patch.object(camera_feed, "_snapshot", live()):
+        links = [feed.link(f"camera.c{n}", (64, 36), "contain") for n in range(12)]
+        asks = [hass.async_create_task(feed.answer(link, {}, set())) for link in links]
+        for _ in range(500):
+            if len(feed.turns) == len(links) - decoding:
+                break
+            await asyncio.sleep(0.01)
+        assert len(feed.turns) == len(links) - decoding
+        gate.set()
+        assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}
+    assert max(most) <= camera_feed.HELD_BYTES
 
 
 async def test_two_pictures_are_decoded_at_a_time_the_newest_asked_for_first(hass, monkeypatch):  # @req HA-303
