@@ -28,7 +28,8 @@ SERVICE = {"number": "set_value", "select": "select_option", "switch": "turn_off
 
 
 class _Panel:
-    """Takes every message in order as the firmware does and answers on the control channel; reports nothing else."""
+    """Takes every message in order and answers on the control channel; reports nothing else. It keeps a turn at once,
+    where a real panel first asks at the glass: this is about what Home Assistant sends."""
 
     def __init__(self, hass, mqtt_mock) -> None:
         self.hass, self.mqtt, self.has = hass, mqtt_mock, dict(BEFORE)
