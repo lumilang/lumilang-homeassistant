@@ -54,7 +54,7 @@ def test_every_size_has_the_languages_mark(shape: str, board: str) -> None:
 @pytest.mark.parametrize("shape", SPECS)
 def test_a_language_with_a_point_keeps_the_panels_own_number(shape: str) -> None:
     english = _targets(_document(SPECS[shape], "dlc35010r", "."))
-    assert english and all(t in (*MARKED, "{t0.sp}", read("t0.sp", 0.5)) for t in english)
+    assert english and all(t.removesuffix(" °C") in (*MARKED, "{t0.sp}", read("t0.sp", 0.5)) for t in english)
 
 
 def test_a_librarys_tile_keeps_its_own_text() -> None:

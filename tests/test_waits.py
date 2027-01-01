@@ -67,7 +67,7 @@ async def test_a_tap_waits_and_the_entitys_change_ends_it(hass, mqtt_mock, panel
     hass.states.async_set("light.kitchen", "on")
     await _idle(hass)
     # The clearing and the state it waited for leave in one patch: the tile never shows one without the other.
-    assert _patches(mqtt_mock)[-1] == {"t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.txt": "On"}
+    assert _patches(mqtt_mock)[-1] == {"t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.word": "On"}
     await _after(hass, 5)
     assert _busy(mqtt_mock) == [1, 0]  # its timeout finds nothing left to fail
 

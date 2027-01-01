@@ -250,7 +250,9 @@ def _instances(doc: dict[str, Any]) -> list[tuple[str, Any, frozenset[str]]]:
             if isinstance(x, dict):
                 if x.get("type") in comps and isinstance(x.get("id"), str):
                     own = comps[x["type"]].get("params") or {}
-                    given = {k: v for k, v in own.items() if k not in x}  # a default reads the instance's own keys
+                    used: list[Any] = []  # a default it is not given reads the instance's own keys
+                    _walk(comps[x["type"]].get("root"), lambda n: used.append(n.get("param")))
+                    given = {k: v for k, v in own.items() if k in used and k not in x} if isinstance(own, dict) else {}
                     out.append((f"{prefix}{x['id']}.", given, frozenset()))
                     walk(comps[x["type"]].get("root"), f"{prefix}{x['id']}.", depth + 1, frozenset(own))
                 for y in x.values():

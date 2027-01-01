@@ -225,7 +225,7 @@ async def test_options_screen(hass, mqtt_mock, panel_entry):
         c.args[1] for c in mqtt_mock.async_publish.call_args_list if c.args[0] == "disp/disp-b2/dn/lumilang/state"
     ]
     assert json.loads(states[-1]) == {
-        "t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.txt": "50%", "t1.num": "21.46", "t1.unit": "°C",
+        "t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.lvl": 128, "t0.word": "On", "t1.num": "21.46", "t1.unit": "°C",
         "page": 0, "last": 0,
     }  # fmt: skip
 

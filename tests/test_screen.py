@@ -18,7 +18,8 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.lumilang import icons, spec, tiles
 from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import ANNOUNCE, fire, published, said
+from .conftest import ANNOUNCE, fire, published
+from .value_text import said
 
 pytestmark = pytest.mark.usefixtures("confirmed", "instant_setpoints")  # what asks first is test_asking.py's
 
@@ -45,6 +46,10 @@ def _t0(doc: dict) -> dict:
                 yield from walk(k)
 
     return next(n for n in walk(doc["root"]) if n.get("id") == "t0")
+
+
+def _read(panel_entry) -> str:
+    return said(panel_entry.runtime_data.screen["document"], panel_entry.runtime_data._state)
 
 
 async def _on_seven_inch(hass, panel_entry) -> None:
@@ -103,7 +108,7 @@ async def test_a_tap_without_a_value_keeps_what_it_does_not_change(hass, mqtt_mo
         fire(hass, "up/lumilang/emit", {"doc": "ha_screen", "v": verb, "from": ""})
         await hass.async_block_till_done()
     assert (len(on), len(off)) == (2, 0)
-    assert on[1].data["brightness_pct"] == 50
+    assert on[1].data["brightness"] == 128
     assert sp[0].data["temperature"] == 20.0
 
 
@@ -255,7 +260,9 @@ async def test_a_tile_reads_as_ha_does(hass, mqtt_mock, panel_entry, language):
     for entity, _, _, en, de, tone in READS:  # one tile a screen: a screen answers the page it shows
         await panel_entry.runtime_data.async_show_spec({"tiles": [entity]})
         got = panel_entry.runtime_data._state
-        assert said(got).replace(" ", "") == (en if language == "en" else de).replace(" ", ""), entity
+        assert said(panel_entry.runtime_data.screen["document"], got).replace(" ", "") == (
+            en if language == "en" else de
+        ).replace(" ", ""), entity
         assert got.get("t0.tone") == tone, entity
 
 
@@ -485,7 +492,7 @@ async def test_a_level_bar_reads_its_level_out(hass, mqtt_mock, panel_entry, ent
     """The bar alone drew the target; no text said it."""
     hass.states.async_set(entity, state, attrs)
     await panel_entry.runtime_data.async_show_spec({"tiles": [entity]})
-    assert panel_entry.runtime_data._state["t0.txt"] == want
+    assert _read(panel_entry) == want
 
 
 async def test_a_select_names_its_options_in_has_words(hass, mqtt_mock, panel_entry):
@@ -503,7 +510,7 @@ async def test_a_select_names_its_options_in_has_words(hass, mqtt_mock, panel_en
 
     with patch.object(spec, "async_get_translations", translations):
         await panel_entry.runtime_data.async_show_spec({"tiles": ["select.speed"]})
-    assert panel_entry.runtime_data._state["t0.txt"] == "Ridiculous speed"
+    assert _read(panel_entry) == "Ridiculous speed"
     doc = json.dumps(json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0]))
     assert "Light speed" in doc
 
@@ -551,7 +558,7 @@ async def test_a_water_heater_reads_its_mode_in_has_words(hass, mqtt_mock, panel
     """It was a read-only tile saying "eco"; now a thermostat, its mode as HA names it."""
     hass.states.async_set("water_heater.w", "eco", {"temperature": 50, "current_temperature": 48.5})
     await panel_entry.runtime_data.async_show_spec({"tiles": ["water_heater.w"]})
-    assert said(panel_entry.runtime_data._state) == "Eco · 48.5 °C"
+    assert _read(panel_entry) == "Eco · 48.5 °C"
 
 
 async def test_the_play_key_draws_its_binding_not_an_info_glyph(hass, mqtt_mock, panel_entry):
@@ -569,7 +576,7 @@ async def test_a_language_change_reaches_the_glass_at_once(hass, mqtt_mock, pane
     await hass.config.async_update(language="de")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done()
-    assert panel_entry.runtime_data._state["t0.txt"] == "Ein"
+    assert _read(panel_entry) == "Ein"
 
 
 async def test_a_locked_lock_is_asked_about_once(hass, mqtt_mock, panel_entry):  # @req HA-306

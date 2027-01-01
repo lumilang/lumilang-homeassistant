@@ -28,8 +28,14 @@
     "opening": 7
    }
   },
-  "t0.txt": {
-   "template": "{% if has_value('cover.blind') %}{% set s = states('cover.blind') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.blind', 'current_position') is not none %} · {{ state_attr('cover.blind', 'current_position') }}%{% endif %}{% elif is_state('cover.blind', 'unavailable') %}Unavailable{% elif is_state('cover.blind', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "cover.blind",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -117,7 +123,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "align": "center",
@@ -175,7 +182,9 @@
         },
         {
          "class": "state",
-         "text": "{txt}",
+         "text": {
+          "param": "say"
+         },
          "type": "label",
          "width": "fill"
         }
@@ -260,6 +269,7 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Blind",
+       "say": "{t0.word}",
        "span": 1,
        "type": "tile",
        "when": {

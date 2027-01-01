@@ -139,7 +139,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "children": [
@@ -198,7 +199,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }

@@ -32,7 +32,20 @@ DATA = ROOT / "frontend/src/compile/data.json"
 TILES = "ALIASES SIZES MAX_OPTIONS CARD_DOMAINS OPTIONAL_PARTS"
 
 
-KINDS = "light sensor climate toggle fan cover lock button number select vacuum alarm".split()
+KINDS = [
+    "light",
+    "sensor",
+    "climate",
+    "toggle",
+    "fan",
+    "cover",
+    "lock",
+    "button",
+    "number",
+    "select",
+    "vacuum",
+    "alarm",
+]
 TEXTS = (
     "percent decimal unavailable unknown target warm neutral cool now position tilt unlock_ask cancel unlock open_lock "
     "disarm arm_home arm_away arm_night"

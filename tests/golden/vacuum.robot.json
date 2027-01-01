@@ -42,7 +42,7 @@
     "cleaning": 8
    }
   },
-  "t0.txt": {
+  "t0.word": {
    "as": "string",
    "default": "Entity not available",
    "entity_id": "vacuum.robot",
@@ -151,7 +151,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "children": [
@@ -210,7 +211,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -339,6 +342,7 @@
        "lines": 2,
        "max-height": "39mm",
        "name": "Robot",
+       "say": "{t0.word}",
        "span": 1,
        "type": "vacuum",
        "when": {

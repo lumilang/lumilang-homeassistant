@@ -4,7 +4,7 @@
    {
     "action": "cover.set_cover_position",
     "data": {
-     "position": "{{ value | int((state_attr('cover.awning', 'current_position') | float(0)) | round | int) }}"
+     "position": "{{ [[(((value | int(state_attr('cover.awning', 'current_position') | float(0) | round | int)) / 1) | round * 1) | round | int, 0 | int] | max, 100 | int] | min }}"
     },
     "target": {
      "entity_id": "cover.awning"
@@ -22,7 +22,10 @@
  },
  "bindings": {
   "t0.lvl": {
-   "template": "{{ (state_attr('cover.awning', 'current_position') | float(0)) | round | int }}"
+   "as": "number",
+   "attribute": "current_position",
+   "default": 0,
+   "entity_id": "cover.awning"
   },
   "t0.on": {
    "as": "number",
@@ -42,8 +45,14 @@
     "opening": 7
    }
   },
-  "t0.txt": {
-   "template": "{% if has_value('cover.awning') %}{% set s = states('cover.awning') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.awning', 'current_position') is not none %} · {{ state_attr('cover.awning', 'current_position') }}%{% endif %}{% elif is_state('cover.awning', 'unavailable') %}Unavailable{% elif is_state('cover.awning', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "cover.awning",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -157,6 +166,7 @@
      "lines": 1,
      "lo": 0,
      "name": null,
+     "say": "{txt}",
      "step": 1
     },
     "root": {
@@ -217,7 +227,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -345,6 +357,7 @@
        "lines": 2,
        "max-height": "39mm",
        "name": "Awning",
+       "say": "{t0.word}{t0.tone > 0 ? ' · {round(t0.lvl)}%' : ''}",
        "span": 1,
        "type": "dimmer",
        "when": {

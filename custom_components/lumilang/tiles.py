@@ -703,13 +703,6 @@ GLYPH_EM = 0.62
 # The average advance of a name's letters as a share of the `label` size: what a name of this many letters takes, to
 # tell a name that is cut from one that is not (a name's widest word is GLYPH_EM's concern, not this one).
 NAME_EM = 0.5
-# A one-row tile's room inside its padding (spec.ROW_H less twice TILE_PAD; tests/test_faults_real_ha.py holds them
-# equal), and what a name over a big value (the time over its date) needs of it, measured in the editor's preview: at
-# 96 dpi the 34 px clip the name's top and the date's foot by about 3 px, at 104 dpi (36.9 px) both stand whole. A
-# glass of fewer dots per inch leaves the big value out (the tile reads as its name over its state) and the clock its
-# date.
-ROW_INNER_MM = 9.0
-READING_PX = 36
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
 _TAP = {"checked": _LIT, "on": {"tap": "tap"}}
 _STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square
@@ -1871,22 +1864,6 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             gap="1mm",
         ),
     },
-    "clock_time": {
-        "params": _NAMED,
-        "root": _tile(
-            _chip(toned=False),
-            {
-                "type": "col",
-                "width": "fill",
-                "justify": "center",
-                "gap": "0.5mm",
-                "children": [
-                    {**_HHMM, "hidden": "{g.time.valid == 0}"},
-                    {"type": "label", "class": "big", "width": "fill", "text": "--:--", "hidden": _SYNCED},
-                ],
-            },
-        ),
-    },
     "clock": {
         "params": _NAMED,
         "root": _tile(
@@ -2306,20 +2283,6 @@ def _known(b: Build, body: str) -> str:
         f"{{% if has_value('{e}') %}}{body}{{% elif is_state('{e}', 'unavailable') %}}{texts['unavailable']}"
         f"{{% elif is_state('{e}', 'unknown') %}}{texts['unknown']}{{% else %}}{texts['not_found']}{{% endif %}}"
     )
-
-
-def step_decimals(step: Any) -> int | None:
-    """The decimals a number entity's `step` shows, as HA's frontend writes its value; None without a step."""
-    if isinstance(step, bool) or not isinstance(step, int | float) or step <= 0:
-        return None
-    text = f"{step:f}".rstrip("0")
-    return len(text.split(".")[1]) if "." in text else 0
-
-
-def _big_fits(b: Build) -> bool:
-    """Whether the tile holds a name over a big value (or a time over its date): two rows high, or one on a glass of
-    dots enough for them (HA-240: at 96 dpi the name's top and the date's foot were cut off)."""
-    return int(b.size[-1]) > 1 or ROW_INNER_MM * b.dpi / 25.4 >= READING_PX
 
 
 def sensor(b: Build, span: int) -> Tile:
@@ -2842,12 +2805,9 @@ def date_template(fmt: str, weekdays: str, months: str) -> str:
 
 
 def clock(b: Build, span: int) -> Tile:
-    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over. A one-row tile on a
-    glass too coarse for both shows the time alone (HA-240)."""
+    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over."""
     if b.size == "2x2":
         return Tile({"type": "clock_large", "id": b.tid}, rows=2)
-    if not _big_fits(b):
-        return Tile(_instance(b, "clock_time"))
     date = date_template(b.texts["date_format"], b.texts["weekdays"], b.texts["months"])
     return Tile(_instance(b, "clock"), {b.key("txt"): {"template": date}})
 

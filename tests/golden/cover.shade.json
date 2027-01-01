@@ -4,7 +4,7 @@
    {
     "action": "cover.set_cover_position",
     "data": {
-     "position": "{{ value | int((state_attr('cover.shade', 'current_position') | float(0)) | round | int) }}"
+     "position": "{{ [[(((value | int(state_attr('cover.shade', 'current_position') | float(0) | round | int)) / 1) | round * 1) | round | int, 0 | int] | max, 100 | int] | min }}"
     },
     "target": {
      "entity_id": "cover.shade"
@@ -23,7 +23,7 @@
    {
     "action": "cover.set_cover_tilt_position",
     "data": {
-     "tilt_position": "{{ value | int((state_attr('cover.shade', 'current_tilt_position') | float(0)) | round | int) }}"
+     "tilt_position": "{{ [[(((value | int(state_attr('cover.shade', 'current_tilt_position') | float(0) | round | int)) / 1) | round * 1) | round | int, 0 | int] | max, 100 | int] | min }}"
     },
     "target": {
      "entity_id": "cover.shade"
@@ -33,7 +33,10 @@
  },
  "bindings": {
   "t0.lvl": {
-   "template": "{{ (state_attr('cover.shade', 'current_position') | float(0)) | round | int }}"
+   "as": "number",
+   "attribute": "current_position",
+   "default": 0,
+   "entity_id": "cover.shade"
   },
   "t0.on": {
    "as": "number",
@@ -44,7 +47,10 @@
    }
   },
   "t0.tilt": {
-   "template": "{{ (state_attr('cover.shade', 'current_tilt_position') | float(0)) | round | int }}"
+   "as": "number",
+   "attribute": "current_tilt_position",
+   "default": 0,
+   "entity_id": "cover.shade"
   },
   "t0.tone": {
    "as": "number",
@@ -56,8 +62,14 @@
     "opening": 7
    }
   },
-  "t0.txt": {
-   "template": "{% if has_value('cover.shade') %}{% set s = states('cover.shade') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.shade', 'current_position') is not none %} · {{ state_attr('cover.shade', 'current_position') }}%{% endif %}{% elif is_state('cover.shade', 'unavailable') %}Unavailable{% elif is_state('cover.shade', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "cover.shade",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -172,6 +184,7 @@
      "lo": 0,
      "name": null,
      "pos_text": null,
+     "say": "{txt}",
      "step": 1,
      "tilt_text": null
     },
@@ -233,7 +246,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -428,6 +443,7 @@
        "max-height": "39mm",
        "name": "Shade",
        "pos_text": "Position",
+       "say": "{t0.word}{t0.tone > 0 ? ' · {round(t0.lvl)}%' : ''}",
        "span": 1,
        "tilt_text": "Tilt",
        "type": "blind",

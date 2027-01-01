@@ -4,9 +4,11 @@ A binding is one of
     "light.kitchen"                       the entity's state
     "light.kitchen.brightness"            one of its attributes
     "{{ states('sensor.t') | round(1) }}" a template
-    {"entity_id": ..., "attribute": ..., "as": "bool|number|string|state|auto",
+    {"entity_id": ..., "attribute": ..., "as": "bool|number|string|state|reading|unit|auto",
      "map": {"on": "On"}, "default": ...}  or {"template": ..., ...}
-                                          `state` is `auto` that also says `unavailable` and `unknown`
+                                          `state` is `auto` that also says `unavailable` and `unknown`; `reading` and
+                                          `unit` are a measured value as HA writes it, in two parts (reading.py), with
+                                          "decimal": "," and "percent": "{n} %"
     {"entity_id": ..., "scale": [0, 255, 0, 100], "step": 1, "unit": "°F"}
                                           a number in the screen's unit (HA's converters), on its range (clamped),
                                           to its step (R77)
@@ -46,7 +48,7 @@ A binding is one of
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Container, Iterable
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import partial
@@ -55,6 +57,7 @@ import math
 import re
 from typing import Any
 
+from homeassistant.components.sensor import async_rounded_state
 from homeassistant.components.weather import WeatherEntityFeature
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
@@ -92,6 +95,7 @@ from . import (
     forecast as forecasts,
     history as histories,
     person,
+    reading as readings,
     robot,
     todo,
 )
@@ -103,7 +107,7 @@ from .values import SHORT, numeric_keys_in, short_name
 _LOGGER = logging.getLogger(__name__)
 
 PICTURED = ("camera", "media_player")  # what camera_feed.py has a picture of
-AS_TYPES = ("auto", "bool", "number", "string", "state")
+AS_TYPES = ("auto", "bool", "number", "string", "state", "reading", "unit")
 FORECAST_EVERY = timedelta(minutes=30)  # a forecast changes slowly; this also turns "Today" over within the half hour
 FORECASTS = ("daily", "hourly")  # a forecast binding's `type`
 SOURCES: dict[str, Source] = {
@@ -155,6 +159,7 @@ BINDING_SCHEMA = vol.Any(
             vol.Optional("offset"): vol.All(vol.Coerce(int), vol.Range(min=0, max=forecasts.WINDOW - 1)),
             vol.Optional("unit"): str,
             vol.Optional("decimal"): vol.All(str, vol.Length(min=1, max=1)),
+            vol.Optional("percent"): str,
             vol.Optional("days"): vol.All(vol.Coerce(int), vol.Range(min=1, max=forecasts.MAX_DAYS)),
             vol.Optional("names"): vol.All([cv.string], vol.Length(min=8, max=8)),
             vol.Inclusive("width", "box"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4096)),
@@ -237,6 +242,7 @@ def parse_bindings(hass: HomeAssistant, raw: dict[str, Any]) -> list[Binding]:
             b.camera, b.entity_id, b.attribute = b.entity_id, None, None
         if spec.get("translate") and b.entity_id:
             b.mapping = state_words(hass, b.entity_id.split(".")[0]) | (b.mapping or {})
+        b.args = {k: spec[k] for k in ("decimal", "percent") if k in spec}
         if b.entity_id and (shape := shape_of(spec)) is not None:
             b.shape = shape
         if "template" in spec:
@@ -407,6 +413,14 @@ def convert(b: Binding, raw: Any, unit: str | None = None) -> Any:
     if b.shape is None or missing or isinstance(value, bool) or not isinstance(value, (int, float)):
         return value
     return b.shape.forward(value, unit)
+
+
+def read_out(b: Binding, raw: Any, attributes: Mapping[str, Any], rounded: Callable[[], str]) -> str:
+    """`raw` as the part of a reading the binding asks for (reading.py)."""
+    if raw in (None, STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return "" if b.as_type == "reading" else (b.mapping or {}).get(raw, b.default)
+    number, unit = readings.parts(raw, attributes, b.entity_id.partition(".")[0], b.attribute, rounded)
+    return readings.said(b.as_type, number, unit, b.args.get("decimal", "."), b.args.get("percent", "{n}%"))
 
 
 def _names_icons(mapping: dict[str, Any]) -> bool:
@@ -611,6 +625,8 @@ class BindingSet:
         if st is None:
             return b.default
         raw = st.attributes.get(b.attribute) if b.attribute else st.state
+        if b.as_type in ("reading", "unit"):
+            return read_out(b, raw, st.attributes, lambda: async_rounded_state(self.hass, st.entity_id, st))
         if raw is None and b.attribute == "brightness" and st.state == "off" and (b.shape or b.default is None):
             raw = 0  # a lamp that is off reports no brightness: its level is 0 then (HA-145)
         return convert(b, raw, unit_of(self.hass, st, b.attribute))

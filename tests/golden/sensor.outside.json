@@ -2,12 +2,20 @@
  "actions": {},
  "bindings": {
   "t0.num": {
-   "as": "string",
-   "template": "{% set t %}{% if has_value('sensor.outside') %}{% set v = states('sensor.outside') | float(none) %}{% set u = state_attr('sensor.outside', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ states('sensor.outside', rounded=True, with_unit=True) | replace('.', '.') }}{% endif %}{% elif is_state('sensor.outside', 'unavailable') %}Unavailable{% elif is_state('sensor.outside', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ t | regex_findall('^-?\\d[\\d.,]*(?:\\s?%)?(?![\\d.,e%])') | join }}⁠"
+   "as": "reading",
+   "decimal": ".",
+   "default": "",
+   "entity_id": "sensor.outside",
+   "percent": "{n}%"
   },
   "t0.unit": {
-   "as": "string",
-   "template": "{% set t %}{% if has_value('sensor.outside') %}{% set v = states('sensor.outside') | float(none) %}{% set u = state_attr('sensor.outside', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ states('sensor.outside', rounded=True, with_unit=True) | replace('.', '.') }}{% endif %}{% elif is_state('sensor.outside', 'unavailable') %}Unavailable{% elif is_state('sensor.outside', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ t | regex_replace('^-?\\d[\\d.,]*(?:\\s?%)?(?![\\d.,e%])', '') | trim }}"
+   "as": "unit",
+   "default": "Entity not available",
+   "entity_id": "sensor.outside",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -79,7 +87,11 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "none": 0,
+     "num": "{num}",
+     "say": "{txt}",
+     "unit": "{unit}"
     },
     "root": {
      "align": "center",
@@ -137,15 +149,21 @@
          "children": [
           {
            "class": "count",
-           "hidden": "{num == ''}",
+           "hidden": {
+            "param": "none"
+           },
            "max-lines": 1,
-           "text": "{num}",
+           "text": {
+            "param": "num"
+           },
            "type": "label"
           },
           {
            "class": "unit",
            "max-lines": 1,
-           "text": "{unit}",
+           "text": {
+            "param": "unit"
+           },
            "text-overflow": "ellipsis",
            "type": "label"
           }
@@ -232,8 +250,12 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Outside",
+       "none": "{t0.num == ''}",
+       "num": "{t0.num}",
+       "say": "{t0.num}{t0.num == '' || t0.unit == '' ? '' : ' '}{t0.unit}",
        "span": 1,
        "type": "reading",
+       "unit": "{t0.unit}",
        "when": {
         "regular": {
          "height": "100%",

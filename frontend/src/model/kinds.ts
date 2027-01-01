@@ -7,7 +7,6 @@ import { domainOf, partOffered } from "../compile/tiles";
 import type { Hass } from "../hass";
 
 const K = D.kinds.steps as Obj;
-const MEGA = K.mega as Record<string, string>;
 
 export interface Made { node: Obj; layers: Obj[]; state: Obj }
 
@@ -35,32 +34,18 @@ class Maker {
     const at = name.indexOf(" "), what = at < 0 ? name : name.slice(0, at), arg = name.slice(at + 1), v = `${this.tid}.${arg}`;
     if (what === "percent") return this.texts.percent.replace("{n}", `{round(${v})}`);
     if (what === "number") return this.number(v);
-    if (what === "missing") return this.missing(v);
-    if (what === "said") {
-      const unit = this.missing(v), last = unit.slice(unit.lastIndexOf(" : ") + 4, -2);
-      return `{${v} == 'unavailable' || ${v} == 'unknown' ? '${unit}' : '${this.number(v)} ${unit.split("?").length === 3 ? last : unit}'}`;
-    }
     if (what === "places") return Object.fromEntries(this.values[arg].map((x: string, i: number) => [x, i]));
     const [path, or] = name.split("|"), [group, key] = path.split("."), where = ({ a: this.a, t: this.texts, o: this.t } as Obj)[group];
     if (!where) return key ? this.values[group][key] : this.values[group];
     return where[key] ?? (or ? JSON.parse(or) : where[key]);
   }
 
+  /** A number the panel itself changes, at the decimals of its step. */
   number(v: string): string {
-    const mark = this.texts.decimal, own = this.values.tenths, domain = domainOf(this.e), cut = (n: number): string => {
-      if (mark === "." || !n) return own ? `{round(${v} * 10) / 10}` : `{fixed(${v}, ${n})}`;
-      const size = `round(abs(${v}) * ${10 ** n})`, part = `${size} % ${10 ** n}`;
-      return `{${v} < 0 ? '-' : ''}{floor(${size} / ${10 ** n})}${mark}{${n > 1 ? `pad(${part}, ${n})` : part}}`;
-    };
-    if (own) return cut(1);
-    const step = String(this.a.step ?? 1).split(".")[1] ?? "", digits = /^(input_)?number$/.test(domain) ? step.length : this.a.display_precision, unit = this.a.unit_of_measurement, plain = digits == null ? `{${v}}` : cut(digits);
-    if (unit === "%") return this.texts.percent.replace("{n}", plain);
-    return unit in MEGA ? `{abs(${v}) >= 1000000 ? '{fixed(${v} / 1000000, 3)}' : '${plain}'}` : plain;
-  }
-
-  missing(v: string): string {
-    const unit = this.a.unit_of_measurement ?? "", said = `'${unit === "%" ? "" : unit}'`;
-    return `{${v} == 'unavailable' ? '${this.texts.unavailable}' : ${v} == 'unknown' ? '${this.texts.unknown}' : ${unit in MEGA ? `abs(${v}) >= 1000000 ? '${MEGA[unit]}' : ` : ""}${said}}`;
+    const n = String(this.values.step).split(".")[1]?.length ?? 0, mark = this.texts.decimal;
+    if (mark === "." || !n) return `{fixed(${v}, ${n})}`;
+    const size = `round(abs(${v}) * ${10 ** n})`, rest = `${size} % ${10 ** n}`;
+    return `{${v} < 0 ? '-' : ''}{floor(${size} / ${10 ** n})}${mark}{${n > 1 ? `pad(${rest}, ${n})` : rest}}`;
   }
 
   part(p: string): boolean {
@@ -94,8 +79,9 @@ class Maker {
   }
 
   each(step: Obj, into: Obj[]): void {
-    const st = this.hass.states[this.t.entity!];
-    this.fill(step.each).forEach((it: Json, i: number) => {
+    const st = this.hass.states[this.t.entity!], first = into.length;
+    this.fill(step.each).forEach((it: Json, n: number) => {
+      const i = first + n;
       Object.assign(this.values, { i, it, word: typeof it === "string" ? this.hass.formatEntityState?.(st, it) ?? it : Array.isArray(it) ? "" : String(it) });
       if (!this.holds(this.fill(step.if ?? ""))) return;
       into.push(this.fill(step.node));
@@ -126,6 +112,12 @@ class Maker {
 function now(b: Obj, hass: Hass, entity: string): Json {
   const st = hass.states[entity], v = b.attribute ? st.attributes[b.attribute] : st.state;
   if (b.words) return hass.formatEntityState?.(st) ?? st.state;
+  if (b.as === "reading" || b.as === "unit") {
+    const word = v == null || v === "" || Number.isNaN(Number(v)), unit = b.attribute ? "" : st.attributes.unit_of_measurement ?? "", share = unit === "%";
+    if (b.as === "unit") return word ? b.map[v] ?? v ?? b.default : share ? "" : unit;
+    const text = (b.attribute ? String(Math.round(Number(v) * 10) / 10).replace(".", b.decimal) : hass.formatEntityState?.(st) ?? v).replace(unit, "").trim();
+    return word ? "" : share ? b.percent.replace("{n}", text) : text;
+  }
   if (b.map) return b.map[v] ?? b.default;
   const n = typeof v === "number" ? v : v === "" || v == null ? NaN : Number(v);
   return b.as === "number" || b.attribute ? (Number.isNaN(n) ? b.default : n) : Number.isNaN(n) ? v : n;

@@ -1,7 +1,7 @@
 {
  "actions": {},
  "bindings": {
-  "t0.txt": {
+  "t0.word": {
    "as": "string",
    "default": "Entity not available",
    "entity_id": "sun.sun",
@@ -68,7 +68,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "align": "center",
@@ -123,7 +124,9 @@
         },
         {
          "class": "state",
-         "text": "{txt}",
+         "text": {
+          "param": "say"
+         },
          "type": "label",
          "width": "fill"
         }
@@ -205,6 +208,7 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Sun",
+       "say": "{t0.word}",
        "span": 1,
        "type": "readout",
        "when": {

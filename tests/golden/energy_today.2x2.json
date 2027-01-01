@@ -87,7 +87,8 @@
      "l_home": "",
      "l_solar": "",
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "children": [

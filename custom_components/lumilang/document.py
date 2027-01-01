@@ -612,7 +612,7 @@ def _document(
         doc["components"] = own
     if most > 1:
         doc["on"] = {"swipe": {"left": specs._turn(1, LAST), "right": specs._turn(-1, LAST)}}
-    if header == "status" or used & {"clock", "clock_time", "clock_large"}:
+    if header == "status" or used & {"clock", "clock_large"}:
         doc["globals"] = dict(CLOCK_GLOBALS)
     doc = as_mdi(marked(doc, ctx.texts["decimal"]))
     made, target = doc.get("components") or {}, ctx.texts.get("target") or specs.TEXTS["target"]

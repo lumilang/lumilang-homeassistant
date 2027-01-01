@@ -197,7 +197,8 @@
      "lines": 1,
      "name": null,
      "no_arm_away": 0,
-     "no_arm_home": 0
+     "no_arm_home": 0,
+     "say": "{txt}"
     },
     "root": {
      "children": [

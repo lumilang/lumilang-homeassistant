@@ -2,12 +2,20 @@
  "actions": {},
  "bindings": {
   "t0.num": {
-   "as": "string",
-   "template": "{% set t %}{% if has_value('sensor.humidity') %}{{ (states('sensor.humidity', rounded=True)) | string | replace('.', '.') }}%{% elif is_state('sensor.humidity', 'unavailable') %}Unavailable{% elif is_state('sensor.humidity', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ t | regex_findall('^-?\\d[\\d.,]*(?:\\s?%)?(?![\\d.,e%])') | join }}⁠"
+   "as": "reading",
+   "decimal": ".",
+   "default": "",
+   "entity_id": "sensor.humidity",
+   "percent": "{n}%"
   },
   "t0.unit": {
-   "as": "string",
-   "template": "{% set t %}{% if has_value('sensor.humidity') %}{{ (states('sensor.humidity', rounded=True)) | string | replace('.', '.') }}%{% elif is_state('sensor.humidity', 'unavailable') %}Unavailable{% elif is_state('sensor.humidity', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ t | regex_replace('^-?\\d[\\d.,]*(?:\\s?%)?(?![\\d.,e%])', '') | trim }}"
+   "as": "unit",
+   "default": "Entity not available",
+   "entity_id": "sensor.humidity",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -79,7 +87,11 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "none": 0,
+     "num": "{num}",
+     "say": "{txt}",
+     "unit": "{unit}"
     },
     "root": {
      "align": "center",
@@ -137,15 +149,21 @@
          "children": [
           {
            "class": "count",
-           "hidden": "{num == ''}",
+           "hidden": {
+            "param": "none"
+           },
            "max-lines": 1,
-           "text": "{num}",
+           "text": {
+            "param": "num"
+           },
            "type": "label"
           },
           {
            "class": "unit",
            "max-lines": 1,
-           "text": "{unit}",
+           "text": {
+            "param": "unit"
+           },
            "text-overflow": "ellipsis",
            "type": "label"
           }
@@ -232,8 +250,12 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Humidity",
+       "none": "{t0.num == ''}",
+       "num": "{t0.num}",
+       "say": "{t0.num}{t0.num == '' || t0.unit == '' ? '' : ' '}{t0.unit}",
        "span": 1,
        "type": "reading",
+       "unit": "{t0.unit}",
        "when": {
         "regular": {
          "height": "100%",

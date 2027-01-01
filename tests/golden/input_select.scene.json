@@ -33,7 +33,7 @@
     "night": 1
    }
   },
-  "t0.txt": {
+  "t0.word": {
    "as": "string",
    "default": "Entity not available",
    "entity_id": "input_select.scene",
@@ -161,7 +161,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "align": "center",
@@ -218,7 +219,9 @@
         },
         {
          "class": "state",
-         "text": "{txt}",
+         "text": {
+          "param": "say"
+         },
          "type": "label",
          "width": "fill"
         }
@@ -334,7 +337,7 @@
        "style": {
         "background-color": "surface-1",
         "border-color": "muted",
-        "border-radius": "2.5mm",
+        "border-radius": "3mm",
         "border-width": 1
        },
        "type": "col",
@@ -406,6 +409,7 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Scene",
+       "say": "{t0.word}",
        "span": 1,
        "type": "opener",
        "when": {

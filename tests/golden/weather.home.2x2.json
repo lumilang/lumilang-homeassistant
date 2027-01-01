@@ -156,6 +156,12 @@
   "t0.txt": {
    "template": "{% if has_value('weather.home') %}{% if state_attr('weather.home', 'temperature') is not none %}{{ ('%g' | format((state_attr('weather.home', 'temperature')) | float(0) | round(1))) | replace('.', '.') }} {{ state_attr('weather.home', 'temperature_unit') or '°C' }}{% else %}Not connected{% endif %}{% elif is_state('weather.home', 'unavailable') %}Unavailable{% elif is_state('weather.home', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
   },
+  "t1.lvl": {
+   "as": "number",
+   "attribute": "brightness",
+   "default": 0,
+   "entity_id": "light.kitchen"
+  },
   "t1.on": {
    "as": "number",
    "default": 0,
@@ -172,8 +178,15 @@
     "on": 1
    }
   },
-  "t1.txt": {
-   "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t1.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "light.kitchen",
+   "map": {
+    "on": "On",
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -281,7 +294,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "align": "center",
@@ -339,7 +353,9 @@
         },
         {
          "class": "state",
-         "text": "{txt}",
+         "text": {
+          "param": "say"
+         },
          "type": "label",
          "width": "fill"
         }
@@ -363,6 +379,7 @@
      "icon": null,
      "lines": 1,
      "name": null,
+     "say": "{txt}",
      "shown": 7
     },
     "root": {
@@ -416,7 +433,9 @@
           },
           {
            "class": "big",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -664,6 +683,7 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Kitchen",
+       "say": "{t1.on == 1 && t1.lvl > 0 ? '{round(t1.lvl / 2.55)}%' : t1.word}",
        "span": 1,
        "type": "tile",
        "when": {

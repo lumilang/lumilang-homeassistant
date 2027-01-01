@@ -3,6 +3,7 @@
   "t0.arm_away": [
    {
     "action": "alarm_control_panel.alarm_arm_away",
+    "data": {},
     "target": {
      "entity_id": "alarm_control_panel.shed"
     }
@@ -11,6 +12,7 @@
   "t0.disarm": [
    {
     "action": "alarm_control_panel.alarm_disarm",
+    "data": {},
     "target": {
      "entity_id": "alarm_control_panel.shed"
     }
@@ -33,7 +35,7 @@
     "triggered": 5
    }
   },
-  "t0.txt": {
+  "t0.word": {
    "as": "string",
    "default": "Entity not available",
    "entity_id": "alarm_control_panel.shed",
@@ -161,7 +163,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "align": "center",
@@ -218,7 +221,9 @@
         },
         {
          "class": "state",
-         "text": "{txt}",
+         "text": {
+          "param": "say"
+         },
          "type": "label",
          "width": "fill"
         }
@@ -331,7 +336,7 @@
        "style": {
         "background-color": "surface-1",
         "border-color": "muted",
-        "border-radius": "2.5mm",
+        "border-radius": "3mm",
         "border-width": 1
        },
        "type": "col",
@@ -403,6 +408,7 @@
        "lines": 2,
        "max-height": "18mm",
        "name": "Shed",
+       "say": "{t0.word}",
        "span": 1,
        "type": "opener",
        "when": {

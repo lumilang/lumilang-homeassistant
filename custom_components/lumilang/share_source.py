@@ -29,7 +29,7 @@ import voluptuous as vol
 from . import display as displays, document as documents, icons, theme as looks, vector_icons
 from .assist_history import HISTORY
 from .assistant_document import async_refusal
-from .bindings import SHORT, SOURCES, Binding, convert, parse_bindings
+from .bindings import SHORT, SOURCES, Binding, convert, parse_bindings, read_out
 from .calls import CALL
 from .designs import DESIGN_SCHEMA, DESIGNS, board_display, board_ref, pages_of, renamed
 from .energy import Setup
@@ -656,7 +656,8 @@ def _value(b: Binding, entities: dict[str, Entity], nowhere: Any) -> Any:
         except (TemplateError, AttributeError, TypeError, ValueError):
             return b.default
     if b.entity_id and (e := entities.get(b.entity_id)):
-        return convert(b, e.attributes.get(b.attribute) if b.attribute else e.state)
+        raw = e.attributes.get(b.attribute) if b.attribute else e.state
+        return read_out(b, raw, e.attributes, lambda: str(raw)) if b.as_type in ("reading", "unit") else convert(b, raw)
     return b.default
 
 

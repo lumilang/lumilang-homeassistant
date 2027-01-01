@@ -9,7 +9,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import display as displays, wiring
-from custom_components.lumilang.bindings import convert, parse_bindings
+from custom_components.lumilang.bindings import convert, parse_bindings, read_out
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.health import HEALTH, classify, issue_id
 from custom_components.lumilang.spec import Context, compile_spec
@@ -114,9 +114,9 @@ async def test_the_panel_says_a_gone_or_unavailable_entity_in_home_assistants_wo
 
     ctx = Context({"sensor.t": Entity("sensor.t", "T", attributes={"unit_of_measurement": "°C"}, state="20")})
     screen = compile_spec({"tiles": ["switch.gone", "sensor.t"]}, displays.BOARDS["dlc35010r"], ctx)
-    text = parse_bindings(None, {"k": screen["bindings"]["t0.txt"]})[0]  # type: ignore[arg-type]
+    text, unit = parse_bindings(None, {k: screen["bindings"][k] for k in ("t0.word", "t1.unit")})  # type: ignore[arg-type]
     assert convert(text, None) == "Entity not available" and convert(text, "unavailable") == "Unavailable"
-    assert "{% else %}Entity not available{% endif %}" in screen["bindings"]["t1.num"]["template"]
+    assert unit.default == "Entity not available" and read_out(unit, "unknown", {}, str) == "Unknown"
 
 
 async def _flow(hass, hass_client, design_id: str):

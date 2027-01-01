@@ -183,7 +183,8 @@
      "name": null,
      "no_dock": 0,
      "no_go": 0,
-     "no_stop": 0
+     "no_stop": 0,
+     "say": "{txt}"
     },
     "root": {
      "children": [

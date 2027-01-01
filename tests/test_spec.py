@@ -553,7 +553,7 @@ def test_a_panel_without_touch_gets_read_only_tiles_and_turns_its_pages():
     # What it reads stays: the setpoint and the state texts.
     on = next(n for n, p in enumerate(screen["placed"]) if any(t["index"] == 2 for t in p))
     third = compile_spec({"title": "Home", "tiles": tiles}, glass, CTX, page=on)
-    assert {"t2.sp", "t2.now", "t2.mode"} <= set(third["bindings"]) and emit_verbs(third["document"]) == set()
+    assert {"t2.sp", "t2.cur", "t2.mode"} <= set(third["bindings"]) and emit_verbs(third["document"]) == set()
     assert "rotate" not in compile_spec({"tiles": ["light.kitchen"]}, glass, CTX)
     assert "rotate" not in compile_spec({"title": "Home", "tiles": tiles}, displays.Display(320, 240, 167), CTX)
 

@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from .lumilang import LumiLangError
-from .values import literal, quote
+from .values import decimals, literal, quote
 
 FORMS = ("$", "expr")
 WRITE_BACK = frozenset({"value", "checked", "src", "selected", "emit", "each", "change"})  # a control writes `$`'s key
@@ -92,17 +92,6 @@ def _chain(entries: list[Any]) -> str:
     return out
 
 
-def _decimals(step: Any) -> int | None:
-    """The decimals a `step` shows: the first of up to six that leaves it whole."""
-    if isinstance(step, bool) or not isinstance(step, (int, float)) or step <= 0:
-        return None
-    for n in range(7):
-        scaled = step * 10**n
-        if abs(scaled - round(scaled)) <= 1e-9 * max(scaled, 1.0):
-            return n
-    return 6
-
-
 def _text(old: dict[str, Any]) -> str:
     """The expression one old form is, between its braces: a pick, or a read (`step` as fixed, `digits` as pad)."""
     unknown = set(old) - set(FORMS) - set(COMPARE) - {"step", "digits", "then", "else"}
@@ -111,8 +100,8 @@ def _text(old: dict[str, Any]) -> str:
     if "then" in old or "else" in old:
         return _pick(old)
     text = _condition(old)[0]
-    if (decimals := _decimals(old["step"]) if "step" in old else None) is not None:
-        text = f"fixed({text}, {decimals})"
+    if (shown := decimals(old["step"]) if "step" in old else None) is not None:
+        text = f"fixed({text}, {shown})"
     if isinstance(old.get("digits"), int) and not isinstance(old["digits"], bool) and old["digits"] > 0:
         text = f"pad({text}, {old['digits']})"
     return text

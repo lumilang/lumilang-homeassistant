@@ -34,36 +34,3 @@ def test_ours_asks_the_entry_of_the_device():
     )
     entity = SimpleNamespace(platform="other")
     assert ours(hass, entity, _Device2612()) is True and asked == ["entry-a"]
-
-
-def _build(entity_id, dpi, **attrs):
-    from custom_components.lumilang import tiles
-
-    e = tiles.Entity(entity_id, "Outside Humidity", None, None, attrs, "54")
-    return tiles.Build("t0", e, "1x1", 30.0, e.name, "mdi:water-percent", dpi=dpi)
-
-
-def test_a_one_row_reading_and_clock_that_do_not_fit_the_glass_leave_out_what_does_not(  # @req HA-240
-):
-    """At 96 dpi a one-row tile holds 34 px: the big value under a name, and the date under the time, were cut off."""
-    from custom_components.lumilang import tiles
-
-    for dpi, reading, clock in (
-        (96, "readout", "clock_time"),
-        (100, "readout", "clock_time"),
-        (104, "reading", "clock"),
-        (165, "reading", "clock"),
-    ):
-        humidity = tiles.sensor(_build("sensor.humidity", dpi, unit_of_measurement="%"), 1)
-        assert humidity.node["type"] == reading, dpi
-        assert tiles.clock(_build("", dpi), 1).node["type"] == clock, dpi
-        # a wider tile is two rows high: the big value is never dropped there
-        tall = _build("sensor.humidity", dpi, unit_of_measurement="%")
-        tall.size = "2x2"
-        assert tiles.sensor(tall, 2).node["type"] != "readout", dpi
-
-
-def test_the_one_row_room_the_tiles_assume_is_the_grids():  # @req HA-240
-    from custom_components.lumilang import spec, tiles
-
-    assert tiles.ROW_INNER_MM == spec.ROW_H - 2 * spec.TILE_PAD

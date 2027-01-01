@@ -18,8 +18,21 @@
    "default": 0,
    "entity_id": "input_number.target"
   },
-  "t0.txt": {
-   "template": "{% if has_value('input_number.target') %}{% set v = states('input_number.target') | float(none) %}{% set u = state_attr('input_number.target', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ (((states('input_number.target') | float(0)) | round | int) | string | replace('.', '.')) ~ (' ' ~ u if u else '') }}{% endif %}{% elif is_state('input_number.target', 'unavailable') %}Unavailable{% elif is_state('input_number.target', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.num": {
+   "as": "reading",
+   "decimal": ".",
+   "default": "",
+   "entity_id": "input_number.target",
+   "percent": "{n}%"
+  },
+  "t0.unit": {
+   "as": "unit",
+   "default": "Entity not available",
+   "entity_id": "input_number.target",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -100,6 +113,7 @@
      "lines": 1,
      "lo": 0,
      "name": null,
+     "say": "{txt}",
      "step": 1
     },
     "root": {
@@ -157,7 +171,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -279,6 +295,7 @@
        "lo": 0,
        "max-height": "39mm",
        "name": "Target",
+       "say": "{t0.num}{t0.num == '' || t0.unit == '' ? '' : ' '}{t0.unit}",
        "span": 1,
        "step": 1,
        "type": "setting",

@@ -4,7 +4,7 @@
    {
     "action": "fan.set_percentage",
     "data": {
-     "percentage": "{{ value | int((state_attr('fan.ceiling', 'percentage') | float(0)) | round | int) }}"
+     "percentage": "{{ [[(((value | int(state_attr('fan.ceiling', 'percentage') | float(0) | round | int)) / 1) | round * 1) | round | int, 0 | int] | max, 100 | int] | min }}"
     },
     "target": {
      "entity_id": "fan.ceiling"
@@ -22,7 +22,10 @@
  },
  "bindings": {
   "t0.lvl": {
-   "template": "{{ (state_attr('fan.ceiling', 'percentage') | float(0)) | round | int }}"
+   "as": "number",
+   "attribute": "percentage",
+   "default": 0,
+   "entity_id": "fan.ceiling"
   },
   "t0.on": {
    "as": "number",
@@ -40,8 +43,14 @@
     "on": 8
    }
   },
-  "t0.txt": {
-   "template": "{% if has_value('fan.ceiling') %}{% set s = states('fan.ceiling') %}{{ {}.get(s, s) }}{% if s not in ('off', 'closed') and state_attr('fan.ceiling', 'percentage') is not none %} · {{ state_attr('fan.ceiling', 'percentage') }}%{% endif %}{% elif is_state('fan.ceiling', 'unavailable') %}Unavailable{% elif is_state('fan.ceiling', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "fan.ceiling",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -151,6 +160,7 @@
      "lines": 1,
      "lo": 0,
      "name": null,
+     "say": "{txt}",
      "step": 1
     },
     "root": {
@@ -211,7 +221,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -338,6 +350,7 @@
        "lines": 2,
        "max-height": "39mm",
        "name": "Ceiling fan",
+       "say": "{t0.word}{t0.tone > 0 ? ' · {round(t0.lvl)}%' : ''}",
        "span": 1,
        "type": "dimmer",
        "when": {

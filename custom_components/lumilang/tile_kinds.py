@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from . import tiles
-from .values import literal, tenths
+from .values import tenths
 
 DATA = json.loads((Path(__file__).parent / "tile_kinds.json").read_text("utf-8"))
 _NAME = re.compile(r"<<([^<>]+)>>")
@@ -65,7 +65,7 @@ class _Maker:
     def value(self, name: str) -> Any:
         """What `<<name>>` stands for: an attribute (`a.x|default`), a text, an option of the tile, a number's text."""
         what, _, arg = name.partition(" ")
-        if what in ("number", "missing", "said", "percent"):
+        if what in ("number", "percent"):
             return getattr(self, what)(self.b.key(arg))
         if what == "shown":
             return f"{{{{ {tiles._num(self.b, f"state_attr('{self.b.entity.entity_id}', '{arg}')")} }}}}"
@@ -84,34 +84,8 @@ class _Maker:
         return self.b.texts["percent"].replace("{n}", f"{{round({key})}}")
 
     def number(self, key: str) -> str:
-        """`key` at the decimals its device is shown with, or its own; a million and more in the next unit."""
-        attrs, mark = self.b.entity.attributes, self.b.texts["decimal"]
-        if "tenths" in self.values:
-            return tenths(key, mark, 0.1) if mark != "." else f"{{round({key} * 10) / 10}}"
-        digits = attrs.get("display_precision")
-        if self.b.entity.domain in ("number", "input_number"):  # as Home Assistant writes them: 30 for a step of 1
-            digits = tiles.step_decimals(attrs.get("step", 1))
-        plain = f"{{{key}}}" if digits is None else tenths(key, mark, 10**-digits)
-        unit = attrs.get("unit_of_measurement")
-        if unit == "%":
-            return self.b.texts["percent"].replace("{n}", plain)
-        if unit not in DATA["mega"]:
-            return plain
-        return f"{{abs({key}) >= 1000000 ? '{{fixed({key} / 1000000, 3)}}' : '{plain}'}}"
-
-    def missing(self, key: str) -> str:
-        """The unit, or the word for why there is no value."""
-        unit, texts = self.b.entity.attributes.get("unit_of_measurement") or "", self.b.texts
-        said = f"'{'' if unit == '%' else literal(unit)}'"
-        if unit in DATA["mega"]:
-            said = f"abs({key}) >= 1000000 ? '{DATA['mega'][unit]}' : {said}"
-        return f"{{{key} == 'unavailable' ? '{texts['unavailable']}' : {key} == 'unknown' ? '{texts['unknown']}' : {said}}}"
-
-    def said(self, key: str) -> str:
-        """Both in one text."""
-        unit = self.missing(key)
-        gone = f"{key} == 'unavailable' || {key} == 'unknown'"
-        return f"{{{gone} ? '{unit}' : '{self.number(key)} {unit.rsplit(' : ', 1)[1][1:-2] if unit.count('?') == 2 else unit}'}}"
+        """A number the panel itself changes, at the decimals of its step."""
+        return tenths(key, self.b.texts["decimal"], self.values["step"])
 
     def holds(self, words: str) -> bool:
         return all(any(self.fact(w) for w in word.split("|")) for word in words.split())
@@ -150,7 +124,7 @@ class _Maker:
         return _NAME.sub(lambda m: tiles._js(x) if isinstance(x := self.value(m[1]), float) else str(x), v)
 
     def each(self, step: dict[str, Any], into: list[dict[str, Any]]) -> None:
-        for i, it in enumerate(self.fill(step["each"])):
+        for i, it in enumerate(self.fill(step["each"]), len(into)):
             self.values |= {"i": i, "it": it, "word": self.labels.get(it, str(it)) if not isinstance(it, list) else ""}
             if not self.holds(self.fill(step.get("if", ""))):
                 continue

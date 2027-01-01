@@ -90,6 +90,7 @@
      "icon": null,
      "lines": 1,
      "name": null,
+     "say": "{txt}",
      "shown": 5
     },
     "root": {

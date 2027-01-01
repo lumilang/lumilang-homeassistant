@@ -46,13 +46,21 @@
   ]
  },
  "bindings": {
+  "t0.cur": {
+   "as": "reading",
+   "attribute": "current_temperature",
+   "decimal": ".",
+   "default": "",
+   "entity_id": "climate.living"
+  },
   "t0.mode": {
    "as": "string",
-   "template": "{% set t %}{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ '· ' ~ t.split(' · ')[0] if ' · ' in t else '' }}"
-  },
-  "t0.now": {
-   "as": "string",
-   "template": "{% set t %}{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ t.split(' · ')[-1] }}"
+   "default": "Entity not available",
+   "entity_id": "climate.living",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   },
   "t0.sel": {
    "as": "number",
@@ -67,7 +75,7 @@
   "t0.sp": {
    "as": "number",
    "attribute": "temperature",
-   "default": 21,
+   "default": 20,
    "entity_id": "climate.living"
   },
   "t0.tone": {
@@ -230,6 +238,8 @@
      "lines": 1,
      "lo": 7,
      "name": null,
+     "now": "{now}",
+     "say": "{txt}",
      "step": 0.5
     },
     "root": {
@@ -300,7 +310,9 @@
             {
              "class": "state",
              "max-lines": 1,
-             "text": "{now}",
+             "text": {
+              "param": "now"
+             },
              "type": "label"
             },
             {
@@ -548,7 +560,7 @@
        "style": {
         "background-color": "surface-1",
         "border-color": "muted",
-        "border-radius": "2.5mm",
+        "border-radius": "3mm",
         "border-width": 1
        },
        "type": "col",
@@ -622,6 +634,7 @@
        "lo": 7,
        "max-height": "39mm",
        "name": "Living",
+       "now": "{t0.cur == '' ? '' : '{t0.cur} °C ·'}",
        "span": 1,
        "step": 0.5,
        "type": "climate",

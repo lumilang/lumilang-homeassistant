@@ -28,6 +28,13 @@
    "part": "first",
    "unit": "%"
   },
+  "t0.num": {
+   "as": "reading",
+   "decimal": ".",
+   "default": "",
+   "entity_id": "sensor.humidity",
+   "percent": "{n}%"
+  },
   "t0.range": {
    "decimal": ".",
    "default": "",
@@ -230,8 +237,14 @@
    "part": "since",
    "unit": "%"
   },
-  "t0.txt": {
-   "template": "{% if has_value('sensor.humidity') %}{{ (states('sensor.humidity', rounded=True)) | string | replace('.', '.') }}%{% elif is_state('sensor.humidity', 'unavailable') %}Unavailable{% elif is_state('sensor.humidity', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.unit": {
+   "as": "unit",
+   "default": "Entity not available",
+   "entity_id": "sensor.humidity",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
@@ -314,7 +327,8 @@
      "icon": null,
      "lines": 1,
      "name": null,
-     "now": "Now"
+     "now": "Now",
+     "say": "{txt}"
     },
     "root": {
      "children": [
@@ -376,7 +390,9 @@
             },
             {
              "class": "big",
-             "text": "{txt}",
+             "text": {
+              "param": "say"
+             },
              "type": "label",
              "width": "fill"
             }
@@ -1291,6 +1307,7 @@
        "max-height": "39mm",
        "name": "Humidity",
        "now": "Now",
+       "say": "{t0.num}{t0.num == '' || t0.unit == '' ? '' : ' '}{t0.unit}",
        "span": 1,
        "type": "history",
        "when": {
