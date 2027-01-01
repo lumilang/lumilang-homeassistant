@@ -8,24 +8,74 @@
     "columns": { "opt": "chart", "any": ["columns"] },
     "chart": { "opt": "chart", "any": ["line", "columns", "segments", "area"] },
     "choice": { "attr": "modes", "least": 2 },
-    "many": { "attr": "modes", "least": 4 }
+    "many": { "attr": "modes", "least": 4 },
+    "options": { "attr": "modes", "least": 1 },
+    "flips": { "all": "taps !own" },
+    "controls": { "all": "flips wide" },
+    "stops": { "is": ["cover", "valve"], "bit": 8 },
+    "latches": { "bit": 1 },
+    "placed": { "attr": "current_position" },
+    "slides": { "attr": "current_position", "bit": 4 },
+    "tilts": { "attr": "current_tilt_position", "bit": 128 },
+    "opens": { "bit": 1 },
+    "closes": { "bit": 2 },
+    "shutter": { "all": "card controls opens closes" },
+    "coded": { "attr": "code_format" },
+    "arms1": { "bit": 1, "unsaid": true },
+    "arms2": { "bit": 2, "unsaid": true },
+    "arms4": { "bit": 4, "unsaid": true },
+    "ranged": { "is": ["climate"], "bit": 2 }
   },
   "domains": {
-    "climate": { "modes": "<<a.hvac_modes>>", "set": "set_hvac_mode", "field": "hvac_mode" },
-    "water_heater": { "modes": "<<a.operation_list>>", "set": "set_operation_mode", "field": "operation_mode" }
+    "climate": { "modes": "<<a.hvac_modes>>", "set": "set_hvac_mode", "field": "hvac_mode", "tenths": true },
+    "water_heater": { "modes": "<<a.operation_list>>", "set": "set_operation_mode", "field": "operation_mode", "tenths": true },
+    "select": { "modes": "<<a.options>>", "set": "select_option", "field": "option" },
+    "input_select": { "modes": "<<a.options>>", "set": "select_option", "field": "option" },
+    "fan": { "level": "percentage", "send": "set_percentage", "field": "percentage" },
+    "humidifier": { "level": "humidity", "send": "set_humidity", "field": "humidity" },
+    "valve": { "level": "current_position", "send": "set_valve_position", "field": "position", "needs": 4 }
+  },
+  "defaults": {
+    "anchor": "bottom", "bar": "lvl", "close": 0, "data": {},
+    "head": { "type": "label", "class": "name", "width": "fill", "text": "<<name>>" },
+    "unlocked": [{ "condition": "template", "value_template": "{{ not is_state('<<id>>', 'locked') }}" }],
+    "ends": "state_attr('<<id>>', 'target_temp_low') is not none and state_attr('<<id>>', 'target_temp_high') is not none"
   },
   "mega": { "W": "MW", "kW": "GW", "Wh": "MWh", "kWh": "GWh", "B": "MB", "kB": "GB" },
-  "tone": { "bind": { "tone": { "entity_id": "<<id>>", "map": "<<tones>>", "as": "number", "default": 0 } } },
+  "tone": [
+    { "if": "!toned", "state": { "tone": 0 } },
+    { "if": "toned", "bind": { "tone": { "entity_id": "<<id>>", "map": "<<tones>>", "as": "number", "default": 0 } } }
+  ],
+  "switch": [
+    { "with": ["tone"], "node": { "type": "info", "say": "{<<tid>>.word}" },
+      "bind": { "on": { "entity_id": "<<id>>", "map": { "<<lit>>": 1 }, "as": "number", "default": 0 }, "word": "<<words>>" } },
+    { "if": "taps", "node": { "type": "tile" }, "set": { "flip": "'<<on>>' if (value | int(0 if is_state('<<id>>', '<<lit>>') else 1)) else '<<off>>'" } },
+    { "if": "taps stops", "set": { "flip": "'stop_<<domain>>' if states('<<id>>') in ('opening', 'closing') else (<<flip>>)" } },
+    { "if": "taps", "do": { "tap": [{ "action": "<<domain>>.{{ <<flip>> }}", "target": { "entity_id": "<<id>>" } }] } },
+    { "if": "own", "do": { "tap": "<<o.tap>>" } }
+  ],
+  "level": [
+    { "bind": { "<<bar>>": { "entity_id": "<<id>>", "attribute": "<<level>>", "as": "number", "default": 0 } },
+      "do": { "<<bar>>": [{ "action": "<<domain>>.<<send>>", "target": { "entity_id": "<<id>>" }, "data": { "<<field>>":
+        "{{ [[((value | int(state_attr('<<id>>', '<<level>>') | float(0) | round | int)) / <<snap>>) | round * <<snap>> | round | int, <<a.min_humidity|0>> | int] | max, <<a.max_humidity|100>> | int] | min }}" } }] } }
+  ],
+  "choose": [
+    { "body": { "type": "row", "width": "fill", "columns": 3, "gap": "1.5mm", "scroll": "y", "children": [] },
+      "bind": { "sel": { "entity_id": "<<id>>", "map": "<<places modes>>", "as": "number", "default": -1 } },
+      "keys": { "each": "<<modes>>",
+        "node": { "type": "button", "id": "<<tid>>s_<<i>>", "class": "key", "width": "fill", "text": "<<word>>", "checked": "{<<tid>>.sel == <<i>>}", "on": { "tap": { "set": { "<<tid>>.sheet": 0 }, "emit": "<<tid>>.o<<i>>" } } },
+        "do": { "o<<i>>": [{ "action": "<<domain>>.<<set>>", "target": { "entity_id": "<<id>>" }, "data": { "<<field>>": "<<it>>" } }] } } }
+  ],
   "sheet": {
     "state": { "sheet": 0 },
     "layer": {
-      "id": "<<tid>>s", "anchor": "bottom", "dismiss": "button", "hidden": "{<<tid>>.sheet < 1}",
+      "id": "<<tid>>s", "anchor": "<<anchor>>", "dismiss": "button", "hidden": "{<<tid>>.sheet < 1}",
       "root": {
         "type": "col", "width": "fill", "padding": "1.5mm", "gap": "1mm",
         "style": { "background-color": "surface-1", "border-width": 1, "border-color": "muted", "border-radius": "3mm" },
         "children": [
           { "type": "row", "gap": "2mm", "align": "center", "width": "fill", "children": [
-            { "type": "label", "class": "name", "width": "fill", "text": "<<name>>" },
+            "<<head>>",
             { "type": "button", "id": "<<tid>>s_x", "class": "feature", "text": "\ue4f6", "on": { "tap": { "set": { "<<tid>>.sheet": 0 } } } }
           ] }
         ]
@@ -33,17 +83,9 @@
     }
   },
   "light": [
-    { "node": { "type": "tile", "say": "{<<tid>>.on == 1 && <<tid>>.lvl > 0 ? '<<level>>' : <<tid>>.word}" },
-      "with": ["tone"],
-      "bind": {
-        "on": { "entity_id": "<<id>>", "map": { "on": 1 }, "as": "number", "default": 0 },
-        "lvl": { "entity_id": "<<id>>", "attribute": "brightness", "as": "number", "default": 0 },
-        "word": "<<words>>"
-      },
-      "do": { "tap": [{ "action": "light.{{ 'turn_on' if (value | int(0 if is_state('<<id>>', 'on') else 1)) else 'turn_off' }}", "target": { "entity_id": "<<id>>" } }] }
-    },
-    { "if": "readonly", "node": { "type": "info" } },
-    { "if": "own", "do": { "tap": "<<o.tap>>" } },
+    { "with": ["switch"] },
+    { "node": { "say": "{<<tid>>.on == 1 && <<tid>>.lvl > 0 ? '<<percent lvl / 2.55>>' : <<tid>>.word}" },
+      "bind": { "lvl": { "entity_id": "<<id>>", "attribute": "brightness", "as": "number", "default": 0 } } },
     { "if": "wide taps dims", "rows": 2,
       "node": { "type": "dimmer", "fill": "fill_light", "hi": 255 },
       "do": { "lvl": [{ "action": "light.turn_on", "target": { "entity_id": "<<id>>" }, "data": { "brightness": "{{ value | int(state_attr('<<id>>', 'brightness') or 255) }}" } }] } },
@@ -93,11 +135,30 @@
         { "type": "label", "class": "big", "width": "fill", "text-align": "center", "text": "<<number sp>>" },
         { "type": "button", "id": "<<tid>>s_up", "class": "feature", "text": "\ue3d4", "on": { "tap": { "set": { "<<tid>>.sp": "{clamp(<<tid>>.sp + <<step>>, <<a.min_temp|7>>, <<a.max_temp|35>>)}" }, "emit": "<<tid>>.sp" } } }
       ] } },
-    { "if": "choice", "body": { "type": "row", "width": "fill", "columns": 3, "gap": "1.5mm", "scroll": "y", "children": [] },
-      "bind": { "sel": { "entity_id": "<<id>>", "map": "<<places modes>>", "as": "number", "default": -1 } },
-      "keys": { "each": "<<modes>>",
-        "node": { "type": "button", "id": "<<tid>>s_<<i>>", "class": "key", "width": "fill", "text": "<<word>>", "checked": "{<<tid>>.sel == <<i>>}", "on": { "tap": { "set": { "<<tid>>.sheet": 0 }, "emit": "<<tid>>.o<<i>>" } } },
-        "do": { "o<<i>>": [{ "action": "<<domain>>.<<set>>", "target": { "entity_id": "<<id>>" }, "data": { "<<field>>": "<<it>>" } }] } } },
+    { "if": "choice", "with": ["choose"] },
+    { "if": "card", "rows": 2, "state": { "unit": " <<unit>>" },
+      "node": { "type": "card_climate", "say": "{<<tid>>.mode}{<<tid>>.cur == '' ? '' : ' · <<number cur>> <<unit>>'}", "label": "<<t.target>>",
+        "l_low": "<<t.heats_to>>", "l_high": "<<t.cools_to>>", "narrow": "<<narrow>>", "digits": "<<digits>>" },
+      "bind": {
+        "two": { "template": "{{ 0 }}", "as": "number", "default": 0 },
+        "one": { "template": "{{ 0 if state_attr('<<id>>', 'temperature') is none else 1 }}", "as": "number", "default": 0 },
+        "low": { "entity_id": "<<id>>", "attribute": "target_temp_low", "as": "number", "default": "<<a.min_temp|7>>" },
+        "high": { "entity_id": "<<id>>", "attribute": "target_temp_high", "as": "number", "default": "<<a.max_temp|35>>" }
+      } },
+    { "if": "card !ranged", "bind": { "aim": { "template": "–" } } },
+    { "if": "card ranged",
+      "bind": {
+        "two": { "template": "{{ 1 if <<ends>> else 0 }}", "as": "number", "default": 0 },
+        "aim": { "template": "{% if <<ends>> %}<<shown target_temp_low>>–<<shown target_temp_high>> <<unit>>{% else %}–{% endif %}" }
+      },
+      "do": {
+        "low": [{ "action": "climate.set_temperature", "target": { "entity_id": "<<id>>" }, "data": {
+          "target_temp_low": "{{ value | float(state_attr('<<id>>', 'target_temp_low') | float(<<a.min_temp|7>>)) }}",
+          "target_temp_high": "{{ state_attr('<<id>>', 'target_temp_high') | float(<<a.max_temp|35>>) }}" } }],
+        "high": [{ "action": "climate.set_temperature", "target": { "entity_id": "<<id>>" }, "data": {
+          "target_temp_low": "{{ state_attr('<<id>>', 'target_temp_low') | float(<<a.min_temp|7>>) }}",
+          "target_temp_high": "{{ value | float(state_attr('<<id>>', 'target_temp_high') | float(<<a.max_temp|35>>)) }}" } }]
+      } },
     { "if": "alone", "rows": 1,
       "page": { "type": "col", "class": "tile", "id": "<<tid>>", "align": "center", "justify": "center", "gap": "1.5mm", "children": [
         { "type": "label", "class": "name", "text": "<<name>>" },
@@ -114,5 +175,83 @@
       "row": { "each": "<<modes>>", "node": { "type": "button", "id": "<<tid>>_m<<i>>", "class": "key", "width": "fill", "text": "<<word>>", "checked": "{<<tid>>.sel == <<i>>}", "on": { "tap": "<<tid>>.o<<i>>" } } } },
     { "if": "alone many",
       "row": { "each": ["{<<tid>>.mode}"], "node": { "type": "button", "id": "<<tid>>_mode", "class": "key", "width": "fill", "text": "<<it>>", "on": { "tap": { "set": { "<<tid>>.sheet": 1 } } }, "when": { "round": { "hidden": true } } } } }
+  ],
+  "toggle": [
+    { "with": ["switch"] },
+    { "if": "controls leveled", "with": ["level"], "rows": 2,
+      "node": { "type": "dimmer", "say": "{<<tid>>.word}{<<tid>>.tone > 0 ? ' · <<percent lvl>>' : ''}" } }
+  ],
+  "fan": { "with": ["toggle"] },
+  "cover": [
+    { "with": ["switch"] },
+    { "if": "placed !slides|!controls", "node": { "say": "{<<tid>>.word}{<<tid>>.tone > 0 ? ' · <<percent pos>>' : ''}" },
+      "bind": { "pos": { "entity_id": "<<id>>", "attribute": "current_position", "as": "number", "default": 0 } } },
+    { "if": "controls slides", "set": { "level": "current_position", "send": "set_cover_position", "field": "position" }, "with": ["level"],
+      "node": { "say": "{<<tid>>.word}{<<tid>>.tone > 0 ? ' · <<percent lvl>>' : ''}" } },
+    { "if": "controls slides|tilts !shutter", "rows": 2, "node": { "type": "dimmer", "fill": "fill_shade" } },
+    { "if": "controls slides tilts !shutter", "set": { "bar": "tilt" }, "node": { "type": "blind_pair", "pos_text": "<<t.position>>", "tilt_text": "<<t.tilt>>" } },
+    { "if": "2x2 controls slides tilts !shutter", "rows": 3, "node": { "type": "blind" } },
+    { "if": "controls tilts !shutter", "set": { "level": "current_tilt_position", "send": "set_cover_tilt_position", "field": "tilt_position" }, "with": ["level"] },
+    { "if": "shutter", "rows": 2, "node": { "type": "card_blind", "no_halt": 1 }, "do": {
+      "raise": [{ "action": "cover.open_cover", "target": { "entity_id": "<<id>>" } }], "lower": [{ "action": "cover.close_cover", "target": { "entity_id": "<<id>>" } }] } },
+    { "if": "shutter 2x2 slides", "rows": 3, "node": { "type": "card_blind_rail" } },
+    { "if": "shutter stops", "node": { "no_halt": 0 }, "do": { "halt": [{ "action": "cover.stop_cover", "target": { "entity_id": "<<id>>" } }] } }
+  ],
+  "lock": [
+    { "with": ["switch"] },
+    { "if": "flips !card", "do": { "tap": [{ "if": "<<unlocked>>", "then": [{ "action": "lock.lock", "target": { "entity_id": "<<id>>" } }], "else": [{ "action": "lock.unlock", "target": { "entity_id": "<<id>>" } }] }] } },
+    { "if": "flips !card latches", "set": { "anchor": "center", "head": { "type": "label", "class": "name", "width": "fill", "text": "<<ask>>" } } },
+    { "if": "flips !card latches", "with": ["sheet"], "node": { "type": "guard" },
+      "do": { "tap": [{ "if": "<<unlocked>>", "then": [{ "action": "lock.lock", "target": { "entity_id": "<<id>>" } }] }],
+        "unlock": [{ "action": "lock.unlock", "target": { "entity_id": "<<id>>" } }], "open": [{ "action": "lock.open", "target": { "entity_id": "<<id>>" } }] },
+      "body": { "type": "row", "gap": "2mm", "align": "center", "width": "fill", "children": [
+        { "type": "button", "id": "<<tid>>s_n", "class": "key", "width": "fill", "text": "<<t.cancel>>", "on": { "tap": { "set": { "<<tid>>.sheet": 0 } } } },
+        { "type": "button", "id": "<<tid>>s_y", "class": "key", "width": "fill", "text": "<<t.unlock>>", "on": { "tap": { "set": { "<<tid>>.sheet": 0 }, "emit": "<<tid>>.unlock" } } },
+        { "type": "button", "id": "<<tid>>s_o", "class": "key", "width": "fill", "text": "<<t.open_lock>>", "on": { "tap": { "set": { "<<tid>>.sheet": 0 }, "emit": "<<tid>>.open" } } }
+      ] } }
+  ],
+  "button": [
+    { "node": { "type": "action" }, "do": { "tap": [{ "action": "<<domain>>.<<press>>", "target": { "entity_id": "<<id>>" } }] } },
+    { "if": "own", "do": { "tap": "<<o.tap>>" } }
+  ],
+  "number": [
+    { "if": "!flips|!spans", "with": ["sensor"] },
+    { "if": "flips spans", "rows": 2, "node": { "type": "setting", "say": "<<said v>>", "lo": "<<a.min|0>>", "hi": "<<a.max|100>>", "step": "<<a.step|1>>" },
+      "bind": { "v": { "entity_id": "<<id>>", "as": "state", "default": "unavailable" }, "lvl": { "entity_id": "<<id>>", "as": "number", "default": "<<a.min|0>>" } },
+      "do": { "lvl": [{ "action": "<<domain>>.set_value", "target": { "entity_id": "<<id>>" }, "data": { "value": "{{ value | float(states('<<id>>') | float(<<a.min|0>>)) }}" } }] } }
+  ],
+  "select": [
+    { "if": "!flips|!options", "with": ["sensor"] },
+    { "if": "flips options", "with": ["tone", "sheet", "choose"], "node": { "type": "opener", "say": "{<<tid>>.word}" }, "bind": { "word": "<<words>>" } }
+  ],
+  "vacuum": [
+    { "with": ["switch"] },
+    { "if": "controls", "rows": 2, "node": { "type": "vacuum" }, "do": {
+      "go": [{ "action": "vacuum.start", "target": { "entity_id": "<<id>>" } }], "stop": [{ "action": "vacuum.pause", "target": { "entity_id": "<<id>>" } }],
+      "dock": [{ "action": "vacuum.return_to_base", "target": { "entity_id": "<<id>>" } }] } }
+  ],
+  "alarm": [
+    { "with": ["sensor"] },
+    { "if": "flips coded", "set": { "anchor": "fill", "close": "{0 - <<tid>>.sheet}", "data": { "code": "{{ ((value | int(0)) | abs | string)[1:] }}" },
+      "head": { "type": "row", "gap": "2mm", "align": "center", "justify": "center", "width": "fill", "height": "7mm", "children": [
+        { "type": "box", "class": "dot", "hidden": "{<<tid>>.sheet < 10}" },
+        { "type": "box", "class": "dot", "hidden": "{<<tid>>.sheet < 100}" },
+        { "type": "box", "class": "dot", "hidden": "{<<tid>>.sheet < 1000}" },
+        { "type": "box", "class": "dot", "hidden": "{<<tid>>.sheet < 10000}" },
+        { "type": "box", "class": "dot", "hidden": "{<<tid>>.sheet < 100000}" },
+        { "type": "box", "class": "dot", "hidden": "{<<tid>>.sheet < 1000000}" }
+      ] } } },
+    { "if": "flips", "with": ["sheet"], "node": { "type": "opener" } },
+    { "if": "flips coded", "root": { "height": "fill", "style": { "background-color": "bg" } },
+      "body": { "type": "row", "width": "fill", "columns": 6, "gap": "1mm", "children": [] },
+      "keys": { "each": [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+        "node": { "type": "button", "id": "<<tid>>s_<<it>>", "class": "key", "width": "fill", "text": "<<word>>", "on": { "tap": { "set": { "<<tid>>.sheet": "{<<tid>>.sheet < 1000000 ? <<tid>>.sheet * 10 + <<it>> : <<tid>>.sheet}" } } } } } },
+    { "if": "flips coded",
+      "keys": { "each": [""], "node": { "type": "button", "id": "<<tid>>s_bs", "class": ["key", "glyph_key"], "width": "fill", "text": "\ue058", "on": { "tap": { "set": { "<<tid>>.sheet": "{<<tid>>.sheet >= 10 ? floor(<<tid>>.sheet / 10) : 1}" } } } } } },
+    { "if": "flips", "body": { "type": "row", "gap": "2mm", "align": "center", "width": "fill", "children": [] },
+      "keys": { "each": [["disarm", "<<t.disarm>>", "flips"], ["arm_home", "<<t.arm_home>>", "arms1"], ["arm_away", "<<t.arm_away>>", "arms2"], ["arm_night", "<<t.arm_night>>", "arms4"]],
+        "if": "<<it.2>>",
+        "node": { "type": "button", "id": "<<tid>>s_<<it.0>>", "class": "key", "width": "fill", "text": "<<it.1>>", "on": { "tap": { "set": { "<<tid>>.sheet": "<<close>>" }, "emit": "<<tid>>.<<it.0>>" } } },
+        "do": { "<<it.0>>": [{ "action": "alarm_control_panel.alarm_<<it.0>>", "target": { "entity_id": "<<id>>" }, "data": "<<data>>" }] } } }
   ]
 }

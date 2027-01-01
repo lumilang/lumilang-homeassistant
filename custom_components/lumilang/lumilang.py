@@ -249,8 +249,10 @@ def _instances(doc: dict[str, Any]) -> list[tuple[str, Any, frozenset[str]]]:
         def find(x: Any) -> None:
             if isinstance(x, dict):
                 if x.get("type") in comps and isinstance(x.get("id"), str):
-                    own = comps[x["type"]].get("params")
-                    walk(comps[x["type"]].get("root"), f"{prefix}{x['id']}.", depth + 1, frozenset(own or ()))
+                    own = comps[x["type"]].get("params") or {}
+                    given = {k: v for k, v in own.items() if k not in x}  # a default reads the instance's own keys
+                    out.append((f"{prefix}{x['id']}.", given, frozenset()))
+                    walk(comps[x["type"]].get("root"), f"{prefix}{x['id']}.", depth + 1, frozenset(own))
                 for y in x.values():
                     find(y)
             elif isinstance(x, list):

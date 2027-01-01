@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 import json
 import logging
 from pathlib import Path
@@ -30,12 +31,13 @@ from . import (
     history as histories,
     icons,
     robot,
+    tile_kinds,
     todo as todos,
 )
 from .calls import only_from
 from .const import PICTURE_STAND_SECONDS
 from .library import PREFIX
-from .values import Expr, calc, chain, check, cmp, lone_key, pick, read, tenths
+from .values import Expr, calc, chain, check, cmp, lone_key, pick, read
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -140,17 +142,6 @@ TONE: dict[str, dict[str, str]] = {
     "water_heater": dict.fromkeys(("eco", "electric", "gas", "heat_pump", "high_demand", "performance"), "heat"),
 }
 _COVER_ATTRS = (("current_position", 4), ("current_tilt_position", 128))  # with the feature bit that sets it
-STOP = 8  # CoverEntityFeature.STOP and ValveEntityFeature.STOP
-LOCK_OPEN = 1  # LockEntityFeature.OPEN
-STOPS = {"cover": "stop_cover", "valve": "stop_valve"}
-# A domain's level bar: (attribute 0..100, service, its field, the supported_features bit it needs or 0, the
-# attributes bounding it). A dragged value is clamped to those bounds, as HA refuses one outside them.
-LEVELS = {
-    "fan": ("percentage", "fan.set_percentage", "percentage", 0, None),  # snapped to percentage_step, 0 is off
-    "humidifier": ("humidity", "humidifier.set_humidity", "humidity", 0, ("min_humidity", "max_humidity")),
-    "valve": ("current_position", "valve.set_valve_position", "position", 4, None),
-}
-LEVEL_TEXT = ("fan", "humidifier", "valve")
 COLOUR_MODES = ("color_temp", "hs", "rgb", "rgbw", "rgbww", "xy")
 # The parts a tile's `features` may name, the editor's ticks: the domains drawing it, the least tile size, what the
 # entity must have (`color_modes`: one of these supported, `numeric`: a number state) and whether it is drawn unasked.
@@ -172,16 +163,7 @@ OPTIONAL_PARTS: dict[str, dict[str, Any]] = {
     "status": {"domains": ("alarm_control_panel",), "size": "2x2", "needs": {}, "unasked": False},
     "forecast": {"domains": ("weather",), "size": "2x2", "needs": {}},
 }
-# A thermostat's domain: (its modes attribute, the service setting one, that service's field).
-THERMOSTATS = {
-    "climate": ("hvac_modes", "set_hvac_mode", "hvac_mode"),
-    "water_heater": ("operation_list", "set_operation_mode", "operation_mode"),
-}
-CODE_DIGITS = 6  # 1 + 6 digits stays exact in the panel's float32 state
 MAX_OPTIONS = 12
-# A colour card: three white temperatures (K) and six hues (HA's hs_color, full saturation).
-KELVIN = (2700, 4000, 6500)
-HUES = (0, 30, 60, 120, 220, 280)
 # The glass's own texts in English, for a compile without HA; async_texts() reads HA's language.
 _EN = json.loads((Path(__file__).parent / "translations" / "en.json").read_text("utf-8"))
 TEXTS: dict[str, str] = _EN["config_panel"]["panel"]
@@ -229,11 +211,9 @@ def _part(b: Build, feature: str) -> bool:
 
 def _leveled(entity: Entity) -> bool:
     """Whether the entity has a level bar: its domain has one, it reports the level and supports setting it."""
-    level = LEVELS.get(entity.domain)
-    return (
-        level is not None
-        and entity.attributes.get(level[0]) is not None
-        and (not level[3] or _supports(entity, level[3]))
+    level = tile_kinds.DATA["domains"].get(entity.domain, {})
+    return entity.attributes.get(level.get("level")) is not None and (
+        "needs" not in level or _supports(entity, level["needs"])
     )
 
 
@@ -604,7 +584,14 @@ def _texts(
         }
     ]
     if state:
-        kids.append({"type": "label", "class": "big" if reading else "state", "width": "fill", "text": bottom or {"param": "say"}})
+        kids.append(
+            {
+                "type": "label",
+                "class": "big" if reading else "state",
+                "width": "fill",
+                "text": bottom or {"param": "say"},
+            }
+        )
     return {"type": "col", "width": "fill", "justify": "center", "gap": "0.5mm", "children": kids}
 
 
@@ -832,11 +819,6 @@ def _card_rail(key: str, fill: Any, closes: bool = False, rail: Any = "rail") ->
     }
 
 
-# A level in words follows the finger: `lvl` is what the slider shows, `pct` the percent sign as the language sets it.
-_LEVEL = "{live > 0 && lvl > 0 ? fixed(lvl, 0) : ''}{live > 0 && lvl > 0 ? pct : txt}"
-_POSITION = "{lvl > 0 ? word : txt}{lvl > 0 ? ' · ' : ''}{lvl > 0 ? fixed(lvl, 0) : ''}{lvl > 0 ? pct : ''}"
-
-
 # The setpoint, its decimals fixed by `step` so the number keeps its place (SPEC.md UI-7); the state line says °C.
 _SP = {
     "type": "label",
@@ -976,12 +958,6 @@ _WEEK = {
         }
     ],
 }
-
-
-def _thermostat(**props: Any) -> dict[str, Any]:
-    """The name and state, the setpoint read at the end."""
-    setpoint = {**_SP, "text": "{sp}°", "width": "15mm", "text-align": "end"}
-    return {"params": _CLIMATE, "root": _tile(_chip(), _texts(), setpoint, **props)}
 
 
 def _dimmer(opens: bool = False) -> dict[str, Any]:
@@ -1687,11 +1663,10 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "root": _tile(_by_pressed_chip({**_texts(), "id": "head", **_MORE}), _SWITCH),
     },
     "card_dimmer": {
-        "params": {**_NAMED, **_RANGE, "fill": "fill", "rail": "rail", "narrow": 0, "live": 0},
+        "params": {**_NAMED, **_RANGE, "fill": "fill", "rail": "rail", "narrow": 0},
         "root": _featured(
             None,
             _card_rail("lvl", {"param": "fill"}, rail={"param": "rail"}),
-            bottom=_LEVEL,
             end=(_SWITCH,),
             **_MORE,
         ),
@@ -1703,7 +1678,6 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             _chip(),
             _SHUTTER,
             _card_rail("lvl", "fill_shade", closes=True, rail="rail_shade"),
-            bottom=_POSITION,
             **_MORE,
         ),
     },
@@ -1749,9 +1723,6 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             **_TAP,
         ),
     },
-    "thermostat": _thermostat(),
-    # Where no keys fit beside or below the name: the setpoint read here, set in the sheet a tap opens.
-    "thermostat_more": _thermostat(on={"tap": _OPEN}),
     "climate": {
         "params": _CLIMATE,
         "root": _featured(_chip(opens=True), _row(_setpoint("-"), _SP, _setpoint("+"), width="fill")),
@@ -2126,30 +2097,6 @@ def _add(tile: Tile, *parts: Tile) -> Tile:
     return tile
 
 
-def _option_sheet(
-    b: Build,
-    options: list[str],
-    labels: dict[str, str],
-    service: str,
-    field_name: str,
-    head: dict[str, Any] | None = None,
-    pick: bool = True,
-) -> Tile:
-    """Pick one of `options`, the current one checked, each a service call; `head` above them; none unless `pick`."""
-    e = b.entity.entity_id
-    options = options[:MAX_OPTIONS] if pick else []
-    shown = [labels.get(o, o) for o in options]
-    body = [*([head] if head else []), *([_choices(b, shown, "o", b.key("sel"))] if pick else [])]
-    sheet = _sheet(b, b.name, *body)
-    if not pick:
-        return sheet
-    sel = {"entity_id": e, "map": {o: i for i, o in enumerate(options)}, "as": "number", "default": -1}
-    sheet.bindings[b.key("sel")] = sel
-    for i, o in enumerate(options):
-        sheet.actions[b.key(f"o{i}")] = _call(b, service, **{field_name: o})
-    return sheet
-
-
 # --- per kind ------------------------------------------------------------------------------
 
 
@@ -2236,46 +2183,11 @@ def _call(b: Build, service: str, **data: Any) -> list[dict[str, Any]]:
     return [step]
 
 
-def _level(
-    b: Build, key: str, attribute: str, service: str, field_name: str, bounds: tuple[str, str] | None = None
-) -> Tile:
-    """`key` following `attribute` (0..100), and the drag's service call, clamped to the `bounds` attributes."""
-    e = b.entity.entity_id
-    now = f"(state_attr('{e}', '{attribute}') | float(0)) | round | int"
-    # No value (an emulator, an old panel): keep the current level rather than send 0.
-    value = f"value | int({now})"
-    if (step := b.entity.attributes.get("percentage_step")) and attribute == "percentage" and 1 < step < 100:
-        # A fan's speeds: the nearest (0, off, at the left end), not 1 % of a three-speed fan.
-        value = f"((({value}) / {step}) | round * {step}) | round | int"
-    if bounds:
-        lo, hi = (b.entity.attributes.get(name) for name in bounds)
-        value = f"[[{value}, {int(lo if lo is not None else 0)}] | max, {int(hi if hi is not None else 100)}] | min"
-    action = _call(b, service, **{field_name: f"{{{{ {value} }}}}"})
-    return Tile({}, {b.key(key): {"template": f"{{{{ {now} }}}}"}}, {b.key(key): action})
-
-
 def toggle(b: Build, span: int) -> Tile:
-    e = b.entity
-    lit_state, on_svc, off_svc = TOGGLE_DOMAINS.get(e.domain, ("on", "turn_on", "turn_off"))
-    bindings = {b.key("on"): _lit(b, lit_state), b.key("txt"): _state_text(b)}
-    if b.tap == "none":
-        return _add(Tile(_instance(b, "info"), bindings), _tone(b))
-    # No value: flip the current state, as a tap on an unchecked tile would.
-    want_on = f"value | int(0 if is_state('{e.entity_id}', '{lit_state}') else 1)"
-    service = f"{e.domain}.{{{{ '{on_svc}' if ({want_on}) else '{off_svc}' }}}}"
-    if e.domain in STOPS and _supports(e, STOP):  # a moving cover or valve stops, as HA's own toggle does
-        moving = f"states('{e.entity_id}') in ('opening', 'closing')"
-        service = (
-            f"{e.domain}.{{{{ '{STOPS[e.domain]}' if {moving} else ('{on_svc}' if ({want_on}) else '{off_svc}') }}}}"
-        )
-    actions = _tap(b, [{"action": service, "target": {"entity_id": e.entity_id}}])
-    return _add(Tile(_instance(b, "tile"), bindings, actions), _tone(b))
-
-
-def _from_data(kind: str, b: Build) -> Tile:
-    from . import tile_kinds  # noqa: PLC0415
-
-    return tile_kinds.build(kind, b)
+    """The switch of a kind that says its own text (`txt`)."""
+    t = tile_kinds.build("toggle", b)
+    del t.node["say"], t.bindings[b.key("word")]
+    return t
 
 
 def _listed(x: Any) -> Any:
@@ -2293,135 +2205,16 @@ def _controls(b: Build) -> bool:
     return b.wide and b.tap == "toggle" and b.touch
 
 
-def light(b: Build, span: int) -> Tile:
-    if not b.card:
-        return _from_data("light", b)
-    t = toggle(b, span)
-    e = b.entity.entity_id
-    t.bindings[b.key("txt")] = {
-        "template": _known(
-            b,
-            f"{{% set s = states('{e}') %}}"
-            f"{{% if s == 'on' and state_attr('{e}', 'brightness') %}}"
-            + _pct(b, f"((state_attr('{e}', 'brightness') | int(0)) / 2.55) | round | int")
-            + f"{{% else %}}{{{{ {_jinja_map(b.state_labels, 's')} }}}}{{% endif %}}",
-        )
-    }
-    if not b.wide or b.tap == "none" or not b.touch:
-        return t
-    now = f"((state_attr('{e}', 'brightness') | int(0)) / 2.55) | round | int"
-    # No value: keep the current brightness; 0 would switch the light off.
-    keep = f"((state_attr('{e}', 'brightness') or 255) / 2.55) | round | int"
-    level = Tile(
-        {},
-        {b.key("lvl"): {"template": f"{{{{ {now} if is_state('{e}', 'on') else 0 }}}}"}},
-        {b.key("lvl"): _call(b, "light.turn_on", brightness_pct=f"{{{{ value | int({keep}) }}}}")},
-    )
-    if not _part(b, "brightness"):  # an on/off light drew a bar too: every drag only switched it
-        return t
-    modes = set(b.entity.attributes.get("supported_color_modes") or [])
-    colour = _part(b, "color")
-    temps, hues = colour and "color_temp" in modes, colour and bool(modes & set(COLOUR_MODES[1:]))
-    t.rows = 2
-    if not (temps or hues):
-        return _as(t, "dimmer", level, fill="fill_light")
-    return _as(t, "dimmer_more", level, _colour_card(b, temps, hues), fill="fill_light")
-
-
-def _colour_card(b: Build, temps: bool, hues: bool) -> Tile:
-    """Whites by colour temperature and full-saturation hues, each a light.turn_on."""
-    labels: list[str] = []
-    calls: list[dict[str, Any]] = []
-    if temps:
-        labels += [b.texts["warm"], b.texts["neutral"], b.texts["cool"]]
-        calls += [{"color_temp_kelvin": k} for k in KELVIN]
-    if hues:
-        labels += [""] * len(HUES)
-        calls += [{"hs_color": [h, 100]} for h in HUES]
-    choices = _choices(b, labels, "c", None)
-    for key, data in zip(choices["children"], calls, strict=True):
-        if "hs_color" in data:
-            key["style"] = {"background-color": _hue_hex(data["hs_color"][0])}
-    sheet = _sheet(b, b.name, choices)
-    for i, data in enumerate(calls):
-        sheet.actions[b.key(f"c{i}")] = _call(b, "light.turn_on", **data)
-    return sheet
-
-
-def _hue_hex(hue: float) -> str:
-    """Full saturation and value: the swatch's colour."""
-    c = [max(0.0, min(1.0, abs((hue / 60 + k) % 6 - 3) - 1)) for k in (0, 4, 2)]
-    return "#" + "".join(f"{round(x * 255):02x}" for x in c)
-
-
-def leveled(b: Build, span: int) -> Tile:
-    """A fan, humidifier, valve or any toggle: the toggle, and its level bar where the entity has one (LEVELS)."""
-    t = toggle(b, span)
-    if not _controls(b) or not _leveled(b.entity):
-        return t
-    attribute, service, field_name, _bit, bounds = LEVELS[b.entity.domain]
-    if b.entity.domain in LEVEL_TEXT:  # nothing else reads its level out: the state says it, as a cover's does
-        e, level = b.entity.entity_id, f"state_attr('{b.entity.entity_id}', '{attribute}')"
-        t.bindings[b.key("txt")] = {
-            "template": _known(
-                b,
-                f"{{% set s = states('{e}') %}}{{{{ {_jinja_map(b.state_labels, 's')} }}}}"
-                f"{{% if s not in ('off', 'closed') and {level} is not none %}} · " + _pct(b, level) + "{% endif %}",
-            )
-        }
-    t.rows = 2
-    return _as(t, "dimmer", _level(b, "lvl", attribute, service, field_name, bounds))
-
-
-_COVER_RAILS = (  # (attribute, service, field, the supported_features bit that service needs)
-    ("current_position", "cover.set_cover_position", "position", 4),
-    ("current_tilt_position", "cover.set_cover_tilt_position", "tilt_position", 128),
-)
-
-
-COVER_KEYS, COVER_STOP = (1, 2), 8  # OPEN and CLOSE, and STOP, of CoverEntityFeature
-
-
-def _shutter(b: Build, t: Tile) -> Tile:
-    """A blind on a card: its keys, each doing what it shows whatever the blind does now, and its position."""
-    e = b.entity
-    slides = b.size == "2x2" and e.attributes.get("current_position") is not None and _supports(e, 4)
-    if slides:
-        t = _as(t, "card_blind_rail", _level(b, "lvl", *_COVER_RAILS[0][:3]))
-        t.state[b.key("pct")] = _pct_sign(b)
-        t.bindings[b.key("word")] = _state_text(b)
-    else:
-        t = _as(t, "card_blind")
-    if t.node["icon"] == "mdi:blinds":  # Home Assistant's own symbol for one: slats, not a roller
-        t.node["icon"] = "mdi:blinds-horizontal"
-    if _supports(e, COVER_STOP):
-        t.actions[b.key("halt")] = _call(b, "cover.stop_cover")
-    else:
-        t.node["no_halt"] = 1
-    t.actions |= {
-        b.key("raise"): _call(b, "cover.open_cover"),
-        b.key("lower"): _call(b, "cover.close_cover"),
-    }
-    t.rows = 3 if slides else 2
-    return t
-
-
-def _pct_sign(b: Build) -> str:
-    """What follows a number that is a share, as Home Assistant's language writes it."""
-    return b.texts["percent"].partition("{n}")[2]
-
-
 def on_card(b: Build, t: Tile) -> Tile:
     """A tile that is all one switch, as a dashboard card has it: a switch of its own, and a name that opens details."""
     kind = t.node.get("type")
+    if str(kind).startswith("card_blind") and t.node["icon"] == "mdi:blinds":
+        t.node["icon"] = "mdi:blinds-horizontal"  # Home Assistant's own symbol for one: slats, not a roller
     if b.tap != "toggle" or kind not in ("tile", "dimmer", "dimmer_more"):
         return t
     t.node |= {"type": "card_tile" if kind == "tile" else "card_dimmer", "narrow": int(b.width_mm < CARD_SWITCH_MM)}
     if kind != "tile":
         t.node["rail"] = str(t.node.get("fill", "fill")).replace("fill", "rail")
-    if kind != "tile" and b.entity.domain == "light":
-        t.node["live"] = 1
-        t.state[b.key("pct")] = _pct_sign(b)
     return t
 
 
@@ -2429,67 +2222,8 @@ CARD_ENDS_MM = 66.0  # narrower than this, both ends of a range and four modes' 
 CARD_SWITCH_MM = 45.0  # narrower than this, a switch beside the name would leave no name: the icon alone switches
 
 
-def cover(b: Build, span: int) -> Tile:
-    t = toggle(b, span)
-    e = b.entity.entity_id
-    pos = f"state_attr('{e}', 'current_position')"
-    t.bindings[b.key("txt")] = {
-        "template": _known(
-            b,
-            f"{{% set s = states('{e}') %}}{{{{ {_jinja_map(b.state_labels, 's')} }}}}"
-            f"{{% if s != 'closed' and {pos} is not none %}} · " + _pct(b, pos) + "{% endif %}",
-        )
-    }
-    if b.card and _controls(b) and all(_supports(b.entity, bit) for bit in COVER_KEYS):
-        return _shutter(b, t)
-    rails = [r[:3] for r in _COVER_RAILS if b.entity.attributes.get(r[0]) is not None and _supports(b.entity, r[3])]
-    if not rails or not _controls(b):
-        return t
-    if len(rails) == 1 or b.size == "1x1" or b.rows_fit < 2:  # one row of room: position, beside its name
-        t.rows = 2
-        return _as(t, "dimmer", _level(b, "lvl", *rails[0]), fill="fill_shade")
-    if b.size == "2x1":  # both rails in one feature row: tilt stays where a 2x2 doesn't fit
-        t = _as(t, "blind_pair", _level(b, "lvl", *rails[0]), _level(b, "tilt", *rails[1]), fill="fill_shade")
-        t.node |= {"pos_text": b.texts["position"], "tilt_text": b.texts["tilt"]}
-        t.rows = 2
-        return t
-    t = _as(t, "blind", _level(b, "lvl", *rails[0]), _level(b, "tilt", *rails[1]), fill="fill_shade")
-    t.node |= {"pos_text": b.texts["position"], "tilt_text": b.texts["tilt"]}
-    t.rows = 3
-    return t
-
-
-def lock(b: Build, span: int) -> Tile:
-    e = b.entity.entity_id
-    t = toggle(b, span)
-    if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py)
-        return t
-    # Home Assistant asks before a lock moves (asking.py), so the tile does not ask too. Only a door whose latch opens
-    # as well has a sheet: it chooses between the two, and its tap while locked only opened it.  @req HA-306
-    latched = _supports(b.entity, LOCK_OPEN)
-    unlocked = {"condition": "template", "value_template": f"{{{{ not is_state('{e}', 'locked') }}}}"}
-    step = {"if": [unlocked], "then": _call(b, "lock.lock")}
-    t.actions[b.key("tap")] = [step if latched else {**step, "else": _call(b, "lock.unlock")}]
-    if not latched:
-        return t
-    t = _as(t, "guard")
-    ask = b.texts["unlock_ask"].format(name=b.name)
-    k = b.key("sheet")
-    cancel = _press(f"{b.tid}s_n", b.texts["cancel"], {"set": {k: 0}})
-    unlock = _press(f"{b.tid}s_y", b.texts["unlock"], {"set": {k: 0}, "emit": b.key("unlock")})
-    latch = _press(f"{b.tid}s_o", b.texts["open_lock"], {"set": {k: 0}, "emit": b.key("open")})
-    sheet = _sheet(b, ask, _row(cancel, unlock, latch, width="fill"), anchor="center")
-    sheet.actions[b.key("unlock")] = _call(b, "lock.unlock")
-    sheet.actions[b.key("open")] = _call(b, "lock.open")
-    return _add(t, sheet)
-
-
 def button(b: Build, span: int) -> Tile:
-    e = b.entity
-    if b.script:
-        return script(b, span)
-    service = f"{e.domain}.{BUTTON_DOMAINS.get(e.domain, 'turn_on')}"
-    return Tile(_instance(b, "action"), {}, _tap(b, [{"action": service, "target": {"entity_id": e.entity_id}}]))
+    return script(b, span) if b.script else tile_kinds.build("button", b)
 
 
 def _is_num(x: Any) -> bool:
@@ -2574,66 +2308,12 @@ def _known(b: Build, body: str) -> str:
     )
 
 
-# A unit's own larger steps: a reading of a million or more moves up them before it takes a k, M, G or T.
-UNIT_LADDERS = (("W", "kW", "MW", "GW", "TW"), ("Wh", "kWh", "MWh", "GWh", "TWh"), ("B", "kB", "MB", "GB", "TB"))
-FIT_BIG = 1_000_000  # from here a reading is shown at 4 significant digits, so it keeps its unit on a tile
-FIT_SMALL = 0.00001  # below this (not 0) as 1,23e-06: more zeros would not fit
-
-
-def fitted(e: str, dec: str, plain: str | None = None) -> str:
-    """A template showing `e`'s number as HA rounds it, but a huge or tiny one short enough to keep its unit."""
-    ladders = json.dumps([list(step) for step in UNIT_LADDERS])
-    big = (
-        f"{{% set n = namespace(v=v, u=u, s='') %}}{{% for l in {ladders} if u in l %}}"
-        "{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}"
-        "{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}"
-        "{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}"
-        f"{{% endfor %}}{{{{ ('%.4g' | format(n.v)) | replace('.', {dec!r}) }}}}{{{{ n.s }}}}"
-        "{{ ' ' ~ n.u if n.u else '' }}"
-    )
-    small = f"{{{{ ('%.2e' | format(v)) | replace('.', {dec!r}) }}}}{{{{ ' ' ~ u if u else '' }}}}"
-    # A number entity's own decimals (`plain`), else HA's rounding of the state.
-    usual = (
-        f"(({plain}) | string | replace('.', {dec!r})) ~ (' ' ~ u if u else '')"
-        if plain
-        else f"states('{e}', rounded=True, with_unit=True) | replace('.', {dec!r})"
-    )
-    return (
-        f"{{% set v = states('{e}') | float(none) %}}{{% set u = state_attr('{e}', 'unit_of_measurement') or '' %}}"
-        f"{{% if v is not none and (v | abs) >= {FIT_BIG} %}}{big}"
-        f"{{% elif v is not none and v != 0 and (v | abs) < {FIT_SMALL:.5f} %}}{small}"
-        f"{{% else %}}{{{{ {usual} }}}}{{% endif %}}"
-    )
-
-
 def step_decimals(step: Any) -> int | None:
     """The decimals a number entity's `step` shows, as HA's frontend writes its value; None without a step."""
     if isinstance(step, bool) or not isinstance(step, int | float) or step <= 0:
         return None
     text = f"{step:f}".rstrip("0")
     return len(text.split(".")[1]) if "." in text else 0
-
-
-def _stepped(b: Build) -> str | None:
-    """A number or input_number at its step's decimals (HA keeps 30.0 for a step of 1); None for any other."""
-    if b.entity.domain not in ("number", "input_number"):
-        return None
-    if (decimals := step_decimals(b.entity.attributes.get("step", 1))) is None:
-        return None
-    value = f"states('{b.entity.entity_id}') | float(0)"
-    return f"({value}) | round | int" if decimals == 0 else f"'%.{decimals}f' | format({value})"
-
-
-def _reading(b: Build) -> dict[str, Any]:
-    e = b.entity.entity_id
-    dec = b.texts["decimal"]
-    plain = _stepped(b)
-    if b.entity.attributes.get("unit_of_measurement") == "%":
-        value = plain or f"states('{e}', rounded=True)"
-        return {"template": _known(b, _pct(b, f"({value}) | string | replace('.', {dec!r})"))}
-    if _numeric(b.entity):
-        return {"template": _known(b, fitted(e, dec, plain))}
-    return _state_text(b)
 
 
 def _big_fits(b: Build) -> bool:
@@ -2643,36 +2323,19 @@ def _big_fits(b: Build) -> bool:
 
 
 def sensor(b: Build, span: int) -> Tile:
-    e = b.entity
-    bindings = {b.key("txt"): _reading(b)}
-    if isinstance(b.tap, list):
-        bindings[b.key("on")] = _lit(b, "on")
-        return _add(Tile(_instance(b, "tile"), bindings, _tap(b, [])), _tone(b))
-    if _part(b, "agenda"):
-        return _agenda(b)
-    if span > 1 and _part(b, "presence"):
-        return _add(_presence(b, bindings), _tone(b))
-    if _part(b, "arc"):
-        return _sun(b, bindings)
-    if _part(b, "list"):
-        return _todo(b)
-    if _robot_card(b):
-        return _robot(b)
-    if not b.card and e.domain not in ("number", "input_number", "media_player"):
-        return _from_data("sensor", b)
-    if _part(b, "history"):
-        return _history(b, bindings)
-    scale = _range(b) if _numeric(e) and b.wide and span > 1 else None
-    if scale:
-        bindings[b.key("val")] = {"entity_id": e.entity_id, "as": "number", "default": scale[0]}
-        return Tile(_instance(b, "trend", lo=scale[0], hi=scale[1]), bindings)
-    if _numeric(e):
-        if e.domain in TONE:
-            return _add(Tile(_instance(b, "reading_toned"), bindings), _tone(b))
-        return Tile(_instance(b, "reading" if _big_fits(b) else "readout"), bindings)
-    if e.domain in TONE:
-        return _add(Tile(_instance(b, "info"), bindings), _tone(b))
-    return Tile(_instance(b, "readout"), bindings)
+    if not isinstance(b.tap, list):
+        if _part(b, "agenda"):
+            return _agenda(b)
+        bindings = {b.key("txt"): _state_text(b)}
+        if span > 1 and _part(b, "presence"):
+            return _add(_presence(b, bindings), _tone(b))
+        if _part(b, "arc"):
+            return _sun(b, bindings)
+        if _part(b, "list"):
+            return _todo(b)
+        if _robot_card(b):
+            return _robot(b)
+    return tile_kinds.build("sensor", b)
 
 
 def _robot_card(b: Build) -> bool:
@@ -2702,22 +2365,6 @@ def _robot(b: Build) -> Tile:
         **{f"no_{n}": int(not any(o[0] == n for o in offered)) for n, _ in _ROBOT_KEYS},
     }
     return _add(Tile(_instance(b, "robot_card_keys", **params), bindings, actions, rows=rows), _tone(b))
-
-
-def _history(b: Build, bindings: dict[str, Any]) -> Tile:
-    """A numeric sensor's 2x2 tile: its last 24 hours, scrubbed by a finger on the panel alone.  @req HA-49"""
-    e = b.entity
-    source = {
-        "history": e.entity_id,
-        "unit": e.attributes.get("unit_of_measurement") or "",
-        "decimal": b.texts["decimal"],
-    }
-    chart = b.opts.get("chart") or histories.CHARTS[0]
-    for part in (*histories.CARD, *histories.CHART_PARTS.get(chart, ())):
-        bindings[b.key(part)] = {**source, "part": part, "default": histories.empty(part)}
-    state = {b.key("hr"): -1, b.key("scrub"): 0}
-    shape = "history" if chart == histories.CHARTS[0] else f"history_{chart}"
-    return Tile(_instance(b, shape, now=b.texts["now"]), bindings, state=state, rows=3 if b.rows_fit >= 3 else 2)
 
 
 def _presence(b: Build, bindings: dict[str, Any]) -> Tile:
@@ -2787,190 +2434,23 @@ def energy_today(b: Build, span: int) -> Tile:
     return Tile(_instance(b, "energy_today", **labels), bindings, rows=3 if b.rows_fit >= 3 else 2)
 
 
-def number(b: Build, span: int) -> Tile:
-    e = b.entity.entity_id
-    attrs = b.entity.attributes
-    lo, hi = attrs.get("min", 0), attrs.get("max", 100)
-    if b.tap != "toggle" or not b.touch or not hi > lo or b.plain:
-        return sensor(b, span)
-    keep = f"states('{e}') | float({lo})"
-    return Tile(
-        _instance(b, "setting", lo=lo, hi=hi, step=attrs.get("step", 1)),
-        {b.key("txt"): _reading(b), b.key("lvl"): {"entity_id": e, "as": "number", "default": lo}},
-        {b.key("lvl"): _call(b, f"{b.entity.domain}.set_value", value=f"{{{{ value | float({keep}) }}}}")},
-        rows=2,
-    )
-
-
-def select(b: Build, span: int) -> Tile:
-    options = [str(o) for o in b.entity.attributes.get("options") or []]
-    if b.tap != "toggle" or not options:
-        return sensor(b, span)
-    t = Tile(_instance(b, "opener"), {b.key("txt"): _state_text(b)})
-    names = b.entity.state_names  # an option in HA's words, as its own select card names it
-    return _add(t, _tone(b), _option_sheet(b, options, names, f"{b.entity.domain}.select_option", "option"))
-
-
 def climate(b: Build, span: int) -> Tile:
-    if not b.card:
-        return _from_data("climate", b)
-    e = b.entity.entity_id
-    attrs = b.entity.attributes
-    step = attrs.get("target_temp_step") or (1 if b.temp_unit == "°F" else 0.5)
-    current = f"state_attr('{e}', 'current_temperature')"
-    domain = b.entity.domain if b.entity.domain in THERMOSTATS else "climate"
-    modes_attribute, mode_service, mode_field = THERMOSTATS[domain]
-    labels = b.labels(domain, None)
-    mode = _jinja_map(labels, f"states('{e}')")
-    lo, hi = attrs.get("min_temp", 7), attrs.get("max_temp", 35)
-    plain = (b.plain or b.page) and b.touch
-    shape = "thermostat_more" if plain else "climate" if b.touch else "thermostat"
-    node = _instance(b, shape, step=step)
-    node |= {"lo": lo, "hi": hi}
-    t = Tile(
-        node,
-        {
-            b.key("sp"): {
-                "entity_id": e,
-                "attribute": "temperature",
-                "as": "number",
-                "default": attrs.get("temperature") or 20,
-            },
-            b.key("txt"): {
-                "template": _known(
-                    b,
-                    f"{{{{ {mode} }}}}{{% if {current} is not none %}} · {{{{ {_num(b, current)} }}}} {b.temp_unit}"
-                    "{% endif %}",
-                )
-            },
-        },
-        {
-            b.key("sp"): _call(
-                b,
-                f"{domain}.set_temperature",
-                temperature=f"{{{{ value | float(state_attr('{e}', 'temperature') | float(20)) }}}}",
-            )
-        },
-        rows=2 if b.touch and not plain else 1,
-    )
-    t = _add(t, _tone(b))
-    modes = [str(m) for m in attrs.get(modes_attribute) or []]
-    service = f"{domain}.{mode_service}"
-    if plain:  # the tap opens the sheet, and the setpoint's keys are there
-        keys = _sp_keys(b, lo, hi, step)
-        t = _add(t, _option_sheet(b, modes, labels, service, mode_field, keys, len(modes) > 1))
-        return _climate_page(b, t, modes, labels, step) if b.page else t
-    if b.card:
-        _on_card_target(b, t, step)
-        modes = sorted(modes, key=lambda m: MODE_ORDER.index(m) if m in MODE_ORDER else len(MODE_ORDER))
-    if b.touch and not b.card:  # its keys too: a small screen has no room for them on the tile
-        return _add(t, _option_sheet(b, modes, labels, service, mode_field, _sp_keys(b, lo, hi, step), len(modes) > 1))
-    if len(modes) < 2:
+    t = tile_kinds.build("climate", b)
+    if not (b.card and b.size == "2x2" and b.key("o1") in t.actions):
         return t
-    t = _add(t, _option_sheet(b, modes, labels, service, mode_field))
-    if b.card and b.size == "2x2":
-        most = CARD_MODES - int(b.width_mm < CARD_ENDS_MM)
-        more = len(modes) > most
-        t.node |= {"type": "card_climate_modes", "modes": most - 1 if more else len(modes), "more": int(more)}
-        t.node["has_off"] = int(modes[0] == "off")
-        t.node |= {f"m{i}": labels.get(m, m) for i, m in enumerate(modes[: t.node["modes"]])}
-        t.rows = 3
-    return t
-
-
-TARGET_RANGE = 2  # of ClimateEntityFeature
-
-
-def _on_card_target(b: Build, t: Tile, step: float) -> None:
-    """The target as the thermostat has it now: one temperature, the two it keeps between, or none."""
-    e, k = b.entity.entity_id, b.key
-    one, low, high = (f"state_attr('{e}', '{a}')" for a in ("temperature", "target_temp_low", "target_temp_high"))
-    texts = b.texts
-    t.node |= {"type": "card_climate", "label": texts["target"]}
-    t.node |= {"l_low": texts["heats_to"], "l_high": texts["cools_to"], "narrow": int(b.width_mm < CARD_ENDS_MM)}
-    # A water heater has both attributes too, and no service that sets them.
-    ranged = b.entity.domain == "climate" and _supports(b.entity, TARGET_RANGE)
-    ends = f"{low} is not none and {high} is not none" if ranged else "false"
-    t.bindings[k("two")] = {"template": f"{{{{ 1 if {ends} else 0 }}}}", "as": "number", "default": 0}
-    lo, hi = t.node["lo"], t.node["hi"]
-    for key, attribute, end in (("low", "target_temp_low", lo), ("high", "target_temp_high", hi)):
-        t.bindings[k(key)] = {"entity_id": e, "attribute": attribute, "as": "number", "default": end}
-        if not ranged:
-            continue
-        # Home Assistant takes both ends in one call; the other stays what it is.
-        both = ("target_temp_low", "target_temp_high")
-        sent = {a: f"{{{{ state_attr('{e}', '{a}') | float({end}) }}}}" for a in both}
-        sent[attribute] = f"{{{{ value | float(state_attr('{e}', '{attribute}') | float({end})) }}}}"
-        t.actions[k(key)] = _call(b, "climate.set_temperature", **sent)
-    t.state[k("unit")] = f" {b.temp_unit}"  # text beyond ASCII in an expression is a value it reads
-    t.node["digits"] = 0 if float(step).is_integer() else 1
-    t.bindings[k("one")] = {"template": f"{{{{ 0 if {one} is none else 1 }}}}", "as": "number", "default": 0}
-    t.bindings[k("aim")] = {
-        "template": f"{{% if {ends} %}}{{{{ {_num(b, low)} }}}}–"
-        f"{{{{ {_num(b, high)} }}}} {b.temp_unit}{{% else %}}–{{% endif %}}",
-    }
-
-
-MODE_KEY_MM = 16.0  # a thermostat page's mode key: room for "Heat/Cool"
-
-
-def _climate_page(b: Build, t: Tile, modes: list[str], labels: dict[str, str], step: float) -> Tile:  # @req HA-46
-    """A thermostat filling the glass (HA-46): the room's temperature large, the setpoint under it, a key per mode
-    (the plain tile's sheet answers them); a tap on the temperature opens that sheet, where the setpoint's keys are."""
-    e, k = b.entity.entity_id, b.key
-    now = f"state_attr('{e}', 'current_temperature')"
-    t.bindings[k("now")] = {"template": _known(b, f"{{% if {now} is not none %}}{{{{ {_num(b, now)} }}}}{{% endif %}}")}
-    label = {"type": "label", "class": "state"}
-    reading = _row(
-        {"type": "label", "style": {"font": "display", "color": "fg"}, "text": read(k("now"))},
-        {"type": "label", "class": "big", "text": b.temp_unit},
-        id=f"{b.tid}_now",
-        align="start",
-        width="hug",
-        on={"tap": {"set": {k("sheet"): 1}}},
-    )
-    target = _row(
-        {**label, "text": b.texts["target"]},
-        {**label, "text": tenths(k("sp"), b.texts["decimal"], step)},
-        {**label, "text": b.temp_unit},
-        width="hug",
-        gap="1mm",
-    )
-    kids = [{"type": "label", "class": "name", "text": b.name}, reading, target]
-    if len(shown := modes[:MAX_OPTIONS]) > 1:  # the sheet's `sel` and `o<i>` are there only then
-        # A key per mode where each gets MODE_KEY_MM in one row (less the tile's padding); else one key saying the mode,
-        # opening the sheet that holds them all: a cut or stacked row pushed the reading off a round face.
-        if (b.width_mm - 3 - 1.5 * (len(shown) - 1)) / len(shown) >= MODE_KEY_MM:
-            keys = [
-                _press(f"{b.tid}_m{i}", labels.get(m, m), k(f"o{i}")) | {"checked": check(k("sel"), "==", i)}
-                for i, m in enumerate(shown)
-            ]
-            kids.append({"type": "row", "width": "fill", "gap": "1.5mm", "children": keys})
-        else:
-            t.bindings[k("mode")] = _state_text(b)  # a thermostat's state is its mode
-            key = _press(f"{b.tid}_mode", read(k("mode")), {"set": {k("sheet"): 1}})
-            kids.append(key | {"when": {"round": {"hidden": True}}})  # no room: the temperature opens the sheet too
-    t.node = _tile(*kids, tall=True, id=b.tid, align="center", justify="center", gap="1.5mm")
+    modes, labels = list(t.bindings[b.key("sel")]["map"]), b.labels(b.entity.domain, None) | b.entity.state_names
+    most = CARD_MODES - int(b.width_mm < CARD_ENDS_MM)
+    more = len(modes) > most
+    t.node |= {"type": "card_climate_modes", "modes": most - 1 if more else len(modes), "more": int(more)}
+    t.node["has_off"] = int(modes[0] == "off")
+    t.node |= {f"m{i}": labels.get(m, m) for i, m in enumerate(modes[: t.node["modes"]])}
+    t.rows = 3
     return t
 
 
 def _js(x: float) -> str:
     """A number as the editor's compiler prints it: 16 for 16.0, else Python's shortest repr, which is JavaScript's."""
     return str(int(x)) if float(x).is_integer() else repr(float(x))
-
-
-def _sp_keys(b: Build, lo: float, hi: float, step: float) -> dict[str, Any]:
-    """The setpoint between its keys in the tile's sheet: a layer is outside the instance, its keys named whole."""
-    sp = b.key("sp")
-
-    def key(op: str) -> dict[str, Any]:
-        nid, glyph = ("dn", "minus") if op == "-" else ("up", "plus")
-        to = calc(f"clamp({sp} {op} {_js(step)}, {_js(lo)}, {_js(hi)})")
-        return _key(f"{b.tid}s_{nid}", glyph, {"set": {sp: to}, "emit": sp})
-
-    text = tenths(sp, b.texts["decimal"], step)
-    value = {"type": "label", "class": "big", "width": "fill", "text-align": "center", "text": text}
-    return _row(key("-"), value, key("+"), width="fill")
 
 
 def _now_playing(b: Build) -> dict[str, Any]:
@@ -3281,19 +2761,7 @@ def media(b: Build, span: int) -> Tile:
 
 
 def vacuum(b: Build, span: int) -> Tile:
-    if _robot_card(b):
-        return _robot(b)
-    t = toggle(b, span)
-    if not _controls(b):
-        return t
-    t.rows = 2
-    t = _as(t, "vacuum")
-    t.actions = {
-        b.key("go"): _call(b, "vacuum.start"),
-        b.key("stop"): _call(b, "vacuum.pause"),
-        b.key("dock"): _call(b, "vacuum.return_to_base"),
-    }
-    return t
+    return _robot(b) if _robot_card(b) else tile_kinds.build("vacuum", b)
 
 
 def timer(b: Build, span: int) -> Tile:
@@ -3329,34 +2797,9 @@ def timer(b: Build, span: int) -> Tile:
     return t
 
 
-# alarm_control_panel's supported_features bits (AlarmControlPanelEntityFeature) and their services.
-_ARM = ((1, "arm_home", "alarm_arm_home"), (2, "arm_away", "alarm_arm_away"), (4, "arm_night", "alarm_arm_night"))
-
-
 def alarm(b: Build, span: int) -> Tile:
-    if _part(b, "status"):  # asked for only: a 2x2 alarm was the keypad tile
-        return _alarm_card(b)
-    attrs = b.entity.attributes
-    t = sensor(b, span)
-    if b.tap != "toggle":
-        return t
-    t = _as(t, "opener")
-    k = b.key("sheet")
-    features = attrs.get("supported_features")
-    arms = [(name, svc) for bit, name, svc in _ARM if features is None or int(features) & bit]
-    verbs = [("disarm", "alarm_disarm"), *arms]
-    coded = attrs.get("code_format") is not None
-    # With a code, the sheet key carries it: 1, then a digit per key (so leading zeros count),
-    # negated on a mode's tap so the one emitted number is the code and the sheet closes.
-    submit = {k: calc(f"0 - {k}")} if coded else {k: 0}
-    modes = [_press(f"{b.tid}s_{name}", b.texts[name], {"set": submit, "emit": b.key(name)}) for name, _ in verbs]
-    code = "{{ ((value | int(0)) | abs | string)[1:] }}"
-    for name, svc in verbs:
-        t.actions[b.key(name)] = _call(b, f"alarm_control_panel.{svc}", **({"code": code} if coded else {}))
-    if not coded:
-        return _add(t, _sheet(b, b.name, _row(*modes, width="fill")))
-    dots, keys = _keypad(b)
-    return _add(t, _sheet(b, dots, keys, _row(*modes, width="fill"), anchor="fill"))
+    """Its keypad, or the 2x2 card with who changed it: asked for only, a 2x2 alarm was the keypad tile."""
+    return _alarm_card(b) if _part(b, "status") else tile_kinds.build("alarm", b)
 
 
 def _alarm_card(b: Build) -> Tile:
@@ -3382,21 +2825,6 @@ def _alarm_card(b: Build) -> Tile:
                 step = {"action": f"alarm_control_panel.{service}", "target": {"entity_id": e}}
                 actions[b.key(name)] = [{"if": [guard], "then": [step]}]
     return _add(Tile(_instance(b, component, **params), bindings, actions, rows=rows), _tone(b))
-
-
-def _keypad(b: Build) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Six masked dots, and ten digits with a backspace: all on the panel, no round trip."""
-    k = b.key("sheet")
-    dots = [{"type": "box", "class": "dot", "hidden": calc(f"{k} < {10 ** (i + 1)}")} for i in range(CODE_DIGITS)]
-    full = 10**CODE_DIGITS
-    keys = [
-        _press(f"{b.tid}s_{d}", str(d), {"set": {k: calc(f"{k} < {full} ? {k} * 10 + {d} : {k}")}})
-        for d in (1, 2, 3, 4, 5, 6, 7, 8, 9, 0)
-    ]
-    back = {"set": {k: calc(f"{k} >= 10 ? floor({k} / 10) : 1")}}
-    keys.append(_press(f"{b.tid}s_bs", icons.glyph("arrow-left"), back, ["key", "glyph_key"]))
-    grid = {"type": "row", "width": "fill", "columns": 6, "gap": "1mm", "children": keys}
-    return _row(*dots, justify="center", width="fill", height="7mm"), grid
 
 
 def date_template(fmt: str, weekdays: str, months: str) -> str:
@@ -3557,21 +2985,21 @@ def _bound(node: Any, b: Build, shown: int) -> Any:
 
 
 BUILDERS: dict[str, Callable[[Build, int], Tile]] = {
-    "light": light,
-    "toggle": leveled,
+    "light": partial(tile_kinds.build, "light"),
+    "toggle": partial(tile_kinds.build, "toggle"),
     "button": button,
     "sensor": sensor,
     "climate": climate,
     "media": media,
     "weather": weather,
-    "select": select,
-    "number": number,
-    "cover": cover,
-    "fan": leveled,
+    "select": partial(tile_kinds.build, "select"),
+    "number": partial(tile_kinds.build, "number"),
+    "cover": partial(tile_kinds.build, "cover"),
+    "fan": partial(tile_kinds.build, "fan"),
     "vacuum": vacuum,
     "timer": timer,
     "alarm": alarm,
-    "lock": lock,
+    "lock": partial(tile_kinds.build, "lock"),
     "clock": clock,
     "energy_today": energy_today,
     "page": page,

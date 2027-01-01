@@ -32,7 +32,11 @@ DATA = ROOT / "frontend/src/compile/data.json"
 TILES = "ALIASES SIZES MAX_OPTIONS CARD_DOMAINS OPTIONAL_PARTS"
 
 
-KINDS = ("light", "sensor", "climate")
+KINDS = "light sensor climate toggle fan cover lock button number select vacuum alarm".split()
+TEXTS = (
+    "percent decimal unavailable unknown target warm neutral cool now position tilt unlock_ask cancel unlock open_lock "
+    "disarm arm_home arm_away arm_night"
+)
 # One tile of each component the kinds draw: their components and classes go to the editor as a document has them.
 SAMPLES = (
     ("light", "1x1", {}),
@@ -44,6 +48,15 @@ SAMPLES = (
     ("sensor", "2x1", {"unit_of_measurement": "%"}),
     ("sensor", "2x2", {"unit_of_measurement": "W"}),
     ("binary_sensor", "1x1", {}),
+    ("switch", "1x1", {}),
+    ("lock", "1x1", {"supported_features": 1}),
+    ("button", "1x1", {}),
+    ("number", "2x1", {}),
+    ("select", "1x1", {"options": ["a", "b"]}),
+    ("vacuum", "2x1", {}),
+    ("alarm_control_panel", "1x1", {"code_format": "number"}),
+    ("cover", "2x1", {"current_position": 1, "current_tilt_position": 1, "supported_features": 255}),
+    ("cover", "2x2", {"current_position": 1, "current_tilt_position": 1, "supported_features": 255}),
 )
 
 
@@ -58,7 +71,8 @@ def kinds() -> dict:
         "kinds": KINDS,
         "steps": tile_kinds.DATA,
         "tones": {d: {s: tiles.TONES.index(t) + 1 for s, t in m.items()} for d, m in tiles.TONE.items()},
-        "texts": {k: tiles.TEXTS[k] for k in "percent decimal unavailable unknown target warm neutral cool now".split()},
+        "lit": {d: t[0] for d, t in tiles.TOGGLE_DOMAINS.items()},
+        "texts": {k: tiles.TEXTS[k] for k in TEXTS.split()},
         "icons": {**icons.DOMAIN_MDI, **{f"{k}.": v for k, v in icons.DEVICE_CLASS_MDI.items()}},
         "components": doc["components"],
         "classes": doc["classes"],

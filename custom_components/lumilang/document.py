@@ -78,24 +78,8 @@ def _larger_classes(shape: str, few: bool) -> dict[str, dict[str, str]]:
 
 
 # A number a tile is about stands apart from its words: the panel's large digits are digits alone, and where a line is
-# short it is the words that go. What the tile's `txt` reads, as two keys: component -> key -> what it is of that text.
-READING = {
-    "num": r"{{ t | regex_findall('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])') | join }}"
-    "\u2060",  # so that "20.50" stays a text, not 20.5
-    "unit": r"{{ t | regex_replace('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])', '') | trim }}",
-}
-SPLIT = {
-    "reading": READING,
-    "reading_toned": READING,
-    "climate": {"now": "{{ t.split(' · ')[-1] }}", "mode": "{{ '· ' ~ t.split(' · ')[0] if ' · ' in t else '' }}"},
-}
-
-
-def _split(t: Tile) -> None:
-    tid = t.node["id"]
-    if (ways := SPLIT.get(t.node["type"])) and (said := t.bindings.pop(f"{tid}.txt", None)):
-        text = f"{{% set t %}}{said['template']}{{% endset %}}{{% set t = t | trim %}}"
-        t.bindings |= {f"{tid}.{key}": {"template": text + way, "as": "string"} for key, way in ways.items()}
+# short it is the words that go.
+SPLIT = ("reading", "reading_toned", "climate")
 
 
 def _apart(v: Any, target: str = "") -> Any:
@@ -404,8 +388,6 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list
             t.rows = max(t.rows, specs.drawn_cells(tile["node"], cell, MADE_ON.dpi)[0])
         elif t.rows == 2 and t.node["type"] in ROWS:  # in one line, or a row lower, where the page is short of room
             t.rows, t.low = (3, 2) if tile.get("size") == "2x2" else (2, int(t.size == "2x1"))
-        if not card:
-            _split(t)
         return t
 
     def part_of(tile: dict[str, Any]) -> str | None:
