@@ -49,6 +49,7 @@ from .relay import Relay, RelayError, address_problem, installation
 from .spec import PAGE_KEY
 from .tiles import WHILE_CAP
 from .websocket import async_compile, theme_for
+from .write_out import trend_before
 
 _LOGGER = logging.getLogger(__name__)
 ASSISTANTS: HassKey[Assistants] = HassKey(f"{DOMAIN}_links")
@@ -709,7 +710,9 @@ class Assistants:
             bindings |= screen["bindings"]
             actions |= screen["actions"]
         pad: dict[str, Any] = {
-            "documents": [{"slug": f"page-{n}", "document": s["document"]} for n, s in enumerate(screens, 1)],
+            "documents": [
+                {"slug": f"page-{n}", "document": trend_before(s["document"])} for n, s in enumerate(screens, 1)
+            ],
             "origin": proto.origin_tag(design["id"], design["rev"]),
         }
         if bindings or actions:
