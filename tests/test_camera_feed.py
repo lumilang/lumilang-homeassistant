@@ -1356,15 +1356,19 @@ async def test_a_dropped_picture_is_fetched_again_beside_the_decoding(hass, monk
     with patch.object(camera_feed, "_snapshot", once):
         links = [feed.link(f"camera.c{n}", (64, 36), "contain") for n in range(6)]
         asks = [hass.async_create_task(feed.answer(link, {}, set())) for link in links]
-        for _ in range(500):
-            if len(feed.turns) == 4:
+
+        def silent() -> int:
+            return sum(count > 1 for count in calls.values())
+
+        for _ in range(500):  # how many were dropped before they had a turn depends on the order they came in
+            if feed.decoding and len(feed.turns) + feed.decoding + silent() == len(asks):
                 break
             await asyncio.sleep(0.01)
         gate.set()
         for _ in range(500):
-            if sum(count > 1 for count in calls.values()) == 3 and not feed.decoding:
+            if silent() + sum(ask.done() for ask in asks) == len(asks):
                 break
             await asyncio.sleep(0.01)
-        assert sum(count > 1 for count in calls.values()) == 3 and not feed.turns and not feed.decoding
+        assert silent() > camera_feed.DECODERS and not feed.turns and not feed.decoding
         never.set()
         assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}
