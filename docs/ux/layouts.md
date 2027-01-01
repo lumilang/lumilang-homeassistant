@@ -52,7 +52,8 @@ a grid of more is laid out as one row). Past either, the page goes on to the nex
 ### flow (a new design's, HA-311)
 
 - **For** everyone: one design for every screen size. It holds for all pages of a design, so a page has no layout of its own.
-- **Shows** lines of tiles that fill the screen, on as few pages as hold them in their order. The document says for each
+- **Shows** lines of tiles, on as few pages as hold them in their order, side by side before one above the other. A line
+  grows with the screen up to one and a half times its height; on a wide screen what is in a tile is larger too. The document says for each
   size class how many columns (one on a small or upright screen, two, up to four on one wider than 100 mm), how high the
   lines and which page; the panel takes its class's.
 - **Moving:** edge swipes turn pages, taps run tiles.

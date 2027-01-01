@@ -401,4 +401,14 @@ async def test_a_wide_screen_enlarges_what_is_in_a_tile_and_no_line_grows_withou
     keys = doc["components"]["climate"]["root"]["children"][1]
     assert keys["when"]["wide"] == {"max-width": "50mm"}  # minus and plus stay near the number
     tiles = [k for g in documents._grids(doc) for k in g["children"]]
-    assert all(float(k["max-height"][:-2]) == 1.5 * float(k["min-height"][:-2]) for k in tiles)
+    assert all(k["max-height"] in ("18mm", "39mm") for k in tiles)
+
+
+async def test_a_wide_screen_that_is_regular_too_undoes_what_regular_says(hass: HomeAssistant) -> None:
+    """A 7" screen has both size classes, a 10" one only the wide one: both show a tile on the same page."""
+    doc = (await _screens(hass, SPEC))["seven"]["document"]
+    for node in [*documents._grids(doc), *(k for g in documents._grids(doc) for k in g["children"])]:
+        when = node.get("when", {})
+        for shape in ("wide", "portrait"):
+            for key in when.get("regular", {}).keys() - when.get(shape, {}).keys():
+                assert when["regular"][key] == node.get(key), (node.get("id"), shape, key)

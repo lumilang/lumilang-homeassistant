@@ -41,11 +41,11 @@ CONTROLS = {
 GROWS = 1.5  # how far a line may grow past its mm: a page of few tiles ends above the screen's foot
 # A wide screen is read from further away: what its tiles look like there.
 LARGER = {
-    "chip": {"width": "9.5mm", "height": "9.5mm", "border-radius": "4.75mm"},
+    "chip": {"width": "9.5mm", "height": "9.5mm"},
     "glyph": {"width": "5.5mm", "height": "5.5mm"},
     "name": {"font": "body"},
     "state": {"font": "body"},
-    "feature": {"width": "11mm", "height": "11mm", "border-radius": "5.5mm"},
+    "feature": {"width": "11mm", "height": "11mm"},
 }
 PAGED = "floor(page)"  # in a document that pages on some size class
 LAST = "last"  # the state key with the number of the last page, which differs by size class
@@ -328,18 +328,20 @@ def _place(nodes: list[dict[str, Any]], sizes: list[tuple[int, int]], ends: dict
             share = place.line_mm / (place.page_mm + gaps)  # the page's height shared by its lines
             at = {"span": place.span, "hidden": specs._on_page(end[k] + place.page) if end[-1] > 1 else False}
             if size[1]:
-                at |= {"height": f"{math.floor(100 * share)}%", "min-height": f"{place.line_mm:g}mm"}
-                at["max-height"] = f"{GROWS * place.line_mm:g}mm"
+                at |= {"height": f"{math.floor(100 * share)}%", "max-height": f"{GROWS * place.line_mm:g}mm"}
             _patch(node, n, shape, {key: v for key, v in at.items() if key not in keeps})
     return grid
 
 
 def _patch(node: dict[str, Any], n: int, shape: str, at: dict[str, Any]) -> None:
-    """What a node is on the `n`th size class: its own keys for the first, else its `when`."""
+    """What a node is on the `n`th size class: its own keys for the first, else its `when`. A wide or an upright screen
+    may be a regular one too, whose keys its own then undo."""
     if not n:
         node |= at
-    elif other := {k: v for k, v in at.items() if node.get(k) != v}:
-        node.setdefault("when", {}).setdefault(shape, {}).update(other)
+        return
+    for was in (node, node.get("when", {}).get("regular", {})):
+        if other := {k: v for k, v in at.items() if was.get(k) != v}:
+            node.setdefault("when", {}).setdefault(shape, {}).update(other)
 
 
 def _larger(v: Any) -> Any:
@@ -351,9 +353,9 @@ def _larger(v: Any) -> Any:
     v = {k: _larger(x) for k, x in v.items()}
     kids = v.get("children")
     keys = v.get("type") == "row" and any(k.get("class") == "feature" for k in kids or [])
-    more = {"name": {"max-lines": 2}, "rail": {"height": "11mm"}}.get(str(v.get("class"))) or (
-        {"max-width": "50mm"} if keys and v.get("width") == "fill" else None
-    )
+    more = {"name": {"max-lines": 2}, "rail": {"height": "11mm"}}.get(
+        str(v.get("max-lines", 1) == 1 and v.get("class"))
+    ) or ({"max-width": "50mm"} if keys and v.get("width") == "fill" else None)
     return {**v, "when": {**v.get("when", {}), "wide": more}} if more else v
 
 
@@ -387,8 +389,9 @@ def _document(
         grids.append({**grid, **(ASIDE if not page else {"margin-left": ASIDE["margin-left"]}), "id": f"grid{k}"})
         for shown in [grids[-1], *(head["children"][k : k + 1] if header == "title" else [])] if len(nodes) > 1 else []:
             for n, (shape, end) in enumerate(ends.items()):  # a design page is hidden while another one is shown
-                outside = calc(f"{specs.SHOWN} < {end[k]} || {specs.SHOWN} >= {end[k + 1]}")
-                _patch(shown, n, shape, {"hidden": outside})
+                before = [f"{specs.SHOWN} < {end[k]}"] if k else []
+                after = [f"{specs.SHOWN} >= {end[k + 1]}"] if k + 1 < len(nodes) else []
+                _patch(shown, n, shape, {"hidden": calc(" || ".join(before + after))})
     kids = [head, *grids, specs._foot(base, _dots(most) if most > 1 else None)]
     kids = [{**k, **ASIDE, "width": "fill", "height": BANDS[k["id"]]} if k["id"] in BANDS else k for k in kids]
     tiles = [t for _, ts in screens for t in ts]
@@ -408,6 +411,7 @@ def _document(
     status = {**doc["classes"]["status"], "font": "body"}
     classes = {**doc["classes"], "status": status}
     classes |= {k: {**classes[k], "when": {"wide": more}} for k, more in LARGER.items() if k in classes}
+    classes |= {k: {**classes[k], "border-radius": "6mm"} for k in ("chip", "feature")}  # round at either size
     if any(arrange(size, "wide")[0] == SHAPES["wide"][0] for size in sizes):  # a long word would be broken in two
         del classes["name"]["when"]
     classes |= {k: v for k, v in (old.get("classes") or {}).items() if k not in classes}
@@ -515,7 +519,7 @@ def show(
         spec = settle(spec, ctx, bool(display.card))
     document, parts = spec["document"], spec["parts"]
     shape = size_class(*display.mm)
-    nodes = [[k for k in g["children"] if "span" in k] for g in _grids(document)]
+    nodes = [g["children"] if "columns" in g else [] for g in _grids(document)]
     sizes = [[(p["span"], p["rows"]) if (p := parts.get(k.get("id"))) else (1, 0) for k in page] for page in nodes]
     begin = starts(sizes, shape)
     n = begin.pop()
