@@ -96,7 +96,13 @@ def _apart(v: Any, target: str = "") -> Any:
         kids = [{**line, "class": "state", "text": text} for text in ("{now}", "{mode}")]
         return {"type": "row", "class": "line", "width": "fill", "gap": "1mm", "wrap": True, "children": kids}
     if v.get("class") == "big" and target:
-        word = {"type": "label", "class": "state", "text": target, "text-align": "center", "width": "fill"}
+        word = {
+            "type": "label",
+            "style": {"font": "label", "color": "muted"},
+            "text": target,
+            "text-align": "center",
+            "width": "fill",
+        }
         word |= {"hidden": True, "when": {shape: {"hidden": False} for shape in ("large", "huge")}}
         kids = [{**v, "class": "count"}, word]
         return {"type": "col", "width": "fill", "justify": "center", "gap": 0, "children": kids}

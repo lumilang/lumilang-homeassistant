@@ -507,7 +507,7 @@ async def test_a_large_screen_enlarges_what_is_in_a_tile_and_no_line_grows_witho
     assert (doc["classes"]["state"]["font"], small["classes"]["state"]["font"]) == ("title", "label")  # two rows a page
     assert doc["classes"]["count"]["font"] == "title"  # digits of the same letters as the words beside them
     target = doc["components"]["climate"]["root"]["children"][1]["children"][1]["children"][1]
-    assert (target["text"], target["hidden"], small["classes"]["count"]["font"]) == ("Ziel", False, "title")
+    assert (target["text"], target["style"]["font"], small["classes"]["count"]["font"]) == ("Ziel", "label", "title")
     keys = [d["components"]["climate"]["root"]["children"][1].get("max-width") for d in (doc, small)]
     assert keys == ["50mm", None]  # minus and plus stay near the number
     assert {k["max-height"] for g in documents._grids(doc) for k in g["children"]} == {"46.8mm", "65mm"}
