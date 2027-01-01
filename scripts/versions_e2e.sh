@@ -31,6 +31,7 @@ uploaded() { # REPO TAG FILE -> when that file of the release went up, in second
   head=$(tr -d '\r' <<< "$head")
   ! grep -q '^HTTP[^ ]* 404' <<< "$head" || return 0
   when=$(sed -n 's/^last-modified: //Ip' <<< "$head" | tail -1)
+  [ -n "$when" ] || { echo "could not fetch, nothing was tried: $3 of $2" >&2; exit 2; }
   date -d "$when" +%s
 }
 newest_version() { # a release's tag is there some minutes before its file
@@ -51,7 +52,7 @@ newest_of_its_day() { # the tag is a day and a hash: of one day's releases the f
   echo "$found"
 }
 last_firmware=$(newest_of_its_day lumilang-firmware 'firmware-2*' release.tar)
-last_integration=$(newest_version lumilang-homeassistant 'v[0-9]*' lumilang.zip)
+last_integration=$(newest_version lumilang-homeassistant 'v[0-9]*' lumilang.zip.sha256)  # not the zip itself: its downloads are counted
 [ -n "$last_firmware" ] && [ -n "$last_integration" ] || { echo "could not fetch the releases" >&2; exit 2; }
 ha=$(sed -n 's/^LATEST = "\(.*\)"$/\1/p' "$here/harness/stack.py")
 if [ "$side" = key ]; then echo "$ha-$last_firmware-$last_integration"; exit; fi
@@ -107,9 +108,10 @@ build() { # FIRMWARE OUT LOG
 integration_of() { # a released integration, as HACS installs it
   local out=$cache/integrations/$1
   if [ ! -d "$out" ]; then
-    curl -fsSL --retry 3 -o "$work/lumilang.zip" "$site/lumilang-homeassistant/releases/download/$1/lumilang.zip"
+    local zip
+    zip=$(python3 "$here/scripts/release_file.py" "$1")  # kept between runs: a test's download is no home's
     mkdir -p "$work/unpacked/custom_components/lumilang"
-    python3 -m zipfile -e "$work/lumilang.zip" "$work/unpacked/custom_components/lumilang"
+    python3 -m zipfile -e "$zip" "$work/unpacked/custom_components/lumilang"
     mv "$work/unpacked" "$out"
   fi
 }
