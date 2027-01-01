@@ -7,7 +7,6 @@ sun, so what the view must draw is what the panel says it wears (`up/lumilang/th
 
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 import json
 
@@ -56,16 +55,14 @@ async def sent_theme(hass, mqtt_mock, panel) -> dict | None:
     return json.loads(text) if text else None
 
 
-async def seen(client, wait: float = 0.3) -> list[dict]:
-    """Every event the view is given until it is quiet."""
+async def seen(client) -> list[dict]:
+    """Every event the view was given before Home Assistant answers a ping: it answers in order, so none is missed."""
+    await client.send_json_auto_id({"type": "ping"})
     got = []
-    while True:
-        try:
-            msg = await asyncio.wait_for(client.receive_json(), wait)
-        except TimeoutError:
-            return got
+    while (msg := await client.receive_json())["type"] != "pong":
         if "event" in msg:  # the subscription's own result is none
             got.append(msg["event"])
+    return got
 
 
 def drawn(events: list[dict]) -> str:
