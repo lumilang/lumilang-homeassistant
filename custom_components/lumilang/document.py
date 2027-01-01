@@ -721,8 +721,8 @@ def beside(spec: dict[str, Any], saved: dict[str, Any] | None) -> dict[str, Any]
 async def async_settled(
     hass: HomeAssistant, spec: dict[str, Any], before: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    """`spec` as it is saved: its tiles in its document (`before`, the saved one, where it has none of its own); a room's
-    own screen is made when it is shown. Raises vol.Invalid where the document cannot be made."""
+    """`spec` as it is saved: its tiles in its document (`before`, the saved one, where it has none of its own); a
+    room's own screen is made when it is shown. Raises vol.Invalid where the document cannot be made."""
     if "area" in spec:
         return {k: v for k, v in spec.items() if k not in KEPT}
     spec = beside(spec, before)

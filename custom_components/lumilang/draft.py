@@ -37,6 +37,7 @@ import voluptuous as vol
 from . import (
     ai_limits,
     assistant_document,
+    document as documents,
     draft_camera,
     draft_icons,
     draft_look,
