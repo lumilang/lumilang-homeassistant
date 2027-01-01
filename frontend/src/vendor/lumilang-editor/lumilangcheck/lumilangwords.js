@@ -309,6 +309,19 @@ function marginShorthand(value, segments) {
   return { what: `${quoted(value)} is CSS's shorthand, not one length`, fix: `Write ${SIDE_NAMES.map((name, at) => `\`${name}: ${quoted(sides[at])}\``).join(", ")}`, ops, safe: true };
 }
 
+/** Whether `value` is a value string as the checks read it (valuesyntax.js): a shape its author never wrote, so no message may quote it. */
+const readsState = (value) => isObject(value) && ("$" in value || "expr" in value);
+
+/** The members such a shape has; any other member of it was written by the author. */
+const VALUE_PARTS = new Set(["$", "expr", "then", "else"]);
+
+/** The patch for a value string where nothing reads state. */
+function fixedPatch(key) {
+  if (COLOUR_KEY.test(key)) return { what: "a colour cannot follow state here", fix: "Pick a class by state: \"class\": [\"dot\", \"{on ? 'lit' : ''}\"]" };
+  if (key === "at") return { what: "`at` takes a list of two, not one value", fix: "Write [across, down]; each may read state, such as [\"{10 + i * 8}\", 50]" };
+  return { what: `\`${key}\` takes a fixed value, not state`, fix: "Write the value itself: this key does not read state" };
+}
+
 /** The patch for a value that matched none of the forms its slot takes. */
 function formPatch({ key, value, segments, box }) {
   if (typeof value === "string" && key === "margin" && /\s/.test(value.trim())) {
@@ -334,11 +347,7 @@ function formPatch({ key, value, segments, box }) {
     if (/\s/.test(value.trim()) && !/[?<>*+()]/.test(value)) return { what: `${quoted(value)} is not one length`, fix: key === "padding" ? "Write one length: padding is the same on every side" : "Write one length, such as \"2mm\"" };
   }
   if (typeof value === "number" && FLAG_KEYS.has(key)) return { what: `${value} is a number, and ${FLAG_WHY}`, fix: "Write true or false, or a value string such as {x == 1}" };
-  if (isObject(value) && ("$" in value || "expr" in value)) {
-    if (COLOUR_KEY.test(key)) return { what: "a colour cannot follow state here", fix: "Pick a class by state: \"class\": [\"dot\", \"{on ? 'lit' : ''}\"]" };
-    return { what: `\`${key}\` takes a fixed value, not state`, fix: "Write the value itself: this key does not read state" };
-  }
-  return null;
+  return readsState(value) ? fixedPatch(key) : null;
 }
 
 /** The patch for a value of the wrong JSON type. */
@@ -357,10 +366,12 @@ function typePatch({ key, value, want, segments, box }) {
     const number = quotedNumber(value);
     if (number) return number;
   }
-  if (numberWanted && isObject(value) && ("$" in value || "expr" in value) && key === "count") {
+  const container = { array: "a list", object: "an object" }[want[0]];
+  if (container && readsState(value)) return { what: `\`${key}\` takes ${container}, not a text`, fix: `Write ${container}` };
+  if (numberWanted && readsState(value) && key === "count") {
     return { what: "`count` is a state value where a fixed number goes", fix: "Write a fixed number, and hide the extra copies with `hidden`" };
   }
-  if (numberWanted && isObject(value) && ("$" in value || "expr" in value)) {
+  if (numberWanted && readsState(value)) {
     return { what: `\`${key}\` is a state value where a fixed number goes`, fix: "Write the number itself: this key does not read state" };
   }
   return null;
@@ -483,12 +494,16 @@ export function explainError(error, context) {
   const meta = error.meta;
   if (!meta) return error;
   const segments = segmentsOf(error.pointer);
-  const key = [...segments].reverse().find((segment) => !/^\d+$/.test(segment)) ?? "";
+  const keyOf = (path) => [...path].reverse().find((segment) => !/^\d+$/.test(segment)) ?? "";
+  const key = keyOf(segments);
   const parentPointer = error.pointer.slice(0, error.pointer.lastIndexOf("/"));
   const value = meta.code === "unknown-property" ? undefined : context.valueAt(error.pointer);
   const box = () => context.box?.(error.pointer) ?? null;   // the box a position is percent of, when the board and the document say it exactly
+  /* a part not read in a value string is a complaint about the string, which stands one step up */
+  const inside = VALUE_PARTS.has(meta.name) && readsState(context.valueAt(parentPointer));
   let patch = null;
-  switch (meta.code) {
+  if (inside || (readsState(value) && !["form", "type", "required"].includes(meta.code))) patch = fixedPatch(inside ? keyOf(segments.slice(0, -1)) : key);
+  else switch (meta.code) {
     case "unknown-property": {
       const parent = context.valueAt(parentPointer);
       const section = parentPointer === "#" || parentPointer === "" ? "document" : segments.at(-2) === "on" ? "on" : "key";
@@ -513,6 +528,7 @@ export function explainError(error, context) {
     case "const": patch = meta.value !== undefined && valueEntryFor(key, value) ? { fix: `Write ${quoted(meta.value)}`, replace: meta.value, safe: true } : null; break;
     default: break;
   }
+  if (!patch && readsState(value)) patch = fixedPatch(key);
   if (!patch) return error;
   const what = patch.what ?? error.what;
   const ops = patch.ops ?? operations(segments, patch);
