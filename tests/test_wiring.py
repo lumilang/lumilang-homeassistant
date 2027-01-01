@@ -76,13 +76,17 @@ def test_every_domain_a_tile_can_show_is_in_the_matrix():
     assert known | set(wiring.OFFERS) <= set(MATRIX)
 
 
+def types_of(entity):
+    return {o["type"] for o in wiring.offers(entity)}
+
+
 @pytest.mark.parametrize("domain", sorted(MATRIX))
 @pytest.mark.parametrize("kind", TYPES)
 def test_domain_against_type(domain, kind):
     """Every domain against every input type: offered exactly when the matrix says, fully featured and bare."""
     full, bare = MATRIX[domain]
-    assert (kind in wiring.types_of(Entity(f"{domain}.x", "X", attributes=FULL))) == (kind in full)
-    assert (kind in wiring.types_of(Entity(f"{domain}.x", "X"))) == (kind in bare)
+    assert (kind in types_of(Entity(f"{domain}.x", "X", attributes=FULL))) == (kind in full)
+    assert (kind in types_of(Entity(f"{domain}.x", "X"))) == (kind in bare)
 
 
 @pytest.mark.parametrize("domain", sorted(MATRIX))
@@ -97,7 +101,7 @@ def test_every_kind_has_its_inputs_and_every_type_is_used():
     used = {i.type for inputs in wiring.KIND_INPUTS.values() for i in inputs}
     offered = {r.type for d in MATRIX for r in wiring.rows(d)}
     assert used | offered | {NAV} == set(TYPES)
-    assert {TIME, DATE, PAGE} <= used and set(wiring.PANEL_SOURCES) == {TIME, DATE, NAV}
+    assert {TIME, DATE, PAGE} <= used
 
 
 def test_a_number_carries_its_range_step_and_unit():

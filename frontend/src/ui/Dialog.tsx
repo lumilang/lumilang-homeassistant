@@ -4,7 +4,7 @@ import { useApp } from "../context";
 import { Icon } from "./Icon";
 
 /** A modal in HA's dialog style: Esc and the scrim close it, focus stays inside, and returns where it came from. */
-export function Dialog(props: { title: string; onClose: () => void; wide?: boolean; children: ComponentChildren; footer?: ComponentChildren; label?: string }) {
+export function Dialog(props: { title: string; onClose: () => void; wide?: boolean; children: ComponentChildren; footer?: ComponentChildren; label?: string; /** The id of the sentence read with the title. */ describedBy?: string }) {
   const { t } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,10 +30,10 @@ export function Dialog(props: { title: string; onClose: () => void; wide?: boole
   };
   return (
     <div class="scrim" onPointerDown={(e) => e.target === e.currentTarget && props.onClose()} onKeyDown={key}>
-      <div class={`dlg${props.wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={props.label ?? props.title} ref={ref} tabIndex={-1}>
+      <div class={`dlg${props.wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={props.label ?? props.title} aria-describedby={props.describedBy} ref={ref} tabIndex={-1}>
         <header>
           <h2>{props.title}</h2>
-          <button class="icb x" aria-label={t("common.close")} onClick={props.onClose}><Icon name="close" /></button>
+          <button type="button" class="icb x" aria-label={t("common.close")} onClick={props.onClose}><Icon name="close" /></button>
         </header>
         <div class="body">{props.children}</div>
         {props.footer && <footer>{props.footer}</footer>}

@@ -26,6 +26,12 @@ describe("the page keys", () => {
     expect(names()).toEqual([]);
   });
 
+  it("stand under the design where the room is narrow, so that it keeps the whole width", () => {
+    const { container } = render(pager({ at: 1, under: true }));
+    expect(container.querySelector(".pager")!.className).toContain("keys-under");
+    expect(names()).toEqual(["Previous screen", "Next screen"]);
+  });
+
   it("offer a new page on every page, once, and in the right key's place at the last", () => {
     const onPress = vi.fn(), add = { label: "Add page", onPress };
     const view = render(pager({ add }));

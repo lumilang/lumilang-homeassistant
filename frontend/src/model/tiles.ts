@@ -91,16 +91,6 @@ export function offer(st?: HassEntityState): { key: string; args?: Record<string
   }
 }
 
-export type TapKind = "toggle" | "more_info" | "script" | "scene" | "service" | "page" | "none";
-
-/** What a tap does by default on this domain (editor.md's table). */
-export function defaultTap(domain: string): TapKind {
-  if (BUTTON.includes(domain)) return "toggle"; // "Run": the button tile's own tap
-  if (["climate", "media_player", "alarm_control_panel", "select", "input_select", "number", "input_number", "weather"].includes(domain)) return "more_info";
-  if (TOGGLE.includes(domain)) return "toggle";
-  return "more_info";
-}
-
 /** The default `while` looks a tile gets (editor.md "Looks"), in plain words; the compile owns the real entries. */
 export interface LookDefault {
   key: string;

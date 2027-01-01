@@ -79,8 +79,8 @@
         "description": "The account service no longer accepts this link to {name}. Link it again with a new code; panels keep working meanwhile."
       },
       "join_again": {
-        "title": "{name} wants to pair again",
-        "description": "This panel is added already but lost its login. Enter the six-digit code it shows; its room, its name and its screen stay as they are.",
+        "title": "Connect “{name}” again",
+        "description": "The panel “{name}” was disconnected from Home Assistant. Enter the code it shows, and it carries on. Its design, name and room stay.",
         "data": {
           "code": "Code",
           "connection": "Connection"
@@ -119,7 +119,7 @@
       "join_gone": "The panel stopped waiting. Open its setup screen again.",
       "unavailable": "Home Assistant cannot take panel connections yet. Settings → Repairs says why.",
       "join_tries": "Too many codes did not match, so this attempt is over. Start the search again on the panel and use the new code.",
-      "join_renewed": "The panel is paired again. Its room, its name and its screen are unchanged.",
+      "join_renewed": "The panel is connected again. Its design, name and room are unchanged.",
       "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again."
     },
     "create_entry": {
@@ -848,7 +848,10 @@
       "message": "The target holds no LumiLang panel."
     },
     "no_version": {
-      "message": "“{name}” no longer keeps version {rev}: only its last 50 saves are kept."
+      "message": "“{name}” no longer keeps version {rev}: only its last 100 saves are kept."
+    },
+    "versions_damaged": {
+      "message": "The earlier versions of “{name}” cannot be read. They were put aside as {file}, and new versions are kept from now on."
     },
     "copy_layout_self": {
       "message": "A design cannot copy the layout from itself: pick another design."
@@ -1089,7 +1092,7 @@
     },
     "panels_waiting": {
       "title": "Panels waiting for you: {count}",
-      "description": "**Why:** a new panel runs only once it is added, and one that lost its login only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
+      "description": "**Why:** a new panel runs only once it is added, and one that was disconnected only once its code is entered.\n\n**Fix:** do that, or forget it, under [Displays → Panels](/lumilang/panels)."
     },
     "panel_away": {
       "title": "{panel} has not been heard from since {since}",
@@ -1287,7 +1290,29 @@
       "alarm_code": "Needs a code: arm it in Home Assistant",
       "changed_by": "Changed by",
       "alert_ok": "OK",
-      "identify_hint": "Tap to close"
+      "identify_hint": "Tap to close",
+      "printer_run": "Printing",
+      "printer_paused": "Paused",
+      "printer_busy": "Preparing",
+      "printer_idle": "Ready",
+      "printer_done": "Finished",
+      "printer_stopped": "Stopped",
+      "printer_error": "Error",
+      "printer_offline": "Offline",
+      "printer_left": "{time} left",
+      "printer_nozzle": "Nozzle",
+      "printer_bed": "Bed",
+      "printer_chamber": "Chamber",
+      "printer_layer": "Layer",
+      "printer_light": "Light",
+      "printer_camera": "Camera",
+      "printer_pause": "Pause",
+      "printer_resume": "Resume",
+      "printer_stop": "Stop",
+      "printer_home": "Home axes",
+      "printer_stop_ask": "Stop this print?",
+      "printer_stop_yes": "Stop",
+      "printer_stop_no": "Keep printing"
     },
     "text": {
       "camera_https": "Camera pictures would travel unencrypted: HTTPS is recommended ({docs}).",
@@ -1306,8 +1331,8 @@
       "pick_entry": "{name} (id ending {id})",
       "pick_entry_sized": "{name}, {n}\" (id ending {id})",
       "card_hidden": "Not visible to you",
-      "not_connected_head": "Not connected",
-      "not_connected": "Connect this button in Home Assistant: Displays, then Connect.",
+      "not_connected_head": "Not allowed yet",
+      "not_connected": "This button does nothing yet. Allow it in Home Assistant: LumiLang, Displays, Connect beside this panel, then Allow and show.",
       "ask_head": "Please confirm",
       "ask_cancel": "Cancel",
       "ask_close": "OK",

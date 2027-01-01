@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
 from .bindings import ON_OFF, TWO_STATE
+from .connect_hints import pictures
 from .controls import SAFETY, SAFETY_COVERS, safety_of
 from .lumilang import panel_only_keys, state_keys
 from .spec import PAGE_KEY
@@ -27,6 +28,9 @@ KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 DOMAIN_RE = re.compile(r"^(\*|[a-z_]{1,40})$")
 SERVICE = re.compile(r"^[a-z_]+\.[a-z_]+$")
 CONTROL = re.compile(r"^[a-z_]{1,40}$")
+# What the author says of a need, in words for a person: plain text, never markup and never an instruction to an AI.
+TEXTS = (("name_hint", 80), ("description", 160), ("group", 40))
+AWAY = ("unavailable", "unknown")
 AS = ("number", "string", "bool", "auto")
 # A port of one of these is never bound by itself (HA-30): it may only be chosen by hand.
 SAFETY_DOMAINS = (*SAFETY, "cover")
@@ -75,7 +79,7 @@ def parse_bindings_file(raw: Any) -> list[dict[str, Any]]:
             "domain": p["domain"],
             "required": p.get("required", True) is True,
         }
-        for field, cap in (("device_class", 32), ("unit", 32), ("attribute", 64), ("name_hint", 80)):
+        for field, cap in (*TEXTS, ("device_class", 32), ("unit", 32), ("attribute", 64)):
             if p.get(field) is not None:
                 if (v := _str(p[field], cap)) is None:
                     raise PortsError("bad_bindings", f"{at}/{field}")
@@ -154,10 +158,6 @@ class Places:
         dev = self.devs.async_get(ent.device_id) if ent.device_id else None
         return dev.area_id if dev else None
 
-    def device_area(self, device_id: str | None) -> str | None:
-        dev = self.devs.async_get(device_id) if device_id else None
-        return dev.area_id if dev else None
-
     def name(self, area_id: str | None) -> str | None:
         area = self.areas.async_get_area(area_id) if area_id else None
         return area.name if area else None
@@ -202,7 +202,7 @@ def candidates(
         if domain == "*" and not overlap:
             continue
         scored.append((score, st, area, unit, why))
-    scored.sort(key=lambda s: (-s[0], s[1].entity_id))
+    scored.sort(key=lambda s: (s[1].state in AWAY, -s[0], s[1].entity_id))  # what says nothing now stands last
     out = [
         {
             "entity_id": st.entity_id,
@@ -216,7 +216,7 @@ def candidates(
         for score, st, area, unit, why in scored[:MAX_CANDIDATES]
     ]
     auto = None
-    strong = [c for c in out if "device_class" in c["why"] or not port.get("device_class")]
+    strong = [c for c in out if c["state"] not in AWAY and ("device_class" in c["why"] or not port.get("device_class"))]
     if (
         domain != "*"
         and len(strong) == 1
@@ -311,7 +311,7 @@ def sidecar_bindings(
     return out
 
 
-def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, None]:
+def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, str | None]:
     """What a panel is sent for the inputs of an installed store design or a connected screen that follow no entity:
     null, not the sample its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left
     out."""  # @req HA-76 @req HA-145
@@ -323,10 +323,14 @@ def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[st
     return missing_inputs(document, keys, sidecar.get("bindings") or {})
 
 
-def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str, Any]) -> dict[str, None]:
+def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str, Any]) -> dict[str, str | None]:
     """Those of `keys` that follow no entity, as missing. The page a document opens on and what only its own controls
-    write are the panel's, never a reading: they start as the design says."""
-    return dict.fromkeys(sorted(keys - set(bindings) - {PAGE_KEY} - panel_only_keys(document)))
+    write are the panel's, never a reading: they start as the design says. A picture's key is "", as the camera feed
+    says it when it has none: the design shows what it keeps for that, where null would draw an empty picture."""
+    own = set(bindings) | {PAGE_KEY} | panel_only_keys(document)
+    out: dict[str, str | None] = dict.fromkeys(sorted(keys - own))
+    empty = (keys - own) & pictures(document)
+    return out | dict.fromkeys(sorted((empty | {f"{key}_since" for key in empty}) - own), "")
 
 
 PORT_FIELDS = (

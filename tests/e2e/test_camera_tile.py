@@ -219,10 +219,10 @@ def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, c
         page = _editor(chrome, stack, cameras({"entity": "camera.fake_slow"}))
         try:
             wait_for(lambda: page.locator(".picture-fault").count(), "the reason on the glass", 90)
-            assert "No picture" in page.locator(".picture-fault").first.inner_text()
+            assert "Fake slow gives no picture right now" in page.locator(".picture-fault").first.inner_text()
             keep(page, "camera-editor-no-picture.png")
             page.get_by_text("1 issue").click()
-            page.get_by_text("No picture").first.wait_for(timeout=10_000)
+            page.get_by_text("gives no picture right now").first.wait_for(timeout=10_000)
             assert page.get_by_text("No issues").count() == 0
         finally:
             page.context.close()
@@ -238,8 +238,8 @@ def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_i
     try:
         names = ("unavailable", "flaky", "slow")
         page = _editor(chrome, stack, cameras(*({"entity": f"camera.fake_{n}", "size": "2x1"} for n in names)))
-        flaky = "Fake flaky: No picture: the camera could not make one (the camera could not be reached)."
-        slow = "Fake slow: No picture: the camera could not make one (the camera took too long)."
+        flaky = "Fake flaky gives no picture right now: it could not be reached."
+        slow = "Fake slow gives no picture right now: it takes too long."
         try:
             note = page.locator(".picture-fault").first
 

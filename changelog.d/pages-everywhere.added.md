@@ -1,0 +1,1 @@
+- **Designs with several pages:** in the editor of a kept design and in the share dialog you can now look at every page, with the same keys beside the picture as in the other places.

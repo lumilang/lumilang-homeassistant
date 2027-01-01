@@ -10,6 +10,7 @@ import { ApiError, type Account, type PublishPort, type PublishPreview, type Pub
 import { useApp } from "../context";
 import { useSharing } from "./sharing";
 import { SIGN_IN_POLL_MS, webAddress } from "../editor/SignIn";
+import { usePages } from "../home/usePages";
 import { GlassShot, useHeld, useShot } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -158,7 +159,8 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   const found = boards.find((b) => preview?.boards.includes(`${b.w}x${b.h}`));
   const glass = source.kind === "file" ? board ?? found : (source.kind === "panel" && board) || found || board || boards[0];
   useHeld(glass);
-  const drawn = useShot(null, JSON.stringify([glass?.id, preview?.document ?? null, preview?.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: preview.state, page: 0 } : null, crop: "glass" }), !!preview, glass && { api, board: glass });
+  const pages = usePages(preview?.document, preview?.state as any);
+  const drawn = useShot(null, JSON.stringify([glass?.id, preview?.document ?? null, pages.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: pages.state as any, page: 0 } : null, crop: "glass" }), !!preview, glass && { api, board: glass });
 
   const edit = (i: number, change: Partial<PublishPort>) => setPorts((ps) => ps!.map((p, j) => (j === i ? { ...p, ...change } : p)));
   const addTag = () => {
@@ -316,7 +318,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
       {stage.s === "form" && (
         <div class="share" tabIndex={-1} autofocus>
           <div class="share-top">
-            <div class="gl publish-shot">{preview && glass ? <GlassShot board={glass} px={Math.min(1, 300 / glass.w, 240 / glass.h)} drawn={drawn} label={t("sharing.picture")} /> : <span class="muted" aria-busy={!failed && !preview}>{failed ? "" : preview ? t("screen.no_size") : t("common.loading")}</span>}</div>
+            <div class="gl publish-shot">{preview && glass ? pages.keys(<GlassShot board={glass} px={Math.min(1, (300 - pages.beside) / glass.w, 240 / glass.h)} drawn={drawn} label={t("sharing.picture")} />) : <span class="muted" aria-busy={!failed && !preview}>{failed ? "" : preview ? t("screen.no_size") : t("common.loading")}</span>}</div>
             <div class="share-main">
               <label class="fld"><span class="lbl">{t("sharing.name")}</span><input value={title} maxLength={80} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)} /></label>
               {wordy("title")}

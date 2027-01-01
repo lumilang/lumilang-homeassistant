@@ -69,18 +69,6 @@ def read(msg: Any, o: str = "o", n: str = "n", t: str = "t") -> Stamp | None:
     return Stamp(origin, count % MOD, when if isinstance(when, int) and not isinstance(when, bool) else None)
 
 
-def parse_compact(text: Any) -> Stamp | None:
-    if not isinstance(text, str) or len(text) < 2 or not text[1:].isdigit():
-        return None
-    return Stamp(text[0], int(text[1:]) % MOD)
-
-
-def read_dn(payload: dict[str, Any]) -> tuple[dict[str, Any], Stamp | None]:
-    """A dn/ payload without its reserved keys, and its stamp."""
-    data = {k: v for k, v in payload.items() if k not in (WIRE_O, WIRE_N, WIRE_T, WIRE_S, WIRE_R)}
-    return data, read(payload, WIRE_O, WIRE_N, WIRE_T)
-
-
 class Clock:
     """A party's Lamport clock: `tick` when it sends, `see` when it applies."""
 

@@ -36,7 +36,7 @@
     "by": "legacy"
   },
   "card_description": {
-    "sha": "9c31cc101e3b",
+    "sha": "dd8b4bd34f5d",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
@@ -326,17 +326,22 @@
     "sha": "ced6f932acdd"
   },
   "ai_cut_off": {
-    "sha": "0d9a59769f73",
+    "sha": "d922350c8b06",
     "review": "machine",
     "by": "claude"
   },
   "ai_unfinished": {
-    "sha": "dcfab960c2e4",
+    "sha": "cd81bf7686f1",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai_nothing": {
+    "sha": "557340dc14fd",
     "review": "machine",
     "by": "claude"
   },
   "ed_limit": {
-    "sha": "2e6cb1784f8d",
+    "sha": "b09568cd7570",
     "review": "machine",
     "by": "claude"
   },
@@ -349,5 +354,17 @@
     "sha": "0b974cdca3bf",
     "review": "machine",
     "by": "claude"
+  },
+  "ready_printer": {
+    "sha": "936b3b512f85",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
+  },
+  "needs_printer": {
+    "sha": "b2225ce084f1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-31"
   }
 }

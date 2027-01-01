@@ -460,10 +460,6 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} role="status" aria-live="polite">
-        {p.pictureNote}
-        {!!p.held?.length && <div class="held">{t("picture.held", { address: p.held.map(asRead).join(", ") })} <button type="button" class="btn text" onClick={() => p.onLoadPictures?.(p.held!)}>{t("picture.load")}</button> <button type="button" class="btn text" onClick={() => p.onLeavePictures?.(p.held!)}>{t("picture.leave")}</button></div>}
-      </div>}
       {p.mode === "try" && <TrySay control={tried} />}
       <Pager {...p.pager} small={small} room={turns} tall note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
@@ -590,6 +586,11 @@ export function Canvas(p: CanvasProps) {
       </Glass>
       </Pager>
     </div>
+    {/* A row of its own: over the design it covered the page's name and "Add page".  @req HA-170 */}
+    {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} role="status" aria-live="polite">
+      {p.pictureNote}
+      {!!p.held?.length && <div class="held">{t("picture.held", { address: p.held.map(asRead).join(", ") })} <button type="button" class="btn text" onClick={() => p.onLoadPictures?.(p.held!)}>{t("picture.load")}</button> <button type="button" class="btn text" onClick={() => p.onLeavePictures?.(p.held!)}>{t("picture.leave")}</button></div>}
+    </div>}
     {/* One slot of one height in every state, outside the glass's room: the add buttons, or the AI's draft, answer or
         error in their place. What is shown changes; the glass does not move, and nothing is drawn over anything. */}
     <div class="addslot">

@@ -79,8 +79,8 @@
         "description": "Der Kontodienst akzeptiert diese Verknüpfung mit {name} nicht mehr. Verknüpfe es mit einem neuen Code erneut; die Panels laufen solange weiter."
       },
       "join_again": {
-        "title": "{name} möchte sich neu koppeln",
-        "description": "Dieses Panel ist schon hinzugefügt, hat aber seine Anmeldung verloren. Gib den sechsstelligen Code ein, den es zeigt; Raum, Name und Bildschirm bleiben, wie sie sind.",
+        "title": "„{name}“ wieder verbinden",
+        "description": "Das Panel „{name}“ wurde von Home Assistant getrennt. Gib den Code ein, den es zeigt, dann läuft es weiter. Design, Name und Raum bleiben.",
         "data": {
           "code": "Code",
           "connection": "Verbindung"
@@ -119,7 +119,7 @@
       "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
       "unavailable": "Home Assistant kann noch keine Panels annehmen. Einstellungen → Reparaturen nennt den Grund.",
       "join_tries": "Zu viele Codes stimmten nicht, daher ist dieser Versuch beendet. Starte die Suche am Panel neu und nimm den neuen Code.",
-      "join_renewed": "Das Panel ist wieder gekoppelt. Raum, Name und Bildschirm sind unverändert.",
+      "join_renewed": "Das Panel ist wieder verbunden. Design, Name und Raum sind unverändert.",
       "invalid_discovery_info": "Die Ankündigung des Panels konnte nicht gelesen werden, daher kann es nicht hinzugefügt werden. Starte das Panel neu, damit es sich erneut ankündigt."
     },
     "create_entry": {
@@ -845,7 +845,10 @@
       "message": "Im Ziel ist kein LumiLang-Panel."
     },
     "no_version": {
-      "message": "„{name}“ hat Version {rev} nicht mehr: Nur die letzten 50 Speicherungen bleiben erhalten."
+      "message": "„{name}“ hat Version {rev} nicht mehr: Nur die letzten 100 Speicherungen bleiben erhalten."
+    },
+    "versions_damaged": {
+      "message": "Die früheren Versionen von „{name}“ sind nicht lesbar. Sie liegen jetzt unter {file}; neue Versionen werden ab jetzt wieder gespeichert."
     },
     "copy_layout_self": {
       "message": "Ein Design kann das Layout nicht von sich selbst übernehmen: Wähle ein anderes Design."
@@ -1287,7 +1290,29 @@
       "changed_by": "Geändert von",
       "alert_ok": "OK",
       "identify_hint": "Zum Schließen tippen",
-      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez."
+      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez.",
+      "printer_run": "Druckt",
+      "printer_paused": "Pausiert",
+      "printer_busy": "Wird vorbereitet",
+      "printer_idle": "Bereit",
+      "printer_done": "Fertig",
+      "printer_stopped": "Abgebrochen",
+      "printer_error": "Fehler",
+      "printer_offline": "Offline",
+      "printer_left": "noch {time}",
+      "printer_nozzle": "Düse",
+      "printer_bed": "Bett",
+      "printer_chamber": "Kammer",
+      "printer_layer": "Schicht",
+      "printer_light": "Licht",
+      "printer_camera": "Kamera",
+      "printer_pause": "Pause",
+      "printer_resume": "Weiter",
+      "printer_stop": "Stopp",
+      "printer_home": "Achsen referenzieren",
+      "printer_stop_ask": "Druck abbrechen?",
+      "printer_stop_yes": "Abbrechen",
+      "printer_stop_no": "Weiterdrucken"
     },
     "text": {
       "camera_https": "Kamerabilder würden unverschlüsselt übertragen: HTTPS wird empfohlen ({docs}).",
@@ -1306,8 +1331,8 @@
       "pick_entry": "{name} (ID endet auf {id})",
       "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})",
       "card_hidden": "Für dich nicht sichtbar",
-      "not_connected_head": "Nicht verbunden",
-      "not_connected": "Verbinde den Knopf in Home Assistant: Displays, dann Verbinden.",
+      "not_connected_head": "Noch nicht erlaubt",
+      "not_connected": "Dieser Knopf tut noch nichts. Erlaube ihn in Home Assistant: LumiLang, Displays, bei diesem Panel auf Verbinden tippen, dann auf Erlauben und zeigen.",
       "ask_head": "Bitte bestätigen",
       "ask_cancel": "Abbrechen",
       "ask_close": "OK",

@@ -1100,7 +1100,11 @@ describe("the editor", () => {
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 2: Kitchen"));
     turnGlass(1);
-    expect(screen.getByRole("heading", { name: "This page (2 of 2)" })).toBeTruthy();
+    const head = screen.getByRole("heading", { name: "This page (2 of 2)" });
+    expect(head.closest("details")).toBeNull();  // not folded away: people looked for Delete and did not find it
+    fireEvent.click(screen.getByRole("button", { name: "Page 2 of 2: Hall. Page settings" }));
+    expect(screen.getByRole("tab", { name: "Tile" }).getAttribute("aria-selected")).toBe("true");  // on a phone
+    await waitFor(() => expect(document.activeElement).toBe(head));
     fireEvent.change(screen.getByLabelText("Title of page 2"), { target: { value: "Hallway" } });
     await waitFor(() => expect(pageAt()).toBe("Page 2 of 2: Hallway"));
     fireEvent.click(screen.getByRole("button", { name: "Delete this page" }));
@@ -1115,8 +1119,8 @@ describe("the editor", () => {
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Room for new devices"]); // the header shows the time (HA-143)
-    expect(labels(more)).toEqual(["Tile style", "This page"]);
+    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Layout of this page"]); // the header shows the time (HA-143)
+    expect(labels(more)).toEqual(["Tile style"]);
   });
 
   it("shows no trailing page while the last screen has room", async () => {
@@ -1212,7 +1216,7 @@ describe("the editor", () => {
     await drawn(2);
     const title = () => document.getElementById("df-p-title") as HTMLInputElement;
     fireEvent.change(title(), { target: { value: "Saved" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     await waitFor(() => expect(resolve).toBeTypeOf("function"));
     fireEvent.change(title(), { target: { value: "Not saved" } }); // an edit while the save is on its way
     fireEvent.click(screen.getByRole("button", { name: "Displays" }));
@@ -1631,17 +1635,17 @@ describe("the editor", () => {
     const api = mockApi({ designs: [kitchen], panels: [{ panel_id: "hall", name: "Hall", area_id: null, status: "offline", board: null }], found: [{ panel_id: "hall", name: "Hall", via: "ws", state: "waiting", ignored: false, again: true, heard: true, code: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
     render(<Harness api={api} hass={fakeHass()} />);
-    expect(await screen.findByText(/Wants to pair again/)).toBeTruthy();
+    expect(await screen.findByText(/Was disconnected and shows a code/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add Hall" })).toBeNull(); // one row for one panel
     fireEvent.click(screen.getByRole("button", { name: "Enter the code of Hall" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Pair Hall again" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Connect “Hall” again" }));
     expect(dialog.queryByLabelText("Name")).toBeNull();
     expect(dialog.queryByLabelText("Room")).toBeNull();
     fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Pair" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "hall", code: "123456" });
-    expect(screen.queryByText(/Wants to pair again/)).toBeNull();
+    expect(screen.queryByText(/Was disconnected and shows a code/)).toBeNull();
   });
 
   it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {

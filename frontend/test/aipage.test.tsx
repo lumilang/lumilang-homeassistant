@@ -177,7 +177,7 @@ describe("Change with AI", () => {
       picture: "the picture of the screen did not arrive in time.",
       picture_bad: "the picture of the screen was too large or not the size asked for.",
       failed: "it could not be asked.",
-      cut_off: "its answer was cut off at its token limit.",
+      cut_off: "its answer was longer than it may give.",
       not_json: "The assistant looked, but its answer was not in the form asked for, so the screen is as it was drawn.",
       no_code: "The assistant answered without the four letters under the picture, so it may not have seen it.",
       wrong_code: "The assistant gave other letters than the picture shows, so it probably cannot read pictures.",
@@ -262,7 +262,7 @@ describe("Change with AI", () => {
   it("says what went wrong and changes nothing", async () => {
     const { onDraft } = ask([{ failed: "ai_poor", with: {} }]);
     await wish("bigger");
-    expect(await screen.findByText(/did not make a drawing that could be used/)).toBeTruthy();
+    expect(await screen.findByText(/faults we could not mend\. Your old one is as it was/)).toBeTruthy();
     expect(onDraft).not.toHaveBeenCalled();
   });
 

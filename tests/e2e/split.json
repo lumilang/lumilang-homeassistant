@@ -8,6 +8,7 @@
   "b": [
     "tests/e2e/test_acceptance.py",
     "tests/e2e/test_add_display.py",
+    "tests/e2e/test_add_to_dashboard.py",
     "tests/e2e/test_ai.py",
     "tests/e2e/test_alerts.py",
     "tests/e2e/test_bars_fit.py",

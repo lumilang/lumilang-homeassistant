@@ -20,12 +20,13 @@ import asyncio
 from collections.abc import Iterable, Iterator
 import contextlib
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import logging
 import re
 import secrets
 from typing import TYPE_CHECKING, Any
+from weakref import WeakKeyDictionary
 
 from homeassistant.const import (
     ATTR_AREA_ID,
@@ -48,6 +49,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
+from jinja2 import Environment, TemplateError, nodes
 
 from . import icons, messages, wake as screen_wake
 from .const import CONF_ASK, DN_DOC, DOMAIN
@@ -156,7 +158,8 @@ def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
         clean = {k: v for k, v in value.items() if k not in (*NESTED, "data", "data_template")} | {"data": data}
         if isinstance(call, str):
             clean["action"] = call
-        found.update(_reached(hass, clean, frozenset()))
+        seen: set[str] = set()
+        found.update(_settled(_reached(hass, clean, seen), seen))
         if not isinstance(call, str):
             return
         parts = [p for p in (value, target, data) if isinstance(p, dict)]
@@ -195,19 +198,53 @@ def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
     return sorted(found)
 
 
-def touched(hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozenset()) -> set[str]:
+def touched(hass: HomeAssistant, entity_id: str) -> set[str]:
     """The entities that ask which using `entity_id` reaches, as far as Home Assistant can see: itself, a group's or a
-    scene's members, what a script's or an automation's actions name, and for a button its own device's."""
+    scene's members, what a script's or an automation's actions name, for a button its own device's, and for a helper
+    what the automations that listen to it reach; itself where that cannot be read."""
+    seen: set[str] = set()
+    return _settled(_touched(hass, entity_id, seen), seen)
+
+
+# A helper: it does nothing itself, and is there to be listened to.
+HELPERS = frozenset(
+    {
+        "counter",
+        "input_boolean",
+        "input_button",
+        "input_datetime",
+        "input_number",
+        "input_select",
+        "input_text",
+        "timer",
+    }
+)
+UNREAD = "?"  # among what is reached: a step whose device is known only once it runs
+
+
+def _settled(found: set[str], seen: set[str]) -> set[str]:
+    """`found`, with the helpers on the way in place of what could not be read: those ask themselves."""
+    if UNREAD not in found:
+        return found
+    return found - {UNREAD} | {e for e in seen if e.partition(".")[0] in HELPERS}
+
+
+def _touched(hass: HomeAssistant, entity_id: str, seen: set[str]) -> set[str]:
+    """`seen` is one for the whole question: each entity is followed once, whatever ring they stand in."""
     if entity_id in seen:
         return set()
-    seen |= {entity_id}
+    seen.add(entity_id)
     domain, state = entity_id.partition(".")[0], hass.states.get(entity_id)
     found = {entity_id} if asks(hass, entity_id) else set()  # and what it reaches: a question names all of it
     members = state.attributes.get(ATTR_ENTITY_ID) if state else None
     for member in members if isinstance(members, (list, tuple, set)) else ():
-        found |= touched(hass, str(member), seen)
+        found |= _touched(hass, str(member), seen)
     if domain in ("automation", "script"):
-        found |= _reached(hass, _sequence(hass, domain, entity_id), seen)
+        steps = _sequence(hass, domain, entity_id)
+        found |= _reached(hass, steps, seen) if steps else {UNREAD}
+    elif domain in HELPERS:
+        for listener in _listeners(hass, entity_id):
+            found |= _touched(hass, listener, seen)
     elif domain == "button":
         registry = er.async_get(hass)
         if (entry := registry.async_get(entity_id)) and entry.device_id:
@@ -227,7 +264,92 @@ def _sequence(hass: HomeAssistant, domain: str, entity_id: str) -> Any:
 NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")
 
 
-def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
+# The actions that may reach a device that asks when their target is a template, beside the kinds a person marked.
+FAR = frozenset({"", "automation", "button", "cover", "homeassistant", "scene", "script", *ALWAYS, *HELPERS})
+
+
+def _far(hass: HomeAssistant, domain: str) -> bool:
+    """Whether a service of `domain` may act on something that asks."""
+    if domain in FAR or domain in ALSO.get() or domain in {e.partition(".")[0] for e in _marked(hass)}:
+        return True
+    entries = er.async_get(hass).entities.values()  # an integration's own service, on a lock of its own
+    return any(entry.platform == domain and asks(hass, entry.entity_id) for entry in entries)
+
+
+def _unread(hass: HomeAssistant, action: Any, target: Any, given: list[Any], data: dict[str, Any]) -> bool:
+    """Whether a step may act on something that asks which only shows once it runs. Each templated part is judged by
+    itself: what stands beside it says nothing of it."""
+    aims = [part.get(key) for part in (target, data) if isinstance(part, dict) for key in (ATTR_ENTITY_ID, *_PLACES)]
+    aims = [one for aim in aims for one in (aim if isinstance(aim, (list, tuple, set)) else [aim]) if one]
+    written = [one for one in (target, *given, *aims) if isinstance(one, Template)]
+    if (kinds := _kinds(action)) is None:
+        return True  # any action, a script's too
+    if not any(_far(hass, kind) for kind in kinds):
+        return False
+    if isinstance(action, Template) and ("script" in kinds or all(isinstance(one, Template) for one in aims)):
+        return True  # a script by its own name, or an action with no device written out to judge it by
+    return not all(map(_names_its_own, written))
+
+
+def _kinds(action: Any) -> set[str] | None:
+    """The domains an action may be of; None where a template leaves that open."""
+    if not isinstance(action, Template):
+        return {str(action).partition(".")[0].lower()}
+    head = action.template.partition("{")[0].strip()  # "light.turn_{{ x }}" is a light's, whatever it comes to
+    names = _results(action.template) if "." not in head else {head}
+    return None if names is None else {n.strip().partition(".")[0].lower() for n in names if n.strip()}
+
+
+def _names_its_own(value: Template) -> bool:
+    """Whether every result a templated target can give is written out in it, where `named` finds each."""
+    results, said = _results(value.template), set(_ENTITY.findall(value.template))
+    return results is not None and all(
+        part.strip() in said for one in results if one.strip() for part in one.split(",")
+    )
+
+
+def _results(template: str) -> set[str] | None:
+    """Every text a template can come to, where each is written out in it and only chosen from; else None. What it is
+    chosen by does not count."""
+    try:
+        return _bodies(Environment(autoescape=False).parse(template).body)  # it is read, never rendered
+    except (TemplateError, RecursionError):
+        return None
+
+
+def _bodies(body: list[nodes.Node]) -> set[str] | None:
+    out = {""}
+    for node in body:
+        if isinstance(node, nodes.Output):
+            parts = [_choices(one) for one in node.nodes]
+        elif isinstance(node, nodes.If):
+            parts = [_either([_bodies(one) for one in (node.body, *(e.body for e in node.elif_), node.else_)])]
+        else:
+            return None
+        for part in parts:
+            if part is None or len(out) * len(part) > 64:
+                return None
+            out = {a + b for a in out for b in part}
+    return out
+
+
+def _choices(node: nodes.Node) -> set[str] | None:
+    if isinstance(node, nodes.TemplateData):
+        return {node.data}
+    if isinstance(node, nodes.Const):
+        return {str(node.value)}
+    if isinstance(node, nodes.CondExpr):
+        return _either([_choices(node.expr1), _choices(node.expr2) if node.expr2 else {""}])
+    if isinstance(node, (nodes.List, nodes.Tuple)):
+        return _either([_choices(one) for one in node.items])
+    return None
+
+
+def _either(ways: list[set[str] | None]) -> set[str] | None:
+    return None if any(way is None for way in ways) else set().union(*(way for way in ways if way))
+
+
+def _reached(hass: HomeAssistant, step: Any, seen: set[str]) -> set[str]:
     """What the steps of a stored sequence touch, whichever branch runs; what they only read (a condition) is none."""
     if isinstance(step, (list, tuple)):
         return set().union(*(_reached(hass, one, seen) for one in step))
@@ -235,24 +357,173 @@ def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
         return set()
     found: set[str] = set()
     if action := step.get("action") or step.get("service") or step.get("service_template"):
-        data = {**(step.get("data") or {}), **(step.get("data_template") or {})}
+        given = [step.get("data"), step.get("data_template")]
+        data = {k: v for one in given if isinstance(one, dict) for k, v in one.items()}
         if ATTR_ENTITY_ID in step:
             data = {**data, ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]}
-        name = "" if isinstance(action, Template) else str(action)
-        for reached in called(hass, name, step.get("target") or {}, data, seen).values():
-            found |= reached
+        target, kinds = step.get("target") or {}, _kinds(action)
+        # Of a templated action the kind is enough to find what it is aimed at, a room or everything included.
+        names = [f"{kind}.any" for kind in sorted(kinds or {""})] if isinstance(action, Template) else [str(action)]
+        for name in names:
+            for reached in called(hass, name, target, data, seen).values():
+                found |= reached
+        if _unread(hass, action, target, given, data):
+            found.add(UNREAD)
     elif "scene" in step:
-        found |= touched(hass, str(step["scene"]), seen)
+        found |= _touched(hass, str(step["scene"]), seen)
     elif ATTR_DEVICE_ID in step and "condition" not in step and "trigger" not in step:  # a device action
         registry = er.async_get(hass)
         if entity_id := er.async_resolve_entity_id(registry, str(step.get(ATTR_ENTITY_ID) or "")):
-            found |= touched(hass, entity_id, seen)
+            found |= _touched(hass, entity_id, seen)
         else:
             on_device = er.async_entries_for_device(registry, str(step[ATTR_DEVICE_ID]))
             found |= {e.entity_id for e in on_device if asks(hass, e.entity_id)}
     for key in NESTED:
         found |= _reached(hass, step.get(key), seen)
     return found
+
+
+# --- what a helper sets off ------------------------------------------------------------------------------------------
+
+_FUNCTIONS = r"(?:states|state_attr|is_state|is_state_attr|has_value|state_translated|state_attr_translated)"
+_ID = r"[a-z_][a-z0-9_]*\.[a-z0-9_]+"
+# In a template, the forms that say which entity or kind they are about.
+_OF_ONE = re.compile(rf"\b(?:{_FUNCTIONS}\s*\(\s*(['\"]){_ID}\1\s*(?=[,)])|expand\s*\(\s*(['\"]){_ID}\2\s*\))", re.I)
+_BY_DOT = re.compile(r"\bstates\s*\.\s*([a-z_][a-z0-9_]*)(?:\s*\.\s*([a-z0-9_]+))?", re.I)
+_BY_KEY = re.compile(
+    r"\bstates\s*\[\s*(?:'([a-z0-9_]+)(?:\.([a-z0-9_]+))?'|\"([a-z0-9_]+)(?:\.([a-z0-9_]+))?\")\s*\]", re.I
+)
+_TESTED = re.compile(r"(?:\||\bis(?:\s+not)?)\s*$")  # a filter or a test: it is about what stands before it
+# Whatever else reads states, or brings in text that may.
+_READS = re.compile(
+    rf"\b(?:{_FUNCTIONS}|expand|closest|distance|\w+_(?:entities|devices|areas))\b"
+    r"|\{%[-+]?\s*(?:from|import|include|extends)\b",
+    re.I,
+)
+_ANY_STATE = frozenset({"state_changed", "state_reported", "call_service"})  # the events that any entity's use fires
+
+
+@dataclass
+class _Ears:
+    """What an automation or a waiting script listens to: entities (and registry ids), kinds, places, or anything."""
+
+    names: set[str] = field(default_factory=set)
+    kinds: set[str] = field(default_factory=set)
+    places: list[dict[str, Any]] = field(default_factory=list)
+    any: bool = False
+
+
+_EARS: WeakKeyDictionary[Any, _Ears] = WeakKeyDictionary()  # a changed automation is a new object
+
+
+def _listeners(hass: HomeAssistant, helper: str) -> list[str]:
+    """The automations a change of `helper` may start, and the scripts and automations that may wait for it."""
+    entry = er.async_get(hass).async_get(helper)
+    names = {helper, entry.id} if entry else {helper}
+    groups = {
+        state.entity_id: set(map(str, members))
+        for state in hass.states.async_all(("binary_sensor", "group", "sensor"))
+        if isinstance(members := state.attributes.get(ATTR_ENTITY_ID), (list, tuple, set))
+    }
+    while more := {group for group, members in groups.items() if group not in names and names & members}:
+        names |= more
+    kinds = {name.partition(".")[0] for name in names}
+    found = []
+    for kind in ("automation", "script"):
+        for entity in list(getattr(hass.data.get(kind), "entities", ())):
+            if (ears := _EARS.get(entity)) is None:
+                ears = _EARS[entity] = _heard(entity, kind)
+            if ears.any or kinds & ears.kinds or names & ears.names or _placed(hass, ears.places, helper):
+                found.append(entity.entity_id)
+    return found
+
+
+def _placed(hass: HomeAssistant, places: list[dict[str, Any]], helper: str) -> bool:
+    """Whether a trigger's room, floor, label or device holds the helper."""
+    for place in places:
+        inside = targets.async_extract_referenced_entity_ids(hass, targets.TargetSelection(place))
+        if helper in inside.referenced | inside.indirectly_referenced:
+            return True
+    return False
+
+
+def _heard(entity: Any, kind: str) -> _Ears:
+    ears = _Ears()
+    script = getattr(entity, "action_script", None) or getattr(entity, "script", None)
+    if script is None:  # it could not be loaded: whatever its file names
+        _listen(ears, getattr(entity, "raw_config", None))
+        return ears
+    if kind == "automation":
+        triggers = getattr(entity, "_trigger_config", None)  # as Home Assistant runs them, a blueprint's filled in
+        _listen(ears, triggers if triggers is not None else getattr(entity, "raw_config", None))
+    _waits(ears, getattr(script, "sequence", None))
+    return ears
+
+
+def _waits(ears: _Ears, step: Any) -> None:
+    """What a sequence stops for and goes on with."""
+    if isinstance(step, (list, tuple)):
+        for one in step:
+            _waits(ears, one)
+    elif isinstance(step, dict) and step.get("enabled") is not False:
+        _listen(ears, step.get("wait_for_trigger"))
+        if wait := step.get("wait_template"):
+            _listen(ears, {"trigger": "template", "value_template": wait})
+        if isinstance(loop := step.get("repeat"), dict):
+            _listen(ears, [loop.get("while"), loop.get("until")], True)
+        for key in NESTED:
+            _waits(ears, step.get(key))
+
+
+def _listen(ears: _Ears, value: Any, template: bool = False) -> None:
+    """Add what one trigger, or a part of it, is about. More than it says is no harm; less is."""
+    if isinstance(value, (list, tuple, set)):
+        for one in value:
+            _listen(ears, one, template)
+    elif isinstance(value, dict):
+        if value.get("enabled") is False:
+            return
+        kind = value.get("platform") or value.get("trigger")
+        if kind == "event":
+            events = value.get("event_type")
+            events = events if isinstance(events, (list, tuple, set)) else [events]
+            kinds = [one.template if isinstance(one, Template) else str(one) for one in events]  # a plain name too
+            about = _Ears()
+            _listen(about, value.get("event_data"))
+            if not about.names:  # of no one entity: of any whose use or state fires it
+                ears.any |= any("{" in one or one in _ANY_STATE for one in kinds)
+                ears.kinds |= {"timer"} if any(one.startswith("timer.") for one in kinds) else set()
+        place = {k: _texts(value[k]) for k in _PLACES if value.get(k)}
+        if place and kind != "device":
+            ears.places.append(place)
+        for key, inner in value.items():
+            if not (kind and key in ("alias", "id")):  # a trigger's own name
+                _listen(ears, inner, template or kind == "template")
+    elif isinstance(value, (str, Template)):
+        text = value.template if isinstance(value, Template) else value
+        ears.names.update(_ENTITY.findall(text.lower()))
+        if re.fullmatch(r"[0-9a-f]{32}", text):  # an entity by its registry id
+            ears.names.add(text)
+        if template:
+            _read_states(ears, text)
+
+
+def _read_states(ears: _Ears, text: str) -> None:
+    """What a template's states are of. The forms that say it are taken out; one that is left may read anything."""
+
+    def kind(match: re.Match[str]) -> str:
+        domain, name = [*(part for part in match.groups() if part), None][:2]
+        if name:
+            ears.names.add(f"{domain}.{name}".lower())
+        else:
+            ears.kinds.add(domain.lower())
+        return " "
+
+    def one(match: re.Match[str]) -> str:  # its id is among the names already
+        return match[0] if _TESTED.search(match.string[: match.start()]) else " "
+
+    left = _BY_DOT.sub(kind, _BY_KEY.sub(kind, _OF_ONE.sub(one, text)))
+    ears.any |= _READS.search(left) is not None
 
 
 _ENTITY = re.compile(r"(?<![\w.])[a-z_][a-z0-9_]*\.[a-z0-9_]+(?![\w.(])")
@@ -308,12 +579,14 @@ def aimed(hass: HomeAssistant, service: str, target: Any, data: Any) -> list[str
 
 
 def called(
-    hass: HomeAssistant, service: str, target: Any, data: Any, seen: frozenset[str] = frozenset()
+    hass: HomeAssistant, service: str, target: Any, data: Any, seen: set[str] | None = None
 ) -> dict[str, set[str]]:
-    """What calling `service` touches: each entity it names or aims at, with the ones that ask it reaches ({}: none)."""
+    """What calling `service` touches: each entity it names or aims at, with the ones that ask it reaches ({}: none).
+    `seen`: it is a step of something that is followed (`_touched`)."""
     if service.lower().partition(".")[0] == DOMAIN:
         return {}  # its own services act on panels; the entities in one are what a screen shows
-    return {e: reached for e in aimed(hass, service, target, data) if (reached := touched(hass, e, seen))}
+    ids = aimed(hass, service, target, data)
+    return {e: got for e in ids if (got := touched(hass, e) if seen is None else _touched(hass, e, seen))}
 
 
 def wide(

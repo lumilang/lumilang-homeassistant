@@ -458,68 +458,6 @@
        "type": "row"
       }
      },
-     "guard": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null
-      },
-      "root": {
-       "align": "center",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "class": [
-            "glyph",
-            "{tone > 0 ? 'lit' : ''}"
-           ],
-           "text": {
-            "param": "icon"
-           },
-           "type": "label"
-          }
-         ],
-         "class": [
-          "chip",
-          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-         ],
-         "justify": "center",
-         "type": "col"
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "class": "state",
-           "text": "{txt}",
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
      "playing": {
       "params": {
        "icon": null,
@@ -1041,7 +979,7 @@
          "icon": "",
          "id": "t13",
          "name": "Front door",
-         "type": "guard",
+         "type": "tile",
          "width": "39.4mm"
         }
        ],
@@ -1070,7 +1008,6 @@
    "page": 0,
    "state": {
     "page": 0,
-    "t13.sheet": 0,
     "t2.sheet": 0
    }
   },
@@ -1516,68 +1453,6 @@
             "param": "name"
            },
            "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
-     "guard": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null
-      },
-      "root": {
-       "align": "center",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "class": [
-            "glyph",
-            "{tone > 0 ? 'lit' : ''}"
-           ],
-           "text": {
-            "param": "icon"
-           },
-           "type": "label"
-          }
-         ],
-         "class": [
-          "chip",
-          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-         ],
-         "justify": "center",
-         "type": "col"
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "class": "state",
-           "text": "{txt}",
            "type": "label",
            "width": "fill"
           }
@@ -2114,7 +1989,7 @@
          "icon": "",
          "id": "t13",
          "name": "Front door",
-         "type": "guard",
+         "type": "tile",
          "width": "39.4mm"
         }
        ],
@@ -2143,7 +2018,6 @@
    "page": 1,
    "state": {
     "page": 1,
-    "t13.sheet": 0,
     "t2.sheet": 0
    }
   },
@@ -2589,68 +2463,6 @@
             "param": "name"
            },
            "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
-     "guard": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null
-      },
-      "root": {
-       "align": "center",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "class": [
-            "glyph",
-            "{tone > 0 ? 'lit' : ''}"
-           ],
-           "text": {
-            "param": "icon"
-           },
-           "type": "label"
-          }
-         ],
-         "class": [
-          "chip",
-          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-         ],
-         "justify": "center",
-         "type": "col"
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "class": "state",
-           "text": "{txt}",
            "type": "label",
            "width": "fill"
           }
@@ -3187,7 +2999,7 @@
          "icon": "",
          "id": "t13",
          "name": "Front door",
-         "type": "guard",
+         "type": "tile",
          "width": "39.4mm"
         }
        ],
@@ -3216,7 +3028,6 @@
    "page": 2,
    "state": {
     "page": 2,
-    "t13.sheet": 0,
     "t2.sheet": 0
    }
   },
@@ -3662,68 +3473,6 @@
             "param": "name"
            },
            "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
-     "guard": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null
-      },
-      "root": {
-       "align": "center",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "class": [
-            "glyph",
-            "{tone > 0 ? 'lit' : ''}"
-           ],
-           "text": {
-            "param": "icon"
-           },
-           "type": "label"
-          }
-         ],
-         "class": [
-          "chip",
-          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-         ],
-         "justify": "center",
-         "type": "col"
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "class": "state",
-           "text": "{txt}",
            "type": "label",
            "width": "fill"
           }
@@ -4260,7 +4009,7 @@
          "icon": "",
          "id": "t13",
          "name": "Front door",
-         "type": "guard",
+         "type": "tile",
          "width": "39.4mm"
         }
        ],
@@ -4289,7 +4038,6 @@
    "page": 3,
    "state": {
     "page": 3,
-    "t13.sheet": 0,
     "t2.sheet": 0
    }
   }

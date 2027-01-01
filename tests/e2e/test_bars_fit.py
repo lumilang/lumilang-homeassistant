@@ -23,6 +23,22 @@ MEASURE = """(bars) => bars.flatMap((bar) => [...bar.querySelectorAll("button, a
     .map((e) => { const r = e.getBoundingClientRect();
         return { name: e.getAttribute("aria-label") || e.innerText, left: r.left, right: r.right }; }))"""
 
+# What of the bars and tabs lies under the note; the glass and the lists may, for the seconds it stays.
+UNDER_NOTE = """(note) => { const n = note.getBoundingClientRect();
+    return [...note.getRootNode().querySelectorAll("button, a, input, select, textarea")]
+        .filter((e) => !note.contains(e) && !e.closest(".glass, .pal, .insp") && e.getClientRects().length)
+        .filter((e) => { const r = e.getBoundingClientRect();
+            return r.left < n.right - 0.5 && n.left < r.right - 0.5
+                && r.top < n.bottom - 0.5 && n.top < r.bottom - 0.5; })
+        .map((e) => e.getAttribute("aria-label") || e.innerText || e.placeholder); }"""
+
+# Where what can be pressed in the shown list stands.
+ROWS = """() => { const all = (root) => [...root.querySelectorAll("*")].flatMap((e) =>
+        [e, ...(e.shadowRoot ? all(e.shadowRoot) : [])]);
+    return all(document).filter((e) => e.matches("button, a, input, select, textarea")
+            && e.closest(".pal, .insp") && e.getClientRects().length)
+        .map((e) => Math.round(e.getBoundingClientRect().top)); }"""
+
 
 @pytest.fixture(scope="module")
 def long_name(ha, glass) -> Iterator[str]:  # noqa: F811
@@ -95,3 +111,69 @@ def test_every_button_of_the_other_pages_bars_is_on_the_screen(stack, chrome, lo
         finally:
             page.context.close()
     assert not found, "\n".join(found)
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_note_after_a_change_covers_no_bar_and_moves_nothing(stack, ha, chrome, long_name, design, language):  # noqa: F811
+    lamp = {"entity": "light.kitchen"}
+    design_id = design("Garten", [lamp] * 4)
+    ha.ws(type="lumilang/designs/assign", design_id=design_id, panel_ids=[long_name])
+    page = open_page(chrome, stack, f"/lumilang/design/{design_id}", language)
+    found = []
+    try:
+        page.set_viewport_size({"width": 390, "height": 844})
+        tiles = page.locator(".glass .tile.hit")
+        tiles.first.wait_for(timeout=60_000)
+        for tab in (1, 0, 2):  # the screen, the devices, the tile
+            page.locator(".mtabs button").nth(1).click()
+            tiles.first.click()
+            page.keyboard.press("Delete")
+            note = page.locator(".toast")
+            note.wait_for()
+            page.locator(".mtabs button").nth(tab).evaluate("(b) => b.click()")  # a real click waits for the note to go
+            if shots := os.environ.get("BAR_SHOTS"):
+                page.screenshot(path=f"{shots}/note-{language}-{tab}.png")
+            for width, height in [(w, h) for h in (844, 640) for w in WIDTHS]:
+                page.set_viewport_size({"width": width, "height": height})
+                page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                found += [f"tab {tab} at {width}x{height}: {name!r}" for name in note.evaluate(UNDER_NOTE)]
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+            with_note = page.evaluate(ROWS)
+            assert note.count(), "the note went before the rows were measured"
+            note.wait_for(state="detached", timeout=30_000)  # by itself: Undo would change the list too
+            assert page.evaluate(ROWS) == with_note, f"tab {tab}: rows move when the note goes"
+            assert tab == 1 or with_note
+        assert not found, "under the note: " + ", ".join(found)
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_row_under_the_design_fits_with_a_page_tile_picked(stack, ha, chrome, glass, design, language):  # noqa: F811
+    """On a laptop "Go to page 2" joins the row, and cut off the checkbox and the first key.  @req HA-240"""
+    tiles = [{"entity": "light.kitchen"}, {"tile": "page", "page": 2}]
+    did = design("Two pages", tiles, [{"entity": "light.kitchen"}])
+    page = open_page(chrome, stack, f"/lumilang/design/{did}", language)
+    try:
+        page.set_viewport_size({"width": 1366, "height": 650})
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        page.wait_for_timeout(500)
+        page.locator(".glass .tile.hit").nth(1).click()
+        page.locator(".under > .btn.out").wait_for()
+        cut = []
+        for width, height in [(1366, 650), (1280, 720), (1024, 600), (701, 600)]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(300)
+            row = page.locator(".under").evaluate("""(row) => {
+                const box = row.getBoundingClientRect();
+                const all = [...row.children].filter((e) => e.getClientRects().length);
+                const cut = (e) => { const r = e.getBoundingClientRect();
+                    return r.left < box.left - 0.5 || r.right > box.right + 0.5 || e.scrollWidth > e.clientWidth + 1; };
+                return { out: all.filter(cut).map((e) => e.innerText), high: box.height }; }""")
+            # A panel at hand puts its switch there too: a second line, never a third.
+            if row["out"] or (width == 1280 and row["high"] > 100):
+                cut.append((width, height, row))
+        assert not cut
+    finally:
+        page.context.close()

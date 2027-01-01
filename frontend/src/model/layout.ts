@@ -409,27 +409,11 @@ export function flowCells(laid: LaidPage, columns: number, rows: number): { col:
 }
 
 /**
- * Whether the design's last screen has no room for one more tile, so the editor offers a trailing new page: a focus
- * glass shows one tile a screen; a grid, none of its cells free. @req HA-3
+ * The position in a design page (its tiles' order; its first tile is flat index `first`, it holds `n`) a new tile clicked
+ * into `cell` of screen `laid` takes: right after the last tile, in design order, the screen shows before the cell, else
+ * before the screen's first. A screen's tiles needn't be a run of the design (a later tile may have moved up), so counts
+ * would be wrong.
  */
-export function lastScreenFull(compiled: Compiled, board: Board, header?: Header): boolean {
-  const last = compiled.layout.at(-1);
-  if (!last?.tiles.length || (last.layout && SCROLLING.includes(last.layout))) return false; // a scroller always has room
-  const g = gridFor(board, header, undefined, !!compiled.titled);
-  return g.focus || last.layout === "focus" || !freeCells(seated(last), g.columns, g.rows).length;
-}
-
-/**
- * The position in design page `page` (its tiles' order) a new tile clicked into `cell` of screen `laid` takes:
- * right after the last tile, in design order, the screen shows before the cell, else before the screen's first.
- * A screen's tiles needn't be a run of the design (a later tile may have moved up), so counts would be wrong.
- */
-export function insertPosition(laid: LaidPage, design: Design, page: number, cell: { col: number; row: number }): number {
-  if (page >= design.pages.length) return 0; // the trailing new page
-  return insertAt(laid, flatIndex(design, page, 0), design.pages[page].tiles.length, cell);
-}
-
-/** `insertPosition` for a page whose first tile is flat index `first` and which holds `n` tiles. */
 export function insertAt(laid: LaidPage, first: number, n: number, cell: { col: number; row: number }): number {
   const before = (t: LaidTile) => t.row < cell.row || (t.row === cell.row && t.col < cell.col);
   const own = laid.tiles.filter((t) => t.index >= first && t.index < first + n);
