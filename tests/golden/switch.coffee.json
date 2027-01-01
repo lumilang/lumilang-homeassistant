@@ -76,7 +76,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "tile": {
     "background-color": "surface-1",
@@ -250,7 +250,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -260,44 +260,26 @@
     {
      "children": [
       {
-       "height": "100%",
+       "at": [
+        24.29,
+        15.0
+       ],
+       "height": "30.00%",
        "hidden": false,
        "icon": "mdi:toggle-switch-variant",
        "id": "t0",
        "lines": 2,
-       "max-height": "18mm",
        "name": "Coffee",
        "say": "{t0.word}",
-       "span": 1,
        "type": "tile",
-       "when": {
-        "regular": {
-         "height": "100%",
-         "hidden": false,
-         "max-height": "18mm",
-         "span": 1
-        }
-       }
+       "width": "48.57%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 1
-      },
-      "wide": {
-       "columns": 1
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

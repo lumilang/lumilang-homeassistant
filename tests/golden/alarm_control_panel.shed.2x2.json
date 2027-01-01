@@ -145,7 +145,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "tile": {
     "background-color": "surface-1",
@@ -395,7 +395,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -405,7 +405,11 @@
     {
      "children": [
       {
-       "height": "100%",
+       "at": [
+        50.0,
+        50.0
+       ],
+       "height": "100.00%",
        "hidden": false,
        "icon": "mdi:shield",
        "id": "t0",
@@ -415,46 +419,18 @@
        "l_disarm": "Disarm",
        "lean": 0,
        "lines": 2,
-       "max-height": "39mm",
        "name": "Shed",
        "no_arm_away": 0,
        "no_arm_home": 0,
-       "span": 1,
        "type": "alarm_card_keys",
-       "when": {
-        "portrait": {
-         "max-height": "60mm"
-        },
-        "regular": {
-         "height": "100%",
-         "hidden": false,
-         "max-height": "60mm",
-         "span": 1
-        },
-        "wide": {
-         "max-height": "60mm"
-        }
-       }
+       "width": "100.00%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 1
-      },
-      "wide": {
-       "columns": 1
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

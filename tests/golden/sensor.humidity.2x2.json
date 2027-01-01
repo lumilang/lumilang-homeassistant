@@ -259,10 +259,6 @@
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "count": {
-    "color": "fg",
-    "font": "title"
-   },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
@@ -291,7 +287,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "step": {
     "background-color": "surface-2",
@@ -357,11 +353,6 @@
            "height": "7.5mm",
            "justify": "center",
            "type": "col",
-           "when": {
-            "compact": {
-             "hidden": true
-            }
-           },
            "while": [
             {
              "background-color": "accent",
@@ -439,11 +430,6 @@
          "text": "{read0}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -466,11 +452,6 @@
          "text": "{read1}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -493,11 +474,6 @@
          "text": "{read2}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -520,11 +496,6 @@
          "text": "{read3}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -547,11 +518,6 @@
          "text": "{read4}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -574,11 +540,6 @@
          "text": "{read5}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -601,11 +562,6 @@
          "text": "{read6}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -628,11 +584,6 @@
          "text": "{read7}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -655,11 +606,6 @@
          "text": "{read8}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -682,11 +628,6 @@
          "text": "{read9}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -709,11 +650,6 @@
          "text": "{read10}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -736,11 +672,6 @@
          "text": "{read11}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -763,11 +694,6 @@
          "text": "{read12}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -790,11 +716,6 @@
          "text": "{read13}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -817,11 +738,6 @@
          "text": "{read14}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -844,11 +760,6 @@
          "text": "{read15}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -871,11 +782,6 @@
          "text": "{read16}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -898,11 +804,6 @@
          "text": "{read17}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -925,11 +826,6 @@
          "text": "{read18}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -952,11 +848,6 @@
          "text": "{read19}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -979,11 +870,6 @@
          "text": "{read20}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -1006,11 +892,6 @@
          "text": "{read21}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -1033,11 +914,6 @@
          "text": "{read22}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         },
         {
@@ -1060,11 +936,6 @@
          "text": "{read23}",
          "text-overflow": "ellipsis",
          "type": "label",
-         "when": {
-          "compact": {
-           "class": "name"
-          }
-         },
          "width": "fill"
         }
        ],
@@ -1229,11 +1100,6 @@
        ],
        "gap": "2mm",
        "type": "row",
-       "when": {
-        "compact": {
-         "hidden": true
-        }
-       },
        "width": "fill"
       }
      ],
@@ -1291,7 +1157,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -1301,51 +1167,27 @@
     {
      "children": [
       {
-       "height": "100%",
+       "at": [
+        50.0,
+        50.0
+       ],
+       "height": "100.00%",
        "hidden": false,
        "icon": "mdi:gauge",
        "id": "t0",
        "lines": 2,
-       "max-height": "39mm",
        "name": "Humidity",
        "now": "Now",
        "say": "{t0.num}{t0.num == '' || t0.unit == '' ? '' : ' '}{t0.unit}",
-       "span": 1,
        "type": "history",
-       "when": {
-        "portrait": {
-         "max-height": "60mm"
-        },
-        "regular": {
-         "height": "100%",
-         "hidden": false,
-         "max-height": "60mm",
-         "span": 1
-        },
-        "wide": {
-         "max-height": "60mm"
-        }
-       }
+       "width": "100.00%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 1
-      },
-      "wide": {
-       "columns": 1
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

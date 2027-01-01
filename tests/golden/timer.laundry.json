@@ -94,7 +94,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "tile": {
     "background-color": "surface-1",
@@ -301,7 +301,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -311,43 +311,33 @@
     {
      "children": [
       {
-       "height": "100%",
+       "at": [
+        50.0,
+        15.0
+       ],
+       "height": "30.00%",
        "hidden": false,
        "icon": "mdi:timer-outline",
        "id": "t0",
        "lines": 2,
-       "max-height": "39mm",
        "name": "Laundry",
-       "span": 1,
        "type": "timer",
        "when": {
-        "regular": {
-         "height": "100%",
-         "hidden": false,
-         "max-height": "39mm",
-         "span": 1
+        "landscape": {
+         "type": "row"
+        },
+        "portrait": {
+         "type": "row"
         }
-       }
+       },
+       "width": "100.00%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 1
-      },
-      "wide": {
-       "columns": 1
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

@@ -104,10 +104,6 @@
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "count": {
-    "color": "fg",
-    "font": "title"
-   },
    "feature": {
     "background-color": "surface-2",
     "border-radius": "12mm",
@@ -159,9 +155,6 @@
      }
     ]
    },
-   "line": {
-    "height": 20
-   },
    "lit": {
     "color": "bg",
     "tint": "bg"
@@ -176,7 +169,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "step": {
     "background-color": "surface-2",
@@ -238,7 +231,6 @@
      "lines": 1,
      "lo": 7,
      "name": null,
-     "now": "{now}",
      "say": "{txt}",
      "step": 0.5
     },
@@ -306,27 +298,12 @@
            "width": "fill"
           },
           {
-           "children": [
-            {
-             "class": "state",
-             "max-lines": 1,
-             "text": {
-              "param": "now"
-             },
-             "type": "label"
-            },
-            {
-             "class": "state",
-             "max-lines": 1,
-             "text": "{mode}",
-             "type": "label"
-            }
-           ],
-           "class": "line",
-           "gap": "1mm",
-           "type": "row",
-           "width": "fill",
-           "wrap": true
+           "class": "state",
+           "text": {
+            "param": "say"
+           },
+           "type": "label",
+           "width": "fill"
           }
          ],
          "gap": "0.5mm",
@@ -357,29 +334,10 @@
          "type": "button"
         },
         {
-         "children": [
-          {
-           "class": "count",
-           "text": "{sp}",
-           "text-align": "center",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "hidden": true,
-           "style": {
-            "color": "muted",
-            "font": "label"
-           },
-           "text": "Target",
-           "text-align": "center",
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": 0,
-         "justify": "center",
-         "type": "col",
+         "class": "big",
+         "text": "{sp}",
+         "text-align": "center",
+         "type": "label",
          "width": "fill"
         },
         {
@@ -615,7 +573,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -625,47 +583,37 @@
     {
      "children": [
       {
-       "height": "100%",
+       "at": [
+        50.0,
+        15.0
+       ],
+       "height": "30.00%",
        "hi": 30,
        "hidden": false,
        "icon": "mdi:thermostat",
        "id": "t0",
        "lines": 2,
        "lo": 7,
-       "max-height": "39mm",
        "name": "Living",
-       "now": "{t0.cur == '' ? '' : '{t0.cur} °C ·'}",
-       "span": 1,
+       "say": "{t0.mode}{t0.cur == '' ? '' : ' · {t0.cur} °C'}",
        "step": 0.5,
        "type": "climate",
        "when": {
-        "regular": {
-         "height": "100%",
-         "hidden": false,
-         "max-height": "39mm",
-         "span": 1
+        "landscape": {
+         "type": "row"
+        },
+        "portrait": {
+         "type": "row"
         }
-       }
+       },
+       "width": "100.00%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 1
-      },
-      "wide": {
-       "columns": 1
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

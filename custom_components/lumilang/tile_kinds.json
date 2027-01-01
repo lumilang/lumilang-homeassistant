@@ -93,7 +93,7 @@
   },
   "light": [
     { "with": ["switch"] },
-    { "node": { "say": "{<<tid>>.on == 1 && <<tid>>.lvl > 0 ? '<<percent lvl / 2.55>>' : <<tid>>.word}" },
+    { "node": { "say": "{<<tid>>.on == 1 && <<tid>>.lvl > 0 ? '<<percent lvl / 2.55>>' : ''}{<<tid>>.on == 1 && <<tid>>.lvl > 0 ? '' : <<tid>>.word}" },
       "bind": { "lvl": { "entity_id": "<<id>>", "attribute": "brightness", "as": "number", "default": 0 } } },
     { "if": "wide taps dims", "rows": 2,
       "node": { "type": "dimmer", "fill": "fill_light", "hi": 255 },

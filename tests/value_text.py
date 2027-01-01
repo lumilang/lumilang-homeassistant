@@ -103,12 +103,6 @@ def node_of(v: Any, tid: str) -> dict[str, Any] | None:
 
 
 def said(document: dict[str, Any], state: dict[str, Any], tid: str = "t0") -> str:
-    """A tile's text as a person reads it: a number beside its unit, a heating's mode before its reading."""
+    """A tile's text as a person reads it."""
     node = node_of(document["root"], tid)
-    if node["type"] == "climate":
-        now = value(node["now"], state.get).removesuffix(" ·")
-        return " · ".join(x for x in (state[f"{tid}.mode"], now) if x)
-    if "num" in node:
-        gone = value(node["none"], state.get) == "True"
-        return f"{'' if gone else value(node['num'], state.get)} {value(node['unit'], state.get)}".strip()
     return value(node["say"], state.get).strip() if "say" in node else str(state.get(f"{tid}.txt", ""))

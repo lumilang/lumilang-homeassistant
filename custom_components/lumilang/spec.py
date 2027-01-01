@@ -294,6 +294,8 @@ def _one_form(spec: dict[str, Any]) -> dict[str, Any]:
             tiles = [{**t, "size": "2x1"} if t.get("tile") == "clock" and t.get("size") == "2x2" else t for t in tiles]
         if kind == "bedside" and not any(t.get("tile") == "clock" for t in tiles):
             tiles = [dict(BEDSIDE), *tiles]
+        if kind == "focus" and len(tiles) == 1:  # one tile a screen: it fills it
+            page, kind = {**page, "fill": True}, "grid"
         gone = {"layout"} if kind in (None, "grid", documents.LAYOUT) else {"layout", "fill", "at"}
         tiles = [{k: v for k, v in t.items() if k not in gone} for t in tiles]
         pages.append({**{k: v for k, v in page.items() if k not in gone}, "tiles": tiles})
@@ -903,6 +905,15 @@ def _own_names(
 
 def _span(tile: Tile) -> int:
     return int(tile.node.get("span", 1))
+
+
+def _still(v: Any) -> Any:
+    """A tree with nothing to touch: no handlers, no drags, no buttons."""
+    if isinstance(v, list):
+        return [_still(x) for x in v if not (isinstance(x, dict) and x.get("type") == "button")]
+    if isinstance(v, dict):
+        return {k: _still(x) for k, x in v.items() if k not in ("on", "drag")}
+    return v
 
 
 def _heading(text: str, columns: int) -> dict[str, Any]:

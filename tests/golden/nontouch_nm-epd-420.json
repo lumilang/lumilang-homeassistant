@@ -1,5 +1,5 @@
 {
- "pages": 5,
+ "pages": 4,
  "screens": [
   {
    "bindings": {
@@ -346,10 +346,6 @@
       "height": "7.5mm",
       "width": "7.5mm"
      },
-     "count": {
-      "color": "fg",
-      "font": "title"
-     },
      "feature": {
       "background-color": "surface-2",
       "border-radius": "12mm",
@@ -409,9 +405,6 @@
        }
       ]
      },
-     "line": {
-      "height": 20
-     },
      "lit": {
       "color": "bg",
       "tint": "bg"
@@ -435,9 +428,6 @@
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
-     },
-     "reading": {
-      "gap": "1mm"
      },
      "state": {
       "color": "muted",
@@ -497,11 +487,6 @@
      },
      "tone_water": {
       "background-color": "water"
-     },
-     "unit": {
-      "color": "fg",
-      "font": "title",
-      "max-width": "100%"
      }
     },
     "components": {
@@ -745,7 +730,6 @@
        "lines": 1,
        "lo": 7,
        "name": null,
-       "now": "{now}",
        "say": "{txt}",
        "step": 0.5
       },
@@ -806,27 +790,12 @@
              "width": "fill"
             },
             {
-             "children": [
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": {
-                "param": "now"
-               },
-               "type": "label"
-              },
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": "{mode}",
-               "type": "label"
-              }
-             ],
-             "class": "line",
-             "gap": "1mm",
-             "type": "row",
-             "width": "fill",
-             "wrap": true
+             "class": "state",
+             "text": {
+              "param": "say"
+             },
+             "type": "label",
+             "width": "fill"
             }
            ],
            "gap": "0.5mm",
@@ -843,29 +812,10 @@
          "align": "center",
          "children": [
           {
-           "children": [
-            {
-             "class": "count",
-             "text": "{sp}",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "hidden": true,
-             "style": {
-              "color": "muted",
-              "font": "label"
-             },
-             "text": "Target",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": 0,
-           "justify": "center",
-           "type": "col",
+           "class": "big",
+           "text": "{sp}",
+           "text-align": "center",
+           "type": "label",
            "width": "fill"
           }
          ],
@@ -1225,10 +1175,7 @@
        "icon": null,
        "lines": 1,
        "name": null,
-       "none": 0,
-       "num": "{num}",
-       "say": "{txt}",
-       "unit": "{unit}"
+       "say": "{txt}"
       },
       "root": {
        "align": "center",
@@ -1282,33 +1229,12 @@
            "width": "fill"
           },
           {
-           "align": "end",
-           "children": [
-            {
-             "class": "count",
-             "hidden": {
-              "param": "none"
-             },
-             "max-lines": 1,
-             "text": {
-              "param": "num"
-             },
-             "type": "label"
-            },
-            {
-             "class": "unit",
-             "max-lines": 1,
-             "text": {
-              "param": "unit"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label"
-            }
-           ],
-           "class": "reading",
-           "type": "row",
-           "width": "fill",
-           "wrap": true
+           "class": "big",
+           "text": {
+            "param": "say"
+           },
+           "type": "label",
+           "width": "fill"
           }
          ],
          "gap": "0.5mm",
@@ -1658,7 +1584,7 @@
          "type": "row"
         }
        ],
-       "height": "5.5mm",
+       "height": "4.5mm",
        "id": "head",
        "margin-left": "2.5mm",
        "margin-right": "2.5mm",
@@ -1668,499 +1594,289 @@
       {
        "children": [
         {
-         "height": "46%",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Kitchen",
-         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : t0.word}",
-         "span": 1,
+         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Coffee",
          "say": "{t1.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          37.04
+         ],
+         "height": "22.22%",
          "hi": 30,
-         "hidden": "{floor(page) != 1}",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
          "lines": 2,
          "lo": 7,
-         "max-height": "39mm",
          "name": "Living",
-         "now": "{t2.cur == '' ? '' : '{t2.cur} °C ·'}",
-         "span": 1,
+         "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
+         "at": [
+          24.29,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Blind",
          "say": "{t3.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
-         "icon": "mdi:palette",
-         "id": "t5",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Evening",
-         "span": 1,
-         "type": "action",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 2}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 3}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Speaker",
-         "span": 1,
          "type": "media",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 4}",
+         "at": [
+          75.71,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
+         "icon": "mdi:palette",
+         "id": "t5",
+         "lines": 2,
+         "name": "Evening",
+         "type": "action",
+         "width": "48.57%"
+        },
+        {
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Outside",
-         "none": "{t6.num == ''}",
-         "num": "{t6.num}",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
-         "span": 1,
          "type": "reading",
-         "unit": "{t6.unit}",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_light",
-         "height": "100%",
+         "height": "22.22%",
          "hi": 255,
-         "hidden": "{floor(page) != 5}",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Kitchen",
-         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : t7.word}",
-         "span": 1,
+         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_shade",
-         "height": "100%",
-         "hidden": "{floor(page) != 6}",
+         "height": "74.07%",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Shade",
          "pos_text": "Position",
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
-         "span": 1,
          "tilt_text": "Tilt",
          "type": "blind",
-         "when": {
-          "portrait": {
-           "hidden": "{floor(page) != 4}",
-           "max-height": "60mm",
-           "span": 1
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "60mm",
-           "span": 2
-          },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2
-          }
-         }
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 7}",
+         "at": [
+          50.0,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
-         "span": 1,
          "type": "dimmer",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 5}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 8}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Robot",
          "say": "{t10.word}",
-         "span": 1,
          "type": "vacuum",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 6}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
          "hi": 100,
-         "hidden": "{floor(page) != 9}",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
          "lines": 2,
          "lo": 0,
-         "max-height": "39mm",
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
-         "span": 1,
          "step": 1,
          "type": "setting",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 7}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) >= 10}",
+       "hidden": "{floor(page) >= 3}",
        "id": "grid0",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) >= 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) >= 4}"
-        },
-        "wide": {
-         "columns": 4,
-         "hidden": "{floor(page) >= 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
        "children": [
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Evening",
-         "span": 1,
          "type": "action",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Front door",
          "say": "{t13.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) < 10}",
+       "hidden": "{floor(page) < 3}",
        "id": "grid1",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) < 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) < 4}"
-        },
-        "wide": {
-         "columns": 2,
-         "hidden": "{floor(page) < 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
@@ -2234,7 +1950,7 @@
    },
    "page": 0,
    "state": {
-    "last": 4,
+    "last": 3,
     "page": 0,
     "t0.busy": 0,
     "t1.busy": 0,
@@ -2593,10 +2309,6 @@
       "height": "7.5mm",
       "width": "7.5mm"
      },
-     "count": {
-      "color": "fg",
-      "font": "title"
-     },
      "feature": {
       "background-color": "surface-2",
       "border-radius": "12mm",
@@ -2656,9 +2368,6 @@
        }
       ]
      },
-     "line": {
-      "height": 20
-     },
      "lit": {
       "color": "bg",
       "tint": "bg"
@@ -2682,9 +2391,6 @@
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
-     },
-     "reading": {
-      "gap": "1mm"
      },
      "state": {
       "color": "muted",
@@ -2744,11 +2450,6 @@
      },
      "tone_water": {
       "background-color": "water"
-     },
-     "unit": {
-      "color": "fg",
-      "font": "title",
-      "max-width": "100%"
      }
     },
     "components": {
@@ -2992,7 +2693,6 @@
        "lines": 1,
        "lo": 7,
        "name": null,
-       "now": "{now}",
        "say": "{txt}",
        "step": 0.5
       },
@@ -3053,27 +2753,12 @@
              "width": "fill"
             },
             {
-             "children": [
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": {
-                "param": "now"
-               },
-               "type": "label"
-              },
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": "{mode}",
-               "type": "label"
-              }
-             ],
-             "class": "line",
-             "gap": "1mm",
-             "type": "row",
-             "width": "fill",
-             "wrap": true
+             "class": "state",
+             "text": {
+              "param": "say"
+             },
+             "type": "label",
+             "width": "fill"
             }
            ],
            "gap": "0.5mm",
@@ -3090,29 +2775,10 @@
          "align": "center",
          "children": [
           {
-           "children": [
-            {
-             "class": "count",
-             "text": "{sp}",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "hidden": true,
-             "style": {
-              "color": "muted",
-              "font": "label"
-             },
-             "text": "Target",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": 0,
-           "justify": "center",
-           "type": "col",
+           "class": "big",
+           "text": "{sp}",
+           "text-align": "center",
+           "type": "label",
            "width": "fill"
           }
          ],
@@ -3472,10 +3138,7 @@
        "icon": null,
        "lines": 1,
        "name": null,
-       "none": 0,
-       "num": "{num}",
-       "say": "{txt}",
-       "unit": "{unit}"
+       "say": "{txt}"
       },
       "root": {
        "align": "center",
@@ -3529,33 +3192,12 @@
            "width": "fill"
           },
           {
-           "align": "end",
-           "children": [
-            {
-             "class": "count",
-             "hidden": {
-              "param": "none"
-             },
-             "max-lines": 1,
-             "text": {
-              "param": "num"
-             },
-             "type": "label"
-            },
-            {
-             "class": "unit",
-             "max-lines": 1,
-             "text": {
-              "param": "unit"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label"
-            }
-           ],
-           "class": "reading",
-           "type": "row",
-           "width": "fill",
-           "wrap": true
+           "class": "big",
+           "text": {
+            "param": "say"
+           },
+           "type": "label",
+           "width": "fill"
           }
          ],
          "gap": "0.5mm",
@@ -3905,7 +3547,7 @@
          "type": "row"
         }
        ],
-       "height": "5.5mm",
+       "height": "4.5mm",
        "id": "head",
        "margin-left": "2.5mm",
        "margin-right": "2.5mm",
@@ -3915,499 +3557,289 @@
       {
        "children": [
         {
-         "height": "46%",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Kitchen",
-         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : t0.word}",
-         "span": 1,
+         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Coffee",
          "say": "{t1.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          37.04
+         ],
+         "height": "22.22%",
          "hi": 30,
-         "hidden": "{floor(page) != 1}",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
          "lines": 2,
          "lo": 7,
-         "max-height": "39mm",
          "name": "Living",
-         "now": "{t2.cur == '' ? '' : '{t2.cur} °C ·'}",
-         "span": 1,
+         "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
+         "at": [
+          24.29,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Blind",
          "say": "{t3.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
-         "icon": "mdi:palette",
-         "id": "t5",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Evening",
-         "span": 1,
-         "type": "action",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 2}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 3}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Speaker",
-         "span": 1,
          "type": "media",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 4}",
+         "at": [
+          75.71,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
+         "icon": "mdi:palette",
+         "id": "t5",
+         "lines": 2,
+         "name": "Evening",
+         "type": "action",
+         "width": "48.57%"
+        },
+        {
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Outside",
-         "none": "{t6.num == ''}",
-         "num": "{t6.num}",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
-         "span": 1,
          "type": "reading",
-         "unit": "{t6.unit}",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_light",
-         "height": "100%",
+         "height": "22.22%",
          "hi": 255,
-         "hidden": "{floor(page) != 5}",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Kitchen",
-         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : t7.word}",
-         "span": 1,
+         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_shade",
-         "height": "100%",
-         "hidden": "{floor(page) != 6}",
+         "height": "74.07%",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Shade",
          "pos_text": "Position",
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
-         "span": 1,
          "tilt_text": "Tilt",
          "type": "blind",
-         "when": {
-          "portrait": {
-           "hidden": "{floor(page) != 4}",
-           "max-height": "60mm",
-           "span": 1
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "60mm",
-           "span": 2
-          },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2
-          }
-         }
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 7}",
+         "at": [
+          50.0,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
-         "span": 1,
          "type": "dimmer",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 5}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 8}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Robot",
          "say": "{t10.word}",
-         "span": 1,
          "type": "vacuum",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 6}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
          "hi": 100,
-         "hidden": "{floor(page) != 9}",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
          "lines": 2,
          "lo": 0,
-         "max-height": "39mm",
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
-         "span": 1,
          "step": 1,
          "type": "setting",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 7}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) >= 10}",
+       "hidden": "{floor(page) >= 3}",
        "id": "grid0",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) >= 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) >= 4}"
-        },
-        "wide": {
-         "columns": 4,
-         "hidden": "{floor(page) >= 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
        "children": [
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Evening",
-         "span": 1,
          "type": "action",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Front door",
          "say": "{t13.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) < 10}",
+       "hidden": "{floor(page) < 3}",
        "id": "grid1",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) < 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) < 4}"
-        },
-        "wide": {
-         "columns": 2,
-         "hidden": "{floor(page) < 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
@@ -4481,7 +3913,7 @@
    },
    "page": 1,
    "state": {
-    "last": 4,
+    "last": 3,
     "page": 1,
     "t0.busy": 0,
     "t1.busy": 0,
@@ -4840,10 +4272,6 @@
       "height": "7.5mm",
       "width": "7.5mm"
      },
-     "count": {
-      "color": "fg",
-      "font": "title"
-     },
      "feature": {
       "background-color": "surface-2",
       "border-radius": "12mm",
@@ -4903,9 +4331,6 @@
        }
       ]
      },
-     "line": {
-      "height": 20
-     },
      "lit": {
       "color": "bg",
       "tint": "bg"
@@ -4929,9 +4354,6 @@
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
-     },
-     "reading": {
-      "gap": "1mm"
      },
      "state": {
       "color": "muted",
@@ -4991,11 +4413,6 @@
      },
      "tone_water": {
       "background-color": "water"
-     },
-     "unit": {
-      "color": "fg",
-      "font": "title",
-      "max-width": "100%"
      }
     },
     "components": {
@@ -5239,7 +4656,6 @@
        "lines": 1,
        "lo": 7,
        "name": null,
-       "now": "{now}",
        "say": "{txt}",
        "step": 0.5
       },
@@ -5300,27 +4716,12 @@
              "width": "fill"
             },
             {
-             "children": [
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": {
-                "param": "now"
-               },
-               "type": "label"
-              },
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": "{mode}",
-               "type": "label"
-              }
-             ],
-             "class": "line",
-             "gap": "1mm",
-             "type": "row",
-             "width": "fill",
-             "wrap": true
+             "class": "state",
+             "text": {
+              "param": "say"
+             },
+             "type": "label",
+             "width": "fill"
             }
            ],
            "gap": "0.5mm",
@@ -5337,29 +4738,10 @@
          "align": "center",
          "children": [
           {
-           "children": [
-            {
-             "class": "count",
-             "text": "{sp}",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "hidden": true,
-             "style": {
-              "color": "muted",
-              "font": "label"
-             },
-             "text": "Target",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": 0,
-           "justify": "center",
-           "type": "col",
+           "class": "big",
+           "text": "{sp}",
+           "text-align": "center",
+           "type": "label",
            "width": "fill"
           }
          ],
@@ -5719,10 +5101,7 @@
        "icon": null,
        "lines": 1,
        "name": null,
-       "none": 0,
-       "num": "{num}",
-       "say": "{txt}",
-       "unit": "{unit}"
+       "say": "{txt}"
       },
       "root": {
        "align": "center",
@@ -5776,33 +5155,12 @@
            "width": "fill"
           },
           {
-           "align": "end",
-           "children": [
-            {
-             "class": "count",
-             "hidden": {
-              "param": "none"
-             },
-             "max-lines": 1,
-             "text": {
-              "param": "num"
-             },
-             "type": "label"
-            },
-            {
-             "class": "unit",
-             "max-lines": 1,
-             "text": {
-              "param": "unit"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label"
-            }
-           ],
-           "class": "reading",
-           "type": "row",
-           "width": "fill",
-           "wrap": true
+           "class": "big",
+           "text": {
+            "param": "say"
+           },
+           "type": "label",
+           "width": "fill"
           }
          ],
          "gap": "0.5mm",
@@ -6152,7 +5510,7 @@
          "type": "row"
         }
        ],
-       "height": "5.5mm",
+       "height": "4.5mm",
        "id": "head",
        "margin-left": "2.5mm",
        "margin-right": "2.5mm",
@@ -6162,499 +5520,289 @@
       {
        "children": [
         {
-         "height": "46%",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Kitchen",
-         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : t0.word}",
-         "span": 1,
+         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Coffee",
          "say": "{t1.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          37.04
+         ],
+         "height": "22.22%",
          "hi": 30,
-         "hidden": "{floor(page) != 1}",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
          "lines": 2,
          "lo": 7,
-         "max-height": "39mm",
          "name": "Living",
-         "now": "{t2.cur == '' ? '' : '{t2.cur} °C ·'}",
-         "span": 1,
+         "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
+         "at": [
+          24.29,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Blind",
          "say": "{t3.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
-         "icon": "mdi:palette",
-         "id": "t5",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Evening",
-         "span": 1,
-         "type": "action",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 2}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 3}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Speaker",
-         "span": 1,
          "type": "media",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 4}",
+         "at": [
+          75.71,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
+         "icon": "mdi:palette",
+         "id": "t5",
+         "lines": 2,
+         "name": "Evening",
+         "type": "action",
+         "width": "48.57%"
+        },
+        {
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Outside",
-         "none": "{t6.num == ''}",
-         "num": "{t6.num}",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
-         "span": 1,
          "type": "reading",
-         "unit": "{t6.unit}",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_light",
-         "height": "100%",
+         "height": "22.22%",
          "hi": 255,
-         "hidden": "{floor(page) != 5}",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Kitchen",
-         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : t7.word}",
-         "span": 1,
+         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_shade",
-         "height": "100%",
-         "hidden": "{floor(page) != 6}",
+         "height": "74.07%",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Shade",
          "pos_text": "Position",
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
-         "span": 1,
          "tilt_text": "Tilt",
          "type": "blind",
-         "when": {
-          "portrait": {
-           "hidden": "{floor(page) != 4}",
-           "max-height": "60mm",
-           "span": 1
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "60mm",
-           "span": 2
-          },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2
-          }
-         }
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 7}",
+         "at": [
+          50.0,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
-         "span": 1,
          "type": "dimmer",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 5}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 8}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Robot",
          "say": "{t10.word}",
-         "span": 1,
          "type": "vacuum",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 6}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
          "hi": 100,
-         "hidden": "{floor(page) != 9}",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
          "lines": 2,
          "lo": 0,
-         "max-height": "39mm",
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
-         "span": 1,
          "step": 1,
          "type": "setting",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 7}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) >= 10}",
+       "hidden": "{floor(page) >= 3}",
        "id": "grid0",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) >= 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) >= 4}"
-        },
-        "wide": {
-         "columns": 4,
-         "hidden": "{floor(page) >= 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
        "children": [
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Evening",
-         "span": 1,
          "type": "action",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Front door",
          "say": "{t13.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) < 10}",
+       "hidden": "{floor(page) < 3}",
        "id": "grid1",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) < 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) < 4}"
-        },
-        "wide": {
-         "columns": 2,
-         "hidden": "{floor(page) < 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
@@ -6728,7 +5876,7 @@
    },
    "page": 2,
    "state": {
-    "last": 4,
+    "last": 3,
     "page": 2,
     "t0.busy": 0,
     "t1.busy": 0,
@@ -7087,10 +6235,6 @@
       "height": "7.5mm",
       "width": "7.5mm"
      },
-     "count": {
-      "color": "fg",
-      "font": "title"
-     },
      "feature": {
       "background-color": "surface-2",
       "border-radius": "12mm",
@@ -7150,9 +6294,6 @@
        }
       ]
      },
-     "line": {
-      "height": 20
-     },
      "lit": {
       "color": "bg",
       "tint": "bg"
@@ -7176,9 +6317,6 @@
      "rail": {
       "background-color": "surface-2",
       "border-radius": "2mm"
-     },
-     "reading": {
-      "gap": "1mm"
      },
      "state": {
       "color": "muted",
@@ -7238,11 +6376,6 @@
      },
      "tone_water": {
       "background-color": "water"
-     },
-     "unit": {
-      "color": "fg",
-      "font": "title",
-      "max-width": "100%"
      }
     },
     "components": {
@@ -7486,7 +6619,6 @@
        "lines": 1,
        "lo": 7,
        "name": null,
-       "now": "{now}",
        "say": "{txt}",
        "step": 0.5
       },
@@ -7547,27 +6679,12 @@
              "width": "fill"
             },
             {
-             "children": [
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": {
-                "param": "now"
-               },
-               "type": "label"
-              },
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": "{mode}",
-               "type": "label"
-              }
-             ],
-             "class": "line",
-             "gap": "1mm",
-             "type": "row",
-             "width": "fill",
-             "wrap": true
+             "class": "state",
+             "text": {
+              "param": "say"
+             },
+             "type": "label",
+             "width": "fill"
             }
            ],
            "gap": "0.5mm",
@@ -7584,29 +6701,10 @@
          "align": "center",
          "children": [
           {
-           "children": [
-            {
-             "class": "count",
-             "text": "{sp}",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "hidden": true,
-             "style": {
-              "color": "muted",
-              "font": "label"
-             },
-             "text": "Target",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": 0,
-           "justify": "center",
-           "type": "col",
+           "class": "big",
+           "text": "{sp}",
+           "text-align": "center",
+           "type": "label",
            "width": "fill"
           }
          ],
@@ -7966,10 +7064,7 @@
        "icon": null,
        "lines": 1,
        "name": null,
-       "none": 0,
-       "num": "{num}",
-       "say": "{txt}",
-       "unit": "{unit}"
+       "say": "{txt}"
       },
       "root": {
        "align": "center",
@@ -8023,33 +7118,12 @@
            "width": "fill"
           },
           {
-           "align": "end",
-           "children": [
-            {
-             "class": "count",
-             "hidden": {
-              "param": "none"
-             },
-             "max-lines": 1,
-             "text": {
-              "param": "num"
-             },
-             "type": "label"
-            },
-            {
-             "class": "unit",
-             "max-lines": 1,
-             "text": {
-              "param": "unit"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label"
-            }
-           ],
-           "class": "reading",
-           "type": "row",
-           "width": "fill",
-           "wrap": true
+           "class": "big",
+           "text": {
+            "param": "say"
+           },
+           "type": "label",
+           "width": "fill"
           }
          ],
          "gap": "0.5mm",
@@ -8399,7 +7473,7 @@
          "type": "row"
         }
        ],
-       "height": "5.5mm",
+       "height": "4.5mm",
        "id": "head",
        "margin-left": "2.5mm",
        "margin-right": "2.5mm",
@@ -8409,499 +7483,289 @@
       {
        "children": [
         {
-         "height": "46%",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:lightbulb",
          "id": "t0",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Kitchen",
-         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : t0.word}",
-         "span": 1,
+         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
          "hidden": "{floor(page) != 0}",
          "icon": "mdi:toggle-switch-variant",
          "id": "t1",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Coffee",
          "say": "{t1.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          37.04
+         ],
+         "height": "22.22%",
          "hi": 30,
-         "hidden": "{floor(page) != 1}",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:thermostat",
          "id": "t2",
          "lines": 2,
          "lo": 7,
-         "max-height": "39mm",
          "name": "Living",
-         "now": "{t2.cur == '' ? '' : '{t2.cur} °C ·'}",
-         "span": 1,
+         "say": "{t2.mode}{t2.cur == '' ? '' : ' · {t2.cur} °C'}",
          "step": 0.5,
          "type": "climate",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
+         "at": [
+          24.29,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:window-shutter",
          "id": "t3",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Blind",
          "say": "{t3.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
-         "icon": "mdi:palette",
-         "id": "t5",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Evening",
-         "span": 1,
-         "type": "action",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 2}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 3}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
          "icon": "mdi:cast",
          "id": "t4",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Speaker",
-         "span": 1,
          "type": "media",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 4}",
+         "at": [
+          75.71,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 0}",
+         "icon": "mdi:palette",
+         "id": "t5",
+         "lines": 2,
+         "name": "Evening",
+         "type": "action",
+         "width": "48.57%"
+        },
+        {
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:thermometer",
          "id": "t6",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Outside",
-         "none": "{t6.num == ''}",
-         "num": "{t6.num}",
          "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
-         "span": 1,
          "type": "reading",
-         "unit": "{t6.unit}",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
+         "width": "48.57%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_light",
-         "height": "100%",
+         "height": "22.22%",
          "hi": 255,
-         "hidden": "{floor(page) != 5}",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:lightbulb",
          "id": "t7",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Kitchen",
-         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : t7.word}",
-         "span": 1,
+         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : ''}{t7.on == 1 && t7.lvl > 0 ? '' : t7.word}",
          "type": "dimmer_more",
          "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
+         "at": [
+          50.0,
+          37.04
+         ],
          "fill": "fill_shade",
-         "height": "100%",
-         "hidden": "{floor(page) != 6}",
+         "height": "74.07%",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:window-shutter",
          "id": "t8",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Shade",
          "pos_text": "Position",
          "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
-         "span": 1,
          "tilt_text": "Tilt",
          "type": "blind",
-         "when": {
-          "portrait": {
-           "hidden": "{floor(page) != 4}",
-           "max-height": "60mm",
-           "span": 1
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "60mm",
-           "span": 2
-          },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2
-          }
-         }
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 7}",
+         "at": [
+          50.0,
+          62.96
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:fan",
          "id": "t9",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Ceiling fan",
          "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
-         "span": 1,
          "type": "dimmer",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 5}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
-         "hidden": "{floor(page) != 8}",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 1}",
          "icon": "mdi:robot-vacuum",
          "id": "t10",
          "lines": 2,
-         "max-height": "39mm",
          "name": "Robot",
          "say": "{t10.word}",
-         "span": 1,
          "type": "vacuum",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 6}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         },
         {
-         "height": "100%",
+         "at": [
+          50.0,
+          88.89
+         ],
+         "height": "22.22%",
          "hi": 100,
-         "hidden": "{floor(page) != 9}",
+         "hidden": "{floor(page) != 2}",
          "icon": "mdi:ray-vertex",
          "id": "t11",
          "lines": 2,
          "lo": 0,
-         "max-height": "39mm",
          "name": "Volume",
          "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
-         "span": 1,
          "step": 1,
          "type": "setting",
          "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 7}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
+          "landscape": {
            "type": "row"
           },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
+          "portrait": {
            "type": "row"
           }
-         }
+         },
+         "width": "100.00%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) >= 10}",
+       "hidden": "{floor(page) >= 3}",
        "id": "grid0",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) >= 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) >= 4}"
-        },
-        "wide": {
-         "columns": 4,
-         "hidden": "{floor(page) >= 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
        "children": [
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          24.29,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:palette",
          "id": "t12",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Evening",
-         "span": 1,
          "type": "action",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         },
         {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
+         "at": [
+          75.71,
+          11.11
+         ],
+         "height": "22.22%",
+         "hidden": "{floor(page) != 3}",
          "icon": "mdi:lock",
          "id": "t13",
          "lines": 2,
-         "max-height": "18mm",
          "name": "Front door",
          "say": "{t13.word}",
-         "span": 1,
          "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
+         "width": "48.57%"
         }
        ],
-       "columns": 1,
-       "gap": "2mm",
        "height": "fill",
-       "hidden": "{floor(page) < 10}",
+       "hidden": "{floor(page) < 3}",
        "id": "grid1",
        "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) < 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) < 4}"
-        },
-        "wide": {
-         "columns": 2,
-         "hidden": "{floor(page) < 2}"
-        }
-       },
+       "margin-right": "2.5mm",
+       "type": "box",
        "width": "fill"
       },
       {
@@ -8975,2255 +7839,8 @@
    },
    "page": 3,
    "state": {
-    "last": 4,
+    "last": 3,
     "page": 3,
-    "t0.busy": 0,
-    "t1.busy": 0,
-    "t12.busy": 0,
-    "t13.busy": 0,
-    "t2.busy": 0,
-    "t3.busy": 0,
-    "t5.busy": 0,
-    "t7.busy": 0,
-    "t8.busy": 0,
-    "t9.busy": 0
-   }
-  },
-  {
-   "bindings": {
-    "t0.lvl": {
-     "as": "number",
-     "attribute": "brightness",
-     "default": 0,
-     "entity_id": "light.kitchen"
-    },
-    "t0.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "light.kitchen",
-     "map": {
-      "on": 1
-     }
-    },
-    "t0.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "light.kitchen",
-     "map": {
-      "on": 1
-     }
-    },
-    "t0.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "light.kitchen",
-     "map": {
-      "on": "On",
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t1.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "switch.coffee",
-     "map": {
-      "on": 1
-     }
-    },
-    "t1.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "switch.coffee",
-     "map": {
-      "on": 1
-     }
-    },
-    "t1.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "switch.coffee",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t10.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "vacuum.robot",
-     "map": {
-      "cleaning": 8
-     }
-    },
-    "t10.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "vacuum.robot",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t11.lvl": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "number.volume"
-    },
-    "t11.num": {
-     "as": "reading",
-     "decimal": ".",
-     "default": "",
-     "entity_id": "number.volume",
-     "percent": "{n}%"
-    },
-    "t11.unit": {
-     "as": "unit",
-     "default": "Entity not available",
-     "entity_id": "number.volume",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t13.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "lock.front",
-     "map": {
-      "locked": 1
-     }
-    },
-    "t13.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "lock.front",
-     "map": {
-      "jammed": 5,
-      "locked": 4,
-      "locking": 6,
-      "open": 6,
-      "opening": 6,
-      "unlocked": 5,
-      "unlocking": 6
-     }
-    },
-    "t13.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "lock.front",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t2.cur": {
-     "as": "reading",
-     "attribute": "current_temperature",
-     "decimal": ".",
-     "default": "",
-     "entity_id": "climate.living"
-    },
-    "t2.mode": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "climate.living",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t2.sp": {
-     "as": "number",
-     "attribute": "temperature",
-     "default": 20,
-     "entity_id": "climate.living"
-    },
-    "t2.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "climate.living",
-     "map": {
-      "auto": 4,
-      "cool": 3,
-      "dry": 6,
-      "fan_only": 8,
-      "heat": 2,
-      "heat_cool": 1
-     }
-    },
-    "t3.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "cover.blind",
-     "map": {
-      "open": 1
-     }
-    },
-    "t3.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "cover.blind",
-     "map": {
-      "closing": 7,
-      "open": 7,
-      "opening": 7
-     }
-    },
-    "t3.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "cover.blind",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t4.art": {
-     "camera": "media_player.speaker",
-     "fit": "cover",
-     "height": 47,
-     "width": 47
-    },
-    "t4.art_on": {
-     "as": "number",
-     "template": "{{ 1 if state_attr('media_player.speaker', 'entity_picture') and states('media_player.speaker') in ('playing', 'paused') else 0 }}"
-    },
-    "t4.title": {
-     "template": "{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_title')) or 'Speaker') | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}"
-    },
-    "t4.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "media_player.speaker",
-     "map": {
-      "playing": 3
-     }
-    },
-    "t4.txt": {
-     "template": "{% if has_value('media_player.speaker') %}{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_artist')) or {}.get(s, s)) | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}{% elif is_state('media_player.speaker', 'unavailable') %}Unavailable{% elif is_state('media_player.speaker', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
-    },
-    "t6.num": {
-     "as": "reading",
-     "decimal": ".",
-     "default": "",
-     "entity_id": "sensor.outside",
-     "percent": "{n}%"
-    },
-    "t6.unit": {
-     "as": "unit",
-     "default": "Entity not available",
-     "entity_id": "sensor.outside",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t7.lvl": {
-     "as": "number",
-     "attribute": "brightness",
-     "default": 0,
-     "entity_id": "light.kitchen"
-    },
-    "t7.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "light.kitchen",
-     "map": {
-      "on": 1
-     }
-    },
-    "t7.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "light.kitchen",
-     "map": {
-      "on": 1
-     }
-    },
-    "t7.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "light.kitchen",
-     "map": {
-      "on": "On",
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t8.lvl": {
-     "as": "number",
-     "attribute": "current_position",
-     "default": 0,
-     "entity_id": "cover.shade"
-    },
-    "t8.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "cover.shade",
-     "map": {
-      "open": 1
-     }
-    },
-    "t8.tilt": {
-     "as": "number",
-     "attribute": "current_tilt_position",
-     "default": 0,
-     "entity_id": "cover.shade"
-    },
-    "t8.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "cover.shade",
-     "map": {
-      "closing": 7,
-      "open": 7,
-      "opening": 7
-     }
-    },
-    "t8.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "cover.shade",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    },
-    "t9.lvl": {
-     "as": "number",
-     "attribute": "percentage",
-     "default": 0,
-     "entity_id": "fan.ceiling"
-    },
-    "t9.on": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "fan.ceiling",
-     "map": {
-      "on": 1
-     }
-    },
-    "t9.tone": {
-     "as": "number",
-     "default": 0,
-     "entity_id": "fan.ceiling",
-     "map": {
-      "on": 8
-     }
-    },
-    "t9.word": {
-     "as": "string",
-     "default": "Entity not available",
-     "entity_id": "fan.ceiling",
-     "map": {
-      "unavailable": "Unavailable",
-      "unknown": "Unknown"
-     }
-    }
-   },
-   "document": {
-    "classes": {
-     "big": {
-      "color": "fg",
-      "font": "title"
-     },
-     "chip": {
-      "background-color": "surface-2",
-      "border-radius": "12mm",
-      "height": "7.5mm",
-      "width": "7.5mm"
-     },
-     "count": {
-      "color": "fg",
-      "font": "title"
-     },
-     "feature": {
-      "background-color": "surface-2",
-      "border-radius": "12mm",
-      "color": "fg",
-      "font": "icon",
-      "height": "8.5mm",
-      "while": [
-       {
-        "background-color": "surface-3",
-        "state": "pressed"
-       }
-      ],
-      "width": "8.5mm"
-     },
-     "fill": {
-      "background-color": "accent",
-      "border-radius": "2mm"
-     },
-     "fill_light": {
-      "background-color": "light",
-      "border-radius": "2mm"
-     },
-     "fill_shade": {
-      "background-color": "shade",
-      "border-radius": "2mm"
-     },
-     "glyph": {
-      "color": "muted",
-      "font": "icon",
-      "tint": "muted"
-     },
-     "head": {
-      "border-radius": "2mm",
-      "while": [
-       {
-        "background-color": "surface-2",
-        "state": "pressed"
-       }
-      ]
-     },
-     "key": {
-      "background-color": "surface-2",
-      "border-radius": "1.5mm",
-      "color": "fg",
-      "font": "label",
-      "height": "7mm",
-      "while": [
-       {
-        "background-color": "accent",
-        "background-opacity": 20,
-        "duration": 0,
-        "state": "checked"
-       },
-       {
-        "background-color": "surface-3",
-        "state": "pressed"
-       }
-      ]
-     },
-     "line": {
-      "height": 20
-     },
-     "lit": {
-      "color": "bg",
-      "tint": "bg"
-     },
-     "name": {
-      "color": "fg",
-      "font": "label"
-     },
-     "page_dot": {
-      "background-color": "surface-3",
-      "border-radius": "0.75mm",
-      "height": "1.5mm",
-      "width": "1.5mm"
-     },
-     "page_dot_on": {
-      "background-color": "fg",
-      "border-radius": "0.75mm",
-      "height": "1.5mm",
-      "width": "1.5mm"
-     },
-     "rail": {
-      "background-color": "surface-2",
-      "border-radius": "2mm"
-     },
-     "reading": {
-      "gap": "1mm"
-     },
-     "state": {
-      "color": "muted",
-      "font": "label"
-     },
-     "status": {
-      "color": "fg",
-      "font": "body"
-     },
-     "step": {
-      "background-color": "surface-2",
-      "border-radius": "3.5mm",
-      "color": "fg",
-      "font": "icon",
-      "height": "7mm",
-      "while": [
-       {
-        "background-color": "surface-3",
-        "state": "pressed"
-       }
-      ],
-      "width": "7mm"
-     },
-     "tile": {
-      "background-color": "surface-1",
-      "border-color": "outline",
-      "border-radius": "2.5mm",
-      "border-width": 1,
-      "padding": "1.5mm",
-      "while": [
-       {
-        "background-color": "surface-2",
-        "state": "pressed"
-       }
-      ]
-     },
-     "tone_cool": {
-      "background-color": "cool"
-     },
-     "tone_danger": {
-      "background-color": "danger"
-     },
-     "tone_heat": {
-      "background-color": "heat"
-     },
-     "tone_light": {
-      "background-color": "light"
-     },
-     "tone_ok": {
-      "background-color": "ok"
-     },
-     "tone_shade": {
-      "background-color": "shade"
-     },
-     "tone_warn": {
-      "background-color": "warn"
-     },
-     "tone_water": {
-      "background-color": "water"
-     },
-     "unit": {
-      "color": "fg",
-      "font": "title",
-      "max-width": "100%"
-     }
-    },
-    "components": {
-     "action": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null,
-       "say": "{txt}"
-      },
-      "root": {
-       "align": "center",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "alt": "icon",
-           "class": [
-            "glyph"
-           ],
-           "src": {
-            "param": "icon"
-           },
-           "type": "image"
-          }
-         ],
-         "class": [
-          "chip"
-         ],
-         "justify": "center",
-         "type": "col",
-         "while": [
-          {
-           "background-color": "accent",
-           "duration": 700,
-           "repeat": -1,
-           "state": "{busy == 1}",
-           "timing-function": "ease-in-out"
-          },
-          {
-           "background-color": "danger",
-           "duration": 150,
-           "state": "{busy == 2}"
-          }
-         ]
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
-     "blind": {
-      "params": {
-       "fill": "fill",
-       "hi": 100,
-       "icon": null,
-       "lines": 1,
-       "lo": 0,
-       "name": null,
-       "pos_text": null,
-       "say": "{txt}",
-       "step": 1,
-       "tilt_text": null
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "checked": "{on == 1}",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph",
-              "{tone > 0 ? 'lit' : ''}"
-             ],
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            }
-           ],
-           "class": [
-            "chip",
-            "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-           ],
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": {
-              "param": "name"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "class": "state",
-             "text": {
-              "param": "say"
-             },
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "class": "head",
-         "gap": "2mm",
-         "id": "head",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "align": "center",
-         "children": [
-          {
-           "class": "state",
-           "text": {
-            "param": "pos_text"
-           },
-           "type": "label",
-           "width": "12mm"
-          },
-          {
-           "children": [
-            {
-             "class": {
-              "param": "fill"
-             },
-             "height": "fill",
-             "type": "box",
-             "width": "{(lvl - lo) * 100 / (hi - lo) * 1%}"
-            }
-           ],
-           "class": "rail",
-           "height": "9mm",
-           "id": "lvl",
-           "type": "box",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "align": "center",
-         "children": [
-          {
-           "class": "state",
-           "text": {
-            "param": "tilt_text"
-           },
-           "type": "label",
-           "width": "12mm"
-          },
-          {
-           "children": [
-            {
-             "class": {
-              "param": "fill"
-             },
-             "height": "fill",
-             "type": "box",
-             "width": "{(tilt - lo) * 100 / (hi - lo) * 1%}"
-            }
-           ],
-           "class": "rail",
-           "height": "9mm",
-           "id": "tilt",
-           "type": "box",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     },
-     "climate": {
-      "params": {
-       "hi": 35,
-       "icon": null,
-       "lines": 1,
-       "lo": 7,
-       "name": null,
-       "now": "{now}",
-       "say": "{txt}",
-       "step": 0.5
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph",
-              "{tone > 0 ? 'lit' : ''}"
-             ],
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            }
-           ],
-           "class": [
-            "chip",
-            "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-           ],
-           "id": "more",
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": {
-              "param": "name"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "children": [
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": {
-                "param": "now"
-               },
-               "type": "label"
-              },
-              {
-               "class": "state",
-               "max-lines": 1,
-               "text": "{mode}",
-               "type": "label"
-              }
-             ],
-             "class": "line",
-             "gap": "1mm",
-             "type": "row",
-             "width": "fill",
-             "wrap": true
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "align": "center",
-         "children": [
-          {
-           "children": [
-            {
-             "class": "count",
-             "text": "{sp}",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "hidden": true,
-             "style": {
-              "color": "muted",
-              "font": "label"
-             },
-             "text": "Target",
-             "text-align": "center",
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": 0,
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     },
-     "dimmer": {
-      "params": {
-       "fill": "fill",
-       "hi": 100,
-       "icon": null,
-       "lines": 1,
-       "lo": 0,
-       "name": null,
-       "say": "{txt}",
-       "step": 1
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "checked": "{on == 1}",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph",
-              "{tone > 0 ? 'lit' : ''}"
-             ],
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            }
-           ],
-           "class": [
-            "chip",
-            "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-           ],
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": {
-              "param": "name"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "class": "state",
-             "text": {
-              "param": "say"
-             },
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "class": "head",
-         "gap": "2mm",
-         "id": "head",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "children": [
-          {
-           "class": {
-            "param": "fill"
-           },
-           "height": "fill",
-           "type": "box",
-           "width": "{(lvl - lo) * 100 / (hi - lo) * 1%}"
-          }
-         ],
-         "class": "rail",
-         "height": "9mm",
-         "id": "lvl",
-         "type": "box",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     },
-     "dimmer_more": {
-      "params": {
-       "fill": "fill",
-       "hi": 100,
-       "icon": null,
-       "lines": 1,
-       "lo": 0,
-       "name": null,
-       "say": "{txt}",
-       "step": 1
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "checked": "{on == 1}",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph",
-              "{tone > 0 ? 'lit' : ''}"
-             ],
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            }
-           ],
-           "class": [
-            "chip",
-            "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-           ],
-           "id": "more",
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": {
-              "param": "name"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "class": "state",
-             "text": {
-              "param": "say"
-             },
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "class": "head",
-         "gap": "2mm",
-         "id": "head",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "children": [
-          {
-           "class": {
-            "param": "fill"
-           },
-           "height": "fill",
-           "type": "box",
-           "width": "{(lvl - lo) * 100 / (hi - lo) * 1%}"
-          }
-         ],
-         "class": "rail",
-         "height": "9mm",
-         "id": "lvl",
-         "type": "box",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     },
-     "media": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null,
-       "say": "{txt}"
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph",
-              "{tone > 0 ? 'lit' : ''}"
-             ],
-             "hidden": "{art_on == 1}",
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            },
-            {
-             "alt": {
-              "param": "name"
-             },
-             "fit": "cover",
-             "height": "fill",
-             "hidden": "{art_on == 0}",
-             "radius": "3.75mm",
-             "src": {
-              "$": "art"
-             },
-             "type": "image",
-             "width": "fill"
-            }
-           ],
-           "class": [
-            "chip",
-            "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-           ],
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": "{title}",
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "class": "state",
-             "text": {
-              "param": "say"
-             },
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "align": "center",
-         "children": [
-          {
-           "type": "spacer"
-          },
-          {
-           "type": "spacer"
-          }
-         ],
-         "gap": "0.5mm",
-         "type": "row",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     },
-     "reading": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null,
-       "none": 0,
-       "num": "{num}",
-       "say": "{txt}",
-       "unit": "{unit}"
-      },
-      "root": {
-       "align": "center",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "alt": "icon",
-           "class": [
-            "glyph"
-           ],
-           "src": {
-            "param": "icon"
-           },
-           "type": "image"
-          }
-         ],
-         "class": [
-          "chip"
-         ],
-         "justify": "center",
-         "type": "col",
-         "while": [
-          {
-           "background-color": "accent",
-           "duration": 700,
-           "repeat": -1,
-           "state": "{busy == 1}",
-           "timing-function": "ease-in-out"
-          },
-          {
-           "background-color": "danger",
-           "duration": 150,
-           "state": "{busy == 2}"
-          }
-         ]
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "align": "end",
-           "children": [
-            {
-             "class": "count",
-             "hidden": {
-              "param": "none"
-             },
-             "max-lines": 1,
-             "text": {
-              "param": "num"
-             },
-             "type": "label"
-            },
-            {
-             "class": "unit",
-             "max-lines": 1,
-             "text": {
-              "param": "unit"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label"
-            }
-           ],
-           "class": "reading",
-           "type": "row",
-           "width": "fill",
-           "wrap": true
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
-     "setting": {
-      "params": {
-       "hi": 100,
-       "icon": null,
-       "lines": 1,
-       "lo": 0,
-       "name": null,
-       "say": "{txt}",
-       "step": 1
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph"
-             ],
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            }
-           ],
-           "class": [
-            "chip"
-           ],
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": {
-              "param": "name"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "class": "state",
-             "text": {
-              "param": "say"
-             },
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "children": [
-          {
-           "class": "fill",
-           "height": "fill",
-           "type": "box",
-           "width": "{(lvl - lo) * 100 / (hi - lo) * 1%}"
-          }
-         ],
-         "class": "rail",
-         "height": "9mm",
-         "id": "lvl",
-         "type": "box",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     },
-     "tile": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null,
-       "say": "{txt}"
-      },
-      "root": {
-       "align": "center",
-       "checked": "{on == 1}",
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "alt": "icon",
-           "class": [
-            "glyph",
-            "{tone > 0 ? 'lit' : ''}"
-           ],
-           "src": {
-            "param": "icon"
-           },
-           "type": "image"
-          }
-         ],
-         "class": [
-          "chip",
-          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-         ],
-         "justify": "center",
-         "type": "col",
-         "while": [
-          {
-           "background-color": "accent",
-           "duration": 700,
-           "repeat": -1,
-           "state": "{busy == 1}",
-           "timing-function": "ease-in-out"
-          },
-          {
-           "background-color": "danger",
-           "duration": 150,
-           "state": "{busy == 2}"
-          }
-         ]
-        },
-        {
-         "children": [
-          {
-           "class": "name",
-           "max-lines": {
-            "param": "lines"
-           },
-           "text": {
-            "param": "name"
-           },
-           "text-overflow": "ellipsis",
-           "type": "label",
-           "width": "fill"
-          },
-          {
-           "class": "state",
-           "text": {
-            "param": "say"
-           },
-           "type": "label",
-           "width": "fill"
-          }
-         ],
-         "gap": "0.5mm",
-         "justify": "center",
-         "type": "col",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "type": "row"
-      }
-     },
-     "vacuum": {
-      "params": {
-       "icon": null,
-       "lines": 1,
-       "name": null,
-       "say": "{txt}"
-      },
-      "root": {
-       "children": [
-        {
-         "align": "center",
-         "children": [
-          {
-           "align": "center",
-           "children": [
-            {
-             "alt": "icon",
-             "class": [
-              "glyph",
-              "{tone > 0 ? 'lit' : ''}"
-             ],
-             "src": {
-              "param": "icon"
-             },
-             "type": "image"
-            }
-           ],
-           "class": [
-            "chip",
-            "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
-           ],
-           "justify": "center",
-           "type": "col",
-           "while": [
-            {
-             "background-color": "accent",
-             "duration": 700,
-             "repeat": -1,
-             "state": "{busy == 1}",
-             "timing-function": "ease-in-out"
-            },
-            {
-             "background-color": "danger",
-             "duration": 150,
-             "state": "{busy == 2}"
-            }
-           ]
-          },
-          {
-           "children": [
-            {
-             "class": "name",
-             "max-lines": {
-              "param": "lines"
-             },
-             "text": {
-              "param": "name"
-             },
-             "text-overflow": "ellipsis",
-             "type": "label",
-             "width": "fill"
-            },
-            {
-             "class": "state",
-             "text": {
-              "param": "say"
-             },
-             "type": "label",
-             "width": "fill"
-            }
-           ],
-           "gap": "0.5mm",
-           "justify": "center",
-           "type": "col",
-           "width": "fill"
-          }
-         ],
-         "gap": "2mm",
-         "type": "row",
-         "width": "fill"
-        },
-        {
-         "align": "center",
-         "children": [
-          {
-           "type": "spacer"
-          },
-          {
-           "type": "spacer"
-          }
-         ],
-         "gap": "0.5mm",
-         "type": "row",
-         "width": "fill"
-        }
-       ],
-       "class": "tile",
-       "gap": "2mm",
-       "justify": "center",
-       "type": "col"
-      }
-     }
-    },
-    "globals": {
-     "g.time.hour": 0,
-     "g.time.minute": 0,
-     "g.time.valid": 0
-    },
-    "id": "ha_home",
-    "lumilang": 1,
-    "root": {
-     "align": "center",
-     "children": [
-      {
-       "align": "center",
-       "children": [
-        {
-         "children": [
-          {
-           "class": "status",
-           "hidden": "{g.time.hour >= 10}",
-           "text": "0",
-           "type": "label"
-          },
-          {
-           "class": "status",
-           "text": "{g.time.hour}",
-           "type": "label"
-          },
-          {
-           "class": "status",
-           "text": ":",
-           "type": "label"
-          },
-          {
-           "class": "status",
-           "hidden": "{g.time.minute >= 10}",
-           "text": "0",
-           "type": "label"
-          },
-          {
-           "class": "status",
-           "text": "{g.time.minute}",
-           "type": "label"
-          }
-         ],
-         "gap": 0,
-         "hidden": "{g.time.valid == 0}",
-         "type": "row"
-        }
-       ],
-       "height": "5.5mm",
-       "id": "head",
-       "margin-left": "2.5mm",
-       "margin-right": "2.5mm",
-       "type": "row",
-       "width": "fill"
-      },
-      {
-       "children": [
-        {
-         "height": "46%",
-         "hidden": "{floor(page) != 0}",
-         "icon": "mdi:lightbulb",
-         "id": "t0",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Kitchen",
-         "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : t0.word}",
-         "span": 1,
-         "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
-        },
-        {
-         "height": "46%",
-         "hidden": "{floor(page) != 0}",
-         "icon": "mdi:toggle-switch-variant",
-         "id": "t1",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Coffee",
-         "say": "{t1.word}",
-         "span": 1,
-         "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hi": 30,
-         "hidden": "{floor(page) != 1}",
-         "icon": "mdi:thermostat",
-         "id": "t2",
-         "lines": 2,
-         "lo": 7,
-         "max-height": "39mm",
-         "name": "Living",
-         "now": "{t2.cur == '' ? '' : '{t2.cur} °C ·'}",
-         "span": 1,
-         "step": 0.5,
-         "type": "climate",
-         "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          }
-         }
-        },
-        {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
-         "icon": "mdi:window-shutter",
-         "id": "t3",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Blind",
-         "say": "{t3.word}",
-         "span": 1,
-         "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "height": "46%",
-         "hidden": "{floor(page) != 2}",
-         "icon": "mdi:palette",
-         "id": "t5",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Evening",
-         "span": 1,
-         "type": "action",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 2}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 3}",
-         "icon": "mdi:cast",
-         "id": "t4",
-         "lines": 2,
-         "max-height": "39mm",
-         "name": "Speaker",
-         "span": 1,
-         "type": "media",
-         "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 4}",
-         "icon": "mdi:thermometer",
-         "id": "t6",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Outside",
-         "none": "{t6.num == ''}",
-         "num": "{t6.num}",
-         "say": "{t6.num}{t6.num == '' || t6.unit == '' ? '' : ' '}{t6.unit}",
-         "span": 1,
-         "type": "reading",
-         "unit": "{t6.unit}",
-         "when": {
-          "portrait": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}"
-          }
-         }
-        },
-        {
-         "fill": "fill_light",
-         "height": "100%",
-         "hi": 255,
-         "hidden": "{floor(page) != 5}",
-         "icon": "mdi:lightbulb",
-         "id": "t7",
-         "lines": 2,
-         "max-height": "39mm",
-         "name": "Kitchen",
-         "say": "{t7.on == 1 && t7.lvl > 0 ? '{round(t7.lvl / 2.55)}%' : t7.word}",
-         "span": 1,
-         "type": "dimmer_more",
-         "when": {
-          "portrait": {
-           "height": "65%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          },
-          "wide": {
-           "height": "30%",
-           "hidden": "{floor(page) != 0}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          }
-         }
-        },
-        {
-         "fill": "fill_shade",
-         "height": "100%",
-         "hidden": "{floor(page) != 6}",
-         "icon": "mdi:window-shutter",
-         "id": "t8",
-         "lines": 2,
-         "max-height": "39mm",
-         "name": "Shade",
-         "pos_text": "Position",
-         "say": "{t8.word}{t8.tone > 0 ? ' · {round(t8.lvl)}%' : ''}",
-         "span": 1,
-         "tilt_text": "Tilt",
-         "type": "blind",
-         "when": {
-          "portrait": {
-           "hidden": "{floor(page) != 4}",
-           "max-height": "60mm",
-           "span": 1
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}",
-           "max-height": "60mm",
-           "span": 2
-          },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 7}",
-         "icon": "mdi:fan",
-         "id": "t9",
-         "lines": 2,
-         "max-height": "39mm",
-         "name": "Ceiling fan",
-         "say": "{t9.word}{t9.tone > 0 ? ' · {round(t9.lvl)}%' : ''}",
-         "span": 1,
-         "type": "dimmer",
-         "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 5}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          },
-          "wide": {
-           "height": "74%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "60mm",
-           "span": 2,
-           "type": "row"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hidden": "{floor(page) != 8}",
-         "icon": "mdi:robot-vacuum",
-         "id": "t10",
-         "lines": 2,
-         "max-height": "39mm",
-         "name": "Robot",
-         "say": "{t10.word}",
-         "span": 1,
-         "type": "vacuum",
-         "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 6}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          }
-         }
-        },
-        {
-         "height": "100%",
-         "hi": 100,
-         "hidden": "{floor(page) != 9}",
-         "icon": "mdi:ray-vertex",
-         "id": "t11",
-         "lines": 2,
-         "lo": 0,
-         "max-height": "39mm",
-         "name": "Volume",
-         "say": "{t11.num}{t11.num == '' || t11.unit == '' ? '' : ' '}{t11.unit}",
-         "span": 1,
-         "step": 1,
-         "type": "setting",
-         "when": {
-          "portrait": {
-           "height": "100%",
-           "hidden": "{floor(page) != 7}",
-           "max-height": "39mm",
-           "span": 1,
-           "type": "col"
-          },
-          "regular": {
-           "height": "30%",
-           "hidden": "{floor(page) != 3}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          },
-          "wide": {
-           "height": "22%",
-           "hidden": "{floor(page) != 1}",
-           "max-height": "18mm",
-           "span": 2,
-           "type": "row"
-          }
-         }
-        }
-       ],
-       "columns": 1,
-       "gap": "2mm",
-       "height": "fill",
-       "hidden": "{floor(page) >= 10}",
-       "id": "grid0",
-       "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) >= 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) >= 4}"
-        },
-        "wide": {
-         "columns": 4,
-         "hidden": "{floor(page) >= 2}"
-        }
-       },
-       "width": "fill"
-      },
-      {
-       "children": [
-        {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
-         "icon": "mdi:palette",
-         "id": "t12",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Evening",
-         "span": 1,
-         "type": "action",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
-        },
-        {
-         "height": "46%",
-         "hidden": "{floor(page) != 10}",
-         "icon": "mdi:lock",
-         "id": "t13",
-         "lines": 2,
-         "max-height": "18mm",
-         "name": "Front door",
-         "say": "{t13.word}",
-         "span": 1,
-         "type": "tile",
-         "when": {
-          "portrait": {
-           "height": "46%",
-           "hidden": "{floor(page) != 8}"
-          },
-          "regular": {
-           "height": "100%",
-           "hidden": "{floor(page) != 4}",
-           "max-height": "18mm",
-           "span": 1
-          },
-          "wide": {
-           "height": "100%",
-           "hidden": "{floor(page) != 2}"
-          }
-         }
-        }
-       ],
-       "columns": 1,
-       "gap": "2mm",
-       "height": "fill",
-       "hidden": "{floor(page) < 10}",
-       "id": "grid1",
-       "margin-left": "2.5mm",
-       "scroll": "y",
-       "type": "row",
-       "when": {
-        "portrait": {
-         "columns": 1,
-         "hidden": "{floor(page) < 8}"
-        },
-        "regular": {
-         "columns": 2,
-         "hidden": "{floor(page) < 4}"
-        },
-        "wide": {
-         "columns": 2,
-         "hidden": "{floor(page) < 2}"
-        }
-       },
-       "width": "fill"
-      },
-      {
-       "align": "center",
-       "children": [
-        {
-         "class": "{floor(page) == 0 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 1 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 1 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 1 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 2 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 2 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 3 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 3 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 4 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 4 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 5 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 5 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 6 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 6 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "{floor(page) == 7 ? 'page_dot_on' : 'page_dot'}",
-         "hidden": "{last < 7 || last >= 8}",
-         "type": "box"
-        },
-        {
-         "class": "state",
-         "hidden": "{last < 8}",
-         "text": "{floor(page) + 1} / {last + 1}",
-         "type": "label"
-        }
-       ],
-       "gap": "1.5mm",
-       "height": "3.5mm",
-       "id": "dots",
-       "justify": "center",
-       "margin-left": "2.5mm",
-       "margin-right": "2.5mm",
-       "type": "row",
-       "width": "fill"
-      }
-     ],
-     "gap": 0,
-     "height": "fill",
-     "style": {
-      "background-color": "bg"
-     },
-     "type": "col",
-     "width": "fill"
-    }
-   },
-   "page": 4,
-   "state": {
-    "last": 4,
-    "page": 4,
     "t0.busy": 0,
     "t1.busy": 0,
     "t12.busy": 0,
@@ -11241,7 +7858,6 @@
   "Home",
   "Home (2)",
   "Home (3)",
-  "Home (4)",
   "Evening"
  ]
 }

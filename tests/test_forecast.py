@@ -141,7 +141,8 @@ def test_the_2x2_tile_has_six_days_on_every_glass(glass):
 )
 def test_alone_the_weather_has_the_whole_page(glass):  # @req HA-44
     days = 6
-    screen = compile_spec({"tiles": [{"entity": "weather.home", "size": "2x2"}]}, glass, CTX)
+    page = {"fill": True, "tiles": [{"entity": "weather.home", "size": "2x2"}]}
+    screen = compile_spec({"pages": [page]}, glass, CTX)
     _ok(screen)
     root = screen["document"]["root"]
     node = json.dumps(root)

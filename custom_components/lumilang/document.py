@@ -53,7 +53,7 @@ MOST_VALUES = 5_100  # a document's, parsed: what a C3 and a 3.5" board without 
 # first, which a node names in its `when`; what differs on another stands beside the document.
 SHAPES = {"compact": (1, 2), "regular": (2, 3), "wide": (3, 4), "portrait": (1, 4)}
 ROOMY = {
-    f"{c}x{r}": (c, r) for c, r in ((1, 1), (1, 3), (1, 6), (2, 1), (2, 2), (2, 4), (2, 10), (4, 6), (4, 7), (6, 9))
+    f"{c}x{r}": (c, r) for c, r in ((1, 1), (1, 3), (1, 6), (1, 7), (2, 1), (2, 2), (2, 4), (2, 10), (3, 15), (4, 6), (4, 7), (6, 9))
 }
 ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, and with no room for the bands
 SHAPES |= ROOMY
@@ -87,7 +87,8 @@ def size_class(display: Display) -> str:
     wide, high = display.mm
     if display.shape == "round":
         return "round"
-    columns, rows = int((wide - 3) // 34), int((high - 7) // 14)
+    line = 381 / display.dpi + 1.5  # mm: a line of text over the tiles, and the dots under them as high
+    columns, rows = int((wide - 3) // 34), int((high - 2 * max(line, 2.5) + GAP_MM) // (ROW_MM + GAP_MM))
     if display.card:  # no bands, lower rows, and a tile is as wide as the card or half of it
         columns, rows = 1 + (wide >= 53), int((high - 2) // 12.5)
     elif high < 20:
@@ -103,6 +104,9 @@ def room(display: Display, header: str | None = None) -> tuple[float, float]:
     return (wide * 0.795, high * 0.69) if display.shape == "round" else (wide - 5.0, high - bands - 0.5)
 
 
+GONE = -1  # the page of a heading that a screen has no room for
+
+
 @dataclass
 class Place:
     """Where one size class shows a tile: its page of the design's page, and its cells there, in units of a row (of half
@@ -115,6 +119,7 @@ class Place:
     rows: int
     of: int  # the rows its page is divided into
     low: int  # 1: its slider or keys beside its name; -1: one key, its icon over its name
+    seat: tuple[int, int]  # its own columns and rows, before it grew on a filled page
 
 
 def arrange(
@@ -125,7 +130,8 @@ def arrange(
     first free cells in reading order, on the first page that has them. `fill`: the page's rows are those its tiles
     take, and each tile grows right, then down, over the cells left free."""  # @req HA-50
     columns, lines = SHAPES[shape]
-    unit = 1 if all(rows for _, rows, _ in sizes) else 2
+    headed = lines > 2 and not all(rows for _, rows, _ in sizes)  # two rows are for two tiles, not for a heading
+    unit = 2 if headed else 1
     lines *= unit
     taken: set[tuple[int, int, int]] = set()
     out: dict[int, Place] = {}
@@ -133,13 +139,15 @@ def arrange(
     def held(p: Place) -> set[tuple[int, int, int]]:
         return {(p.page, p.col + x, p.row + y) for x in range(p.span) for y in range(p.rows)}
 
-    def take(i: int, page: int, col: int, row: int) -> bool:
-        span, rows, low = sizes[i]
+    def tall(i: int) -> tuple[int, bool]:
+        _, rows, low = sizes[i]
         beside = low > 0 and (columns == 2 or lines == unit)
-        high = min(low if beside else rows, lines // unit) * unit
-        p = Place(
-            page, col, row, min(span, columns) if rows else columns, high or 1, lines, 1 if beside else min(low, 0)
-        )
+        return min((low if beside else rows) * unit, lines - headed) or 1, beside
+
+    def take(i: int, page: int, col: int, row: int) -> bool:
+        (span, rows, low), (high, beside) = sizes[i], tall(i)
+        wide = min(span, columns) if rows else columns
+        p = Place(page, col, row, wide, high, lines, 1 if beside else min(low, 0), (wide, high))
         if col + p.span > columns or row + p.rows > lines or held(p) & taken:
             return False
         taken.update(held(p))
@@ -151,10 +159,13 @@ def arrange(
             take(i, 0, *cell)
     first = (0, 0)  # the page and row under the last heading
     for i in (i for i in range(len(sizes)) if i not in out):
-        if not sizes[i][1]:  # a heading stands under all before it, with room for a tile below
+        if not sizes[i][1] and not headed:
+            out[i] = Place(GONE, 0, 0, 1, 1, lines, 0, (1, 1))
+            continue
+        if not sizes[i][1]:  # a heading stands under all before it, with room for its first tile below
             page = max((p for p, *_ in taken), default=0)
             row = max((r + 1 for p, _, r in taken if p == page), default=0)
-            first = (page, row) if row + 1 + unit <= lines else (page + 1, 0)
+            first = (page, row) if row + 1 + tall(i + 1)[0] <= lines else (page + 1, 0)
         free = ((p, c, r) for p in count(first[0]) for r in range(lines) for c in range(columns) if (p, r) >= first)
         next(at for at in free if take(i, *at))
     if fill:
@@ -173,9 +184,9 @@ def arrange(
 
 
 def _box(p: Place, shape: str) -> dict[str, Any]:
-    """A place in % of its page, whose smallest screen has columns of 32 mm and rows of ROW_MM."""
-    wide, high = (n * (mm + GAP_MM) - GAP_MM for n, mm in zip(SHAPES[shape], (32, ROW_MM), strict=True))
-    column, row = 32 + GAP_MM, (high + GAP_MM) / p.of
+    """A place in % of its page, as if its columns were 34 mm wide (a 3.5" or 7" screen's) and its rows ROW_MM high."""
+    wide, high = (n * (mm + GAP_MM) - GAP_MM for n, mm in zip(SHAPES[shape], (34, ROW_MM), strict=True))
+    column, row = 34 + GAP_MM, (high + GAP_MM) / p.of
     w, h = p.span * column - GAP_MM, p.rows * row - GAP_MM
     at = [round(100 * (p.col * column + w / 2) / wide, 2), round(100 * (p.row * row + h / 2) / high, 2)]
     return {"at": at, "width": f"{100 * w / wide:.2f}%", "height": f"{100 * h / high:.2f}%"}
@@ -423,7 +434,7 @@ def _arranged(
     for page, screen in zip(nodes, screens, strict=True):
         own = [parts.get(k.get("id")) for k in page]
         sizes = [(p["span"], p["rows"], p["low"]) if p else (1, 0, 0) for p in own]
-        cells = [p and p["tile"].get("at") for p in own]
+        cells = None if None in own else [p["tile"].get("at") for p in own if p]  # none where headings part the tiles
         places.append(arrange(sizes, shape, cells, bool(screen.get("fill"))))
         ends.append(ends[-1] + max((p.page + 1 for p in places[-1]), default=1))
     return places, ends
@@ -432,7 +443,8 @@ def _arranged(
 def _place(nodes: list[dict[str, Any]], places: list[Place], n: int, shape: str, first: int, paged: bool) -> None:
     """Puts each node of a design page where the `n`th size class shows it."""
     for node, place in zip(nodes, places, strict=True):
-        at = _box(place, shape) | {"hidden": specs._on_page(first + place.page) if paged else False}
+        off = specs._on_page(first + place.page) if paged else False
+        at = _box(place, shape) | {"hidden": off if place.page != GONE else True}
         if place.low > 0:
             at["type"] = "row"
         elif node.get("when", {}).get("regular", {}).get("type"):
@@ -701,7 +713,8 @@ def resolved(document: dict[str, Any], display: Display, places: dict[str, Any] 
 
     def own(v: Any, at: str) -> Any:
         if isinstance(v, list):
-            return [own(x, f"{at}/{n}") for n, x in enumerate(v)]
+            kids = (own(x, f"{at}/{n}") for n, x in enumerate(v))
+            return [x for x in kids if not (isinstance(x, dict) and x.get("hidden") is True)]
         if not isinstance(v, dict):
             return v
         when = v.get("when") if isinstance(v.get("when"), dict) else {}
@@ -832,11 +845,13 @@ def show(
             titles[k] = specs._part(screen.get("title"), k - first + 1) if last - first > 1 else screen.get("title")
         for node, p in zip(kids, places, strict=True):
             if (tid := node.get("id")) in parts:
-                at = {"col": p.col, "row": p.row, "span": p.span, "rows": p.rows, "of": p.of}
+                at = {"col": p.col, "row": p.row, "span": p.span, "rows": p.rows, "of": p.of, "seat": [*p.seat]}
                 placed[first + p.page].append(
                     {"index": index[tid], "size": parts[tid]["size"], **at}
                     | _too_big(parts[tid]["tile"], display, spec.get("header"))
                 )
+    for page_placed in placed:
+        page_placed.sort(key=lambda t: (t["row"], t["col"]))
     return out | {
         "document": document,
         "nodes": sorted((k for p in nodes for k in p if k.get("id") in index), key=lambda k: index[k["id"]]),

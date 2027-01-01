@@ -23,10 +23,10 @@ HERE = Path(draft.__file__).parent
 
 def test_the_room_is_the_one_the_panel_lays_a_page_out_in():
     room = draft.glass_room(DLC)
-    assert (room["w"], room["h"]) == (447, 258)  # edge, dots' band and the header every panel shows by default
+    assert (room["w"], room["h"]) == (447, 264)  # edge, dots' band and the header every panel shows by default
     assert room["touch"] == {6.5: 43, 9: 59, 10: 65}  # a touch size is never a pixel short
     wide = draft.glass_room(TAB)
-    assert (wide["w"], wide["h"], wide["touch"][6.5]) == (773, 430, 35)  # 6.5 mm of another density
+    assert (wide["w"], wide["h"], wide["touch"][6.5]) == (773, 435, 35)  # 6.5 mm of another density
     cut = draft.glass_room(ROUND)
     assert cut["round"] and cut["w"] == cut["h"] < 466 * 0.71  # the square inside the circle
 
@@ -35,12 +35,12 @@ def test_a_design_with_a_header_leaves_its_pages_less_room():
     plain, headed = draft.glass_room(DLC), draft.glass_room({**DLC, "header": "status"})
     assert plain == headed  # a design that names none has the panel's default one, the status
     bare = draft.glass_room({**DLC, "header": "none"})
-    assert bare["h"] == 277 and plain["h"] == 258 and bare["w"] == plain["w"]  # the strip over the grid
+    assert bare["h"] == 277 and plain["h"] == 264 and bare["w"] == plain["w"]  # the strip over the grid
 
 
 async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811
     text = draft.prompt("GUIDE", home, "lamp", 400, "de", glass=TAB)
-    assert "773 x 430 px" in text and "at 133 dpi" in text and "6.5 mm = 35 px" in text and "`de`" in text
+    assert "773 x 435 px" in text and "at 133 dpi" in text and "6.5 mm = 35 px" in text and "`de`" in text
     assert "The card is" not in text
     assert "The card is 400 px wide" in draft.prompt("GUIDE", home, "lamp", 400, "de")  # a card says what it said
 
@@ -52,7 +52,7 @@ async def test_a_page_is_asked_with_the_page_guide_and_a_card_with_the_card_guid
         return ai.asked[0]
 
     page, card = await sees(glass=DLC), await sees()
-    assert "drawing area is 447 x 258 px" in page and "The card is 400 px wide" in card
+    assert "drawing area is 447 x 264 px" in page and "The card is 400 px wide" in card
     assert page.startswith("# How to make a screen (style)") and card.startswith("# How to make a screen (style)")
     assert "Here: a page, the whole glass of one panel" in page and "Here: a card on a Home Assistant dashboard" in card
 

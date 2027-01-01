@@ -469,7 +469,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
                 said = "taller than the screen: swipe it" if how == "scroll" else "bigger than the screen: it is cut"
                 at = {"index": t["index"], "page": n, "message": f"this drawing is {said}"}
                 big.append({"severity": "warning", "code": f"drawing_{how}"} | at)
-            at = {k: t[k] for k in ("index", "col", "row", "span", "rows", "size")}
+            at = {k: t[k] for k in ("index", "col", "row", "span", "rows", "seat", "size")}
             page["tiles"].append(
                 at
                 | {"page": p, "page_index": i, "entity": tile.get("entity"), "shown_size": f"{t['span']}x{t['rows']}"}

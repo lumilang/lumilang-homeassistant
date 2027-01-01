@@ -48,7 +48,7 @@ def test_an_old_bedside_page_is_a_large_clock_and_its_tiles(board):  # @req HA-4
     screen = compile_spec(old, displays.BOARDS[board], CTX)
     _ok(screen)
     assert screen["document"]["globals"] == CLOCK_GLOBALS and "clock_large" in screen["document"]["components"]
-    new = {"tiles": [{"tile": "clock", "size": "2x2"}, *keys]}
+    new = {"layout": "flow", "tiles": [{"tile": "clock", "size": "2x2"}, *keys]}
     assert compile_spec(new, displays.BOARDS[board], CTX)["document"] == screen["document"]
 
 

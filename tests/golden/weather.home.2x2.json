@@ -201,10 +201,6 @@
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "count": {
-    "color": "fg",
-    "font": "title"
-   },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
@@ -249,7 +245,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "tile": {
     "background-color": "surface-1",
@@ -637,7 +633,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -647,77 +643,41 @@
     {
      "children": [
       {
-       "height": "100%",
+       "at": [
+        50.0,
+        50.0
+       ],
+       "height": "100.00%",
        "hidden": "{floor(page) != 0}",
        "icon": "mdi:weather-partly-cloudy",
        "id": "t0",
        "lines": 2,
-       "max-height": "39mm",
        "name": "Home",
        "shown": 6,
-       "span": 1,
        "type": "week",
-       "when": {
-        "portrait": {
-         "max-height": "60mm",
-         "span": 1
-        },
-        "regular": {
-         "height": "100%",
-         "hidden": "{floor(page) != 0}",
-         "max-height": "60mm",
-         "span": 2
-        },
-        "wide": {
-         "hidden": false,
-         "max-height": "60mm",
-         "span": 2
-        }
-       }
+       "width": "100.00%"
       },
       {
-       "height": "100%",
+       "at": [
+        24.29,
+        15.0
+       ],
+       "height": "30.00%",
        "hidden": "{floor(page) != 1}",
        "icon": "mdi:lightbulb",
        "id": "t1",
        "lines": 2,
-       "max-height": "18mm",
        "name": "Kitchen",
        "say": "{t1.on == 1 && t1.lvl > 0 ? '{round(t1.lvl / 2.55)}%' : t1.word}",
-       "span": 1,
        "type": "tile",
-       "when": {
-        "regular": {
-         "height": "100%",
-         "hidden": "{floor(page) != 1}",
-         "max-height": "18mm",
-         "span": 1
-        },
-        "wide": {
-         "hidden": false,
-         "max-height": "60mm"
-        }
-       }
+       "width": "48.57%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 2
-      },
-      "wide": {
-       "columns": 3
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

@@ -120,7 +120,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "body"
+    "font": "title"
    },
    "step": {
     "background-color": "surface-2",
@@ -424,7 +424,7 @@
        "type": "row"
       }
      ],
-     "height": "5.5mm",
+     "height": "4.5mm",
      "id": "head",
      "margin-left": "2.5mm",
      "margin-right": "2.5mm",
@@ -434,53 +434,29 @@
     {
      "children": [
       {
+       "at": [
+        50.0,
+        50.0
+       ],
        "fill": "fill_shade",
-       "height": "100%",
+       "height": "100.00%",
        "hidden": false,
        "icon": "mdi:window-shutter",
        "id": "t0",
        "lines": 2,
-       "max-height": "39mm",
        "name": "Shade",
        "pos_text": "Position",
        "say": "{t0.word}{t0.tone > 0 ? ' · {round(t0.lvl)}%' : ''}",
-       "span": 1,
        "tilt_text": "Tilt",
        "type": "blind",
-       "when": {
-        "portrait": {
-         "max-height": "60mm"
-        },
-        "regular": {
-         "height": "100%",
-         "hidden": false,
-         "max-height": "60mm",
-         "span": 1
-        },
-        "wide": {
-         "max-height": "60mm"
-        }
-       }
+       "width": "100.00%"
       }
      ],
-     "columns": 1,
-     "gap": "2mm",
      "height": "fill",
      "id": "grid0",
      "margin-left": "2.5mm",
-     "scroll": "y",
-     "type": "row",
-     "when": {
-      "portrait": {
-       "columns": 1
-      },
-      "regular": {
-       "columns": 1
-      },
-      "wide": {
-       "columns": 1
-      }
-     },
+     "margin-right": "2.5mm",
+     "type": "box",
      "width": "fill"
     },
     {

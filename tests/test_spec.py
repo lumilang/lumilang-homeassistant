@@ -165,7 +165,7 @@ async def test_mixed_spec_compiles_at_every_size(hass, size):
     assert screen["pages"] == {"320x240": 5, "480x320": 2, "800x480": 1}[size]
     for page, placed in enumerate(screen["placed"]):  # the document shows on each page what `placed` says
         (grid,) = (c for c in shown(screen, SIZES[size], page)["root"]["children"] if c["id"].startswith("grid"))
-        assert [n["id"] for n in grid["children"]] == [f"t{t['index']}" for t in placed]
+        assert {n["id"] for n in grid["children"]} == {f"t{t['index']}" for t in placed}
 
 
 def test_every_tile_domain_has_a_golden():
