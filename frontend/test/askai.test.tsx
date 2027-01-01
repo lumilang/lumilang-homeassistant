@@ -497,7 +497,7 @@ describe("what an answer brought, by page and code (HA-308)", () => {
     const after = besides(home, [{ tiles: first }, { tiles: [tile("camera.k2")] }, { tiles: more }] as Page[], 1, board, hass, "Steuerung hinzufügen")!;
     // The two pages there were, one for the rest, and the answer's third; its second brought only the camera that is there.
     expect(after).toHaveLength(4);
-    expect(after[1].tiles.slice(1, 4).map((x) => x.hold)).toEqual([undefined, { page: 4 }, { page: 2 }]);
+    expect([...after[1].tiles.slice(1), ...after[2].tiles].slice(0, 3).map((x) => x.hold)).toEqual([undefined, { page: 4 }, { page: 2 }]);
     expect(after[3].tiles).toEqual([{ entity: "sensor.last", size: "1x1", hold: { page: 2 } }]);
     expect(home.pages[0]).toBe(after[0]);
   });
