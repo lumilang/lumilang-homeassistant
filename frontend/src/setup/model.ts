@@ -1,10 +1,10 @@
 /* A new design's setup (docs/ux/journey.md §2, display-fleet HA-48): what it chooses, the defaults it starts from, and the
  * design those choices make. Nothing here is sent anywhere before Finish. */
-import type { Compiled, Design, Page, Shown, Tile } from "../api/types";
+import type { Board, Compiled, Design, Page, Shown, Size, Tile } from "../api/types";
 import type { Hass } from "../hass";
 import { areaOf, friendlyName } from "../hass";
-import { pagesOf, sectionOf } from "../model/layout";
-import { features, newTile } from "../model/tiles";
+import { localCompile, pagesOf, roomOf, seated, sectionOf } from "../model/layout";
+import { features, newTile, sizeSpan } from "../model/tiles";
 import { ALL_FEATURED, readyFor } from "./featured";
 import type { Remix } from "./remix";
 import { STANDARD } from "../compile/styles";
@@ -110,16 +110,42 @@ export function pagesFrom(c: Pick<Choice, "name" | "area_id" | "picked">, hass: 
 /** A page with this few tiles has room for a light's slider: more sliders leave a finger little to swipe a page by. */
 const FEW = 3;
 
-const dims = (hass: Hass) => (t: Tile) => features(hass.states[t.entity ?? ""]).some((f) => f.key === "brightness");
-
-/** Each room its own page, its few lights with their slider. */
-export const arrange = (pages: Page[], hass: Hass): Page[] =>
-  pages.map((p) => (p.tiles.filter(dims(hass)).length > FEW ? p : { ...p, tiles: p.tiles.map((t) => (dims(hass)(t) ? { ...t, size: "2x1" } : t)) }));
+/**
+ * A room's page as the screen is best used: neighbouring rooms that each take at most half a page share one while they
+ * fit it ("Pantry · Study"), and the tiles fill it: its few lights with their slider where that costs no page, its
+ * biggest tiles lower where that saves one.
+ */
+export function arrange(pages: Page[], base: Design, hass: Hass, board: Board): Page[] {
+  const { columns, rows } = roomOf(board);
+  if (columns * rows === 1) return pages;
+  const screens = (tiles: Tile[]) => localCompile({ ...base, pages: [{ tiles, fill: true }] }, board, hass).layout.filter((s) => s.tiles.length);
+  const small = (tiles: Tile[]) => {
+    const [first, ...more] = screens(tiles);
+    return !more.length && 2 * seated(first).tiles.reduce((cells, t) => cells + t.span * t.rows, 0) <= columns * rows;
+  };
+  const out: (Page & { shares: boolean })[] = [];
+  for (const page of pages) {
+    const last = out.at(-1), shares = small(page.tiles);
+    if (last?.shares && shares && screens([...last.tiles, ...page.tiles]).length === 1) {
+      out[out.length - 1] = { ...last, title: `${last.title} · ${page.title}`, tiles: [...last.tiles, ...page.tiles] };
+    } else out.push({ ...page, shares });
+  }
+  const holes = (tiles: Tile[]) => screens(tiles).some((s) => s.tiles.reduce((cells, t) => cells + t.span * t.rows, 0) < s.rows! * columns);
+  return out.map(({ shares: _, ...page }) => {
+    const sized = (from: Size, when: (t: Tile) => boolean) => page.tiles.map((t): Tile => (t.size === from && when(t) ? { ...t, size: "2x1" } : t));
+    const now = screens(page.tiles).length;
+    const wide = sized("1x1", (t) => features(hass.states[t.entity ?? ""]).some((f) => f.key === "brightness")), low = sized("2x2", () => true);
+    const tiles = screens(low).length < now ? low : columns > 1 && page.tiles.length <= FEW && screens(wide).length === now ? wide : page.tiles;
+    // Big tiles a row apart can close a cell in that no tile reaches: seated first, they start in the same rows.
+    const big = [...tiles].sort((a, b) => sizeSpan(b.size ?? "1x1")[1] - sizeSpan(a.size ?? "1x1")[1]);
+    return { ...page, fill: true, tiles: holes(tiles) && !holes(big) && screens(big).length <= screens(tiles).length ? big : tiles };
+  });
+}
 
 /** The design the choices stand for (`base`: the one designs/create made, or a stand-in for drawing). HA's look is the default and is left as created. */
-export function designOf(c: Choice, base: Design, hass: Hass, devices: string[] = c.picked): Design {
+export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devices: string[] = c.picked): Design {
   const f = ALL_FEATURED.find((x) => x.id === c.start && readyFor(x, hass));
-  const rooms = () => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), hass));
+  const rooms = () => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), base, hass, board));
   const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, layout: "flow", pages: devices.length || c.from ? rooms() : base.pages };
   if (c.from?.header) d.header = c.from.header;
   if (c.from?.pictures) d.pictures = c.from.pictures; // none allowed ([]) goes along too (HA-287)

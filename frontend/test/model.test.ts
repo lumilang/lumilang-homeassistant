@@ -3,7 +3,7 @@ import type { Design, Page, Panel } from "../src/api/types";
 import { FALLBACK_BOARDS, boardById, boardOfPanel, productBoards, shownOn } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import {
-  designPageOf, flatIndex, fromFlat, localCompile, movedUp,
+  designPageOf, flatIndex, fromFlat, gridFor, insertAt, localCompile, movedUp, pagesOf, tileBox,
 } from "../src/model/layout";
 import { resizeFate } from "../src/model/resize";
 import { defaultKind, defaultSize, features, offer } from "../src/model/tiles";
@@ -15,6 +15,28 @@ const design = (tiles: Design["pages"][0]["tiles"], board = "dlc35010r"): Design
 
 describe("local layout", () => {
   const hass = fakeHass();
+  it("keeps every tile inside the glass", () => {
+    for (const b of FALLBACK_BOARDS) {
+      const g = gridFor(b);
+      const box = tileBox(g, { col: g.columns - 1, row: g.rows - 1, span: 1, rows: 1 });
+      expect(box.x + box.w).toBeLessThanOrEqual(g.wMm - g.padMm + 1e-6);
+      expect(box.y + box.h).toBeLessThanOrEqual(g.hMm - g.padMm + 1e-6);
+    }
+  });
+  it("puts each tile in the first free cell it fits, and continues a page past its grid", () => {
+    const d = design([{ entity: "light.kitchen_ceiling" }, { entity: "sensor.hallway_temp", size: "2x1" }, { entity: "switch.coffee" }, { entity: "light.kitchen_counter" }, { entity: "lock.front_door" }, { entity: "switch.coffee" }, { entity: "light.hall" }]);
+    const c = localCompile(d, B("dlc35010r"), hass);
+    // 2×3 grid: the 2×1 reading takes the second row, coffee the cell it left on the first; the last two go on page 2.
+    expect(c.layout[0].tiles.map((t) => [t.index, t.col, t.row, t.span])).toEqual([[0, 0, 0, 1], [2, 1, 0, 1], [1, 0, 1, 2], [3, 0, 2, 1], [4, 1, 2, 1]]);
+    expect(c.pages).toBe(2);
+    expect(pagesOf(c, d, 0)).toHaveLength(2);
+  });
+  it("keeps a tile in the cell it was given, spanning its rows there (HA-50)", () => {
+    const d = design([{ entity: "light.kitchen_ceiling", at: [1, 2] }, { entity: "switch.coffee", at: [1, 2] }, { entity: "light.hall", at: [5, 9] }]);
+    const c = localCompile(d, B("dlc35010r"), hass);
+    // The first keeps its cell; the second's is taken, the third's off the grid: the first free cells.
+    expect(c.layout[0].tiles.map((t) => [t.index, t.col, t.row])).toEqual([[1, 0, 0], [2, 1, 0], [0, 1, 2]]);
+  });
   it("finds the design page and continuation a page the glass turned to is", () => {
     const tiles = Array.from({ length: 7 }, () => ({ entity: "switch.coffee" }));
     const d: Design = { ...design(tiles), pages: [{ title: "A", tiles }, { title: "Empty", tiles: [] }, { title: "B", tiles: [{ entity: "light.hall" }] }] };
@@ -163,6 +185,15 @@ describe("paging in the editor (#61 review)", () => {
   const laidPage = (tiles: Array<[number, number, number]>) => ({
     page: 0,
     tiles: tiles.map(([index, col, row]) => ({ index, page_index: index, col, row, span: 1, rows: 1, size: "1x1" as const, shown_size: "1x1" as const })),
+  });
+  it("puts a tile clicked into a free cell after the last tile before it, in design order", () => {
+    // A page of five tiles. Screen 2 shows 3, then a free cell; a later tile 4 moved up to screen 1.
+    const screen2 = { page: 1, tiles: [{ index: 3, page_index: 3, col: 0, row: 0, span: 2, rows: 1, size: "2x1" as const, shown_size: "2x1" as const }] };
+    expect(insertAt(screen2, 0, 5, { col: 0, row: 1 })).toBe(4); // after 3, not after "one tile on this screen"
+    const screen1 = laidPage([[0, 0, 0], [1, 1, 0], [4, 0, 1]]);
+    expect(insertAt(screen1, 0, 5, { col: 1, row: 1 })).toBe(5); // after 4, the last shown before the cell
+    expect(insertAt(screen1, 0, 5, { col: 0, row: 0 })).toBe(0);
+    expect(insertAt({ page: 0, tiles: [] }, 0, 5, { col: 0, row: 0 })).toBe(5); // an empty screen: at the end
   });
   it("marks a tile pulled forward: an earlier tile sits on a later screen", () => {
     // Screen 1 holds 0, 1, 2 and 4 (4 moved up into the gap); 3 is on screen 2.

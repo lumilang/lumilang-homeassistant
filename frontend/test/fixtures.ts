@@ -1,7 +1,7 @@
 import { mockApi } from "../src/api/mock";
 import type { Api } from "../src/api/types";
 import { FALLBACK_BOARDS, boardById } from "../src/model/boards";
-import { gridFor, tileBox, trailingCell, type Box } from "../src/model/layout";
+import { freeCells, gridFor, placeOf, placesFreely, tileBox, type Box } from "../src/model/layout";
 import type { Hass, HassEntityState } from "../src/hass";
 
 const st = (entity_id: string, state: string, attributes: Record<string, any> = {}): HassEntityState => ({ entity_id, state, attributes });
@@ -75,16 +75,15 @@ export function nativeApi(opts: Parameters<typeof mockApi>[0] = {}): Api {
       const laid = o?.preview && page != null ? c.layout.find((l) => l.page === page) : undefined;
       if (!laid) return c;
       const b = boardById(boards, board ?? design.board);
-      const g = gridFor(b, laid.columns);
+      const g = gridFor(b, laid.rows, design.header);
       const px = (m: Box) => ({ x: m.x * (b.w / g.wMm), y: m.y * (b.h / g.hMm), w: m.w * (b.w / g.wMm), h: m.h * (b.h / g.hMm) });
       const whole = px({ x: g.padMm, y: g.topMm, w: g.wMm - 2 * g.padMm, h: g.roomMm });
-      // What the renderer lays out of marks.ts's overlay: the "+" cell after the last tile of the page's last screen.
-      const plus = trailingCell(laid, g.columns), end = c.layout.filter((l) => l.tiles[0]?.page === laid.tiles[0]?.page).at(-1) === laid;
-      const cells = end && (!laid.tiles.length || plus.col > 0) ? [{ name: `c${plus.col}_${plus.row}`, ...px(tileBox(g, { ...plus, span: 1, rows: 1 })) }] : [];
+      // What the renderer lays out of marks.ts's overlay: a "+" in every free cell.
+      const cells = (placesFreely(laid, b) ? freeCells(laid, g.columns, g.rows) : []).map((c) => ({ name: `c${c.col}_${c.row}`, ...px(tileBox(g, { ...c, span: 1, rows: 1 })) }));
       // The texts it draws (HA-213): a name in each tile, a title in the header band.
       const name = (m: Box) => { const t = px(m); return { type: "label", x: t.x + t.w * 0.3, y: t.y + t.h * 0.25, w: t.w * 0.6, h: 14 }; };
       const head = design.header === "title" ? [{ name: "head", x: whole.x, y: 0, w: whole.w, h: whole.y }, { type: "label", x: whole.x, y: whole.y * 0.2, w: whole.w * 0.6, h: whole.y * 0.6 }] : [];
-      const nodes = laid.tiles.map((lt) => ({ type: "tile", id: `t${lt.index}`, text: ((id) => opts.hass?.()?.states[id]?.attributes.friendly_name ?? id)(design.pages.flatMap((p) => p.tiles)[lt.index]?.entity ?? ""), span: lt.span, rows: lt.rows }));
+      const nodes = laid.tiles.map((lt) => ({ type: "tile", id: `t${lt.index}`, text: ((id) => opts.hass?.()?.states[id]?.attributes.friendly_name ?? id)(design.pages.flatMap((p) => p.tiles)[lt.index]?.entity ?? ""), ...placeOf(g, lt) }));
       const boxes = [{ name: "grid", ...whole }, { name: "cg", ...whole }, ...laid.tiles.map((lt) => ({ name: `t${lt.index}`, ...px(tileBox(g, lt)) })), ...laid.tiles.map((lt) => name(tileBox(g, lt))), ...head, ...cells];
       return { ...c, screen: { document: { lumilang: 1, id: "test", boxes, root: { type: "col", children: [{ type: "col", id: "grid", children: nodes.length ? nodes : [{ type: "label", class: "state", text: "Nothing here" }] }] } }, state: {}, values: {}, page: laid.page } };
     },

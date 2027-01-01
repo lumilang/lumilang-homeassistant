@@ -4,7 +4,7 @@ import type { MutableRef } from "preact/hooks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
-import { gridFor, tileBox, type Box } from "../model/layout";
+import { gridFor, insertAt, placesFreely, tileBox, type Box } from "../model/layout";
 import { Icon } from "../ui/Icon";
 import { isDrawing } from "../model/drawing";
 import { consumeClickSuppression } from "./drag";
@@ -129,7 +129,7 @@ export interface CanvasProps {
   renameNow?: { index: number; n: number } | null;
   onTileKey: (index: number, e: KeyboardEvent) => void;
   /** A "+" cell: the position in the page's order a new tile takes, and the cell itself ([column, row]). */
-  onCell: (at: number, anchor: DOMRect) => void;
+  onCell: (at: number, anchor: DOMRect, cell: [number, number]) => void;
   /** "Add with AI" beside "Add a device": it takes the person to the AI line; `aiFirst`: the design is empty, so it leads. */
   /** The AI's draft, answer or error: shown in the add buttons' place, which keeps its height. */
   aside?: ComponentChildren;
@@ -191,7 +191,7 @@ export function Canvas(p: CanvasProps) {
     measure();
     return () => ro.disconnect();
   }, []);
-  const g = gridFor(p.board, (p.drawn?.laid ?? p.laid).columns);
+  const g = gridFor(p.board, (p.drawn?.laid ?? p.laid).rows, p.design.header), free = placesFreely(p.drawn?.laid ?? p.laid, p.board);
   const paper = isPaper(p.board);
   // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
   const small = room.w < PAGER_SMALL, turns = p.pages > 1 || p.pager.at > 0, keys = pagerRoom(small, turns, true);
@@ -238,7 +238,7 @@ export function Canvas(p: CanvasProps) {
     placed.sort((x, y) => at(x.lt.index) - at(y.lt.index));
   }
   const fromLocal = p.slots?.from != null ? p.slots.from - p.firstIndex : null;
-  const moves = (i: number) => fromLocal == null || fromLocal < 0 || fromLocal >= pageLen || (i !== fromLocal && i !== fromLocal + 1);
+  const moves = (i: number) => free || fromLocal == null || fromLocal < 0 || fromLocal >= pageLen || (i !== fromLocal && i !== fromLocal + 1);
   // The trailing new page (HA-3) offers its first cell on every glass, drawn by the renderer from the browser's compile;
   // without one, a single cell of the editor's own.
   const trailing = p.page >= p.design.pages.length;
@@ -249,8 +249,7 @@ export function Canvas(p: CanvasProps) {
   // Kept (unseen) while the glass is tried, so that it does not move when Try it starts: a tap lands where the tile was.
   const more = !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
   const unseen = p.mode !== "edit";
-  // One "+", after the last tile.
-  const insertOf = trailing ? 0 : pageLen;
+  const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : insertAt(laid, p.firstIndex, pageLen, cell));
   // Hit testing for drags: a free cell under the pointer, else the insertion point between tiles (order is what is
   // being chosen).
   const hit = (x: number, y: number): DropTarget | null => {
@@ -260,9 +259,17 @@ export function Canvas(p: CanvasProps) {
     const pad = 24;
     if (x < r.left - pad || x > r.right + pad || y < r.top - pad || y > r.bottom + pad) return null;
     const mx = (x - r.left) / s, my = (y - r.top) / s;
-    const inCell = cells.find((c) => mx >= c.b.x && mx <= c.b.x + c.b.w && my >= c.b.y && my <= c.b.y + c.b.h && moves(insertOf));
-    if (inCell) return { page: p.page, i: insertOf, cell: `${inCell.col},${inCell.row}` };
+    const inCell = cells.find((c) => mx >= c.b.x && mx <= c.b.x + c.b.w && my >= c.b.y && my <= c.b.y + c.b.h && moves(insertOf(c)));
+    if (inCell) return { page: p.page, i: insertOf(inCell), cell: `${inCell.col},${inCell.row}` };
     const under = placed.find(({ b }) => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+    // Every cell is a place (HA-61), a taken one too (its tile makes room) and the dragged tile's own.
+    if (free && p.slots) {
+      for (let row = 0; row < g.rows; row++) for (let col = 0; col < g.columns; col++) {
+        const b = tileBox(g, { col, row, span: 1, rows: 1 });
+        if (mx >= b.x - 1 && mx <= b.x + b.w + 1 && my >= b.y - 1 && my <= b.y + b.h + 1)
+          return { page: p.page, i: insertOf({ col, row }), cell: `${col},${row}`, over: under?.lt.index };
+      }
+    }
     const local = (lt: LaidTile) => lt.index - p.firstIndex;
     // Dropped on a tile of its own page, whichever half of it: it takes that tile's place, and the others close up.
     const from = (p.slots?.from ?? -1) - p.firstIndex;
@@ -291,7 +298,7 @@ export function Canvas(p: CanvasProps) {
     if (y < r.top || y > r.bottom) return 0;
     return x < r.left + strip && x > r.left - 48 ? -1 : x > r.right - strip && x < r.right + 48 ? 1 : 0;
   };
-  const cellPx = () => ({ w: g.columnMm * s, h: g.rowMm * s, gap: 2 * s });
+  const cellPx = () => ({ w: g.columnMm * s, h: g.rowMm * s, gap: g.gapMm * s });
   useLayoutEffect(() => {
     p.canvasRef({ hit, edge, cellPx });
     return () => p.canvasRef(null);
@@ -304,7 +311,7 @@ export function Canvas(p: CanvasProps) {
   const drawnTiles = p.drawn?.laid.tiles ?? [];
   const onDrawnPage = (i: number) => drawnTiles.some((lt) => lt.index === i);
   const marks: MarkSpec | null = p.mode !== "edit" || p.blank ? null : {
-    gridMm: g.wMm - 2 * g.padMm,
+    grid: g, free,
     ink: !/^rgb/.test(p.board.color),
     first: p.firstIndex, n: pageLen, cells: true, selected: p.selected,
     severity: Object.fromEntries([...p.findings].filter(([i]) => onDrawnPage(i)).map(([i, f]) => [i, f.severity])),
@@ -529,7 +536,7 @@ export function Canvas(p: CanvasProps) {
           return (
             <button class={`cell${p.blank ? " blank" : ""}`} data-cell={key} style={{ left: c.b.x * s, top: c.b.y * s, width: c.b.w * s, height: c.b.h * s }} aria-label={t("editor.add_cell")}
               onPointerEnter={on} onPointerLeave={off} onFocus={(e) => (e.currentTarget as HTMLElement).matches(":focus-visible") && on()} onBlur={off}
-              onClick={(e) => p.onCell(insertOf, (e.currentTarget as HTMLElement).getBoundingClientRect())}>
+              onClick={(e) => p.onCell(insertOf(c), (e.currentTarget as HTMLElement).getBoundingClientRect(), [c.col, c.row])}>
               {p.blank && <Icon name="plus" />}
             </button>
           );

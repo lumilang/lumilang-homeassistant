@@ -244,7 +244,7 @@ describe("the setup's devices (S4-S6)", () => {
     expect(screen.getByText("Nothing matches “zzz”.")).toBeTruthy();
   });
 
-  it("gives each room its page, a device with no room with the first, and removes them again", async () => {
+  it("puts two small rooms on one page, a device with no room with the first, and removes them again", async () => {
     const api = nativeApi();
     await toDevices(api, { room: "kitchen" });
     add("Ceiling");
@@ -253,13 +253,12 @@ describe("the setup's devices (S4-S6)", () => {
     add("Coffee machine");
     expect(card("light.kitchen_ceiling").classList.contains("on")).toBe(true);
     expect(screen.queryByRole("tablist")).toBeNull(); // no page tabs (HA-59)
-    expect(within(screen.getByRole("list", { name: "On this page" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(screen.getByRole("list", { name: "On this page" })).getAllByRole("listitem")).toHaveLength(4);
     fireEvent.click(within(screen.getByRole("list", { name: "On this page" })).getByRole("button", { name: "Remove Coffee machine" }));
     expect(card("switch.coffee").classList.contains("on")).toBe(false);
     const d = await finished(api);
     expect(d.pages.map((p) => [p.title, p.tiles.map((x) => x.entity)])).toEqual([
-      ["Kitchen", ["light.kitchen_ceiling", "script.good_morning"]],
-      ["Living room", ["light.living_floor"]],
+      ["Kitchen · Living room", ["light.kitchen_ceiling", "script.good_morning", "light.living_floor"]],
     ]);
   });
 
@@ -286,15 +285,15 @@ describe("the setup's devices (S4-S6)", () => {
     expect(screen.getByText("Nothing added yet. The screen stays empty until you add devices, here or in the editor.")).toBeTruthy();
   });
 
-  it("says when a screen is full and that the next device continues on the next screen (3.5\", 6 a screen)", async () => {
+  it("says when a screen is full and that the next device continues on the next screen (3.5\" grid, 6 a screen)", async () => {
     await toDevices(nativeApi(), { room: "kitchen" });
-    for (const n of ["Ceiling", "Counter strip", "Coffee machine"]) add(n);
-    expect(fill()).toBe("Kitchen: 3 devices on one screen.");
-    add("Good morning"); // two lights two columns wide, and these beside each other: three rows
+    for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning"]) add(n);
+    expect(fill()).toBe("Kitchen: 4 devices on one screen.");
+    add("Blind"); // two cells wide: the third row
     expect(fill()).toContain("Screen 1 of Kitchen is full: the next device starts screen 2.");
     add("Movie night");
     const status = fill()!;
-    expect(status).toContain("Kitchen: 5 devices on 2 screens; swipe to the next.");
+    expect(status).toContain("Kitchen: 6 devices on 2 screens; swipe to the next.");
     expect(status).toContain("Movie night goes on screen 2 of Kitchen, because screen 1 is full.");
     expect(screen.getByText("Screen 2 of 2 · Kitchen")).toBeTruthy(); // the preview follows the device added
   });

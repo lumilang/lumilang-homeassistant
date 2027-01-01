@@ -10,6 +10,7 @@ import { D } from "../src/compile/data";
 import type { HassEntityState } from "../src/hass";
 import { domainOf, features, newTile, offersOf, unmetInputs, type KindInput } from "../src/model/tiles";
 import { kindOf } from "../src/model/wiring";
+import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import { designOf, draft, initialChoice } from "../src/setup/model";
 import { fakeHass } from "./fixtures";
 
@@ -43,7 +44,7 @@ describe("a new tile is one its entity fills (wiring.py kind_for, HA-5)", () => 
     const hass = fakeHass();
     const ids = Object.keys(hass.states);
     const c = { ...initialChoice({ name: "Home", board: "dlc35010r", area_id: null }), picked: ids };
-    const d = designOf(c, draft(c), hass);
+    const d = designOf(c, draft(c), hass, boardById(FALLBACK_BOARDS, c.board));
     const tiles = d.pages.flatMap((p) => p.tiles);
     expect(tiles).toHaveLength(ids.length);
     for (const t of tiles) expect([t.entity, unmet(hass.states[t.entity!])]).toEqual([t.entity, []]);

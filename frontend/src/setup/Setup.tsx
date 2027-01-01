@@ -232,7 +232,7 @@ function Radios<V extends string>({ label, items, value, onPick, render }: { lab
 function Card({ board, px, snaps, compiler, choice, devices, label, themes, hass }: { board: Board; px: number; snaps: Snapshots | null; compiler: Compiler; choice: Choice; devices: string[]; label: string; themes: CustomTheme[]; hass: Hass }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const design = designOf(choice, draft(choice), hass, devices);
+  const design = designOf(choice, draft(choice), hass, board, devices);
   // A custom theme's saved version is part of what is drawn.
   const own = themes.find((x) => lookOf(x.id) === design.theme);
   const key = JSON.stringify([design.pages, design.theme, design.look, own?.rev]);

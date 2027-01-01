@@ -43,7 +43,7 @@ async function open(state: "here" | "slow" | "gone") {
   await act(async () => {});
   on = true;
   // A tile is a `t` node in a `w` one, which the editor's marks give its width.
-  const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.span, k.children[0].type]] : page(k)));
+  const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.width, k.children[0].type]] : page(k)));
   const shown = () => page(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root);
   const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // the 50 ms are the speed check's (perf/run.mjs)
   const hold = async (i: number) => { fireEvent.keyDown(tiles()[i], { key: "Enter" }); await soon(); }; // picked up with the keys

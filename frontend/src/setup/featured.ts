@@ -24,7 +24,7 @@ export const readyFor = (f: Featured, hass: Hass): boolean => (!f.needs || !!ent
 
 /** One entity's tile to the whole glass, on a colour board as on e-paper. */
 const alone = (id: string, domain: string, extra: Partial<Tile> = {}): Featured =>
-  ({ id, needs: domain, pages: (hass) => [{ tiles: [{ entity: entityOf(hass, domain)!, size: "2x2", ...extra }] }] });
+  ({ id, needs: domain, pages: (hass) => [{ fill: true, tiles: [{ entity: entityOf(hass, domain)!, size: "2x2", ...extra }] }] });
 
 const lightsOf = (hass: Hass, area: string | null, ids: string[], n: number) => {
   const lights = ids.filter((id) => (id.startsWith("light.") || id.startsWith("switch.")) && !ours(hass, id));
@@ -37,7 +37,7 @@ export const ALL_FEATURED: Featured[] = [
   alone("thermostat", "climate"),
   alone("alarm", "alarm_control_panel", { features: ["status"] }),
   { ...alone("media", "media_player"), lively: true },
-  { id: "energy", pages: () => [{ tiles: [{ tile: "energy" }, { tile: "clock" }] }] },
+  { id: "energy", pages: () => [{ fill: true, tiles: [{ tile: "energy" }, { tile: "clock" }] }] },
   {
     id: "bedside",
     pages: (hass, area, ids) => [{ tiles: [{ tile: "clock", size: "2x2" }, ...lightsOf(hass, area, ids, 3).map((id) => newTile(id, hass.states[id]))] }],

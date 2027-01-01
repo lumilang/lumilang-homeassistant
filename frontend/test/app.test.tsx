@@ -410,6 +410,24 @@ describe("the editor", () => {
     expect(await screen.findByText(/Nothing matches “no such thing”/)).toBeTruthy();
   });
 
+  it("sets the design's header, and places a selected tile in a free cell with Move here (HA-50)", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.change(screen.getByLabelText("Header"), { target: { value: "title" } });
+    fireEvent.click(tiles()[0]);
+    await waitFor(() => expect(tiles()[0].getAttribute("aria-pressed")).toBe("true"));
+    const cells = screen.getAllByRole("button", { name: "Add a device here" });
+    fireEvent.click(cells.at(-1)!);
+    fireEvent.click(await screen.findByRole("button", { name: /^Move .* here$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(async () => {
+      const d = await api.getDesign("k1");
+      expect(d.header).toBe("title");
+      expect(d.pages[0].tiles[0].at).toEqual([1, 2]); // the 3.5"'s last free cell: the third row's right
+    });
+  });
+
   it("drags a palette row onto the canvas at the insertion point", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -445,7 +463,9 @@ describe("the editor", () => {
     await act(async () => { fireEvent.pointerMove(window, { pointerId: 1, ...to }); });
     await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, ...to }); });
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
-    await waitFor(async () => expect(await entities(api)).toEqual([...was].reverse()));
+    // Where the saved design shows them, whatever their order in it.
+    const shown = async () => { const d = await api.getDesign("k1"); return localCompile(d, FALLBACK_BOARDS.find((b) => b.id === d.board)!, fakeHass()).layout[0].tiles.map((x) => x.entity); };
+    await waitFor(async () => expect(await shown()).toEqual([...was].reverse()));
   });
 
   it("an edit that another takes back leaves the save bar where it is, so a click meant for it lands on nothing else", async () => {
@@ -495,7 +515,7 @@ describe("the editor", () => {
     await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
     // What the renderer is sent: the compiled screen, and the marks laid over it.
     // Each tile by its name and width: the browser draws its parts itself (HA-313), this fixture's answer is shorter.
-    const named = (doc: string) => unmarked(doc).map((k: any) => [k.children[0].text ?? k.children[0].name, k.span]);
+    const named = (doc: string) => unmarked(doc).map((k: any) => [k.children[0].text ?? k.children[0].name, k.width]);
     const base0 = () => named(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]);
     const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
     await still();

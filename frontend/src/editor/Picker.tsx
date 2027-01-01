@@ -15,7 +15,7 @@ const SHOWN = 60;
  * The palette's search in a popover at a spot: an empty cell ("+"), or [Change] in the inspector.
  * `domainFirst` puts the tile's own domain first; `fits` narrows to what the cell can take.
  */
-export function Picker({ anchor, onPick, onClose, domainFirst, query, fits, widgets }: {
+export function Picker({ anchor, onPick, onClose, domainFirst, query, fits, move, widgets }: {
   anchor: DOMRect;
   onPick: (entityId: string) => void;
   onClose: () => void;
@@ -56,6 +56,7 @@ export function Picker({ anchor, onPick, onClose, domainFirst, query, fits, widg
   const top = anchor.bottom + 390 > window.innerHeight ? Math.max(8, anchor.top - 390) : anchor.bottom + 6;
   return (
     <div class="pop" ref={pop} style={{ left, top }} role="dialog" aria-label={t("editor.add_cell")} onKeyDown={key}>
+      {move && <button type="button" class="btn move-here" onClick={move.run}><Icon name="drag" />{move.label}</button>}
       <label class="search">
         <Icon name="magnify" />
         <input ref={input} type="search" value={q} placeholder={t("editor.search")} aria-label={t("editor.search")} aria-controls="df-pick-list"

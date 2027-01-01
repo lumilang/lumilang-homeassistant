@@ -119,7 +119,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
     const named = setup?.auto ? contentsName(t, c.picked) : "";
     const d = await api.createDesign({ name: named ? freeName(named, designs!.map((x) => x.name)) : c.name, board: c.board, area_id: c.area_id });
     // The name as stored (a taken one numbered, HA-56): the save after it must not ask for the asked one again.
-    const chosen = designOf({ ...c, name: d.name }, d, hass);
+    const chosen = designOf({ ...c, name: d.name }, d, hass, boardById(boards, c.board));
     // Created already: a save that fails opens it as created, and says so, rather than offer to create it twice.
     if (JSON.stringify(chosen) !== JSON.stringify(d)) await api.updateDesign(d.id, d.rev, chosen).catch(fail);
     // The panel picked in the first step shows it now, as ticking "Show on panels" would.

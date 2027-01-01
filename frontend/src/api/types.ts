@@ -24,7 +24,7 @@ export interface Tile {
   entity?: string;
   tile?: string;
   size?: Size;
-  /** The cell an older version kept; nothing places by it. */
+  /** Its cell, [column, row] from the top left of its page's first screen (HA-50); unset, or taken, the first free one. */
   at?: [number, number];
   name?: string;
   icon?: string;
@@ -63,6 +63,8 @@ export type Header = "status" | "title" | "none";
 
 export interface Page {
   title?: string;
+  /** Its tiles grow over the cells it leaves free. */
+  fill?: boolean;
   tiles: Tile[];
 }
 
@@ -147,13 +149,18 @@ export interface LaidTile {
   rows: number;
   size: Size;
   shown_size: Size;
+  /** The columns and rows it holds of its own, before it grew over free cells. */
+  seat?: [number, number];
+  /** Its slider or keys stand beside its name (the editor's own layout only). */
+  low?: boolean;
 }
 
 export interface LaidPage {
   page: number;
   title?: string;
-  /** The columns this page has on this board. */
+  /** The columns this page has on this board, and the rows it is divided into (half rows where it has headings). */
   columns?: number;
+  rows?: number;
   /** The board's size class: which of a node's `when` places it takes. */
   shape?: string;
   tiles: LaidTile[];

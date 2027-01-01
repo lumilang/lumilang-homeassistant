@@ -4,15 +4,16 @@
  * what the editor knows (selection, findings, a drag under way) is in classes, and changes the document. */
 import type { LaidPage } from "../api/types";
 import { cmp, pick } from "../compile/value";
-import { GAP, ROW_H, trailingCell } from "../model/layout";
+import { freeCells, insertAt, placeOf, tileBox, type Grid } from "../model/layout";
 
 export type Obj = Record<string, any>;
 
 export interface MarkColours { primary: string; onPrimary: string; hover: string; warning: string; error: string; info: string; line: string; muted: string; bg: string }
 
 export interface MarkSpec {
-  /** The width of the page's tiles (mm). */
-  gridMm: number;
+  /** The page's cells (document.py `_box`), and whether its tiles are placed in them: then every free one is a place. */
+  grid: Grid;
+  free: boolean;
   /** A glass of few inks (e-paper's black, white, red): a see-through fill comes out solid there, so places and bars
    * are drawn as outlines (HA-61: a see-through fill showed black spots there). */
   ink?: boolean;
@@ -132,14 +133,13 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   const kids: Obj[] = root.children ?? [];
   const gi = kids.findIndex((k) => k.id === "grid"), grid: Obj = kids[gi];
   if (!grid?.children?.length) return doc;
-  const extras = level < 1, columns = laid.columns ?? 1, columnMm = (s.gridMm - GAP * (columns - 1)) / columns;
-  const tall = (rows: number) => mm(rows * ROW_H + (rows - 1) * GAP);
+  const extras = level < 1, g = s.grid;
   const own = laid.tiles.filter((t) => t.index >= s.first && t.index < s.first + s.n).sort((a, b) => a.row - b.row || a.col - b.col);
   const last = own.at(-1)?.index;
 
   // The resize grip: a ring inside the tile's bottom-right corner (a child is clipped to its tile), filled while it is held.
   const grip = (held: boolean, lt: LaidPage["tiles"][number]): Obj => {
-    const w = lt.span * columnMm + (lt.span - 1) * GAP, h = lt.rows * ROW_H + (lt.rows - 1) * GAP;
+    const { w, h } = tileBox(g, lt);
     const d = GRIP_MM, off = d / 2 + 0.8;
     return { type: "box", class: held ? ["mk_grip", "mk_grip_on"] : ["mk_grip"], at: [+(100 - (off / w) * 100).toFixed(1), +(100 - (off / h) * 100).toFixed(1)], width: mm(d), height: mm(d) };
   };
@@ -168,27 +168,24 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   };
 
   const cellMark = (c: { col: number; row: number }): Obj => {
-    const lit = slot(s.n); // a place in the order, not the moving tile's own
+    // A free cell is a place whatever is moving; where it only says the order, not the moving tile's own.
+    const lit = s.free ? `mk_from == ${NO_DRAG} ? 0 : 1` : slot(insertAt(laid, s.first, s.n, c));
     return {
-      type: "box", id: `c${c.col}_${c.row}`, span: 1, height: tall(1),
+      type: "box", id: `c${c.col}_${c.row}`, ...placeOf(g, { ...c, span: 1, rows: 1 }),
       class: ["mk_cell", pick(lit, "mk_slot"), pick(cmp("mk_cell", "==", cellKey(c.col, c.row)), "mk_cell_on")],
       children: [{ type: "label", text: "+", class: ["mk_plus", pick(lit, "mk_plus_slot")], at: [50, 50] }],
     };
   };
-  const empty = !laid.tiles.length; // its text makes way for the "+", as wide as a column
+  const empty = !laid.tiles.length; // its text makes way for the "+" cells
   const wrapped: Obj[] = (empty ? [] : grid.children).map((k: Obj) => {
     const lt = laid.tiles.find((x) => `t${x.index}` === k.id);
     if (!lt) return k;
-    const { span, "min-height": low, "max-height": high, ...rest } = k;
-    return { type: "box", id: `w${lt.index}`, ...(span > 1 ? { span } : {}), height: k.height ?? tall(lt.rows), ...(low ? { "min-height": low } : {}), ...(high ? { "max-height": high } : {}), children: [{ ...rest, width: "fill", height: "fill" }, tileMark(lt)] };
+    const { at, width, height, ...rest } = k;
+    return { type: "box", id: `w${lt.index}`, at, width, height, children: [{ ...rest, width: "fill", height: "fill" }, tileMark(lt)] };
   });
-  // The "+" after the last tile, on the screen that holds it and in its line: a page is full once its last line is, as its
-  // lines share the height (one more tile goes on the next: the canvas's "+" beside the glass).
-  const at = trailingCell(laid, columns), end = empty ? undefined : grid.children.at(-1);
-  if (s.cells && level < 2 && (!s.n || (at.col > 0 && laid.tiles.some((t) => t.index === s.first + s.n - 1))))
-    wrapped.push({ ...cellMark(at), ...(end ? { height: end.height, "min-height": end["min-height"], "max-height": end["max-height"] } : {}) });
+  if (s.cells && level < 2 && (empty || s.free)) wrapped.push(...freeCells(laid, g.columns, g.rows).map(cellMark));
   const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, ...(empty ? { type: "row", columns, gap: mm(GAP), align: "start" } : {}), children: wrapped } : k)) } };
+  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
 }
 
 /** The state a marked document is sent with: the pointer's marks. */

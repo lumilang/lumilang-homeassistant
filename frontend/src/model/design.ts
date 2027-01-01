@@ -83,8 +83,12 @@ export const updateTile = (d: Design, at: Place, patch: Partial<Tile>): Design =
 
 export const resizeTile = (d: Design, at: Place, size: Size): Design => updateTile(d, at, { size });
 
-/** A placeholder filled.  @req HA-292 */
-export const fillPlaceholder = (d: Design, at: Place, tile: Tile): Design => withPages(d, (p) => { p[at.page].tiles[at.i] = tile; });
+/** A tile given its cell ([column, row], HA-50); `undefined` lets it take the first free one. */
+export const placeTile = (d: Design, at: Place, cell: [number, number] | undefined): Design => updateTile(d, at, { at: cell });
+
+/** A placeholder filled: `tile` in its cell.  @req HA-292 */
+export const fillPlaceholder = (d: Design, at: Place, tile: Tile): Design =>
+  withPages(d, (p) => { const was = p[at.page].tiles[at.i]; p[at.page].tiles[at.i] = { ...tile, ...(was.at ? { at: was.at } : {}) }; });
 
 /** Swap the entity, keeping size, name override and actions (editor.md "Changing keeps size, name override and actions"). */
 export const replaceEntity = (d: Design, at: Place, entity: string): Design => updateTile(d, at, { entity, features: undefined });

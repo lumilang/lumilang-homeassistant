@@ -8,7 +8,7 @@ export const D = tables as unknown as {
   wiring: { ROWS: Record<string, [string, string, number, string | null][]>; DEFAULT: [string, string, number, string | null][]; DIMMABLE: string; INPUTS: Obj };
   looks: Obj;
   spec: Obj;
-  document: { SHAPES: Record<string, [number, number, number]> };
+  document: { SHAPES: Record<string, [number, number]> };
   styles: Obj;
   paper: string[];
   /** tile_kinds.json, and what its tiles need of Python's tables. */
