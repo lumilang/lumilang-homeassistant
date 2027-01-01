@@ -1053,20 +1053,6 @@ STATUS = {
 }
 
 
-def _paged_dots(pages: int) -> dict[str, Any]:
-    """`_dots` for every page at once: the lit dot (or the count) follows the page key. They only show where the
-    screen is: a swipe turns the page. A dot to tap would be a 6.5 mm target, in a band that would then take a row."""
-    if pages > MAX_DOTS:
-        counts = [
-            {"type": "label", "class": "state", "width": "fill", "text-align": "center", "text": f"{k + 1} / {pages}"}
-            | {"hidden": _on_page(k)}
-            for k in range(pages)
-        ]
-        return {"justify": "center", "children": counts}
-    dots = [{"type": "box", "class": pick_value(f"{SHOWN} == {k}", "page_dot_on", "page_dot")} for k in range(pages)]
-    return {"justify": "center", "gap": "1.5mm", "children": dots}
-
-
 FRAME = ("border-radius", "border-width", "opacity", "background-opacity", "fill-pattern")
 INKS = {"accent": "on-accent", "accent-container": "on-accent-container"}
 INKS |= dict.fromkeys(("bg", "surface-1", "surface-2", "surface-3"), "fg")

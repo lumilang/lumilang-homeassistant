@@ -43,7 +43,7 @@ from .tiles import (
     settle_camera,
     waited,
 )  # fmt: skip
-from .values import calc
+from .values import calc, pick as pick_value
 
 LAYOUT = "flow"
 OWN = ("document", "parts", "screens", "places")  # a spec's keys that are this module's
@@ -690,15 +690,18 @@ def _ground(tile: Tile, header: str) -> dict[str, Any] | None:
 
 
 def _dots(most: int) -> dict[str, Any]:
-    """A dot for each page this size class has; a count past MAX_DOTS."""
-    if most > specs.MAX_DOTS:
-        count = {"type": "label", "class": "state", "width": "fill", "text-align": "center"}
-        count["hidden"] = calc(f"{LAST} < 1")
-        return {"justify": "center", "children": [count | {"text": f"{{{specs.SHOWN} + 1}} / {{{LAST} + 1}}"}]}
-    dots = specs._paged_dots(most)
-    for k, dot in enumerate(dots["children"]):
-        dot["hidden"] = calc(f"{LAST} < {max(k, 1)}")
-    return dots
+    """A dot for each page this size class has, lit at the page shown; past MAX_DOTS a count. They only show where the
+    screen is: a swipe turns the page. A dot to tap would be a 6.5 mm target, in a band that would then take a row."""
+    shown, many = specs.SHOWN, f" || {LAST} >= {specs.MAX_DOTS}" if most > specs.MAX_DOTS else ""
+    kids: list[dict[str, Any]] = [
+        {"type": "box", "class": pick_value(f"{shown} == {k}", "page_dot_on", "page_dot")}
+        | {"hidden": calc(f"{LAST} < {max(k, 1)}{many}")}
+        for k in range(min(most, specs.MAX_DOTS))
+    ]
+    if many:
+        text = f"{{{shown} + 1}} / {{{LAST} + 1}}"
+        kids.append({"type": "label", "class": "state", "text": text, "hidden": calc(f"{LAST} < {specs.MAX_DOTS}")})
+    return {"justify": "center", "gap": "1.5mm", "children": kids}
 
 
 def _keep_components(doc: dict[str, Any], old: dict[str, Any], kept: list[Tile]) -> None:

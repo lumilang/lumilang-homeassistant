@@ -339,7 +339,9 @@ def test_a_paged_screen_shows_where_it_is():
     assert "page_dot" not in one["classes"] and "children" not in _part(one, "dots")
     # Past eight pages the dots become a count.
     many = compile_spec({"tiles": ["light.kitchen"] * 20}, SIZES["320x240"], CTX, page=2)
-    assert [c["text"] for c in _part(many["document"], "dots")["children"]] == ["{floor(page) + 1} / {last + 1}"]
+    dots = [shown(s, glass)["root"]["children"][-1]["children"] for s in (many, {**many, "pages": 4})]
+    assert [c["text"] for c in dots[0]] == ["{floor(page) + 1} / {last + 1}"]
+    assert ["class" in d and "text" not in d for d in dots[1]] == [True] * 4  # where the same design has four, dots
 
 
 def test_the_dots_of_an_empty_page_stay_at_the_foot():
