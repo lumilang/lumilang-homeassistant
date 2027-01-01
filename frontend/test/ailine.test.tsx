@@ -62,6 +62,20 @@ describe("the AI line", () => {
     expect(screen.queryByRole("button", { name: "Add page" })).toBeNull();
   });
 
+  it("keeps the note of a new warning back until the draft is kept or undone (HA-13)", async () => {
+    const api = nativeApi({ designs: [{ ...kitchen, pages: [{ title: "Kitchen", tiles: [{ entity: "light.gone" }] }] }] });
+    render(<Harness api={api} hass={home(claude, () => '{"tiles": ["switch.coffee"]}')} start="/design/k1" />);
+    const note = () => document.querySelector(".alert.fresh");
+    await waitFor(() => expect(note()).toBeTruthy());
+    fireEvent.input(line(), { target: { value: "the coffee machine" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(/The AI's draft, not saved yet/);
+    expect(note()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(note()).toBeTruthy());
+  });
+
   it("answers as a draft in the design, not saved, to keep or to undo, beside what the page has", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const asked: any[] = [];

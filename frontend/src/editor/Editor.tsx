@@ -541,7 +541,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     try { localStorage.setItem(seenKey(design.id), JSON.stringify(Object.fromEntries(warned.map((f) => [warnKey(f), f.message])))); } catch { /* storage blocked */ }
     if (news.length) setFresh(news);
   }, [design?.id, warnedNow]);
-  useEffect(() => { if (!fresh.length) return; const id = setTimeout(() => setFresh([]), 8000); return () => clearTimeout(id); }, [fresh]);
+  // An AI's draft waits for Keep or Undo first: the note would lie over them on a phone.
+  const undecided = design ? [drafted, changeDrafted].some((d) => d && d === ops.serialize(design)) : false;
+  const noteShown = mode === "edit" && fresh.length > 0 && !undecided;
+  useEffect(() => { if (!noteShown) return; const id = setTimeout(() => setFresh([]), 8000); return () => clearTimeout(id); }, [fresh, noteShown]);
 
   // Undo, redo and save from anywhere in the editor that isn't a text field (the latest handlers, via `keys`).
   const keys = useRef<{ undo: () => void; redo: () => void; save: () => void }>({ undo() {}, redo() {}, save() {} });
@@ -1371,7 +1374,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           </AiLine>
           <div class="under">
             {/* Over the line above, never in the column: it goes by itself after 8 s, and the design would jump under the finger (HA-13). */}
-            {mode === "edit" && fresh.length > 0 && (
+            {noteShown && (
               <div class="alert warn fresh" role="status">
                 <Icon name="alert-circle-outline" />
                 <span class="grow">{t("editor.new_warnings", { n: fresh.length, text: humanFinding(fresh[0]) })}</span>

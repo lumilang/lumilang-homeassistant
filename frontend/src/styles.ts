@@ -401,6 +401,11 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .insp .wired li.ok svg { color: var(--success-color); }
 .insp .wired small { grid-column: 2; color: var(--secondary-text-color); }
 .alert.fresh { position: absolute; inset: auto 12px 100%; z-index: 3; align-items: center; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); }
+@media (max-width: 700px) { /* over the mode keys and the AI line, never up to the add keys; the list has the whole sentence */
+  .alert.fresh { bottom: 4px; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; }
+  .alert.fresh .grow { flex: 1 1 calc(100% - 90px); min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .alert.fresh .btn { order: 1; margin-left: auto; min-height: 36px; }
+}
 .insp h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--secondary-text-color); margin: 24px 0 10px; }
 .insp h3:first-child { margin-top: 0; }
 .dev { display: flex; align-items: center; gap: 12px; }
