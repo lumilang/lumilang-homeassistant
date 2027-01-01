@@ -1,6 +1,6 @@
 /* A demo home for the setup's layout and style cards where Home Assistant has too few devices to fill them (every
  * layout preview is populated, 2026-10-05); only ever drawn, never added to a design. */
-import type { EnergySetup } from "../compile/energy";
+import type { EnergySetup } from "../api/types";
 import type { HassEntityState } from "../hass";
 import type { T } from "../i18n";
 

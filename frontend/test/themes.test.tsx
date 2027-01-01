@@ -3,9 +3,9 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, CustomTheme, Design, Panel, ThemeMode } from "../src/api/types";
-import { apply, themeFor } from "../src/compile/looks";
+import { wear } from "../src/compile/looks";
 import { checkMessage, derive, randomTheme, toThemeMessage, TOKENS } from "../src/vendor/lumilang-theme/theme.js";
-import { PIN, byMode, grade } from "../src/theme/custom";
+import { PIN, grade } from "../src/theme/custom";
 import { fakeHass, nativeApi } from "./fixtures";
 
 const BUNDLE = `file://${__dirname}/fake-bundle/panel.js`;
@@ -246,18 +246,11 @@ describe("custom themes", () => {
     expect(grade({ seed: "#c9743a", direction: "hearth", mode: "dark", overrides: { glow: "#ffcc00" } }).message!.colors!.glow).toBe("#ffcc00");
   });
 
-  it("the browser's compiler wears a custom look as the integration does: a pair by the glass, else the sun", () => {
-    const pair = sunset({ variants: { dark: variant("#5b8def", "lumen", "dark"), light: variant("#5b8def", "lumen", "light") } });
-    const themes = { themes: {}, default: null, default_dark: null, custom: byMode([pair]) };
-    const shown = (m: "dark" | "light") => ({ ...pair.variants[m]!.message, colors: pair.variants[m]!.shown });
-    expect(themeFor(themes, "custom:t0000beef")).toEqual(shown("dark"));
-    expect(themeFor(themes, "custom:t0000beef", "light")).toEqual(shown("light"));
-    expect(themeFor(themes, "custom:t0000beef", null, "light")).toEqual(shown("light"));
-    expect(themeFor(themes, "custom:t0000dead")).toBeNull();
-    const msg = shown("dark");
+  it("a document worn in a theme's colours has every token as its colour, a tint as the surface under it", () => {
+    const colors = variant("#5b8def", "lumen", "dark").shown as Record<string, string>;
     const doc = { classes: { tone_light: { "background-color": "light_tint" }, tile: { "background-color": "surface-1" } } };
-    expect(apply(JSON.parse(JSON.stringify(doc)), "custom:t0000beef", msg).classes).toEqual({
-      tone_light: { "background-color": msg.colors!["surface-3"] }, tile: { "background-color": msg.colors!["surface-1"] },
+    expect(wear(doc, colors).classes).toEqual({
+      tone_light: { "background-color": colors["surface-3"] }, tile: { "background-color": colors["surface-1"] },
     });
   });
 

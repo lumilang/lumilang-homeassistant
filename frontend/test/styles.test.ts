@@ -2,31 +2,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { styledKey } from "../src/compile/styles";
-import { deriveKey, styledFor } from "../src/theme/styled";
+import { deriveKey } from "../src/theme/styled";
 import { remixOf, withLook } from "../src/setup/remix";
 import { designOf, draft, initialChoice } from "../src/setup/model";
 
 const THEMED = JSON.parse(readFileSync(join(__dirname, "..", "..", "tests", "fixtures", "look_themes.json"), "utf-8"));
-const NO_THEMES = { themes: {}, default: null, default_dark: null };
 
-describe("a look's colours (styles.py)", () => {
-  it("are keyed as the integration keys them", () => {
-    expect(styledKey("lumen", "#5B8DEF", "dark", { bg: "#000000", accent: "#ffffff" })).toBe('["lumen","#5b8def","dark",{"accent":"#ffffff","bg":"#000000"}]');
+describe("a look's colours (styles.py), derived for the key the integration asks for", () => {
+  for (const dir of ["lumen", "enamel"]) for (const mode of ["dark", "light"]) it(`${dir}, ${mode}`, () => {
+    expect(deriveKey(JSON.stringify([dir, "", mode, {}]))!.message).toEqual(THEMED[`${dir}-${mode}`]);
   });
-  it("derive the direction's own colours where the theme is the panel's", () => {
-    for (const [dir, look] of [["lumen", "glass"], ["enamel", "material"]]) {
-      for (const mode of ["dark", "light"] as const) {
-        const got = styledFor(NO_THEMES, "panel", look, mode)!;
-        expect(got.key).toBe(styledKey(dir, "", mode));
-        expect(got.message).toEqual({ ...THEMED[`${dir}-${mode}`], seed: THEMED[`${dir}-${mode}`].seed });
-      }
-    }
-  });
-  it("are none for Standard, and none at night", () => {
-    expect(styledFor(NO_THEMES, "panel", "standard", "dark")).toBeNull();
-    expect(deriveKey(styledKey("lumen", "", "night"))?.message.colors).toBeUndefined();
-  });
+  it("are none at night", () => expect(deriveKey('["lumen","","night",{}]')?.message.colors).toBeUndefined());
 });
 
 describe("the setup's widget style", () => {

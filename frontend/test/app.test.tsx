@@ -437,9 +437,7 @@ describe("the editor", () => {
   it("a tile held over the glass says which page it lands on, and the glass stays as it was (HA-61)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const api: Api = { ...mockApi({ designs: [kitchen] }), kind: "ws", compile: vi.fn(() => new Promise<never>(() => {})), previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-      compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
+    const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").length;
@@ -459,15 +457,10 @@ describe("the editor", () => {
     expect(document.querySelector(".drop-note")).toBeNull();
   }, 20000);
 
-  for (const [pointerType, browser] of [["mouse", true], ["touch", true], ["mouse", false]] as const) it(`draws the design at the size a held grip is at, whole, and letting go changes no tile of it (${pointerType}, ${browser ? "the browser's compile" : "the integration's"})`, async () => {
+  for (const pointerType of ["mouse", "touch"]) it(`draws the design at the size a held grip is at, whole, and letting go changes no tile of it (${pointerType})`, async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const { compileDesign } = await import("../src/compile/index");
-    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
-    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
-    const compile = vi.fn(async (d: any, id: any, opts: any = {}) => compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled);
-    const api: Api = { ...base, kind: "ws", compile: compile as any, compiler: browser ? async () => info : undefined, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }) };
+    const hass = fakeHass(), api = nativeApi({ designs: [kitchen], hass: () => hass }), compile = vi.spyOn(api, "compile");
     render(<Harness api={api} hass={hass} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(tiles()[0]);
@@ -513,13 +506,9 @@ describe("the editor", () => {
   it("a grip held while the integration's answer comes, or an edit is undone, never brings the older screen back", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const { compileDesign } = await import("../src/compile/index");
-    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
-    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
+    const hass = fakeHass(), base = nativeApi({ designs: [kitchen] });
     let hold: Promise<void> | null = null;
-    const api: Api = { ...base, kind: "ws", previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }), compiler: undefined,
-      compile: (async (d: any, id: any, opts: any = {}) => { await hold; return compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled; }) as any };
+    const api: Api = { ...base, compile: async (...a) => { await hold; return base.compile(...a); } };
     render(<Harness api={api} hass={hass} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(tiles()[0]);
@@ -935,9 +924,7 @@ describe("the editor", () => {
   it("sends the glass one document per edit, with the marks the edit leaves (HA-1)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const api: Api = { ...mockApi({ designs: [kitchen] }), kind: "ws", compile: vi.fn(() => new Promise<never>(() => {})), previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-      compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
+    const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, t]: [string, string]) => t);
@@ -954,36 +941,12 @@ describe("the editor", () => {
     expect(docs().at(-1)).not.toMatch(/"id":"t1"/);
   });
 
-  it("draws an edit with the browser's own compile, the integration's still on its way", async () => {
-    const bundle = `file://${__dirname}/fake-bundle/`;
-    const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const base = mockApi({ designs: [kitchen] });
-    const compile = vi.fn(() => new Promise<never>(() => {})); // the integration never answers
-    const api: Api = { ...base, kind: "ws", compile, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-      compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await waitFor(() => expect(document.querySelectorAll(".glass .tile.hit")).toHaveLength(2), { timeout: 10000 });
-    const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, t]: [string, string]) => JSON.parse(t));
-    expect(docs().at(-1).id).toBe("ha_kitchen");
-    fireEvent.click(tiles()[0]);
-    await waitFor(() => expect(tiles()[0].getAttribute("aria-pressed")).toBe("true"));
-    fireEvent.click(within(document.querySelector(".sizes") as HTMLElement).getByRole("button", { name: /2×1/ }));
-    // The 2x1 light is a dimmer across both columns, on the glass with no answer from the integration.
-    await waitFor(() => expect(JSON.stringify(docs().at(-1))).toMatch(/"type":"dimmer_more_row","id":"t0"/));
-    expect(compile).toHaveBeenCalled();
-  });
-
-  describe("the editor's compile against the integration's", () => {
-    const DRIFT = "LumiLang: the editor's compile differs from the integration's; drawing the integration's";
+  describe("the screen is the integration's", () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const open = async (design: Design, compile: Api["compile"]) => {
-      const { D } = await import("../src/compile/data");
-      const api: Api = { ...mockApi({ designs: [design] }), kind: "ws", compile, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-        compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
+      const api: Api = { ...mockApi({ designs: [design] }), kind: "ws", compile, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }) };
       render(<Harness api={api} hass={fakeHass()} start={`/design/${design.id}`} />);
     };
-    // The integration's document without `preview` has no look colours, so it is not the browser's (which wears the look).
     const answer = (id: string): Api["compile"] => vi.fn(async () => ({ ok: true, pages: 1, layout: [{ page: 0, title: null, tiles: [] }], findings: [], screen: { document: { lumilang: 1, id }, state: {}, values: {}, page: 0 } })) as any;
 
     for (const board of ["gc9a01", "dlc35010r"]) {
@@ -996,14 +959,11 @@ describe("the editor", () => {
       });
     }
 
-    it("a design kept on an older tile library says so, is compiled by the integration only, and moves when asked (HA-10)", async () => {
-      const { D } = await import("../src/compile/data");
-      const lib = (sha: string, version: string) => ({ version, sha256: sha, components: {}, classes: {} });
+    it("a design kept on an older tile library says so, and moves when asked (HA-10)", async () => {
       const old: Design = { ...kitchen, library: { version: "1.0.0", sha256: "a".repeat(64) } };
       const base = nativeApi({ designs: [old] });
-      const api: Api = { ...base, compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: lib("b".repeat(64), "2.0.0"), themes: { themes: {}, default: null, default_dark: null } }) };
+      const api: Api = { ...base, compiler: async () => ({ library: { version: "2.0.0", sha256: "b".repeat(64) } }) };
       const update = vi.spyOn(api, "updateDesign");
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
       await drawn(2);
       fireEvent.click(screen.getByRole("listitem", { name: /Counter strip/ })); // any edit: the notice shows on the next render
@@ -1011,14 +971,6 @@ describe("the editor", () => {
       fireEvent.click(await screen.findByRole("button", { name: /^Save/ }));
       await waitFor(() => expect(update).toHaveBeenCalled());
       expect(update.mock.calls.at(-1)![2].library).toBeNull();
-      expect(warnSpy.mock.calls.filter(([m]) => m === DRIFT)).toHaveLength(0);
-    });
-
-    it("a page the renderer draws is still held to it: a different document warns", async () => {
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const compile = vi.fn(async () => ({ ok: true, pages: 1, layout: [{ page: 0, title: "Kitchen", tiles: [] }], findings: [], screen: { document: { lumilang: 1, id: "integration" }, state: {}, values: {}, page: 0 } })) as any;
-      await open(kitchen, compile);
-      await waitFor(() => expect(warn.mock.calls.filter(([m]) => m === DRIFT)).toHaveLength(1));
     });
   });
 

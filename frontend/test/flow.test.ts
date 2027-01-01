@@ -4,7 +4,6 @@
  * the integration puts the document together. */
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/api/types";
-import { compileDesign } from "../src/compile/index";
 import { marked, type MarkSpec } from "../src/editor/marks";
 import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import * as ops from "../src/model/design";
@@ -50,9 +49,6 @@ describe("a design that is one document", () => {
   it("is shown as the grid where nothing scrolls, and nobody is warned", () => {
     expect(pickLayout("flow", { ...B("dlc35010r"), touch: false })).toEqual(["grid", null]);
     expect(pickLayout("flow", B("gc9a01"))).toEqual(["focus", null]);
-  });
-  it("is put together by the integration, not by the browser", () => {
-    expect(() => compileDesign(design(), B("dlc35010r"), {} as any, hass as any, 0, undefined)).toThrow("integration");
   });
   it("marks each tile where the panel's own page has it", () => {
     const b = B("dlc35010r"), laid = localCompile(design(), b, hass).layout[1], g = gridOfRows(gridFor(b, undefined, "flow", false), undefined, laid.columns);

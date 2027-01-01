@@ -18,7 +18,7 @@ const BUNDLE = arg("bundle", join(HERE, "bundle"));
 const TOL = Number(arg("tol", "0.6"));
 const PHONE = process.argv.includes("--phone");
 const LOOK = arg("look");
-const BOARDS = JSON.parse(readFileSync(join(HERE, "../src/compile/data.json"), "utf8")).boards;
+const BOARDS = Object.fromEntries(JSON.parse(readFileSync(join(HERE, "../../tests/fixtures/board_catalogue.json"), "utf8")).map((b) => [b.id, b]));
 const CASES = [
   { design: "kitchen", board: "dlc35010r", label: "3.5in-kitchen", tiles: 3 },
   { design: "stress30", board: "esp32_8048s070c", label: "7in-stress30", tiles: 3 },

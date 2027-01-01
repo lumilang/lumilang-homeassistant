@@ -3,15 +3,13 @@
  * ?account=in|none|lapsed: the account note; ?connect: the home offers Connect a screen; ?epaper: the home's first panel is an e-paper one. */
 import { render } from "preact";
 import { DisplaysApp } from "../src/App";
-import { mismatches, mockApi } from "../src/api/mock";
+import { mockApi } from "../src/api/mock";
 import { mockStoreApi } from "../src/api/mockStore";
 import type { AssistEntry, Board } from "../src/api/types";
 import { FALLBACK_BOARDS } from "../src/model/boards";
 import { css } from "../src/styles";
 import { fakeHass } from "../test/fixtures";
-import fx from "../../tests/fixtures/browser_compiler.json";
-import { D } from "../src/compile/data";
-import { compileDesign, type CompilerInfo } from "../src/compile/index";
+import { compiledBy } from "../perf/house";
 
 const q = new URLSearchParams(location.search);
 if (q.has("dark")) document.documentElement.classList.add("dark");
@@ -74,27 +72,20 @@ api.livePreview = async (input) => {
 // ?renderer: the pinned renderer from perf/bundle (perf/bundle.sh), so the glass draws as in HA.
 if (q.has("renderer")) {
   api.previewBundle = async () => ({ url: "/perf/bundle/", fw: "dev" }) as any;
-  // And the browser compiler as the integration answers designs/compile (perf/main.tsx): the setup's cards and the
-  // editor's glass are the panel's drawing of the real document, not the local layout's.
-  const info: CompilerInfo = { texts: D.tiles.TEXTS, translations: (fx as any).translations, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
-  api.compiler = async () => info;
+  // And the integration's own designs/compile (`python -m pytest tests/perf_house.py` serves it): the setup's cards and
+  // the editor's glass are the panel's drawing of the real document, not the local layout's.
   (api as { kind: string }).kind = "ws"; // the editor asks a "ws" integration to compile (Editor.tsx request)
-  api.compile = async (d, board, opts = {}) => {
-    const b = (await api.listBoards()).find((x) => x.id === (board ?? d.board)) ?? FALLBACK_BOARDS[0];
-    const c = compileDesign(d, b, info, hass, opts.page ?? 0, opts.glass).compiled;
-    return { ...c, findings: [...c.findings, ...mismatches(d, hass)] }; // what the integration's wiring check adds
-  };
+  api.compile = compiledBy(hass, [...FALLBACK_BOARDS, EPD]);
   // Try it as perf/main.tsx runs it: the compiled screen out as dn/ leaves, a tap named back as `would_run`.
   api.tryIt = async (input, onMessage) => {
-    const b = (await api.listBoards()).find((x) => x.id === input.board) ?? FALLBACK_BOARDS[0];
     let at = input.page, pages = 1;
-    const show = (page: number) => {
-      const c = compileDesign(input.design, b, info, hass, page, null).compiled as any;
+    const show = async (page: number) => {
+      const c = (await api.compile(input.design, input.board as string, { page, preview: true })) as any;
       pages = c.pages ?? 1;
       onMessage("dn/lumilang/doc", JSON.stringify(c.screen.document));
       onMessage("dn/lumilang/state", JSON.stringify({ ...c.screen.state, ...c.screen.values }));
     };
-    show(at);
+    await show(at);
     return {
       stop() {},
       emit: async (leaf, payload) => {

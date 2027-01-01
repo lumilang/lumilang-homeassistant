@@ -1,5 +1,5 @@
 /* LumiLang values as the panel reads them (display-fleet FMT-29, V5.1), the twin of values.py: text outside braces, an
- * expression inside. The emitters write a value through these: `read` a state key, `calc` an expression, `check` a
+ * expression inside. The emitters write a value through these: `read` a state key, `check` a
  * compare, `pick` between two names. `keysIn` is the reverse, the state keys a value string reads. */
 import type { Json } from "./py";
 
@@ -23,44 +23,13 @@ function operand(x: Json): string {
   return quote(String(x));
 }
 
-/** The decimals a `step` shows: the first of up to six that leaves it whole. */
-function decimals(step: Json): number | null {
-  if (typeof step !== "number" || !(step > 0) || !Number.isFinite(step)) return null;
-  for (let n = 0; n < 7; n++) {
-    const scaled = step * 10 ** n;
-    if (Math.abs(scaled - Math.round(scaled)) <= 1e-9 * Math.max(scaled, 1)) return n;
-  }
-  return 6;
-}
-
 function keyOf(key: string): string {
   if (!NAME.test(key) || key.length > NAME_MAX || key === "i" || key === "total") throw new Error(`a value cannot read the key ${JSON.stringify(key)}`);
   return key;
 }
 
-function shown(text: string, step: Json, digits: Json): string {
-  const n = decimals(step);
-  if (n !== null) text = `fixed(${text}, ${n})`;
-  if (Number.isInteger(digits) && digits > 0) text = `pad(${text}, ${digits})`;
-  return text;
-}
-
-/** The value that reads a state key (`step` decimals as fixed, `digits` as pad). */
-export const read = (key: string, step?: Json, digits?: Json): string => "{" + shown(keyOf(key), step, digits) + "}";
-
-/** `read` of a number the panel itself changes, with the language's decimal mark.  @req HA-310 */
-export function tenths(key: string, mark: string, step?: Json): string {
-  const n = decimals(step);
-  if (mark === "." || !n) return read(key, step);
-  const ten = 10 ** n, size = `round(abs(${keyOf(key)}) * ${ten})`, part = `${size} % ${ten}`;
-  return `{${key} < 0 ? '-' : ''}{floor(${size} / ${ten})}${mark}{${n > 1 ? `pad(${part}, ${n})` : part}}`;
-}
-
-/** The value that is an expression. */
-export function calc(expression: string, step?: Json, digits?: Json): string {
-  if (/[{}']/.test(expression)) throw new Error(`an expression holding a brace or a quote: ${JSON.stringify(expression)}`);
-  return "{" + shown(expression, step, digits) + "}";
-}
+/** The value that reads a state key. */
+export const read = (key: string): string => "{" + keyOf(key) + "}";
 
 /** `left op right` as expression text; `left` a key or an expression. */
 export const cmp = (left: string, op: string, right: Json): Expr => new Expr(`${NAME.test(left) ? left : `(${left})`} ${op} ${operand(right)}`);
@@ -72,22 +41,6 @@ export const check = (left: string, op: string, right: Json): string => "{" + cm
 export function pick(condition: string | Expr, then: Json, otherwise: Json = ""): string {
   const cond = String(condition);
   return "{" + `${cond.includes("?") ? `(${cond})` : cond} ? ${operand(then)} : ${operand(otherwise)}` + "}";
-}
-
-/** One of `names` for the key's value `first`, `first` + 1, ...; none for any other: a class list holds 8 entries. */
-export function chain(key: string, names: string[], first = 1): Expr {
-  let out = "''";
-  for (let n = first + names.length - 1; n >= first; n--) {
-    out = `${cmp(key, "==", n).text} ? ${quote(names[n - first])} : ${out === "''" ? out : `(${out})`}`;
-  }
-  return new Expr(out);
-}
-
-/** The key a value that is just one read names (`"{icon}"`), else null: a `src` binds a key as `{"$": key}`. */
-export function loneKey(value: Json): string | null {
-  if (typeof value !== "string" || value[0] !== "{" || value.at(-1) !== "}") return null;
-  const inner = value.slice(1, -1);
-  return NAME.test(inner) && !OWN.has(inner) ? inner : null;
 }
 
 // --- the reverse: what a value string reads ----------------------------------------------------------------------

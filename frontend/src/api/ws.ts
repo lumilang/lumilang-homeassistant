@@ -1,10 +1,9 @@
-import type { CompilerInfo } from "../compile/index";
 import type { Hass, HassConnection } from "../hass";
 import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type Sharing, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type CompilerInfo, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type Reach, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type Sharing, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 import type { WaitingDesign } from "./types";
 
 const T = "lumilang/";
@@ -229,7 +228,6 @@ export function wsApi(hass: () => Hass): Api {
     setPanelWake: async (panel_id, sensors, delay) => void (await call("panels/set_wake", { panel_id, sensors, delay })),
     previewBundle: (board) => call<PreviewBundle>("designs/preview_bundle", { board }),
     compiler: () => call<CompilerInfo>("designs/compiler"),
-    outlines: (names) => call<Record<string, string>>("designs/outlines", { names }),
     wiring: async () => {
       const [b, p] = await Promise.all([call<{ inputs: Wiring["inputs"] }>("boards/list"), call<{ items: { entity_id: string; kind: string; offers: Offer[] }[] }>("palette")]);
       return { inputs: b.inputs, items: Object.fromEntries(p.items.map((i) => [i.entity_id, { kind: i.kind, offers: i.offers }])) };

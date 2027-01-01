@@ -19,11 +19,12 @@ from custom_components.lumilang.spec import compile_spec
 from custom_components.lumilang.themes import THEMES
 from custom_components.lumilang.tiles import CLASSES, SHEET_EDGE
 
+from . import documents
 from .conftest import published
 from .test_spec import CTX
 
 ROOT = Path(__file__).resolve().parent.parent
-FX = json.loads((ROOT / "tests/fixtures/browser_compiler.json").read_text())
+FX = documents.FX
 THEMED = json.loads((ROOT / "tests/fixtures/look_themes.json").read_text())
 BOARDS = [*displays.BOARDS]
 EVERY = [k for k, d in FX["designs"].items() if not d.get("look")]
@@ -31,13 +32,7 @@ LOOKED = ("material", "glass")
 DARK = looks.message(None, "dark")
 
 
-def _ctx():
-    import scripts.browser_compiler as bc
-
-    return bc._context(FX, bc._lib())
-
-
-CTX_FX = _ctx()
+CTX_FX = documents.context()
 
 
 def _compile(design: str, look: str | None, board: str, caps: bool = True, colours=DARK, page: int = 0) -> dict:

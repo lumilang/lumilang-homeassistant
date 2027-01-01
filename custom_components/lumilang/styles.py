@@ -391,32 +391,3 @@ def apply(
         if not soft:
             doc["components"] = {**(doc.get("components") or {}), GLOW_COMPONENT: GLOW_DEF}
     return doc
-
-
-def tables() -> dict[str, Any]:
-    """What the editor's compiler reads of this module (scripts/browser_compiler.py): every look's patches, the
-    compiler's own classes as patched, the inline rules and the backdrop."""
-    looks = {}
-    for style, modes in (("material", ("dark",)), (GLASS, ("dark", "light"))):
-        for mode in modes:
-            looks[variant(style, mode)] = {
-                "patches": patches(style, mode),
-                "own": {"states": own(style, mode, False), "while": own(style, mode, True)},
-                "inline": [list(r) for r in _inline(style, mode)],
-                "backdrop": backdrop(mode),
-                "soft_backdrop": backdrop(mode, True),
-            }
-    return {
-        "STANDARD": STANDARD,
-        "GLASS": GLASS,
-        "STYLES": STYLES,
-        "DIRECTIONS": DIRECTIONS,
-        "BACKDROP_NODES": BACKDROP_NODES,
-        "LOOKS": looks,
-        "WALL_CLASSES": WALL_CLASSES,
-        "SOFT_WALL_CLASSES": SOFT_WALL_CLASSES,
-        "GLOW_COMPONENT": GLOW_COMPONENT,
-        "GLOW_DEF": GLOW_DEF,
-        "SOFT_CAP": SOFT_CAP,
-        "WEIGHT": _WEIGHT,
-    }

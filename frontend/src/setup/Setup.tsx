@@ -15,13 +15,12 @@ import { derived, lookOf, PIN } from "../theme/custom";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { useSubscription } from "../util";
-import type { CompilerInfo } from "../compile/index";
 import type { Hass } from "../hass";
 import { demoEnergy, demoFeatured, demoSetup, demoStates } from "./demo";
 import { demoKnown } from "./demoValues";
 import { AI, entityOf, featuredFor, readyFor } from "./featured";
 import { DevicesStep } from "./Devices";
-import { compilerOf, GlassShot, useCompilerInfo, useHeld, useInView, useShot, type Compiler } from "./draw";
+import { compilerOf, GlassShot, useHeld, useInView, useShot, type Compiler } from "./draw";
 import { BUILTIN_STYLES, designOf, draft, initialChoice, naturalLayout, sampleOf, styleFor, type Choice, type Start } from "./model";
 import { snapshotsFor, type Snapshots } from "./Snapshots";
 import { withLook } from "./remix";
@@ -55,14 +54,12 @@ export function Setup(p: SetupProps) {
   const [err, setErr] = useState<string | null>(null);
   const [themes, setThemes] = useState<CustomTheme[]>([]);
   useSubscription(() => api.subscribeThemes(setThemes), null, [api]);
-  const info = useCompilerInfo(api, themes);
   // One renderer for every drawing of the setup: the board's, started as the Displays page opened where it could be.
   const snaps = useMemo(() => snapshotsFor(api, board), [api, board.id]);
   useHeld(board);
   const [noRenderer, setNoRenderer] = useState<string | null>(null);
   useEffect(() => { snaps.ready().catch((e) => setNoRenderer(e?.message ?? String(e))); }, [snaps]);
-  const compiler = useMemo(() => compilerOf(api, board, hass, info), [api, board, hass.states, info]);
-  const ready = info !== undefined ? snaps : null;
+  const compiler = useMemo(() => compilerOf(api, board, hass), [api, board, hass.states]);
 
   const finish = async (c: Choice) => {
     setBusy(true);
@@ -111,15 +108,15 @@ export function Setup(p: SetupProps) {
     </>}>
       {!p.start.from && <p class="muted setup-step" ref={head}>{t("setup.step", { n: at + 2, of: STEPS.length + 1, name: t(`setup.step.${step}`) })}</p>}
       {noRenderer && <div class="alert err" role="alert"><Icon name="alert-circle-outline" />{t("preview.failed", { reason: noRenderer })}</div>}
-      {step === "look" && <LookStep board={board} choice={choice} onChoice={(c) => { if (c.theme !== choice.theme) setStylePicked(true); setChoice(c); }} themes={themes} snaps={ready} info={info} mode={mode} />}
-      {step === "devices" && <DevicesStep board={board} choice={choice} onChoice={(c) => { if (c.theme !== choice.theme) setStylePicked(true); setChoice(c); }} themes={themes} snaps={ready} compiler={compiler} />}
+      {step === "look" && <LookStep board={board} choice={choice} onChoice={(c) => { if (c.theme !== choice.theme) setStylePicked(true); setChoice(c); }} themes={themes} snaps={snaps} mode={mode} />}
+      {step === "devices" && <DevicesStep board={board} choice={choice} onChoice={(c) => { if (c.theme !== choice.theme) setStylePicked(true); setChoice(c); }} themes={themes} snaps={snaps} compiler={compiler} />}
       {err && <div class="alert err" role="alert">{t("common.error", { reason: err })}</div>}
     </Dialog>
   );
 }
 
 /** The layout and style cards, each the choice's devices drawn on the board in it. */
-function LookStep({ board, choice, onChoice, themes, snaps, info, mode }: { board: Board; choice: Choice; onChoice: (c: Choice) => void; themes: CustomTheme[]; snaps: Snapshots | null; info: CompilerInfo | null | undefined; mode: string }) {
+function LookStep({ board, choice, onChoice, themes, snaps, mode }: { board: Board; choice: Choice; onChoice: (c: Choice) => void; themes: CustomTheme[]; snaps: Snapshots | null; mode: string }) {
   const { t, hass, api } = useApp();
   const ids = useMemo(() => paletteItems(hass, t).map((i) => i.entityId), [hass.states, hass.entities, t]);
   const mine = useMemo(() => (choice.picked.length ? choice.picked : sampleOf(hass, choice.area_id, ids)), [choice.picked, choice.area_id, ids]);
@@ -136,8 +133,7 @@ function LookStep({ board, choice, onChoice, themes, snaps, info, mode }: { boar
   }, [demo, hass, t]);
   const devices = useMemo(() => (demo ? sampleOf(drawHass, null, [...mine, ...Object.keys(demoStates(t))]) : mine), [demo, mine, drawHass]);
   // The cards' compile has a demo Energy setup, as its states have the sensors: the energy design is drawn, never empty.
-  const demoInfo = useMemo(() => info && { ...info, energy: demoSetup(t) }, [info, t]);
-  const compiler = useMemo(() => compilerOf(api, board, drawHass, demoInfo, demoKnown(t), sample), [drawHass, demoInfo, t]);
+  const compiler = useMemo(() => compilerOf(api, board, drawHass, demoKnown(t), sample), [drawHass, t]);
   const natural = naturalLayout(board);
   const styles = [...BUILTIN_STYLES.map((s) => ({ id: s as string, name: t(`inspector.theme.${s}` as Key), hint: t(`setup.style.${s}` as Key) })),
     ...themes.map((x) => ({ id: lookOf(x.id), name: x.name, hint: t("setup.style.custom") }))];
