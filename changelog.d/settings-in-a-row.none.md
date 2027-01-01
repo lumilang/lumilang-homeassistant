@@ -1,0 +1,1 @@
+- A test that sets every two of a panel's settings one right after the other and together; nothing changes for a person.
