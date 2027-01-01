@@ -28,6 +28,10 @@ button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .muted { color: var(--secondary-text-color); }
+.ai-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--secondary-text-color); }
+.ai-note > svg { flex: none; }
+.own-line { display: block; width: fit-content; padding: 6px 0; font-size: 14px; font-weight: 500; color: var(--primary-color); text-decoration: none; }
+.own-line:hover { text-decoration: underline; }
 .fine { font-size: 12px; color: var(--secondary-text-color); }
 
 /* app bar, like HA's */

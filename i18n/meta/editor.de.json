@@ -9575,6 +9575,16 @@
     "review": "machine",
     "by": "claude"
   },
+  "ai.hint.haiku": {
+    "sha": "a4a71010039a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.hint.haiku_how": {
+    "sha": "0ae8aa55a440",
+    "review": "machine",
+    "by": "claude"
+  },
   "ai.limit.low": {
     "sha": "97d8d3b46e65",
     "review": "machine",
