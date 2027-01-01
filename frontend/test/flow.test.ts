@@ -9,6 +9,7 @@ import { fitScale } from "../src/editor/Glass";
 import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import { arrange, gridFor, localCompile, sizeClass } from "../src/model/layout";
+import { shape } from "../src/model/tiles";
 import { fakeHass } from "./fixtures";
 import { readFileSync } from "node:fs";
 
@@ -44,6 +45,15 @@ describe("a design that is one document", () => {
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.columns, l.tiles.length])))
       .toEqual([[[2, 6], [2, 6], [2, 2]], [[4, 14]]]);
+  });
+  it("takes the rows the integration gives each device of the example house, before it answers (HA-313)", () => {
+    const read = (name: string) => JSON.parse(readFileSync(new URL(`../../tests/fixtures/${name}.json`, import.meta.url), "utf8"));
+    const { states } = read("browser_compiler");
+    const wrong = read("rows").filter(([tile, rows, low]: any) => {
+      const mine = shape(tile, states.find((s: any) => s.entity_id === tile.entity));
+      return mine.rows !== rows || (!!mine.low && tile.size === "2x1") !== !!low;
+    });
+    expect(wrong).toEqual([]);
   });
   it("is shown whole in a phone's window, whatever glass it is for", () => {
     for (const [w, h, dpi] of [[320, 240, 143], [480, 320, 165], [800, 480, 133], [1280, 800, 96]]) {

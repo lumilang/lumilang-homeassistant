@@ -109,9 +109,9 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
   let index = 0;
   design.pages.forEach((page, pi) => {
     const tiles = page.tiles.map((t, ti) => {
-      const st = t.entity ? hass?.states[t.entity] : undefined, size = tileSize(t, st), rows = isDrawing(t) ? t.rows ?? 1 : shape(t, st).rows;
+      const st = t.entity ? hass?.states[t.entity] : undefined, size = tileSize(t, st), { rows, low } = isDrawing(t) ? { rows: t.rows ?? 1, low: false } : shape(t, st);
       if (t.entity && hass && !st) findings.push({ severity: "warning", code: "missing_entity", index, page: pi, message: t.entity });
-      return { index: index++, page: pi, page_index: ti, entity: t.entity, span: sizeSpan(size)[0], rows, low: size === "2x1" && rows === 2 && !isDrawing(t) ? 1 : 0, at: t.at, size };
+      return { index: index++, page: pi, page_index: ti, entity: t.entity, span: sizeSpan(size)[0], rows, low: size === "2x1" && low ? 1 : 0, at: t.at, size };
     });
     const seats = arrange(tiles, key, page.fill), first = layout.length;
     for (let n = Math.max(0, ...seats.map((p) => p.page)); n >= 0; n--) layout[first + n] = { page: first + n, title: page.title, shape: key, columns, tiles: [] };

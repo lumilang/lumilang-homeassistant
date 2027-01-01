@@ -34,7 +34,7 @@ from custom_components.lumilang.designs import DESIGNS, ControlsAsked, PicturesA
 from custom_components.lumilang.lumilang import check_document, emit_verbs, state_keys
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
 from custom_components.lumilang.repairs import BindingsFlow
-from custom_components.lumilang.spec import SPEC_SCHEMA, SpecError, async_context, compile_spec
+from custom_components.lumilang.spec import SPEC_SCHEMA, Context, SpecError, async_context, compile_spec
 
 from . import documents as drawn
 from .conftest import ANNOUNCE, fire
@@ -209,6 +209,27 @@ def test_the_editor_arranges_as_the_document() -> None:
             )
     said = json.dumps(cases) + "\n"
     path = Path(__file__).parent / "fixtures/arranged.json"
+    if os.environ.get("WRITE"):
+        path.write_text(said)
+    assert path.read_text() == said
+
+
+def test_the_editor_knows_a_tiles_rows_before_the_answer() -> None:
+    """Its copy (frontend/src/model/tiles.ts `shape`) says the same of every device of the example house, so that a
+    design laid out in the browser does not change when Home Assistant answers.  @req HA-313"""
+    fixtures = Path(__file__).parent / "fixtures"
+    house = json.loads((fixtures / "browser_compiler.json").read_text())["states"]
+    ents = {s["entity_id"]: builders.Entity(s["entity_id"], "S", attributes=s["attributes"]) for s in house}
+    wanted = [{"tile": "clock", "size": "2x2"}, {"tile": "clock"}, {"tile": "energy"}, {"tile": "energy_today"}]
+    for e in ents:
+        for more in ({}, {"features": []}, {"tap": "none"}):
+            wanted += [{"entity": e, "size": size, **more} for size in builders.SIZES]
+    cases = []
+    for tile in wanted:
+        spec = {"layout": "flow", "pages": [{"tiles": [tile, {"tile": "clock"}]}]}  # one alone has its page to itself
+        part = documents.settle(SPEC_SCHEMA(spec), Context(ents))["parts"]["t0"]
+        cases.append([tile, part["rows"], part["low"]])
+    said, path = json.dumps(cases) + "\n", fixtures / "rows.json"
     if os.environ.get("WRITE"):
         path.write_text(said)
     assert path.read_text() == said

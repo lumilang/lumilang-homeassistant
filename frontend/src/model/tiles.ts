@@ -174,19 +174,23 @@ export const sizeSpan = (s: Size): [number, number] => (s === "1x1" ? [1, 1] : s
 export function shape(t: Tile, st: HassEntityState | undefined): { rows: number; low?: boolean } {
   const kind = t.tile ?? defaultKind(t.entity ? domainOf(t.entity) : ""), size = tileSize(t, st);
   const a = st?.attributes ?? {}, tap = t.tap ?? "toggle", controls = size !== "1x1" && tap === "toggle", two = { rows: 2, low: true };
-  if (kind === "clock") return { rows: size === "2x2" ? 2 : 1 };
-  if (kind === "light") return size === "1x1" || tap === "none" || (t.features && !t.features.includes("brightness")) ? { rows: 1 } : two;
+  const entity = { entity_id: t.entity ?? "", name: "", attributes: a }, sets = tap === "toggle" && (a.max ?? 100) > (a.min ?? 0);
+  const shows = (part: string) => partOffered(part, entity, size) && (t.features ? t.features.includes(part) : PARTS[part].unasked ?? true);
+  if (kind === "clock" || kind === "energy") return { rows: size === "2x2" ? 2 : 1 };
+  // A card of its own (a history, a forecast, a list, a camera's picture) takes the page's height where that is three rows.
+  if (size === "2x2" && (kind === "camera" || kind === "energy_today" || Object.keys(PARTS).some((part) => PARTS[part].size === "2x2" && (part !== "history" || kind === "sensor" || (kind === "number" && !sets)) && shows(part)))) return { rows: 3 };
+  if (kind === "light") return size === "1x1" || tap === "none" || !shows("brightness") ? { rows: 1 } : two;
   if (kind === "fan") return controls && "percentage" in a ? two : { rows: 1 };
   if (kind === "cover") {
     const rails = ["current_position", "current_tilt_position"].filter((k) => a[k] != null).length;
     return !rails || !controls ? { rows: 1 } : rails === 1 ? two : { rows: size === "2x1" ? 2 : 3 };
   }
-  if (kind === "number") return tap === "toggle" && (a.max ?? 100) > (a.min ?? 0) ? two : { rows: 1 };
+  if (kind === "number") return sets ? two : { rows: 1 };
   if (kind === "climate") return two;
   if (kind === "media") return size === "1x1" ? { rows: 1 } : size === "2x2" ? { rows: 3 } : two;
   return (kind === "vacuum" || kind === "timer") && controls ? two : { rows: 1 };
 }
-export const tileSize = (t: Tile, st?: HassEntityState): Size => t.size ?? (t.entity ? defaultSize(defaultKind(domainOf(t.entity)), st) : "1x1");
+export const tileSize = (t: Tile, st?: HassEntityState): Size => t.size ?? (t.entity ? defaultSize(defaultKind(domainOf(t.entity)), st) : /^energy/.test(t.tile ?? "") ? "2x2" : "1x1");
 
 /** HA's state colours as tones (tiles.py TONE): the icon circle's colour for a state. */
 export function tone(st?: HassEntityState): string | null {

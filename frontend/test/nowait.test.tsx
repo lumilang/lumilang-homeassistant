@@ -45,7 +45,7 @@ async function open(state: "here" | "slow" | "gone") {
   // A tile is a `t` node in a `w` one, which the editor's marks give its width.
   const page = (n: any): any[] => (n?.children ?? []).flatMap((k: any) => (/^w\d+$/.test(k.id) ? [[k.children[0].text, k.width, k.children[0].type]] : page(k)));
   const drawn = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, text]: [string, string]) => page(JSON.parse(text).root));
-  const shown = () => drawn().at(-1);
+  const shown = (): any[] => drawn().at(-1);
   const soon = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // the 50 ms are the speed check's (perf/run.mjs)
   const hold = async (i: number) => { fireEvent.keyDown(tiles()[i], { key: "Enter" }); await soon(); }; // picked up with the keys
   return { shown, drawn, soon, hold, api, back: () => { on = false; } };
@@ -103,6 +103,6 @@ describe("the editor shows an edit without an answer (HA-313)", () => {
     await soon();
     const at = drawn().length - 1;
     await act(async () => { await new Promise((r) => setTimeout(r, 5500)); });
-    expect(drawn().slice(at).map((d: any[]) => d.length)).toEqual(drawn().slice(at).map(() => 2));
+    expect([...new Set(drawn().slice(at).map((d: any[]) => d.length))]).toEqual([2]);
   }, 20000);
 });
