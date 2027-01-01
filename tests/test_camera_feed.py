@@ -1278,7 +1278,7 @@ async def test_source_pictures_take_a_fixed_room_and_all_are_made(hass, clock, m
     assert max(most) <= camera_feed.HELD_BYTES
 
 
-async def test_two_pictures_are_decoded_at_a_time_the_newest_asked_for_first(hass, monkeypatch):  # @req HA-303
+async def test_two_pictures_are_decoded_at_a_time(hass, monkeypatch):  # @req HA-303
     feed, gate, begun, most = camera_feed.CameraFeed(hass), threading.Event(), [], []
     encode = camera_feed._encode
 
@@ -1301,7 +1301,23 @@ async def test_two_pictures_are_decoded_at_a_time_the_newest_asked_for_first(has
         assert sorted(begun) == [10, 20]
         gate.set()
         assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}
-    assert set(begun[2:4]) == {60, 50} and max(most) == 2 and feed.decoding == 0
+    assert len(begun) == 6 and max(most) == 2 and feed.decoding == 0
+
+
+async def test_the_newest_asked_for_is_decoded_first(hass):  # @req HA-303
+    feed, order, free = camera_feed.CameraFeed(hass), [], asyncio.Event()
+
+    async def decode(n: int) -> None:
+        async with feed._decoder():
+            order.append(n)
+            await free.wait()
+
+    asks = [asyncio.create_task(decode(n)) for n in range(6)]
+    await asyncio.sleep(0)
+    assert order == [0, 1]
+    free.set()
+    await asyncio.gather(*asks)
+    assert order == [0, 1, 5, 4, 3, 2]
 
 
 async def test_a_picture_for_a_panel_that_is_offline_is_not_kept(hass, clock):  # @req HA-303
