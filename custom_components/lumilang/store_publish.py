@@ -50,7 +50,7 @@ from .store import _UUID, StoreError
 from .store_client import StoreRefused, async_call, async_sharing, linked
 from .store_ports import KEY
 from .values import keys_in, rename_keys
-from .write_out import async_readable
+from .write_out import async_readable, trend_before
 
 LICENSES = ("CC-BY-4.0", "CC0-1.0")
 TARGETS = ("private", "unlisted", "public")
@@ -477,6 +477,7 @@ def _design_texts(design: dict[str, Any], leaks: list[dict[str, Any]]) -> list[d
 async def _async_design(hass: HomeAssistant, shared: Shared, said: dict[str, str]) -> dict[str, Any]:
     """What a tile design leaves as: itself with slots, and its first page drawn with made-up entities."""
     found: Neutral = neutral(hass, shared)
+    found.file["design"] = trend_before(found.file["design"])  # an older Home Assistant may open it
     root = f"{DESIGN_FILE}#/design"
     if said:
         found.file["design"] = _replaced(found.file["design"], root, said, {})

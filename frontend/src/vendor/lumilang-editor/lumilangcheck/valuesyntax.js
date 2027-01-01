@@ -19,7 +19,7 @@ const NAME_KEYS = new Set(["id", "type", "nav", "use", "as", "param", "emit"]);
 /** The types a node may have; any other `type` names a component, and what it holds is a parameter. */
 const NODE_TYPES = new Set(lumilangSchema.$defs.node.properties.type.enum);
 const PICK_KEYS = new Set(["class", "tint", "src"]);
-const FREE_TEXT_KEYS = new Set(["alt", "placeholder", "title", "label", "description"]);
+const FREE_TEXT_KEYS = new Set(["alt", "placeholder", "title", "label", "description", "object-position"]);
 const INTERACTION = new Set(["pressed", "checked", "disabled", "focused", "dragging", "edited"]);
 
 /** The names an expression reads and how: `num` as a number, `any` as text or a number; the rules it reads (`i`, `total`, `g.uptime`); its units. */
@@ -269,7 +269,7 @@ const WRITE_BACK = new Set(OLD_FORM_EXCEPTIONS.write_back);
 const KEPT_OPTIONS = OLD_FORM_EXCEPTIONS.kept_options;
 /** An old read form: an object with `$` or `expr` (not both) that is no node. */
 /** Members whose own `value` is no value in braces beside options: a needle, a motion, a record of parameters. */
-const RECORDS = new Set(["instance", "needle", "motion", "poc-trend", "poc_trend", "options", "params", "binding", "classes", "children", "root"]);
+const RECORDS = new Set(["instance", "needle", "motion", "trend", ...Object.keys(oldFormExceptions.renamed), "options", "params", "binding", "classes", "children", "root"]);
 const NEVER_KEPT = ["eq", "ne", "gt", "lt", "ge", "le", "then", "else"];
 const isOld = (v) => isObj(v) && ("$" in v) !== ("expr" in v) && !("type" in v);
 

@@ -8,17 +8,10 @@
  *
  *
  */
-// A namespace import, not `{ Draft07 }`: json-schema-library has no
-// "exports" map, so a bundler (Vite/Rollup, resolving its real ESM
-// "module" build - named exports, no default) and plain Node (resolving
-// its CJS "main" build via a synthetic default export, since Node's own
-// static export-detection cannot see a named export through it) disagree
-// on which of `Draft07`/`default.Draft07` exists. A namespace import
-// captures whichever shape is real either way; the fallback below picks it.
-import * as jsonSchemaLibrary from "json-schema-library";
+// Draft07 comes from draft07.js, the one place json-schema-library is imported.
+import { Draft07 } from "./draft07.js";
 import { entryFor, explainError, nearest, parentBox } from "./lumilangwords.js";
 
-const Draft07 = jsonSchemaLibrary.Draft07 || jsonSchemaLibrary.default.Draft07;
 
 // No JSON import in this file: it runs both under plain node (via
 // lumilangcheck.js) and bundled by Vite/Rollup for the docs editor, and no

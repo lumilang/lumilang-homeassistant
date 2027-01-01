@@ -1,13 +1,12 @@
-/* Theme tokens are names a firmware's theme contract provides, not words of the format (display-fleet
+/* Theme tokens are names a firmware's theme contract provides, not words of the format (the engine
  * #1440, FMT-8, FMT-9). theme-contract.json is the panel's; lumilang.schema.json's colour and font enums are
  * its names, and schemaFor() swaps in another firmware's. */
 
-import * as jsonSchemaLibrary from "json-schema-library";
+import { Draft07 } from "./draft07.js";
 import { contractShape, themeContract, themeContractShape } from "#data";
 import { entryFor, nearest, optionsText } from "./lumilangwords.js";
 import { pointerOfPath } from "./fixops.js";
 
-const Draft07 = jsonSchemaLibrary.Draft07 || jsonSchemaLibrary.default.Draft07;
 
 /* The schema's keys whose value is a colour or a font, read off the schema itself, once per schema. */
 const slotCache = new WeakMap();

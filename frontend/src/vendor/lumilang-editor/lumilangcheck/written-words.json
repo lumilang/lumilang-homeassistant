@@ -64,7 +64,7 @@
     "overflow": { "use": "Drop it: a box clips its children; for stripes use `fill-pattern`, to scroll `scroll`" },
     "overflow-x": { "use": "Use `scroll`: \"x\" on a container" },
     "overflow-y": { "use": "Use `scroll`: \"y\" on a container" },
-    "size": { "use": "Use `width` and `height`" },
+    "size": { "use": "Use `width` and `height` for space, or `font` (a role such as body) for text" },
     "w": { "rename": "width", "safe": true },
     "h": { "rename": "height", "safe": true },
     "min-w": { "rename": "min-width", "safe": true },

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "theme-contract.schema.json",
   "title": "A firmware's theme contract",
-  "description": "The shape of a theme contract (display-fleet #1440): contract.schema.json's envelope - `version`, `changelog`, `contracts` - with `tokens` in place of `keys`. A token is only added within \"lumilang\": 1, never repurposed or removed; a rename keeps the old name in `aliases`.",
+  "description": "The shape of a theme contract (#1440): contract.schema.json's envelope - `version`, `changelog`, `contracts` - with `tokens` in place of `keys`. A token is only added within \"lumilang\": 1, never repurposed or removed; a rename keeps the old name in `aliases`.",
   "type": "object",
   "required": ["_doc", "name", "version", "changelog", "contracts", "tokens"],
   "additionalProperties": false,

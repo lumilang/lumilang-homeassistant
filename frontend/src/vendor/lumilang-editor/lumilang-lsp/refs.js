@@ -4,7 +4,7 @@ import { findNodeAtLocation } from "jsonc-parser";
 import { lowerValues } from "@lumilang/check";
 import { isRuleName, scanExpr } from "@lumilang/check/lumiexpr";
 import { compileValue } from "@lumilang/check/fvalue";
-import { bindingsIn, docExprs, dropNotes, nodeSegs, ownClasses } from "@lumilang/check/lumilangwalk";
+import { bindingsIn, docExprs, dropNotes, nodeSegs, ownClasses, walkBodies, walkDoc } from "@lumilang/check/lumilangwalk";
 import { contrast } from "./colour.js";
 import { GROUP_SIZE, pointerSegs, readsGroupSize } from "./value.js";
 import { before, closest, nodeStyleRefs, nodeStyleTemplates, nodes, ownObjects, refRange, removeStyle, setAt, span, strRange, val } from "./tree.js";
@@ -45,9 +45,11 @@ const SCENE = new Set(["cuboid", "prism", "extrusion", "face"]);
 /* Styles some component owns: used outside it, lumilangcheck reports them, so no "no style named" here. */
 const ownedStyles = (data) => new Set(Object.values(data.components || {}).flatMap((d) => Object.keys(ownClasses(d))));
 
-/* A name is known when the state, a binding in scope, the document's `globals` (the keys the panel's firmware feeds) or, where `sized`, the group's size provides it. */
+/* A name is known when the state, a binding in scope, the document's `globals` (the keys the panel's firmware feeds), an image's `age` (the panel writes it) or, where `sized`, the group's size provides it. */
 const known = (c, name, bindings, sized = false) => !c.state || (sized && GROUP_SIZE.has(name)) || bindings.has(name) || Object.hasOwn(c.state, name)
-  || Object.hasOwn(c.data?.globals || {}, name);
+  || Object.hasOwn(c.data?.globals || {}, name) || c.ages.has(name);
+
+const agesOf = (data) => new Set([...walkDoc(data), ...walkBodies(data)].filter(([, n]) => n.type === "image").map(([, n]) => n.age));
 
 function unknownName(c, str, ref, bindings) {
   const at = strRange(c.doc, str, ref.at, ref.end);
@@ -125,7 +127,8 @@ function exprRefs(c) {
   return out;
 }
 
-export function references(c) {
+export function references(given) {
+  const c = { ...given, ages: agesOf(given.data) };
   const out = [], used = new Set(), owned = ownedStyles(c.data);
   for (const [node, scope] of nodes(c.tree, c.data, true)) {
     const comp = scope.body ? scope.path.split("/")[1] : null;

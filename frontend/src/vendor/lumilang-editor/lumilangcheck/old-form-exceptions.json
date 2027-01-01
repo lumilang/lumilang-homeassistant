@@ -1,5 +1,6 @@
 {
-  "_": "The ONE table of where an old read form (`$`, `expr`, a compare, a pick, a text list) is still valid, as the engine left it (display-fleet tools/valuemigrate.py WRITE_BACK and KEPT_OPTIONS). It may only shrink. lumilangcheck's oldValueForms() and scripts/check-old-forms.mjs both read it; nothing else lists these.",
+  "_": "The ONE table of where an old read form (`$`, `expr`, a compare, a pick, a text list) is still valid, as the engine left it (the engine's tools/valuemigrate.py WRITE_BACK and KEPT_OPTIONS). It may only shrink. lumilangcheck's oldValueForms() and scripts/check-old-forms.mjs both read it; nothing else lists these. `renamed`: a key that got a new name and is still read under the old one, by the checker (with a warning and a safe fix) and by the panel (tools/lumilanggen.py puts it in the word table), since Home Assistant and a panel are updated apart. An entry goes when the oldest supported version of both knows the new name (FMT-4); `trend` not before 2027-07-01.",
   "write_back": ["value", "checked", "src", "selected", "binding", "each", "emit", "change", "bind"],
-  "kept_options": ["min", "max", "ease"]
+  "kept_options": ["min", "max", "ease"],
+  "renamed": { "poc-trend": "trend", "poc_trend": "trend" }
 }
