@@ -1078,7 +1078,7 @@
           "offline": "{panel} erreicht lumilang.ai nicht, woher Panels ihre Updates holen. Prüfe, ob das Panel Internetzugang hat, und drücke dann erneut.",
           "battery": "Der Akku von {panel} ist zu schwach für ein Update. Lade ihn und drücke dann erneut.",
           "failed": "{panel} hat das Update nicht installiert und behält seine Firmware. Der Grund steht in den Einstellungen des Panels unter *Update*.",
-          "no_answer": "{panel} hat nicht geantwortet. Prüfe Strom und WLAN und drücke dann erneut.",
+          "no_answer": "{panel} hat nicht geantwortet. Vielleicht installiert es das Update schon: Warte zwei Minuten. Ist diese Reparatur dann noch da, prüfe Strom und WLAN des Panels und drücke noch einmal.",
           "panel_not_loaded": "Das Panel ist nicht geladen. Prüfe es unter Einstellungen → Geräte & Dienste."
         }
       }
@@ -1103,7 +1103,7 @@
           "offline": "{panel} erreicht lumilang.ai nicht, woher Panels ihre Updates holen. Prüfe, ob das Panel Internetzugang hat, und drücke dann erneut.",
           "battery": "Der Akku von {panel} ist zu schwach für ein Update. Lade ihn und drücke dann erneut.",
           "failed": "{panel} hat das Update nicht installiert und behält seine Firmware. Der Grund steht in den Einstellungen des Panels unter *Update*.",
-          "no_answer": "{panel} hat nicht geantwortet. Prüfe Strom und WLAN und drücke dann erneut.",
+          "no_answer": "{panel} hat nicht geantwortet. Vielleicht installiert es das Update schon: Warte zwei Minuten. Ist diese Reparatur dann noch da, prüfe Strom und WLAN des Panels und drücke noch einmal.",
           "panel_not_loaded": "Das Panel ist nicht geladen. Prüfe es unter Einstellungen → Geräte & Dienste."
         }
       }

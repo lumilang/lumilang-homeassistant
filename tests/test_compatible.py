@@ -144,3 +144,17 @@ async def test_one_press_asks_the_panel_and_says_what_came_of_it(
     done = await (await press).json()
     assert (done["type"], done["reason"]) == ("abort", reason)
     assert notices(hass) == ["screen_drawn_partly"], "the repair goes when it is solved, not when it is asked"
+
+
+async def test_a_panel_silent_while_it_installs_has_answered_when_it_is_back_with_other_firmware(
+    hass, mqtt_mock, panel_entry, announce
+):
+    panel = panel_entry.runtime_data
+    fire(hass, "up/announce", {**announce, "fw": "0.1.3+aa.1"})
+    fire(hass, "up/status", "online")
+    await settle()
+    asking = hass.async_create_task(compatible.async_ask(panel))
+    await settle()
+    assert not asking.done()
+    fire(hass, "up/announce", {**announce, "fw": "0.1.3+bb.2"})
+    assert await asking == compatible.UPDATING and panel.update_steps is None

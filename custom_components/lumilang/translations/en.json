@@ -1078,7 +1078,7 @@
           "offline": "{panel} can't reach lumilang.ai, where panels get their updates. Check that it has internet access, then press again.",
           "battery": "The battery of {panel} is too low for an update. Charge it, then press again.",
           "failed": "{panel} did not install the update and keeps the firmware it runs. Its settings say why, under *Update*.",
-          "no_answer": "{panel} did not answer. Check its power and Wi-Fi, then press again.",
+          "no_answer": "{panel} did not answer. It may be installing the update already: wait two minutes. If this repair is still there, check the panel's power and Wi-Fi, then press again.",
           "panel_not_loaded": "The panel is not loaded. Check it under Settings → Devices & services."
         }
       }
@@ -1103,7 +1103,7 @@
           "offline": "{panel} can't reach lumilang.ai, where panels get their updates. Check that it has internet access, then press again.",
           "battery": "The battery of {panel} is too low for an update. Charge it, then press again.",
           "failed": "{panel} did not install the update and keeps the firmware it runs. Its settings say why, under *Update*.",
-          "no_answer": "{panel} did not answer. Check its power and Wi-Fi, then press again.",
+          "no_answer": "{panel} did not answer. It may be installing the update already: wait two minutes. If this repair is still there, check the panel's power and Wi-Fi, then press again.",
           "panel_not_loaded": "The panel is not loaded. Check it under Settings → Devices & services."
         }
       }

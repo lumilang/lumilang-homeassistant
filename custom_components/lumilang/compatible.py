@@ -27,7 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 SPEAKS = (1, 1)  # the oldest and newest number of the contract home-panel this integration speaks
 # The signed manifest every panel reads by itself. The panel fetches it, Home Assistant never does.
 UPDATE_PAGE = "https://lumilang.ai/install/firmware/firmware.json"
-ANSWER_SECONDS = 60
+ANSWER_SECONDS = 90
 
 PANEL_OUTDATED = "panel_outdated"
 HOME_OUTDATED = "integration_outdated"
@@ -104,6 +104,7 @@ async def async_ask(panel: DisplayPanel) -> str:
     if panel.update_steps is not None:
         return UPDATING
     said: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+    ran = panel.data.announce.get("fw")
 
     @callback
     def heard(payload: str) -> None:
@@ -111,7 +112,13 @@ async def async_ask(panel: DisplayPanel) -> str:
         if state != "checking" and not said.done():
             said.set_result(state)
 
+    @callback
+    def back() -> None:  # a panel short of memory says nothing while it downloads: other firmware is the answer
+        if panel.data.announce.get("fw") != ran and not said.done():
+            said.set_result("installed - restarting")
+
     panel.update_steps = heard
+    listening = panel.async_add_listener(back)
     try:
         await panel.transport.async_publish(panel.topic(DN_UPDATE), UPDATE_PAGE, retain=False)
         async with asyncio.timeout(ANSWER_SECONDS):
@@ -119,6 +126,7 @@ async def async_ask(panel: DisplayPanel) -> str:
     except (TimeoutError, HomeAssistantError):
         return NO_ANSWER
     finally:
+        listening()
         panel.update_steps = None
     _LOGGER.info("%s was asked to update: %s", panel.panel_id, state)
     return UPDATING if state in firmware.GOING else ANSWERS.get(state, FAILED)
