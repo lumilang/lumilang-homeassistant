@@ -179,8 +179,8 @@ describe("the cards are never blank", () => {
     const b = board("dlc35010r"), hass = { states: { ...states, ...demoFeatured(((k: string) => k) as any) } } as any;
     const c = { ...initialChoice({ name: "W", board: b.id, area_id: null }, b), start: "weather" };
     const design = designOf(c, draft(c), hass, b, []);
-    expect(design).toMatchObject({ pages: [{ layout: "focus", tiles: [{ entity: "weather.home", size: "2x2" }] }] });
-    const own = compileDesign(design, b, info, hass, 0, undefined, demoKnown(((k: string) => k) as any));
+    expect(design).toMatchObject({ layout: "flow", pages: [{ tiles: [{ entity: "weather.home", size: "2x2" }] }] });
+    const own = compileDesign({ ...design, layout: "focus" }, b, info, hass, 0, undefined, demoKnown(((k: string) => k) as any));
     const doc = JSON.stringify(own.compiled.screen!.document);
     expect(doc).toContain('"font":"display"');
     expect(own.values["t0.highs"]).toEqual(["18°", "21°", "14°", "15°", "19°", "12°", "16°"].slice(0, own.values["t0.highs"].length));

@@ -1,5 +1,6 @@
 /* The editor's websocket contract with the integration: docs/api.md §1. */
 import type { CompilerInfo } from "../compile/index";
+import type { EnergySetup } from "../compile/energy";
 import type { Wired, Wiring } from "../model/wiring";
 import type { Json } from "../compile/py";
 
@@ -222,6 +223,9 @@ export interface Compiled {
   /** Each binding's type check, by tile (designs/compile; the integration's only). */
   wiring?: Wired[];
 }
+
+/** Devices for a picture that Home Assistant need not have (samples.py), and the Energy setup of it. */
+export interface Sample { states: Record<string, { state: string; attributes: object }>; energy?: EnergySetup }
 
 /** A compiled page as a panel is sent it: `values` are its bindings as they are now, `theme` its dn/lumilang/theme. */
 export interface Screen {
@@ -957,11 +961,12 @@ export interface Api {
   deleteTheme(id: string): Promise<void>;
   /**
    * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
-   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
+   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given. `sample`: devices
+   * drawn as if Home Assistant had them.
    */
   /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
   subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
-  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
+  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[]; sample?: Sample }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
   assign(designId: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;

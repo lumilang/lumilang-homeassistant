@@ -2,7 +2,7 @@
  * card), else designs/compile; the drawing is the hidden renderer's (Snapshots), asked once the card is in view. */
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Api, Board, Compiled, CustomTheme, Design, Screen, Tile } from "../api/types";
+import type { Api, Board, Compiled, CustomTheme, Design, Sample, Screen, Tile } from "../api/types";
 import { compileDesign, type CompilerInfo } from "../compile/index";
 import type { Hass } from "../hass";
 import { Glass } from "../editor/Glass";
@@ -39,7 +39,14 @@ export interface Compiler {
 export type LiveScreen = Screen & { shown?: Record<string, string> };
 export const worn = (s: Screen | null, live: Live | null): LiveScreen | null => (s && live ? { ...s, theme: live.message, shown: live.shown } : s);
 
-export function compilerOf(api: Api, board: Board, hass: Hass, info: CompilerInfo | null | undefined, known?: (binding: Obj) => Json | undefined): Compiler {
+/** A screen with what only Home Assistant would know taken from the demo. */
+const told = (s: Screen, known?: (binding: Obj) => Json | undefined): Screen => {
+  if (!known) return s;
+  const values = Object.entries((s as { bindings?: Record<string, Obj> }).bindings ?? {}).flatMap(([k, b]) => { const v = known(b); return v === undefined ? [] : [[k, v] as const]; });
+  return { ...s, values: { ...s.values, ...Object.fromEntries(values) } } as Screen;
+};
+
+export function compilerOf(api: Api, board: Board, hass: Hass, info: CompilerInfo | null | undefined, known?: (binding: Obj) => Json | undefined, sample?: Sample): Compiler {
   const own = (d: Design, page: number) => {
     if (!info) return null;
     try { return compileDesign(d, board, info, hass, page, undefined, known).compiled; } catch { return null; }
@@ -56,7 +63,9 @@ export function compilerOf(api: Api, board: Board, hass: Hass, info: CompilerInf
         p = (async () => {
           const t0 = performance.now(), c = own(d, page);
           (globalThis as { __dfSetupPerf?: { compiled?(ms: number): void } }).__dfSetupPerf?.compiled?.(performance.now() - t0); // perf/setup.mjs
-          return c?.screen ?? (await api.compile(d, board.id, { page, preview: true })).screen ?? null;
+          if (c?.screen) return c.screen;
+          const s = (await api.compile(d, board.id, { page, preview: true, ...(sample ? { sample } : {}) })).screen;
+          return s ? told(s, known) : null;
         })();
         // A screen that can't be compiled (an energy tile without an Energy setup) is asked again with the next states.
         p = p.catch(() => null);

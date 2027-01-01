@@ -125,17 +125,19 @@ function LookStep({ board, choice, onChoice, themes, snaps, info, mode }: { boar
   const mine = useMemo(() => (choice.picked.length ? choice.picked : sampleOf(hass, choice.area_id, ids)), [choice.picked, choice.area_id, ids]);
   // Too few devices of the person's own to fill a layout: a demo home fills the cards (drawn only, never added).
   const demo = mine.length < 3;
-  const drawHass = useMemo(() => {
+  const [drawHass, sample] = useMemo(() => {
     // Each promoted design shows an entity of its own; a domain Home Assistant lacks is drawn from the demo's.
     const states = { ...demoFeatured(t), ...demoStates(t) };
     const energy = demoEnergy(t);
     const more = Object.fromEntries(Object.entries(states).filter(([id]) => demo || !entityOf(hass, id.split(".")[0])));
-    return { ...hass, states: { ...energy, ...more, ...hass.states } };
+    const added = { ...energy, ...more };
+    const shown = Object.fromEntries(Object.entries(added).map(([id, { state, attributes }]) => [id, { state, attributes }]));
+    return [{ ...hass, states: { ...added, ...hass.states } }, { states: shown, energy: demoSetup(t) }] as const;
   }, [demo, hass, t]);
   const devices = useMemo(() => (demo ? sampleOf(drawHass, null, [...mine, ...Object.keys(demoStates(t))]) : mine), [demo, mine, drawHass]);
   // The cards' compile has a demo Energy setup, as its states have the sensors: the energy design is drawn, never empty.
   const demoInfo = useMemo(() => info && { ...info, energy: demoSetup(t) }, [info, t]);
-  const compiler = useMemo(() => compilerOf(api, board, drawHass, demoInfo, demoKnown(t)), [drawHass, demoInfo, t]);
+  const compiler = useMemo(() => compilerOf(api, board, drawHass, demoInfo, demoKnown(t), sample), [drawHass, demoInfo, t]);
   const natural = naturalLayout(board);
   const styles = [...BUILTIN_STYLES.map((s) => ({ id: s as string, name: t(`inspector.theme.${s}` as Key), hint: t(`setup.style.${s}` as Key) })),
     ...themes.map((x) => ({ id: lookOf(x.id), name: x.name, hint: t("setup.style.custom") }))];
