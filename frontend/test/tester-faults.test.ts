@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Panel } from "../src/api/types";
 import { matches, paletteItems } from "../src/editor/Palette";
 import { translator } from "../src/i18n";
-import { FALLBACK_BOARDS, boardById, otherSizes, shownOn } from "../src/model/boards";
+import { FALLBACK_BOARDS, boardById, otherSizes, shownOn, viewedOn } from "../src/model/boards";
 
 const st = (entity_id: string, friendly_name: string) => ({ entity_id, state: "on", attributes: { friendly_name } });
 
@@ -31,6 +31,8 @@ describe("the size shown", () => {
     const both = [on("a", 1280, 800), on("b", 800, 480), on("c", 480, 320)];
     expect([shownOn(crow, both, "d").w, shownOn(crow, both, "d", "b").w]).toEqual([480, 800]);
     expect(otherSizes(crow, both, "d").map((p) => p.panel_id)).toEqual(["a", "b"]);
+    // Looked at on the panel that shows it, until somebody picks another or one has the size it was made for.
+    expect([viewedOn(crow, both, "d"), viewedOn(crow, both.slice(0, 2), "d"), viewedOn(crow, both, "d", "b"), viewedOn(crow, both.slice(0, 2), "d", ""), viewedOn(crow, [], "d", "b")]).toEqual(["", "a", "b", "", ""]);
     expect(shownOn(crow, [{ ...on("a", 0, 0), display: null }], "d")).toBe(crow);
   });
 });

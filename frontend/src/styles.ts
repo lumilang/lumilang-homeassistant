@@ -555,6 +555,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .page-dots button { position: absolute; z-index: 3; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .page-dots button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
 .edit .tile.hit { background: none; border-color: transparent; cursor: grab; touch-action: none; }
+.glass.round:has(.tile.hit:is(:hover, .sel, .leaves))::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 2px solid var(--g-edit); border-radius: 50%; pointer-events: none; }
+.glass.round:has(.tile.hit.sel)::after { border: 3px solid var(--primary-color); } .glass.round:has(.tile.hit.leaves)::after { border-color: var(--warning-color); }
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .stage.plain .tile.hit.leaves { outline-color: var(--warning-color); }

@@ -4,7 +4,7 @@ import type { MutableRef } from "preact/hooks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
-import { gridFor, insertAt, placesFreely, tileBox, type Box } from "../model/layout";
+import { gridFor, headerOf, insertAt, placesFreely, tileBox, type Box } from "../model/layout";
 import { Icon } from "../ui/Icon";
 import { isDrawing } from "../model/drawing";
 import { consumeClickSuppression } from "./drag";
@@ -193,7 +193,7 @@ export function Canvas(p: CanvasProps) {
     measure();
     return () => ro.disconnect();
   }, []);
-  const g = gridFor(p.board, p.drawn?.laid ?? p.laid, p.design.header), free = placesFreely(p.drawn?.laid ?? p.laid, p.board);
+  const g = gridFor(p.board, p.drawn?.laid ?? p.laid, headerOf(p.design)), free = placesFreely(p.drawn?.laid ?? p.laid, p.board);
   const paper = isPaper(p.board);
   // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
   const small = room.w < PAGER_SMALL, turns = p.pages > 1 || p.pager.at > 0, keys = pagerRoom(small, turns, true);
@@ -411,7 +411,7 @@ export function Canvas(p: CanvasProps) {
   const gridW = g.wMm - 2 * g.padMm;
   // The width of a text of `n` letters drawn in `mm`-high lines, by the average letter (compile NAME_EM).
   const textMm = (n: number, lineMm: number, lines = 1) => (lines > 1 ? Infinity : n * 0.5 * lineMm / 1.2);
-  const bandOn = p.mode === "edit" && !p.blank && p.design.header === "title" && p.page < p.design.pages.length && !!p.onPageTitle;
+  const bandOn = p.mode === "edit" && !p.blank && headerOf(p.design) === "title" && p.page < p.design.pages.length && !!p.onPageTitle;
   const radius = g.round ? g.rowMm / 2 : Math.min(3, g.rowMm * 0.2);
   const plain = (live?.level ?? 0) >= LEVELS;
   // The page dots as targets: kept while the page they turned to is still being drawn, so the keyboard's focus stays.

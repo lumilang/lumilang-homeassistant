@@ -8,10 +8,10 @@ import { ShareSheet } from "../store/ShareSheet";
 import { useSharing } from "../store/sharing";
 import type { Key } from "../i18n";
 import { tileKind } from "../setup/model";
-import { boardById, FALLBACK_BOARDS, otherSizes, shownOn } from "../model/boards";
+import { boardById, FALLBACK_BOARDS, otherSizes, shownOn, viewedOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
-import { designPageOf, flatIndex, fromFlat, gridFor, localCompile, movedUp, pagesOf, placesFreely, seated } from "../model/layout";
+import { designPageOf, flatIndex, fromFlat, gridFor, headerOf, localCompile, movedUp, pagesOf, placesFreely, seated } from "../model/layout";
 import { interim } from "./interim";
 import { D } from "../compile/data";
 import { make } from "../model/kinds";
@@ -311,17 +311,18 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return () => { window.removeEventListener("pagehide", keepDraft); endName.current?.(); gone.current = true; leave.guard = null; keepDraft(); };
   }, []);
 
-  const [viewOn, setViewOn] = useState<string>(); // the panel of another size it is looked at on
-  /** The board it was designed for, as a panel of that size announces it; or the panel picked to look at it on. */
-  const boardOf = (d: Design) => shownOn(boardById(boards, d.board), panels, d.id, viewOn);
+  const [viewPicked, setViewPicked] = useState<string>(); // the panel it is looked at on, once picked
+  /** The board it was designed for, as a panel of that size announces it; or the panel it is looked at on. */
+  const boardOf = (d: Design) => { const b = boardById(boards, d.board); return shownOn(b, panels, d.id, viewedOn(b, panels, d.id, viewPicked)); };
   // One object while its inputs hold: shownOn makes a new one, and the glass and the local compile key on it.
-  const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels, viewOn]);
+  const board = useMemo(() => (design ? boardOf(design) : boardById(boards, undefined)), [design?.board, design?.id, boards, panels, viewPicked]);
   const made = design && boardById(boards, design.board), elsewhereOn = made ? otherSizes(made, panels, design.id) : [];
+  const viewOn = made ? viewedOn(made, panels, design.id, viewPicked) : "";
   /** One press from the size it was designed for to a panel of another size that shows it: the view alone, never the design. */
   const viewAs = made && elsewhereOn.length > 0 && (
     <div class="seg view" role="group" aria-label={t("size.view")}>
-      {[{ panel_id: undefined, name: made.name }, ...elsewhereOn].map((x) => (
-        <button aria-pressed={(elsewhereOn.some((p) => p.panel_id === viewOn) ? viewOn : undefined) === x.panel_id} title={x.name} onClick={() => { setViewOn(x.panel_id); setSub(0); }}><span>{x.name}</span></button>))}
+      {[{ panel_id: "", name: made.name }, ...elsewhereOn].map((x) => (
+        <button aria-pressed={viewOn === x.panel_id} title={x.name} onClick={() => { setViewPicked(x.panel_id); setSub(0); }}><span>{x.name}</span></button>))}
     </div>
   );
   // A custom theme's saved version is part of what is drawn: a save of the theme draws the glass again.
@@ -367,7 +368,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const base = useRef<{ board: string; c: Compiled; d: Design } | null>(null); // Home Assistant's last screen, whose frame the browser's own take
   const meanwhile = (from: { d: Design; c: Compiled }, d: Design, b: Board, c: Compiled, pg: number) => {
     const at = c.layout.find((l) => l.page === pg);
-    return from.c.screen && at ? interim(from.c.screen, from.d, d, at, c.pages, gridFor(b, at, d.header), b.touch, (x) => x.name || (x.entity ? friendlyName(hass, x.entity) : t("drawing.name")), (x, tid, icon) => {
+    return from.c.screen && at ? interim(from.c.screen, from.d, d, at, c.pages, gridFor(b, at, headerOf(d)), b.touch, (x) => x.name || (x.entity ? friendlyName(hass, x.entity) : t("drawing.name")), (x, tid, icon) => {
       const st = hass.states[x.entity ?? ""], own = D.kinds.icons;
       if (!st) return null;
       const size = tileSize(x, st), alone = size === "2x2" && d.pages.some((p) => p.tiles.length === 1 && p.tiles[0] === x);
@@ -601,7 +602,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setSub(0);
   };
   shownLaid.current = laid;
-  const g = gridFor(board, laid, design.header);
+  const g = gridFor(board, laid, headerOf(design));
   // A "+" or a drop gives the tile that cell (HA-50), which only the page's first screen has; elsewhere it says the order.
   const inCells = (l: LaidPage) => placesFreely(l, board) && subRef.current === 0;
   const findings = new Map<number, Finding>();

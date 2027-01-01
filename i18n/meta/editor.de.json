@@ -3981,11 +3981,6 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
-  "setup.screen_of": {
-    "sha": "a96e951c0411",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
   "editor.page_deleted": {
     "sha": "2b6ba8e4b147",
     "review": "machine",
@@ -6119,11 +6114,6 @@
   },
   "editor.where.pages": {
     "sha": "78ff9e8ef7c3",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "editor.where.screens": {
-    "sha": "4af65b7873d8",
     "review": "machine",
     "by": "claude-opus-5-5"
   },

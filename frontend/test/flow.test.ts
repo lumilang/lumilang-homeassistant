@@ -8,7 +8,7 @@ import { marked, type MarkSpec } from "../src/editor/marks";
 import { fitScale } from "../src/editor/Glass";
 import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import * as ops from "../src/model/design";
-import { arrange, gridFor, localCompile, sizeClass } from "../src/model/layout";
+import { arrange, gridFor, headerOf, localCompile, sizeClass } from "../src/model/layout";
 import { shape } from "../src/model/tiles";
 import { fakeHass } from "./fixtures";
 import { readFileSync } from "node:fs";
@@ -60,6 +60,10 @@ describe("a design that is one document", () => {
       const b = { ...B("dlc35010r"), w, h, dpi, mm: undefined }, g = gridFor(b), px = fitScale(b, 290, 300);
       expect([px * (g.wMm + 6) <= 290, px * (g.hMm + 6) <= 300, px > 0]).toEqual([true, true, true]);
     }
+  });
+  it("leaves no room for a header over pages that are all a large clock, whatever header is saved", () => {
+    const d = design(), night = { ...d, header: "status" as const, pages: d.pages.map((p) => ({ ...p, keys: true })) };
+    expect([headerOf(d), headerOf({ ...d, header: "title" }), headerOf(night), headerOf({ ...night, pages: [...night.pages, ...d.pages] })]).toEqual([undefined, "title", "none", "status"]);
   });
   it("adds, moves, resizes and removes a tile and sends one to a second page", () => {
     let d = ops.addTile(design(2), 0, 1, { entity: "switch.coffee" });

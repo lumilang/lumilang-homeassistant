@@ -68,6 +68,15 @@ export function boardById(all: Board[], id: string | null | undefined): Board {
 export const otherSizes = (board: Board, panels: Panel[], designId: string | undefined): Panel[] =>
   panels.filter((p) => designId && p.design_id === designId && p.display?.w && p.display.h && !sameGlass(p.display, board));
 
+/** Which panel a design is looked at on: the one picked, else, where no panel showing it has the size it was designed for, the first that shows it, so the
+ * editor counts the pages that hang on the wall. "": the size it was designed for. */
+export function viewedOn(board: Board, panels: Panel[], designId: string | undefined, picked?: string): string {
+  const others = otherSizes(board, panels, designId);
+  if (picked === "" || others.some((p) => p.panel_id === picked)) return picked!;
+  const own = panels.some((p) => p.design_id === designId && p.display?.w && p.display.h && sameGlass(p.display, board));
+  return own ? "" : others[0]?.panel_id ?? "";
+}
+
 /** `board`, the one a design was made for, as a panel of that size showing it announces it: a catalogue board names no
  * features, the panel does (mdi icons, themes), and the dpi it draws at. `view`: a panel of another size to see it on. */
 export function shownOn(board: Board, panels: Panel[], designId: string | undefined, view?: string): Board {

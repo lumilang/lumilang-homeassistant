@@ -1281,15 +1281,15 @@ describe("the editor", () => {
     expect(leave.guard).toBeNull(); // else every later way out asks about a display no longer open
   });
 
-  it("draws the display as on the model it was made for or as on its panel, and looking changes nothing", async () => {
+  it("draws the display as on its panel or as on the model it was made for, and looking changes nothing", async () => {
     const shown = { ...panel, design_id: "k1", display: { w: 480, h: 320, dpi: 165, shape: "rect" } };
     const api = nativeApi({ designs: [{ ...kitchen, board: "amoled_143", panels: ["p1"] }], panels: [shown] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await drawn(1); // the round model it was made for shows one to a screen
+    await drawn(2); // as on the panel that shows it: the editor counts the pages that hang on the wall
     const [made, there] = (await screen.findAllByRole("group", { name: "See it as on" }))[0].querySelectorAll("button");
-    expect([made.getAttribute("aria-pressed"), there.textContent]).toEqual(["true", "Kitchen panel"]);
-    fireEvent.click(there);
-    await drawn(2); // the panel's 480 × 320 glass shows two, and looking changes nothing
+    expect([made.getAttribute("aria-pressed"), there.getAttribute("aria-pressed"), there.textContent]).toEqual(["false", "true", "Kitchen panel"]);
+    fireEvent.click(made);
+    await drawn(1); // the round model it was made for shows one to a screen, and looking changes nothing
     expect(document.querySelector(".savebar")).toBeNull();
   });
 

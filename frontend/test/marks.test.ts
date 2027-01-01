@@ -35,6 +35,13 @@ describe("marks over a compiled document", () => {
     expect(ink.mk_cell_on["border-width"]).toBeGreaterThan(ink.mk_slot["border-width"]);
   });
 
+  it("draws no line across a round glass: its tile is the whole glass, and the ring would cross the clock and the texts", () => {
+    const { doc, laid, spec } = compile("one");
+    const rings = ["mk_t", "mk_hot", "mk_sel", "mk_over", "mk_leaves"], width = (round: boolean) => rings.map((k) => marked(doc, laid, { ...spec, grid: { ...spec.grid, round } }, 0).classes[k]["border-width"]);
+    expect(width(true)).toEqual(rings.map(() => 0));
+    expect(width(false).every((w) => w > 0)).toBe(true);
+  });
+
   it("leaves the document as it is when it has no root, or when the renderer took no marks", () => {
     const { doc, laid, spec } = compile("one");
     expect(marked(doc, laid, spec, LEVELS)).toBe(doc);

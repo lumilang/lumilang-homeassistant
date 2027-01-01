@@ -55,6 +55,9 @@ const GRIP_MM = 4;
 const ROUND_IN = 0.17;
 const mm = (v: number) => `${+v.toFixed(2)}mm`;
 
+/** A round glass's tile is the whole glass: a line around its place would cross the clock and the texts, so the ring stands on the glass's own edge (styles.ts). */
+const ON_EDGE: Obj = Object.fromEntries(["mk_t", "mk_hot", "mk_sel", "mk_over", "mk_leaves"].map((k) => [k, { "border-width": 0 }]));
+
 function classes(c: MarkColours, radius: string, ink = false): Obj {
   const all: Obj = {
     mk_t: { "border-color": c.line, "border-width": 1, "border-radius": radius },
@@ -187,7 +190,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   });
   if (s.cells && level < 2 && (empty || s.free)) wrapped.push(...freeCells(laid, g.columns, g.rows).map(cellMark));
   const radius = g.round ? mm(g.rowMm / 2) : doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
+  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink), ...(g.round ? ON_EDGE : {}) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
 }
 
 /** The state a marked document is sent with: the pointer's marks. */

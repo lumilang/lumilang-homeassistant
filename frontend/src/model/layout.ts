@@ -46,6 +46,9 @@ export function roomOf(board: Board): { columns: number; rows: number } {
   return { columns, rows };
 }
 
+/** document.py `header_of`: nothing stands over pages that are all a large clock over its keys. */
+export const headerOf = ({ header, pages }: Pick<Design, "header" | "pages">): Header | undefined => (pages.length && pages.every((p) => p.keys) ? "none" : header);
+
 /** document.py `_box`: the room of a page on `board` and its cells there, `laid` being the page: the columns and rows it
  * is divided into, else as many as `board` has room for. */
 export function gridFor(board: Board, laid?: Pick<LaidPage, "columns" | "rows"> | null, header?: Header | null): Grid {
@@ -60,8 +63,7 @@ interface Seat { page: number; col: number; row: number; span: number; rows: num
 interface Sized { span: number; rows: number; low?: number; at?: [number, number] }
 
 /** document.py `arrange`, for a page without headings: a tile with a cell of its own (`at`) keeps it where that is free,
- * each other one takes the first free cells in reading order, on the page of the
- * one before it or, where that saves a page, on an earlier one; a filled page is divided into the columns and rows that
+ * each other one takes the first free cells in reading order, so none is on a later page while an earlier one has room; a filled page is divided into the columns and rows that
  * give its tiles the best shape, and they grow over the cells left free. @req HA-50 */
 export function arrange(sizes: Sized[], shape: string, fill = false, keys = false): Seat[] {
   let [most, lines] = SHAPES[shape];
@@ -71,9 +73,7 @@ export function arrange(sizes: Sized[], shape: string, fill = false, keys = fals
     most = Math.max(1, Math.min(3, sizes.filter(small).length)); lines = 5;
     sizes = sizes.map((t) => ({ span: small(t) ? 1 : 3, rows: small(t) ? 2 : 3, at: t.at }));
   }
-  const last = (all: Seat[]) => Math.max(0, ...all.map((p) => p.page)), own = sizes.map((t) => t.at), wide = SHAPES[shape][0];
-  let out = seats(sizes, most, lines, wide, own);
-  if (last(out)) { const packed = seats(sizes, most, lines, wide, own, true); if (last(packed) < last(out)) out = packed; }
+  const out = seats(sizes, most, lines, SHAPES[shape][0], sizes.map((t) => t.at));
   if (!fill && !keys) return out;
   for (let page = Math.max(-1, ...out.map((p) => p.page)); page >= 0; page--) {
     const ids = out.flatMap((p, i) => (p.page === page ? [i] : [])), here = ids.map((i) => out[i]);
@@ -99,7 +99,7 @@ function claim(taken: Set<number>, { page, col, row, span, rows, cols }: Seat, l
   return true;
 }
 
-function seats(sizes: Sized[], columns: number, lines: number, most: number, own: ([number, number] | undefined)[], dense = false): Seat[] {
+function seats(sizes: Sized[], columns: number, lines: number, most: number, own: ([number, number] | undefined)[]): Seat[] {
   const taken = new Set<number>(), out: Seat[] = [];
   const take = (i: number, page: number, col: number, row: number): boolean => {
     const { span, rows, low } = sizes[i], seat: [number, number] = [Math.min(span, columns), Math.min((low! > 0 && (most === 2 || lines === 1) ? low! : rows), lines)];
@@ -109,12 +109,7 @@ function seats(sizes: Sized[], columns: number, lines: number, most: number, own
     return true;
   };
   own.forEach((at, i) => at && take(i, 0, ...at));
-  let from = 0; // the page of the tile before: those after it stay after it
-  sizes.forEach((_, i) => {
-    if (out[i]) return;
-    for (let k = from * columns * lines; !out[i]; k++) take(i, Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines);
-    if (!dense) from = (out as Seat[])[i].page;
-  });
+  sizes.forEach((_, i) => { for (let k = 0; !out[i]; k++) take(i, Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines); });
   return out;
 }
 
