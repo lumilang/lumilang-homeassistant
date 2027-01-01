@@ -633,3 +633,10 @@ def test_five_tiles_stay_on_one_card_of_five_rows() -> None:
     tiles = [{"entity": e} for e in ("light.kitchen", "switch.coffee", "cover.blind", "scene.evening")]
     screen = SPEC_SCHEMA({"pages": [{"title": "Home", "tiles": [*tiles, {"entity": "climate.living"}]}]})
     assert compile_spec(screen, displays.Display(498, 310, 119, nodes=200, card="one"), CTX)["pages"] == 1
+
+
+@pytest.mark.parametrize(("second", "headed"), [("sections", True), ("list", False)])
+def test_headings_come_from_an_old_design_whose_pages_all_had_them(second: str, headed: bool) -> None:
+    """One page of groups gives the design's other pages no headings.  @req HA-311"""
+    old = [{"layout": kind, "tiles": ["light.desk"]} for kind in ("sections", second)]
+    assert SPEC_SCHEMA({"pages": old}).get("grouped", False) is headed

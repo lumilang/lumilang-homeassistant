@@ -78,7 +78,10 @@ async function screens(page, n) {
       await page.waitForTimeout(80);
       if ((await where())[0] !== 0) break;
     }
-    await page.locator(S(".glass .tile.hit")).first().waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => { // the glass has turned to the screen the editor shows
+      const r = document.querySelector("lumilang-displays").shadowRoot, hits = [...r.querySelectorAll(".glass .tile.hit")].map((t) => t.dataset.index);
+      return hits.length && hits.sort().join() === r.querySelector("section.center").dataset.tiles.split(",").sort().join();
+    }, null, { timeout: 30000 });
     await page.waitForTimeout(150);
     const g = await glass(page);
     assert.equal(g.alert, null, `screen ${k + 1}: ${g.alert}`);

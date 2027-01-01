@@ -282,12 +282,13 @@ def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _one_form(spec: dict[str, Any]) -> dict[str, Any]:
     """A spec from before every screen was one document (HA-311): its tiles and pages stay, a bedside page gets the
-    large clock that made it one, groups keep their headings, and where tiles stood on one size of screen is let go."""
-    pages = []
-    for page in spec.get("pages", [spec] if "tiles" in spec else []):
+    large clock that made it one, a design all in groups keeps their headings, and where tiles stood on one size of
+    screen is let go."""
+    pages, were = [], spec.get("pages", [spec] if "tiles" in spec else [])
+    if were and all((page.get("layout") or spec.get("layout")) == "sections" for page in were):
+        spec = {**spec, "grouped": True}
+    for page in were:
         kind, tiles = page.get("layout") or spec.get("layout"), page["tiles"]
-        if kind == "sections":
-            spec = {**spec, "grouped": True}
         if kind == "bedside" and not any(t.get("tile") == "clock" for t in tiles):
             tiles = [dict(BEDSIDE), *tiles]
         tiles = [{k: v for k, v in t.items() if k != "at"} for t in tiles]
