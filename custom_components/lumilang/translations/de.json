@@ -1062,6 +1062,52 @@
       "title": "{panel} hat seinen Bildschirm abgelehnt",
       "description": "**Warum:** {panel} hat {what} abgelehnt und zeigt weiter seinen vorigen Bildschirm; als Grund nannte es `{why}`.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
+    "panel_outdated": {
+      "title": "{panel} braucht ein Update",
+      "fix_flow": {
+        "step": {
+          "update": {
+            "title": "{panel} aktualisieren",
+            "description": "**Warum:** Die Firmware auf {panel} ist zu alt für diese Version von LumiLang in Home Assistant. Das Panel behält bis zum Update seinen letzten Bildschirm. Home Assistant hat es schon um ein Update gebeten.\n\n**Lösung:** Drücke auf *Absenden*, um erneut darum zu bitten. Das Panel lädt das Update von lumilang.ai und startet neu."
+          }
+        },
+        "abort": {
+          "updating": "{panel} installiert ein Update. Das Panel startet selbst neu, und diese Reparatur verschwindet, wenn das Problem behoben ist.",
+          "newest": "Für {panel} gibt es noch keine neuere Firmware. Panels suchen jede Stunde danach.",
+          "off": "Auf {panel} sind Updates ausgeschaltet. Schalte sie in den Einstellungen des Panels ein und drücke dann erneut.",
+          "offline": "{panel} erreicht lumilang.ai nicht, woher Panels ihre Updates holen. Prüfe, ob das Panel Internetzugang hat, und drücke dann erneut.",
+          "battery": "Der Akku von {panel} ist zu schwach für ein Update. Lade ihn und drücke dann erneut.",
+          "failed": "{panel} hat das Update nicht installiert und behält seine Firmware. Der Grund steht in den Einstellungen des Panels unter *Update*.",
+          "no_answer": "{panel} hat nicht geantwortet. Prüfe Strom und WLAN und drücke dann erneut.",
+          "panel_not_loaded": "Das Panel ist nicht geladen. Prüfe es unter Einstellungen → Geräte & Dienste."
+        }
+      }
+    },
+    "integration_outdated": {
+      "title": "{panel} braucht ein neueres LumiLang in Home Assistant",
+      "description": "**Warum:** {panel} hat sich selbst aktualisiert, und seine Firmware arbeitet mit dieser Version von LumiLang nicht mehr zusammen. Das Panel behält seinen letzten Bildschirm.\n\n**Lösung:** Aktualisiere LumiLang, zum Beispiel in HACS, und starte Home Assistant neu. Du musst das Panel nicht neu hinzufügen. Diese Reparatur verschwindet dann."
+    },
+    "screen_drawn_partly": {
+      "title": "{panel} kann seinen Bildschirm nicht ganz anzeigen",
+      "fix_flow": {
+        "step": {
+          "update": {
+            "title": "{panel} aktualisieren",
+            "description": "**Warum:** Der Bildschirm nutzt etwas, das die Firmware auf {panel} noch nicht kennt, deshalb fehlt dieser Teil. Der Rest funktioniert.\n\n**Lösung:** Drücke auf *Absenden*, um das Panel zu aktualisieren. Es lädt das Update von lumilang.ai und startet neu."
+          }
+        },
+        "abort": {
+          "updating": "{panel} installiert ein Update. Das Panel startet selbst neu, und diese Reparatur verschwindet, wenn das Problem behoben ist.",
+          "newest": "Für {panel} gibt es noch keine neuere Firmware. Panels suchen jede Stunde danach.",
+          "off": "Auf {panel} sind Updates ausgeschaltet. Schalte sie in den Einstellungen des Panels ein und drücke dann erneut.",
+          "offline": "{panel} erreicht lumilang.ai nicht, woher Panels ihre Updates holen. Prüfe, ob das Panel Internetzugang hat, und drücke dann erneut.",
+          "battery": "Der Akku von {panel} ist zu schwach für ein Update. Lade ihn und drücke dann erneut.",
+          "failed": "{panel} hat das Update nicht installiert und behält seine Firmware. Der Grund steht in den Einstellungen des Panels unter *Update*.",
+          "no_answer": "{panel} hat nicht geantwortet. Prüfe Strom und WLAN und drücke dann erneut.",
+          "panel_not_loaded": "Das Panel ist nicht geladen. Prüfe es unter Einstellungen → Geräte & Dienste."
+        }
+      }
+    },
     "ws_unavailable": {
       "title": "Die WebSocket-Verbindung ist nicht verfügbar",
       "description": "**Warum:** Der Broker, den LumiLang den Panels über einen WebSocket anbietet, konnte nicht starten: {reason}\n\n**Lösung:** Solange er das nicht tut, kann sich kein Panel verbinden. Aktualisiere LumiLang und starte Home Assistant neu; bleibt die Meldung nach einem Update bestehen, melde die obige Zeile."

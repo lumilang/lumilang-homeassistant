@@ -30,6 +30,7 @@ from . import (
     card,
     checks,
     claim,
+    compatible,
     cycle,
     discovery_lan,
     draft,
@@ -536,6 +537,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await wslink.async_revoke(hass, entry.data[CONF_PANEL_ID])
     if (bus := hass.data.get(virtual.BUS)) is not None:
         bus.forget(entry.data[CONF_PANEL_ID])
+    compatible.async_forget(hass, entry.entry_id)
     for key in (f"{DOMAIN}.{entry.entry_id}", f"{DOMAIN}.{entry.entry_id}.cycle"):  # panel.py's and cycle.py's
         await Store(hass, 1, key).async_remove()
 

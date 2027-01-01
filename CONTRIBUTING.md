@@ -16,6 +16,9 @@ open an issue to arrange it.
 - Branch from `main`, one change per pull request, titled as a full sentence.
 - CI (`test`, `validate`, `e2e`) runs on every pull request. `main` takes it through the merge queue, which runs them
   once more on the merged result.
+- A change to what Home Assistant says to a panel, the AI service or the website works with their last release, both ways:
+  [the rule](https://github.com/lumilang/lumilang-interfaces/blob/main/contracts/README.md). `scripts/versions_e2e.sh integration`
+  tries it with the last released panel firmware. The pull request says in one line what was tried (`Tried with: …`).
 - A change a person can see adds `changelog.d/<slug>.<kind>.md` (`added`, `changed`, `fixed`, ...; `none` with a reason
   when nothing shows) and does not edit CHANGELOG.md: the release writes the files into it
   ([changelog.d](changelog.d/README.md)). `displays.js` and `editor.js` are built, not committed: `scripts/build_frontend.sh`.

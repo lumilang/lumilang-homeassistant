@@ -42,6 +42,7 @@ import voluptuous as vol
 from . import (
     asking,
     assistant_document,
+    compatible,
     control,
     controls,
     display as displays,
@@ -260,6 +261,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.setpoints = setpoints.Setpoints(hass)  # a run of setpoint taps goes to the device once
         self.replies = control.Replies()  # control commands waiting for the panel's `@@` line
         self.update_steps: Callable[[str], None] | None = None  # a firmware install's ear for up/update
+        self.update_asked: Any = None  # the firmware too old to talk to that was asked to update (compatible.py)
         self.firmware_refused: str | None = None  # the shipped version it called older than what it ran; kept
         self._managed_for: tuple[Any, Any, bool] | None = None  # the image_of the last dn/update word was for
         self.cycle = Cycle(self)
@@ -504,6 +506,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if msg is not None and msg.get("id", self.panel_id) == self.panel_id:
             before, classes = self.display, self.size_classes
             self._update(announce=msg)
+            compatible.async_judge(self)
             self._heard_ident(msg.get("ident"))
             if self.display != before:
                 self._recompile()
@@ -1187,6 +1190,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._short_of = (str(report.get("what")), time.monotonic()) if short else None
             repairs.async_screen_refused(self.hass, self.config_entry.entry_id, self.config_entry.title, report)
         self._update(**changes)
+        compatible.async_judge(self)
         self._answer_waiters(report)
 
     @callback
@@ -1404,6 +1408,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 if self._release_unsub:
                     self._release_unsub()
                 self._release_unsub = async_call_later(self.hass, SLEEPER_QUIET, self._wake)
+            elif compatible.outdated(self.data.announce):  # it reads none of it as it is meant: its last screen stays
+                if retain:
+                    self._unsent[leaf] = payload
             else:
                 try:
                     await self.transport.async_publish(self.topic(leaf), payload, retain=retain, qos=qos)

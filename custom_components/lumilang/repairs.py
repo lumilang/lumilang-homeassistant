@@ -11,6 +11,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import issue_registry as ir, selector
 import voluptuous as vol
 
+from . import compatible
 from .const import DOMAIN
 from .designs import DESIGNS
 from .health import HEALTH, REPAIRED, UNFIT, candidates, kept, tile_at, with_tile
@@ -257,6 +258,29 @@ class EntityMissingFlow(RepairsFlow):
         )
 
 
+class UpdateFlow(RepairsFlow):
+    """One press asks the panel to update itself; the answer says what comes of it. The repair goes when it is solved,
+    not when it is asked. @req HA-314"""
+
+    def __init__(self, entry_id: str) -> None:
+        self.entry_id = entry_id
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        return await self.async_step_update()
+
+    async def async_step_update(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is None or entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="panel_not_loaded")
+        if user_input is not None:
+            return self.async_abort(
+                reason=await compatible.async_ask(entry.runtime_data), description_placeholders={"panel": entry.title}
+            )
+        return self.async_show_form(
+            step_id="update", data_schema=vol.Schema({}), description_placeholders={"panel": entry.title}
+        )
+
+
 class BindingsFlow(RepairsFlow):
     """A design's broken binding fixed in one step: another entity that fits, the likeliest first, the tile kept as
     what the entity still offers (a feature lost), or the tile removed. Saved like an edit, so its panels follow.
@@ -384,6 +408,8 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict[s
     data = data or {}
     if issue_id.startswith("bindings_broken."):
         return BindingsFlow(str(data.get("design_id")))
+    if issue_id.startswith((compatible.PANEL_OUTDATED, compatible.DRAWN_PARTLY)):
+        return UpdateFlow(str(data.get("entry_id")))
     return EntityMissingFlow(str(data.get("entry_id")), str(data.get("entity_id")))
 
 
