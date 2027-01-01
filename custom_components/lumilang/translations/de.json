@@ -1325,7 +1325,7 @@
       "fp_deleted": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht.",
       "fp_deleted_pending": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht; {failed} waren noch nicht erreichbar und werden gelöscht, sobald der Dienst antwortet (Home Assistant versucht es jede Stunde).",
       "first_display": "Uhr (Beispiel)",
-      "panel_too_old": "{panel} braucht neuere Software, um dieses Design zu zeigen. Installiere zuerst sein Update: Öffne in LumiLang das Panel und drücke „Update installieren“. Bis dahin zeigt es, was es vorher gezeigt hat.",
+      "panel_too_old": "{panel} braucht neuere Software, um dieses Design zu zeigen. Mit Internetverbindung aktualisiert es sich selbst, meist innerhalb einer Stunde; „Update installieren“ in LumiLang macht es sofort. Bis dahin zeigt es, was es vorher gezeigt hat.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang-Panel",
       "panel_in_room": "Panel {area}",

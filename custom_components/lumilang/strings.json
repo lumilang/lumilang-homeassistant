@@ -1325,7 +1325,7 @@
       "fp_deleted": "{deleted} setup records this Home Assistant sent were deleted.",
       "fp_deleted_pending": "{deleted} setup records this Home Assistant sent were deleted; {failed} could not be reached yet and are deleted as soon as the service answers (Home Assistant tries every hour).",
       "first_display": "Clock (sample)",
-      "panel_too_old": "{panel} needs newer software to show this design. Install its update first: in LumiLang, open the panel and press \"Install update\". Until then it shows what it showed before.",
+      "panel_too_old": "{panel} needs newer software to show this design. It updates itself when it is connected to the internet, usually within an hour; \"Install update\" in LumiLang does it at once. Until then it shows what it showed before.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang panel",
       "panel_in_room": "{area} panel",

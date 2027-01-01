@@ -35,7 +35,7 @@ from custom_components.lumilang.repairs import BindingsFlow
 from custom_components.lumilang.spec import SPEC_SCHEMA, SpecError, async_context, compile_spec
 from scripts import browser_compiler
 
-from .conftest import fire
+from .conftest import ANNOUNCE, fire
 
 CAPS = frozenset({*library.CAPS, "mdi"})
 BOARDS = {
@@ -470,6 +470,15 @@ async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeA
     await hass.async_block_till_done()
     with pytest.raises(SpecError, match="needs newer software"):
         await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})
+    store = hass.data[DESIGNS]
+    made = await store.async_create({"name": "K", "spec": {"layout": "grid", "tiles": ["light.desk"]}})
+    await panel.async_show_design(made["id"])
+    await store.async_update(made["id"], {"spec": {**made["spec"], "layout": "flow"}})
+    await hass.async_block_till_done()
+    assert panel.screen["spec"]["layout"] == "grid"  # what it showed stays
+    fire(hass, "up/announce", {**ANNOUNCE, "caps": sorted(CAPS)})
+    await hass.async_block_till_done()
+    assert panel.screen["spec"]["layout"] == "flow"  # updated, it shows the design by itself
 
 
 async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neighbour(hass: HomeAssistant) -> None:
