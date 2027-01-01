@@ -198,7 +198,7 @@ def walls(request, stack, ha, glass, tmp_path) -> Iterator[int]:  # noqa: F811 -
 
 @pytest.mark.parametrize("language", ["de", "en"])
 def test_the_row_under_the_design_fits_with_panels_to_preview_on(stack, chrome, walls, design, language):  # noqa: F811
-    """A second line, never a third, which a low window takes from the design; also while the preview runs.  @req HA-240"""
+    """A second line, never a third, which would come off the design; also while the preview runs.  @req HA-240"""
     did = design("Two pages", [{"entity": "light.kitchen"}, {"tile": "page", "page": 2}], [{"entity": "light.kitchen"}])
     page = open_page(chrome, stack, f"/lumilang/design/{did}", language)
     found = []
