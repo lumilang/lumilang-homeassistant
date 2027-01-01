@@ -668,7 +668,7 @@
        "id": "t1",
        "lines": 2,
        "name": "Kitchen",
-       "say": "{t1.on == 1 && t1.lvl > 0 ? '{round(t1.lvl / 2.55)}%' : t1.word}",
+       "say": "{t1.on == 1 && t1.lvl > 0 ? '{round(t1.lvl / 2.55)}%' : ''}{t1.on == 1 && t1.lvl > 0 ? '' : t1.word}",
        "type": "tile",
        "width": "48.57%"
       }

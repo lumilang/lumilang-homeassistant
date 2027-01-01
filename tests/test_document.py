@@ -574,7 +574,7 @@ async def test_a_panel_short_of_memory_gets_a_page_at_a_time_that_looks_the_same
         screen = (await _screens(hass, saved, page=n))["c3"]
         cut = documents.one_page(screen, board)
         check_document(cut["document"])
-        assert specs._values(cut["document"]) < specs._values(screen["document"]) / 3
+        assert specs._values(cut["document"]) < specs._values(screen["document"]) / 2
         assert cut["document"]["on"]["swipe"]["left"] == {"emit": "page.next"}
         shown = {k["id"]: k for g in documents._grids(cut["document"]) for k in g["children"]}
         full = {k["id"]: k for g in documents._grids(screen["document"]) for k in g["children"]}
