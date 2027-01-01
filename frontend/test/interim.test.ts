@@ -27,6 +27,11 @@ describe("an edit on the glass before Home Assistant answers (HA-1)", () => {
     expect(kids(sized).map((n: any) => [n.id, n.at, n.height])).toEqual([["t0", [24.29, 15], "30.00%"], ["t1", [50, 67.5], "65.00%"], ["t2", [75.71, 15], "30.00%"]]);
     expect(kids(sized)[0].hidden).toBeUndefined();
   });
+  it("a new tile of a component the browser does not hold is its frame too, never nothing", () => {
+    const made = (type: string) => interim(was, design(a, b, c), design(a, b, c, tile("sensor.d")), laid([0, 0, 0], [1, 1, 0], [2, 0, 1], [3, 1, 1]), 1, gridFor(boardById(FALLBACK_BOARDS, "dlc35010r")), true,
+      () => "D", (_, tid) => (tid === "t3" ? { node: { id: tid, type }, state: {}, layers: [] } as never : null))!;
+    expect(["readout", "history_line"].map((type) => kids(made(type))[3].type)).toEqual(["readout", "col"]);
+  });
   it("on a screen without touch nothing is there to press", () => {
     expect(JSON.stringify(after(design(c, a, b), laid([0, 0, 0], [1, 1, 0], [2, 0, 1]), false).document)).not.toMatch(/"on"|"button"|layers/);
   });

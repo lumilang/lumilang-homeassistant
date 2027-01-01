@@ -61,6 +61,8 @@ SAMPLES = (
     ("sensor", "2x1", {"unit_of_measurement": "%"}),
     ("sensor", "2x2", {"unit_of_measurement": "W"}),
     ("binary_sensor", "1x1", {}),
+    ("binary_sensor", "1x1", {"unit_of_measurement": "W"}),
+    ("sun", "1x1", {}),
     ("switch", "1x1", {}),
     ("lock", "1x1", {"supported_features": 1}),
     ("button", "1x1", {}),

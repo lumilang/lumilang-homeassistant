@@ -39,7 +39,8 @@ export function interim(was: Screen, before: Design, after: Design, laid: LaidPa
   };
   const made: Made[] = [], used = new Set<string>();
   const children = laid.tiles.map((t) => {
-    const at = placeOf(g, t), had = nodes.get(`t${t.index}`), own = make(now[t.index], `t${t.index}`, had?.icon);
+    const at = placeOf(g, t), had = nodes.get(`t${t.index}`), fresh = make(now[t.index], `t${t.index}`, had?.icon);
+    const own = fresh && (fresh.node.type in D.kinds.components || fresh.node.type in (page.components ?? {})) ? fresh : null; // else nothing would draw it
     if (own) {
       made.push(own);
       used.add(own.node.type);
