@@ -859,42 +859,12 @@
     "date": "2026-10-06"
   },
   "setup.hint.flow": {
-    "sha": "127d578ba1fc",
+    "sha": "46bcf4ae2d91",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude"
   },
   "setup.hint.grid": {
     "sha": "be2c8cfc1fbe",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "setup.hint.scroll": {
-    "sha": "ca7f5add1c18",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "setup.hint.carousel": {
-    "sha": "02003e794685",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "setup.hint.hero": {
-    "sha": "11fb11dacf23",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "setup.hint.list": {
-    "sha": "e80f7f259429",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "setup.hint.split": {
-    "sha": "18508dc4220f",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "setup.hint.sections": {
-    "sha": "a9840d8f68ab",
     "review": "machine",
     "by": "legacy"
   },

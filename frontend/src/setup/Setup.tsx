@@ -183,7 +183,6 @@ function LookStep({ board, choice, onChoice, themes, snaps, info, mode }: { boar
               <h4>{t(`layout.${l}` as Key)}</h4>
               {hint && <span class="spec">{hint}</span>}
               {why && <span class="chip warn" style={{ justifySelf: "start" }}>{t("compare.fallback", { layout: t(`layout.${to}` as Key) })}</span>}
-              {l === natural && <span class="chip info" style={{ justifySelf: "start" }}>{t("setup.recommended")}</span>}
             </>
           ),
         };
