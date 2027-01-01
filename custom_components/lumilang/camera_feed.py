@@ -327,8 +327,8 @@ class _Raw:
     """What a camera's source last gave, or how it failed, shared by every size of it: asked once, not once a size."""
 
     asked: Hint = (None, None)  # the size its source was asked for
-    data: bytes | None = None
-    at: float = 0.0  # monotonic start of the fetch that gave `data`
+    data: bytes | None = None  # None too once it was dropped to spare memory (`gave`): the times below still hold
+    at: float = 0.0  # monotonic start of the last fetch
     took: float = 0.0  # s it took
     digest: bytes = b""  # of `data`
     given: float = 0.0  # monotonic of when that picture was new
@@ -341,6 +341,11 @@ class _Raw:
         if digest != self.digest:
             self.digest, self.given = digest, now
         self.data, self.took, self.rest = data, now - self.at, min(REST_MOST, REST_SHARE * (now - self.given))
+
+    @property
+    def gave(self) -> bool:
+        """Whether the last fetch is over and gave a picture, held or not."""
+        return self.at > 0 and self.task is None and self.error is None
 
     def ready(self) -> float:
         """Monotonic of when the camera may be asked again."""
@@ -377,7 +382,7 @@ class Slot:
             return 0.0
         failing = max(SLOW_FACTOR * self.took, min(FAILED_MAX_SECONDS, 2.0**self.failures)) if self.failures else 0.0
         ready = self.fetched + max(self.pace, 1 / MOST_FPS, WORK_FACTOR * max(self.work, self.crowd), failing)
-        if self.raw.data is not None and self.raw.at == self.used:  # else another size fetched since
+        if self.raw.gave and self.raw.at == self.used:  # else another size fetched since
             ready = max(ready, self.raw.ready())
         return max(0.0, ready - now)
 
@@ -497,10 +502,11 @@ class CameraFeed:
             self.decoding -= 1
 
     def _spare(self) -> None:
-        """Keep the newest source pictures, HELD_BYTES in all."""
+        """Keep the newest source pictures, HELD_BYTES in all, and the very newest in any case."""
         room = HELD_BYTES
-        for raw in sorted((raw for raw in self.raws.values() if raw.data), key=lambda raw: raw.at, reverse=True):
-            if (room := room - len(raw.data or b"")) < 0:
+        held = sorted((raw for raw in self.raws.values() if raw.data), key=lambda raw: raw.at, reverse=True)
+        for raw in held:
+            if (room := room - len(raw.data or b"")) < 0 and raw is not held[0]:
                 raw.data = None
 
     def _prune(self, now: float) -> None:
@@ -690,6 +696,13 @@ class CameraFeed:
         task.add_done_callback(lambda done: done.cancelled() or done.exception())
         return await asyncio.shield(task)
 
+    async def _rested(self, slot: Slot) -> None:
+        """Before a picture that was dropped is asked for again: the camera gets the rest it would have had."""
+        raw = slot.raw
+        if raw.gave and raw.data is None:
+            ready = max(raw.ready(), raw.at + min(slot.pace, BATTERY_PACE))
+            await _sleep(max(0.0, ready - monotonic()))
+
     def _report(self, slot: Slot) -> None:
         """Tell the tiles that draw this picture, once it has failed FAULT_AFTER times in a row."""
         if not slot.error or slot.failures < FAULT_AFTER:
@@ -722,6 +735,8 @@ class CameraFeed:
         """One snapshot, encoded in every format asked for; on failure the last frames stay."""
         started, waited, why = monotonic(), 0.0, ""
         try:
+            await self._rested(slot)
+            waited = monotonic() - started
             async with asyncio.timeout(FETCH_SECONDS):
                 made = (await self._raw(slot))[1]  # the picture itself is not held while it waits to be decoded
             seen = self.seen.get(slot.entity_id)
@@ -734,15 +749,19 @@ class CameraFeed:
             if same := next((s for s in alike if all(fmt in s.bodies for fmt in formats)), None):
                 slot.bodies = same.bodies
             else:
-                async with self._decoder():
-                    waited = monotonic() - queued
-                    raw, made = slot.raw.data, slot.raw.digest
-                    if raw is None:
+                raw = None
+                while raw is None:
+                    if slot.raw.data is None:  # dropped while it waited: fetched anew, and then the newest in the queue
+                        await self._rested(slot)
                         async with asyncio.timeout(FETCH_SECONDS):
-                            raw, made = await self._raw(slot)
-                    began = monotonic()
-                    args = (raw, slot.box, slot.fit, slot.at, formats)
-                    slot.bodies = await self.hass.async_add_executor_job(_encode, *args)
+                            await self._raw(slot)
+                    async with self._decoder():
+                        if (raw := slot.raw.data) is None:
+                            continue
+                        made, began = slot.raw.digest, monotonic()
+                        args = (raw, slot.box, slot.fit, slot.at, formats)
+                        slot.bodies = await self.hass.async_add_executor_job(_encode, *args)
+                waited += began - queued
             slot.made = made
             slot.work = monotonic() - began  # next to nothing for a picture that stands still
         except TimeoutError:

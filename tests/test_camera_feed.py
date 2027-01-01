@@ -1312,3 +1312,59 @@ async def test_a_picture_for_a_panel_that_is_offline_is_not_kept(hass, clock):  
     clock.now += camera_feed.FORMAT_SECONDS
     feed.link("camera.door", (320, 240), "contain")
     assert feed.raws["camera.door"].data is None
+
+
+@pytest.mark.parametrize(("width", "pace", "rests"), [(320, 0.0, 5.0), (160, 0.0, 5.0), (160, 20.0, 5.0)])
+async def test_a_dropped_picture_costs_a_slow_camera_no_rest(
+    hass, clock, monkeypatch, width, pace, rests
+):  # @req HA-303
+    """It needs 2.5 s for each; the same size, another one and another pace ask it again only after its rest."""
+    feed, asked = camera_feed.CameraFeed(hass), []
+    monkeypatch.setattr(camera_feed, "HELD_BYTES", 1)
+
+    async def slow(_hass, entity, *_size) -> bytes:
+        asked.append((entity, clock.now))
+        clock.now += 2.5 if entity == "camera.slow" else 0.0
+        return png((len(asked) * 37 % 256, 0, 0))
+
+    with patch.object(camera_feed, "_snapshot", slow):
+        await feed.answer(feed.link("camera.slow", (320, 240), "contain"), {}, set())
+        await feed.answer(feed.link("camera.other", (320, 240), "contain"), {}, set())
+        assert feed.raws["camera.slow"].data is None
+        token, ends = feed.link("camera.slow", (width, 240), "contain", pace), clock.now + 10
+        while clock.now < ends and [entity for entity, _ in asked].count("camera.slow") < 2:
+            await feed.answer(token, {}, set())
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 0.1
+    first, second = (when for entity, when in asked if entity == "camera.slow")
+    assert rests <= second - first < rests + 1
+
+
+async def test_a_dropped_picture_is_fetched_again_beside_the_decoding(hass, monkeypatch):  # @req HA-303
+    """Cameras that no longer answer then keep nobody else from a decoding place."""
+    feed, gate, never, calls = camera_feed.CameraFeed(hass), threading.Event(), asyncio.Event(), {}
+    encode = camera_feed._encode
+
+    async def once(_hass, entity, *_size) -> bytes:
+        calls[entity] = calls.get(entity, 0) + 1
+        if calls[entity] > 1:
+            await never.wait()
+        return png((len(calls) * 20, 0, 0))
+
+    monkeypatch.setattr(camera_feed, "_encode", lambda *args: gate.wait(10) and encode(*args))
+    monkeypatch.setattr(camera_feed, "HELD_BYTES", 1)
+    with patch.object(camera_feed, "_snapshot", once):
+        links = [feed.link(f"camera.c{n}", (64, 36), "contain") for n in range(6)]
+        asks = [hass.async_create_task(feed.answer(link, {}, set())) for link in links]
+        for _ in range(500):
+            if len(feed.turns) == 4:
+                break
+            await asyncio.sleep(0.01)
+        gate.set()
+        for _ in range(500):
+            if sum(count > 1 for count in calls.values()) == 3 and not feed.decoding:
+                break
+            await asyncio.sleep(0.01)
+        assert sum(count > 1 for count in calls.values()) == 3 and not feed.turns and not feed.decoding
+        never.set()
+        assert {answer.status for answer in await asyncio.gather(*asks)} == {HTTPStatus.OK}
