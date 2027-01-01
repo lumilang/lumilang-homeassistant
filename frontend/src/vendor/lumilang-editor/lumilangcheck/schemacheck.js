@@ -322,6 +322,9 @@ function altError(val, alts, anyOf) {
   const ok = errs.filter((e) => !e).length;
   if (ok === 1 || (anyOf && ok > 1)) return null;
   if (ok > 1) return ["", `this reads as ${ok} different forms at once`, "Drop the keys that belong to the other forms"];
+  /* the one form whose required keys the value has is the one its author wrote */
+  const meant = typeOf(val) === "object" ? alts.map((b, i) => [(b.$ref ? draft.resolveRef(b) : b).required ?? [], errs[i]]).filter(([keys]) => keys.length && keys.every((key) => key in val)) : [];
+  if (meant.length === 1 && meant[0][1][0]) return meant[0][1];
   const typed = errs.find((e, i) => e[0] || !valueError(val, alts[i], false));
   return typed || ["", "this matches none of the forms this property takes", `Write one of: ${formsText(alts)}`, undefined, { code: "form" }];
 }
