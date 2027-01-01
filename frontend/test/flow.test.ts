@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { Design } from "../src/api/types";
 import { compileDesign } from "../src/compile/index";
 import { marked, type MarkSpec } from "../src/editor/marks";
+import { fitScale } from "../src/editor/Glass";
 import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import { arrange, gridFor, gridOfRows, kindsOf, localCompile, pickLayout } from "../src/model/layout";
@@ -42,6 +43,12 @@ describe("a design that is one document", () => {
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.layout, l.columns, l.tiles.length])))
       .toEqual([[["flow", 2, 6], ["flow", 2, 6], ["flow", 2, 2]], [["flow", 4, 14]]]);
+  });
+  it("is shown whole in a phone's window, whatever glass it is for", () => {
+    for (const [w, h, dpi] of [[320, 240, 143], [480, 320, 165], [800, 480, 133], [1280, 800, 96]]) {
+      const b = { ...B("dlc35010r"), w, h, dpi, mm: undefined }, g = gridFor(b, undefined, undefined, false), px = fitScale(b, 290, 300);
+      expect([px * (g.wMm + 6) <= 290, px * (g.hMm + 6) <= 300, px > 0]).toEqual([true, true, true]);
+    }
   });
   it("adds, moves, resizes and removes a tile and sends one to a second page", () => {
     let d = ops.addTile(design(2), 0, 1, { entity: "switch.coffee" });
