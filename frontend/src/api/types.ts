@@ -24,7 +24,7 @@ export interface Tile {
   entity?: string;
   tile?: string;
   size?: Size;
-  /** Its cell on a grid page, [column, row] from the top left (HA-50); unset, or taken, the first free one. */
+  /** The cell an older version kept; nothing places by it. */
   at?: [number, number];
   name?: string;
   icon?: string;
@@ -59,27 +59,10 @@ export interface Tile {
   made?: { draft: string; at?: string };
 }
 
-/** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
- * strip, one tile a screen, a grid under its first tile drawn across the glass (hero), one scrolling column (list), the
- * first tile as tall as the page beside a grid (split), one scrolling grid in groups under headings (sections), or one
- * document for every screen size, whose panel finds the columns itself (flow, for all pages of a design). */
-export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside" | "flow";
-export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow"];
-/** The layouts a design that is not one document yet is offered ("one tile per page" read as one huge tile): `focus` is
- * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
- * glass still shows one tile a screen by itself (HA-58). */
-export const OFFERED: Layout[] = ["flow", ...LAYOUTS.filter((l) => l !== "focus" && l !== "flow")];
-/** The layouts that keep every tile on one screen and scroll it. */
-export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections"];
-
 export type Header = "status" | "title" | "none";
 
 export interface Page {
   title?: string;
-  /** Overrides the design's layout for this page. */
-  layout?: Layout;
-  /** A grid page's tiles grow over the cells it leaves free. */
-  fill?: boolean;
   tiles: Tile[];
 }
 
@@ -91,8 +74,8 @@ export interface Design {
   theme?: string;
   /** How every tile, sheet and alert is drawn: Standard, Material or Glass (styles.py); absent is Standard. */
   look?: string;
-  /** Unset: a grid (a round or narrow glass shows one tile a screen). */
-  layout?: Layout;
+  /** "flow", one document for every screen; a design of an older version is read as one whatever it says. */
+  layout?: string;
   /** The line over the grid: the panel's time (unset), the page's title, or nothing (HA-50). */
   header?: Header;
   area_id?: string | null;
@@ -141,18 +124,6 @@ export interface Finding {
   /** The tile's position in the design's flat order (all pages, in order). */
   index?: number;
   page?: number;
-  /** `layout_fallback` / `layout_budget`: the layout asked, what the board shows instead, and why. */
-  layout?: Layout | null;
-  to?: Layout;
-  why?: "touch" | "round" | "narrow";
-  /** `layout_budget`: the screens the page was cut into, and the tiles the first holds. */
-  pages?: number;
-  tiles?: number;
-  /** `shortened`: the size asked, and the size it's shown at. */
-  size?: Size;
-  fitted?: Size;
-  /** `more_controls`: the controls a tile gets that it did not have here (document.py CONTROLS). */
-  what?: string[];
   /** `by_hand`: the tile changed by hand; empty: what is around the tiles. */
   name?: string;
   /** `binding_*`: the tile's input the check is about (wiring.py KIND_INPUTS' name: setpoint, brightness…). */
@@ -176,28 +147,15 @@ export interface LaidTile {
   rows: number;
   size: Size;
   shown_size: Size;
-  /** Shown smaller than asked, at `fitted`: as asked it's taller than the glass. */
-  short?: boolean;
-  fitted?: Size;
-  /** A split page's first tile: it holds the left of every row, as tall as the page. */
-  lead?: boolean;
-  /** On a filled screen: the columns and rows the tile holds of its own, before it grew over free cells. */
-  seat?: [number, number];
 }
 
 export interface LaidPage {
   page: number;
   title?: string;
-  /** The layout this screen is laid out in; absent when it is the glass's own (a grid, or focus on a round one). */
-  layout?: Layout;
-  /** A filled screen's rows, sharing the glass's height; absent: the glass's own. */
-  rows?: number;
-  /** The columns this page of a design that is one document has on this board. */
+  /** The columns this page has on this board. */
   columns?: number;
   tiles: LaidTile[];
 }
-
-export type Verdict = "fits" | "split" | "focus" | "scrolls";
 
 export interface Compiled {
   ok?: boolean;
@@ -206,19 +164,6 @@ export interface Compiled {
   pages: number;
   layout: LaidPage[];
   findings: Finding[];
-  verdict?: Verdict;
-  /** A touch glass that pages draws its dots under the grid: their strip, mm (`dots`), and whether it does. */
-  dots?: number | null;
-  dotted?: boolean;
-  /** A page of the screen has a title: the grid keeps air around it (HA-212). */
-  titled?: boolean;
-  /** The sheets its tiles bring, over every page (the editor's own layout only). */
-  sheets?: number;
-  /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */
-  rows_fit?: number;
-  tall?: Record<string, Partial<Record<Size, number>>>;
-  /** By tile index, the least rows and columns a drawn tile (`tile: lumilang`) is drawn whole in (HA-171). */
-  drawn?: Record<string, { rows: number; span: number }>;
   screen?: Screen | null;
   /** Each binding's type check, by tile (designs/compile; the integration's only). */
   wiring?: Wired[];

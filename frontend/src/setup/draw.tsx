@@ -52,7 +52,7 @@ export function compilerOf(api: Api, board: Board, hass: Hass, known?: (binding:
 
 /** `d` compiled in the panel's look while the page is idle: the first colour picked (S8) then compiles nothing either. */
 export function useWarmPanelLook(compiler: Compiler, d: Design, page: number, on: boolean) {
-  const key = on && d.theme !== "panel" ? JSON.stringify([d.pages, d.layout, d.look, page]) : null;
+  const key = on && d.theme !== "panel" ? JSON.stringify([d.pages, d.look, page]) : null;
   useEffect(() => {
     if (!key) return;
     const idle = (globalThis as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 50));
@@ -162,7 +162,7 @@ export function RenderedThumb({ api, board, design, hass, px, label, light, page
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
   const compiler = useMemo(() => compilerOf(api, board, hass), [api, board.id, board.w, board.h, board.dpi, board.shape]);
-  const key = JSON.stringify([design.pages, design.layout, design.theme, design.look, design.header, design.title, board.id, page]);
+  const key = JSON.stringify([design.pages, design.theme, design.look, design.header, design.title, board.id, page]);
   const [shot, setShot] = useState<{ key: string; s: Shot | null } | null>(null);
   useLayoutEffect(() => {
     if (!visible || shot?.key === key) return;

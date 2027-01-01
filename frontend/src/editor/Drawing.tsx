@@ -5,24 +5,14 @@ import { useApp } from "../context";
 import { friendlyName } from "../hass";
 import { devicesOf } from "../model/drawing";
 import { waitsFor } from "../model/placeholder";
-import { SCROLLING } from "../api/types";
-import type { Grid } from "../model/layout";
 import { EntityIcon, Icon } from "../ui/Icon";
 
-export function DrawingInspector({ tile, index, finding, compiled, grid, onTile, onRemove, onChangeAi, onChoose }: {
-  tile: Tile; index: number; finding?: Finding; compiled: Compiled | null; grid: Grid; onTile: (patch: Partial<Tile>) => void; onRemove: () => void; onChangeAi?: () => void; onChoose?: (anchor: DOMRect) => void;
+export function DrawingInspector({ tile, index, finding, compiled, room, onTile, onRemove, onChangeAi, onChoose }: {
+  tile: Tile; index: number; finding?: Finding; compiled: Compiled | null; room: { columns: number; rows: number }; onTile: (patch: Partial<Tile>) => void; onRemove: () => void; onChangeAi?: () => void; onChoose?: (anchor: DOMRect) => void;
 }) {
   const { t, hass } = useApp();
-  const page = compiled?.layout.find((l) => l.tiles.some((x) => x.index === index));
-  const laid = page?.tiles.find((x) => x.index === index);
-  const least = compiled?.drawn?.[String(index)];
+  const laid = compiled?.layout.flatMap((l) => l.tiles).find((x) => x.index === index);
   const rows = laid?.rows ?? tile.rows ?? 1, span = laid?.span ?? (tile.size && tile.size !== "1x1" ? 2 : 1);
-  const scrolls = !!page?.layout && SCROLLING.includes(page.layout);
-  // One tile a screen: there is no size to choose.
-  const one = grid.focus || page?.layout === "focus";
-  const most = scrolls ? Math.max(grid.rows, rows) : grid.rows;
-  const needs = Math.min(least?.rows ?? 1, most);
-  const narrow = (least?.span ?? 1) > 1 && grid.columns > 1;
   const waits = waitsFor(tile);  // a placeholder: the first thing to do is to choose its device
   const devices = devicesOf(tile, hass.states);
   return (
@@ -47,32 +37,20 @@ export function DrawingInspector({ tile, index, finding, compiled, grid, onTile,
         <input id="df-t-name" value={tile.name ?? ""} placeholder={t("drawing.name")} onChange={(e) => onTile({ name: (e.target as HTMLInputElement).value.trim() || undefined })} />
       </div>
       <h3>{t("inspector.size")}</h3>
-      {one ? <p class="fine">{t("inspector.one_size")}</p> : (
-        <>
-          {grid.columns > 1 && (
-            <div class="fld">
-              <span class="lbl" id="df-dr-w">{t("drawing.width")}</span>
-              <div class="sizes" role="group" aria-labelledby="df-dr-w">
-                {[1, 2].map((n) => (
-                  <button aria-pressed={span === n} disabled={narrow && n === 1} aria-describedby={narrow && n === 1 ? "df-dr-narrow" : undefined}
-                    onClick={() => onTile({ size: n === 2 ? "2x1" : "1x1" })}>{t("drawing.columns", { n })}</button>
-                ))}
-              </div>
-              {narrow && <span class="fine" id="df-dr-narrow">{t("drawing.needs_columns")}</span>}
-            </div>
-          )}
-          <div class="fld">
-            <span class="lbl" id="df-dr-h">{t("drawing.height")}</span>
-            <div class="sizes wrap" role="group" aria-labelledby="df-dr-h">
-              {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
-                <button aria-pressed={rows === n} disabled={n < needs} aria-describedby={n < needs ? "df-dr-short" : undefined}
-                  onClick={() => onTile({ rows: n })}>{t("drawing.rows", { n })}</button>
-              ))}
-            </div>
-            {needs > 1 && <span class="fine" id="df-dr-short">{t("drawing.needs_rows", { n: needs })}</span>}
+      {room.columns > 1 && (
+        <div class="fld">
+          <span class="lbl" id="df-dr-w">{t("drawing.width")}</span>
+          <div class="sizes" role="group" aria-labelledby="df-dr-w">
+            {[1, 2].map((n) => <button aria-pressed={span === n} onClick={() => onTile({ size: n === 2 ? "2x1" : "1x1" })}>{t("drawing.columns", { n })}</button>)}
           </div>
-        </>
+        </div>
       )}
+      <div class="fld">
+        <span class="lbl" id="df-dr-h">{t("drawing.height")}</span>
+        <div class="sizes wrap" role="group" aria-labelledby="df-dr-h">
+          {Array.from({ length: Math.max(room.rows, rows) }, (_, i) => i + 1).map((n) => <button aria-pressed={rows === n} onClick={() => onTile({ rows: n })}>{t("drawing.rows", { n })}</button>)}
+        </div>
+      </div>
       <h3>{t("drawing.devices")}</h3>
       {!devices.length && <p class="fine">{t("drawing.no_devices")}</p>}
       {devices.map((d) => (

@@ -68,7 +68,7 @@ export interface GlassProps {
 /** The panel's glass with its bezel, drawn to scale: `s` px for every millimetre of the real panel. What is on it is
  * the children's: the panel's own renderer (Edit layout, Try it) or a thumbnail's drawing. */
 export function Glass(p: GlassProps) {
-  const g = gridFor(p.board, undefined, undefined, false);
+  const g = gridFor(p.board);
   const { s } = p;
   const [gw, gh] = p.px ? [p.board.w * p.px, p.board.h * p.px] : [g.wMm * s, g.hMm * s];
   const bezel = bezelOf(s);
@@ -92,6 +92,6 @@ export function Glass(p: GlassProps) {
 
 /** px/mm that fits a board's glass (with bezel) into w × h px. */
 export function fitScale(board: Board, w: number, h: number): number {
-  const g = gridFor(board, undefined, undefined, false);
+  const g = gridFor(board);
   return Math.max(0.1, Math.min((w - 8) / (g.wMm + 6), (h - 8) / (g.hMm + 6)));
 }

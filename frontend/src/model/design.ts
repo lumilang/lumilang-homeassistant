@@ -1,4 +1,4 @@
-import type { Design, Layout, Page, Size, Tile } from "../api/types";
+import type { Design, Page, Size, Tile } from "../api/types";
 import { clone } from "../util";
 
 /* Every edit is a pure function of the design. Undo keeps only what the user edits (Content): the server owns
@@ -83,24 +83,14 @@ export const updateTile = (d: Design, at: Place, patch: Partial<Tile>): Design =
 
 export const resizeTile = (d: Design, at: Place, size: Size): Design => updateTile(d, at, { size });
 
-/** A tile given its cell on a grid page ([column, row], HA-50); `undefined` lets it take the first free one. */
-export const placeTile = (d: Design, at: Place, cell: [number, number] | undefined): Design => updateTile(d, at, { at: cell });
-
-/** A placeholder filled: `tile` in its cell.  @req HA-292 */
-export const fillPlaceholder = (d: Design, at: Place, tile: Tile): Design =>
-  withPages(d, (p) => { const was = p[at.page].tiles[at.i]; p[at.page].tiles[at.i] = { ...tile, ...(was.at ? { at: was.at } : {}) }; });
+/** A placeholder filled.  @req HA-292 */
+export const fillPlaceholder = (d: Design, at: Place, tile: Tile): Design => withPages(d, (p) => { p[at.page].tiles[at.i] = tile; });
 
 /** Swap the entity, keeping size, name override and actions (editor.md "Changing keeps size, name override and actions"). */
 export const replaceEntity = (d: Design, at: Place, entity: string): Design => updateTile(d, at, { entity, features: undefined });
 
 export const addPage = (d: Design, title: string): Design => withPages(d, (p) => p.push({ title, tiles: [] }));
 export const renamePage = (d: Design, page: number, title: string): Design => withPages(d, (p) => (p[page].title = title));
-/** A page's own layout over the design's; `undefined` gives it back to the design. */
-export const setPageLayout = (d: Design, page: number, layout: Layout | undefined): Design =>
-  withPages(d, (p) => {
-    if (layout) p[page].layout = layout;
-    else delete p[page].layout;
-  });
 export const deletePage = (d: Design, page: number): Design =>
   withPages(d, (p) => {
     p.splice(page, 1);

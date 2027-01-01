@@ -57,18 +57,18 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   const toggle = (ids: string[], on: boolean) => {
     const next = { ...choice, picked: on ? [...choice.picked, ...ids.filter((id) => !picked.has(id))] : choice.picked.filter((id) => !ids.includes(id)) };
     // A room added whole: its page is the one shown.
-    if (on && ids.length) setShownAt({ page: Math.max(0, designOf(next, draft(next), hass, board).pages.findIndex((p) => p.tiles.some((x) => x.entity === ids[0]))), screen: 0 });
+    if (on && ids.length) setShownAt({ page: Math.max(0, designOf(next, draft(next), hass).pages.findIndex((p) => p.tiles.some((x) => x.entity === ids[0]))), screen: 0 });
     setSaid("");
     onChoice(next);
   };
 
   // The design the picks make, and what the compile makes of each page.
   // Colours lay nothing out: a remix picked keeps the design, its compile and the page's fill as they are.
-  const design = useMemo(() => designOf({ ...choice, theme: look }, draft(choice), hass, board), [choice.name, choice.area_id, choice.layout, choice.picked, look, hass.states]);
+  const design = useMemo(() => designOf({ ...choice, theme: look }, draft(choice), hass), [choice.name, choice.area_id, choice.picked, look, hass.states]);
   const fill = useMemo(() => (choice.picked.length ? fillOf(design, compiler.layout) : []), [design, compiler]);
   const add = (id: string) => {
     const next = { ...choice, picked: [...choice.picked, id] };
-    const d = designOf(next, draft(next), hass, board);
+    const d = designOf(next, draft(next), hass);
     const kind = tileKind(id);
     const page = kind ? 0 : d.pages.findIndex((p) => p.tiles.some((x) => x.entity === id));
     const screens = pagesOf(compiler.layout(d), d, page);
@@ -92,7 +92,7 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   const isOpen = (k: string) => (q.trim() ? true : open[k] ?? (!many || (roomHas ? k === choice.area_id : false)));
   // A tile at its own pixels: the grid's cell is one column wide at 1x, a wider tile spans cells.
   const tileK = naturalScale();
-  const g = gridFor(board, undefined, undefined, false);
+  const g = gridFor(board);
   const cell = Math.max(104, Math.ceil(((g.columnMm * board.w) / g.wMm) * tileK));
   const pvw = frameSize(board, previewScale(board))[0];
   // The page beside the catalogue is drawn light where the design wears a light look: an empty page is not black.
@@ -223,7 +223,7 @@ function PagePreview({ light, board, design, fill, at, onAt, said, snaps, compil
   const screens = pagesOf(compiled, design, page);
   const screen = Math.min(at?.screen ?? 0, screens.length - 1);
   const laid = screens[screen];
-  const key = JSON.stringify([design.pages, design.layout, design.theme, design.look, laid?.page, liveKey]);
+  const key = JSON.stringify([design.pages, design.theme, design.look, laid?.page, liveKey]);
   const inView = useInView(ref);
   const drawn = useShot(snaps, key, async () => ({ screen: laid && laid.page >= 0 ? worn(await compiler.screen(design, laid.page), live) : null, crop: "glass" }), inView);
   useWarmPanelLook(compiler, design, laid?.page ?? -1, inView && drawn.fresh && (laid?.page ?? -1) >= 0);

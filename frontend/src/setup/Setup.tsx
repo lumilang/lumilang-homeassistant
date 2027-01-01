@@ -3,14 +3,12 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Board, CustomTheme } from "../api/types";
-import type { Layout } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
 import { paletteItems } from "../editor/Palette";
-import { STRINGS, type Key } from "../i18n";
+import type { Key } from "../i18n";
 import { boardById } from "../model/boards";
-import { pickLayout } from "../model/layout";
 import { derived, lookOf, PIN } from "../theme/custom";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -21,7 +19,7 @@ import { demoKnown } from "./demoValues";
 import { AI, entityOf, featuredFor, readyFor } from "./featured";
 import { DevicesStep } from "./Devices";
 import { compilerOf, GlassShot, useHeld, useInView, useShot, type Compiler } from "./draw";
-import { BUILTIN_STYLES, designOf, draft, initialChoice, naturalLayout, sampleOf, styleFor, type Choice, type Start } from "./model";
+import { BUILTIN_STYLES, designOf, draft, initialChoice, sampleOf, styleFor, type Choice, type Start } from "./model";
 import { snapshotsFor, type Snapshots } from "./Snapshots";
 import { withLook } from "./remix";
 import { StoreCards } from "./StoreCards";
@@ -46,7 +44,7 @@ export function Setup(p: SetupProps) {
   const board = boardById(boards, p.start.board);
   // The style starts on HA's mode, and follows it until one is picked.
   const mode = styleFor(hass);
-  const [choice, setChoice] = useState<Choice>(() => initialChoice(p.start, board, mode));
+  const [choice, setChoice] = useState<Choice>(() => initialChoice(p.start, mode));
   const [stylePicked, setStylePicked] = useState(!!p.start.from);
   useEffect(() => { if (!stylePicked) setChoice((c) => (c.theme === mode ? c : { ...c, theme: mode })); }, [mode, stylePicked]);
   const [step, setStep] = useState<Step>(p.start.from ? "devices" : "look");
@@ -97,7 +95,7 @@ export function Setup(p: SetupProps) {
   // The AI start makes the display at once: the editor's AI sheet chooses its widgets (HA-58).
   const next = (c: Choice) => (at < STEPS.length - 1 && c.start !== AI ? (setChoice(c), setStep(STEPS[at + 1])) : finish(c));
   // Skip goes on with what the layout and style step would have chosen by itself: the usual look.
-  const skip = () => next({ ...initialChoice(p.start, board, mode), picked: choice.picked, start: null });
+  const skip = () => next({ ...initialChoice(p.start, mode), picked: choice.picked, start: null });
   return (
     <Dialog title={p.start.from ? t("setup.title_panel", { panel: p.start.panel_name ?? p.start.name }) : t("setup.title")} onClose={p.onClose} wide footer={<>
       <button class="btn text" onClick={back}>{t("setup.back")}</button>
@@ -134,7 +132,6 @@ function LookStep({ board, choice, onChoice, themes, snaps, mode }: { board: Boa
   const devices = useMemo(() => (demo ? sampleOf(drawHass, null, [...mine, ...Object.keys(demoStates(t))]) : mine), [demo, mine, drawHass]);
   // The cards' compile has a demo Energy setup, as its states have the sensors: the energy design is drawn, never empty.
   const compiler = useMemo(() => compilerOf(api, board, drawHass, demoKnown(t), sample), [drawHass, t]);
-  const natural = naturalLayout(board);
   const styles = [...BUILTIN_STYLES.map((s) => ({ id: s as string, name: t(`inspector.theme.${s}` as Key), hint: t(`setup.style.${s}` as Key) })),
     ...themes.map((x) => ({ id: lookOf(x.id), name: x.name, hint: t("setup.style.custom") }))];
   // Every choice side by side at one thumbnail width (the editor shows the design at its own pixels).
@@ -168,21 +165,13 @@ function LookStep({ board, choice, onChoice, themes, snaps, mode }: { board: Boa
       </div>
       <StoreCards board={board} snaps={snaps} />
       <h3 class="sect" id="df-setup-layout">{t("layout.title")}</h3>
-      <Radios label="df-setup-layout" items={[natural]} value={choice.start ? (null as unknown as Layout) : choice.layout} onPick={(layout) => onChoice({ ...choice, layout, start: null })} render={(l) => {
-        const [to, why] = pickLayout(l, board);
-        const hint = `setup.hint.${l}` in STRINGS.en ? t(`setup.hint.${l}` as Key) : "";
-        return {
-          title: t(`layout.${l}` as Key),
-          body: (
-            <>
-              <Card board={board} px={px} snaps={snaps} compiler={compiler} choice={{ ...choice, layout: l, start: null }} devices={devices} label={t(`layout.${l}` as Key)} themes={themes} hass={drawHass} />
-              <h4>{t(`layout.${l}` as Key)}</h4>
-              {hint && <span class="spec">{hint}</span>}
-              {why && <span class="chip warn" style={{ justifySelf: "start" }}>{t("compare.fallback", { layout: t(`layout.${to}` as Key) })}</span>}
-            </>
-          ),
-        };
-      }} />
+      <div class="bgrid thumbs" role="radiogroup" aria-labelledby="df-setup-layout">
+        <button class="bcard" role="radio" aria-checked={!choice.start} aria-label={t("layout.flow")} onClick={() => onChoice({ ...choice, start: null })}>
+          <Card board={board} px={px} snaps={snaps} compiler={compiler} choice={{ ...choice, start: null }} devices={devices} label={t("layout.flow")} themes={themes} hass={drawHass} />
+          <h4>{t("layout.flow")}</h4>
+          <span class="spec">{t("setup.hint.flow")}</span>
+        </button>
+      </div>
       <h3 class="sect" id="df-setup-style">{t("setup.style")}</h3>
       <Radios label="df-setup-style" items={styles.map((x) => x.id)} value={choice.theme} onPick={(theme) => onChoice({ ...choice, theme, remix: null })} render={(id) => {
         const x = styles.find((y) => y.id === id)!;
@@ -243,10 +232,10 @@ function Radios<V extends string>({ label, items, value, onPick, render }: { lab
 function Card({ board, px, snaps, compiler, choice, devices, label, themes, hass }: { board: Board; px: number; snaps: Snapshots | null; compiler: Compiler; choice: Choice; devices: string[]; label: string; themes: CustomTheme[]; hass: Hass }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const design = designOf(choice, draft(choice), hass, board, devices);
+  const design = designOf(choice, draft(choice), hass, devices);
   // A custom theme's saved version is part of what is drawn.
   const own = themes.find((x) => lookOf(x.id) === design.theme);
-  const key = JSON.stringify([design.pages, design.layout, design.theme, design.look, own?.rev]);
+  const key = JSON.stringify([design.pages, design.theme, design.look, own?.rev]);
   const drawn = useShot(snaps, key, async () => ({ screen: await compiler.screen(design, 0), crop: "glass" }), visible);
   return <div class="gl" ref={ref}><GlassShot board={board} px={px} drawn={drawn} label={label} /></div>;
 }

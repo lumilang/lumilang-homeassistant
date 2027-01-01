@@ -102,11 +102,6 @@ export function boardOfScreen(boards: Board[], panels: Panel[], screen: { file: 
 const sameGlass = (a: { w: number; h: number; shape?: string }, b: { w: number; h: number; shape?: string }) =>
   a.w === b.w && a.h === b.h && (a.shape === "round") === (b.shape === "round");
 
-/** The panels a design is shown on whose announced glass differs from `board`'s, when that is every one of them. */
-export function panelsOffGlass(design: { panels: string[] }, board: Board, panels: Panel[]): (Panel & { display: NonNullable<Panel["display"]> })[] {
-  const shown = panels.filter((p) => design.panels.includes(p.panel_id) && p.display?.w && p.display.h) as (Panel & { display: NonNullable<Panel["display"]> })[];
-  return shown.length && !shown.some((p) => sameGlass(p.display, board)) ? shown : [];
-}
 /** A panel's glass in words: `480 × 320 px`, then `round` (in the reader's language) where it is round. */
 export const glassWords = (d: { w: number; h: number; shape?: string }, round: string) => `${d.w} × ${d.h} px${d.shape === "round" ? `, ${round}` : ""}`;
 /** The board a panel draws on: its own where the catalogue has it, else a custom glass of what it announced. */

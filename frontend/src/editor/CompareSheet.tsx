@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Board, Compiled, Design } from "../api/types";
 import { useApp } from "../context";
-import type { Key } from "../i18n";
 import { allPriced, inches, mm, productBoards } from "../model/boards";
 import { localCompile } from "../model/layout";
 import { Dialog } from "../ui/Dialog";
@@ -12,7 +11,7 @@ import { isPaper } from "./paper";
 
 const SITE = "https://lumilang.ai/";
 
-/** [Compare boards] (editor.md): the page on every product board, one millimetre scale, with the compile's verdict. */
+/** [Compare boards] (editor.md): the page on every product board, one millimetre scale, and whether it fits. */
 export function CompareSheet({ design, page, onUse, onClose }: { design: Design; page: number; onUse: (board: string) => void; onClose: () => void }) {
   const { t, hass, boards, api } = useApp();
   const list = productBoards(boards);
@@ -28,12 +27,8 @@ export function CompareSheet({ design, page, onUse, onClose }: { design: Design;
   const light = (b: Board) => design.theme === "ha_light" || isPaper(b);
   const priced = allPriced(list);
   const verdict = (b: Board) => {
-    const c = compiled(b);
-    const fell = c.findings.find((f) => f.code === "layout_fallback" && f.to && f.to !== "focus");
-    if (fell) return <span class="chip warn">{t("compare.fallback", { layout: t(`layout.${fell.to!}` as Key) })}</span>;
-    if (c.verdict === "scrolls") return <span class="chip ok"><Icon name="check" size={14} />{t("compare.scrolls")}</span>;
-    if (c.verdict === "focus") return <span class="chip warn">{t("compare.focus")}</span>;
-    if (c.verdict === "split") return <span class="chip warn">{t("compare.split", { n: c.pages })}</span>;
+    const n = compiled(b).pages;
+    if (n > design.pages.length) return <span class="chip warn">{t("compare.split", { n })}</span>;
     return <span class="chip ok"><Icon name="check" size={14} />{t("compare.fits")}</span>;
   };
   const key = (e: KeyboardEvent) => {

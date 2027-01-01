@@ -3,7 +3,7 @@
  * edit of the design's pages, added after the person's own unless they say replace, and made only of entities Home
  * Assistant has.  @req HA-58 HA-80 HA-172 HA-185 HA-210 */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ActionSeq, Board, Design, LaidPage, Page, Tile } from "../api/types";
+import type { ActionSeq, Board, Design, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
 import { BadAnswer, type Bad, LimitDialog, LimitWarning, useLimit } from "./AiLimit";
@@ -134,12 +134,11 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
 /** A wish that asks for a page of its own: "a new page with ...", "auf einer zweiten Seite". */
 const OWN_PAGE = /(?<!\p{L})(new|another|extra|own|separate|second|neue[nr]?|weitere[nr]?|eigene[nr]?|zweite[nr]?|extra)\s+(page|seite)(?!\p{L})|(?<!\p{L})(pages|seiten)(?!\p{L})/iu;
 
-const cutTiles = (l: LaidPage[]) => l.flatMap((p) => p.tiles).filter((x) => x.short).length;
-/** Whether page `at` holds these tiles too, on as many screens as before and none cut smaller. */
+/** Whether page `at` holds these tiles too, on as many screens as before. */
 function holds(d: Design, tiles: Tile[], at: number, board: Board, hass: Hass): boolean {
   const screens = (x: Design) => pagesOf(localCompile(x, board, hass), x, at);
   const before = screens(d), after = screens({ ...d, pages: d.pages.map((p, i) => (i === at ? { ...p, tiles: [...p.tiles, ...tiles] } : p)) });
-  return after.length <= before.length && cutTiles(after) <= cutTiles(before);
+  return after.length <= before.length;
 }
 
 /** How many small tiles page `at` still has a place for.  @req HA-308 */

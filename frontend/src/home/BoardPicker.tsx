@@ -8,7 +8,7 @@ import type { HassEntityState } from "../hass";
 import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardById, boardOfPanel as panelBoard, customBoard, customId, glassOf, glassWords, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
 import { newTile } from "../model/tiles";
 import { demoStates } from "../setup/demo";
-import { gridFor } from "../model/layout";
+import { roomOf } from "../model/layout";
 import { freeName } from "../model/names";
 import { STEP_COUNT } from "../setup/Setup";
 import { styleFor, type Start } from "../setup/model";
@@ -16,13 +16,13 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 export function boardFacts(b: Board, t: ReturnType<typeof useApp>["t"]): string[] {
-  const g = gridFor(b, undefined, undefined, false);
+  const g = roomOf(b);
   const [w, h] = mm(b);
   const cm = `${(w / 10).toFixed(1)} × ${(h / 10).toFixed(1)}`;
   return [
     t("board.glass", { cm, inch: inches(b).toFixed(1) }),
     t("board.px", { w: b.w, h: b.h }),
-    g.focus ? t("board.focus") : t("board.grid", { cols: g.columns, rows: g.rows }),
+    g.columns * g.rows === 1 ? t("board.focus") : t("board.grid", { cols: g.columns, rows: g.rows }),
     b.touch ? t("board.touch") : t("board.no_touch"),
   ];
 }
