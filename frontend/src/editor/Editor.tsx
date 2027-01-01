@@ -8,7 +8,7 @@ import { ShareSheet } from "../store/ShareSheet";
 import { useSharing } from "../store/sharing";
 import type { Key } from "../i18n";
 import { tileKind } from "../setup/model";
-import { boardById, otherSizes, shownOn } from "../model/boards";
+import { boardById, FALLBACK_BOARDS, otherSizes, shownOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
 import { designPageOf, flatIndex, fromFlat, gridFor, localCompile, movedUp, pagesOf, sizeClass } from "../model/layout";
@@ -363,7 +363,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     }).catch(() => { /* the editor's own cell */ });
   };
   const base = useRef<{ board: string; c: Compiled; d: Design } | null>(null); // Home Assistant's last screen, whose frame the browser's own take
-  const drawnRef = useRef(""); // the page and the tiles the glass was last given
   const meanwhile = (from: { d: Design; c: Compiled }, d: Design, b: Board, c: Compiled, pg: number) => {
     const at = c.layout.find((l) => l.page === pg);
     return from.c.screen && at ? interim(from.c.screen, from.d, d, at, c.pages, sizeClass(gridFor(b)), b.touch, (x) => x.name || (x.entity ? friendlyName(hass, x.entity) : t("drawing.name")), (x, tid, icon) => {
@@ -377,6 +376,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const request = () => {
     const d = cur.current;
     if (!d || api.kind === "mock") return;
+    if (boards === FALLBACK_BOARDS && d.board && boardById(boards, d.board).id !== d.board) return; // its screen comes with Home Assistant's list: e-paper is not drawn as a colour screen first
     if (pageRef.current >= d.pages.length) return requestTrail(d);
     const b = boardOf(d);
     const k = keyOf(d);
@@ -390,10 +390,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const seq = ++asked.current.seq;
     asked.current.key = rk;
     // The edit itself is on the glass at once; the answer replaces it.
-    const drawing = JSON.stringify([want, d.pages]), g = base.current, alike = (x: Design) => JSON.stringify([x.id, x.board, x.theme, x.look]);
-    const screen = g?.c.screen && g.board === d.board && drawnRef.current !== drawing && alike(g.d) === alike(d) ? meanwhile(g, d, b, mine, want) : null;
+    const g = base.current, alike = (x: Design) => JSON.stringify([x.id, x.board, x.theme, x.look]);
+    const screen = g?.c.screen && g.board === d.board && (g.d !== d || g.c.screen.page !== want) && alike(g.d) === alike(d) ? meanwhile(g, d, b, mine, want) : null;
     if (screen) {
-      drawnRef.current = drawing;
       setGood({ board: d.board, c: { ...mine, screen }, d, key: k });
       if (!sizingRef.current) preview.current?.show(picturesRef.current(screen), mine.layout.find((l) => l.page === want)!);
     }
@@ -405,7 +404,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       if (!c.screen || !c.layout?.length) return;
       setGood({ board: d.board, c, d });
       base.current = { board: d.board, c, d };
-      drawnRef.current = drawing;
       const laid = c.layout.find((l) => l.page === c.screen!.page);
       // While a grip is held the glass shows the size it is at; this screen is drawn again once it is let go.
       if (want >= 0 && laid && !sizingRef.current) preview.current?.show(picturesRef.current(c.screen), laid);
