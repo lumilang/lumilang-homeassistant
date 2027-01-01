@@ -77,7 +77,7 @@ def check(spec: dict[str, Any]) -> None:
     """Whether a spec's document, parts and screens belong together: raises vol.Invalid."""
     try:
         grids = _grids(spec["document"])
-        ids = [k["id"] for g in grids for k in g["children"] if k.get("id") in spec["parts"]]
+        ids = [k["id"] for g in grids for k in g["children"] if re.fullmatch(r"t\d+", str(k.get("id")))]
         fits = len(grids) == len(spec["screens"]) and not spec["screens"][0].get("more") and len(ids) == len(set(ids))
     except (KeyError, TypeError, AttributeError, IndexError):
         fits = False

@@ -14,11 +14,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 import pytest
 import voluptuous as vol
+import yaml
 
 from custom_components.lumilang import display as displays, document as documents, library
 from custom_components.lumilang.bindings import async_values, parse_bindings
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS, pages_of
+from custom_components.lumilang.designs import DESIGNS, ControlsAsked, PicturesAsked, pages_of
 from custom_components.lumilang.lumilang import check_document, emit_verbs, state_keys
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
 from custom_components.lumilang.spec import SpecError, async_context, compile_spec
@@ -307,3 +308,19 @@ async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neig
     page = documents._grids(both["document"])[0]
     assert page["columns"] == 1 and "height" not in page["children"][0]
     assert both["parts"]["t0"] == alone["parts"]["t0"]
+
+
+async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    store = hass.data[DESIGNS]
+    hass.states.async_set("lock.door", "locked", {})
+    saved = await _settled(hass, {"layout": "flow", "tiles": ["light.desk"]})
+    saved["parts"]["t0"]["actions"]["t0.tap"] = [{"action": "lock.unlock", "target": {"entity_id": "lock.door"}}]
+    _nodes(saved)["t0"]["extra"] = {"type": "image", "src": "https://example.com/a.png"}
+    with pytest.raises(ControlsAsked, match=r"lock\.door"):
+        await store.async_import_yaml("K", yaml.safe_dump(saved))
+    with pytest.raises(PicturesAsked, match=r"example\.com"):
+        await store.async_import_yaml("K", yaml.safe_dump(saved), controls=True)
+    del saved["parts"]["t0"]
+    with pytest.raises(vol.Invalid, match="does not go with"):
+        await store.async_import_yaml("K", yaml.safe_dump(saved), pictures=True, controls=True)
