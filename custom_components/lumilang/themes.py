@@ -360,7 +360,7 @@ class ThemeStore:
         return _shown(*got) if got else None
 
     def by_mode(self) -> dict[str, dict[str, Any]]:
-        """Every theme's message, shown colours and variant by mode, by id: what the editor's own compiler wears."""
+        """Every theme's message, shown colours and variant by mode, by id: as `designs/compiler` answers."""
         views = (self._view(i) for i in (*self._themes, *self._yaml))
         return {
             t["id"]: {

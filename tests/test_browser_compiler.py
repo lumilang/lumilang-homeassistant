@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from custom_components.lumilang import display as displays, theme as looks
-from custom_components.lumilang.spec import SPEC_SCHEMA, Grid, compile_spec
+from custom_components.lumilang.spec import SCROLLING, SPEC_SCHEMA, Grid, compile_spec
 from custom_components.lumilang.websocket import layout
 
 from .documents import FX, context
@@ -36,7 +36,9 @@ def test_board_catalogue_fixture_is_the_boards_a_design_can_target() -> None:
 def _answer(spec: dict, glass: displays.Display, page: int = 0) -> dict:
     full, ctx = SPEC_SCHEMA(spec), context(None)
     screen = compile_spec(full, glass, ctx, None, page, looks.message(None, "dark"))
-    return layout(screen | {"full": full, "grid": Grid.for_display(glass), "ctx": ctx, "display": glass}, STATES.__contains__)
+    return layout(
+        screen | {"full": full, "grid": Grid.for_display(glass), "ctx": ctx, "display": glass}, STATES.__contains__
+    )
 
 
 def _boxes(node: object) -> dict[str, list]:
@@ -86,7 +88,7 @@ def test_the_page_tests_read_what_the_integration_answers() -> None:
         ),
         **{
             kind: ("dlc35010r", {"layout": kind, "pages": [{"tiles": [{"entity": e} for e in five.split()]}]}, 0)
-            for kind in ("scroll", "carousel", "list")
+            for kind in SCROLLING
         },
     }
     docs = {}

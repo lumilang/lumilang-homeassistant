@@ -11,7 +11,16 @@ import json
 from pathlib import Path
 from typing import Any
 
-from custom_components.lumilang import alerts, display as displays, identify, library, styles, templates, theme as looks, tiles
+from custom_components.lumilang import (
+    alerts,
+    display as displays,
+    identify,
+    library,
+    styles,
+    templates,
+    theme as looks,
+    tiles,
+)
 from custom_components.lumilang.designs import spec_of
 from custom_components.lumilang.spec import SPEC_SCHEMA, Context, compile_spec
 
@@ -54,9 +63,7 @@ def context(lib: library.Library | None = LIB, design: str = "") -> Context:
         entities[entity_id].device_id = at["device_id"]
         entities[entity_id].device = device.get("name_by_user") or device["name"]
     texts = tiles.TEXTS | FX["texts"] | FX["design_texts"].get(design, {})
-    return Context(
-        entities, FX["translations"], FX["temp_unit"], texts, lib, FX["scripts"], outlines=FX["outlines"]
-    )
+    return Context(entities, FX["translations"], FX["temp_unit"], texts, lib, FX["scripts"], outlines=FX["outlines"])
 
 
 def documents() -> dict[str, dict[str, Any]]:

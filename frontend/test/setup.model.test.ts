@@ -80,7 +80,7 @@ describe("the setup's model", () => {
     });
 
     it("leaves no hole on a wide glass, whatever its tiles' sizes", () => {
-      const b = { ...board("esp32_8048s070c"), id: "wide", w: 1280, h: 800, dpi: 149 }, sizes = ["1x1", "2x1", "2x2", "2x2", "2x1"] as const;
+      const b = { ...board("esp32_8048s070c"), id: "wide", w: 1280, h: 800, dpi: 149, mm: undefined }, sizes = ["1x1", "2x1", "2x2", "2x2", "2x1"] as const;
       expect(gridFor(b, undefined, undefined, false).columns).toBeGreaterThan(4);
       let seed = 7;
       const roll = (n: number) => (seed = (seed * 16807) % 2147483647) % n;

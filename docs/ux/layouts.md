@@ -3,7 +3,7 @@
 A design, or one of its pages, picks how its tiles are laid out on the glass (`layout` in the spec, the *Layout*
 select in the editor). This is what each layout is for, how a person moves through it on the panel, what each board
 class makes of it, and what it falls back to. The rules are `spec.py`'s (`LAYOUTS`, `pick`, `compile_spec`); the
-browser's compiler and the editor's model mirror them, held equal by the parity goldens and the paging fixtures.
+editor's model lays tiles out by the same rules, held equal by `frontend/test/drawn.json` and the paging fixtures.
 
 Every layout compiles to a LumiLang document the panel already renders. Only the time, bedside's and the clock tile's,
 needs firmware that feeds the panel's clock to documents (UI-89, HA-40); on older firmware it shows

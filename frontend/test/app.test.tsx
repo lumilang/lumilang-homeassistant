@@ -887,10 +887,10 @@ describe("the editor", () => {
     // Light glass is a new compile of the same page, worn light.
     await menu("Preview in light mode");
     await waitFor(() => expect(compile).toHaveBeenLastCalledWith(expect.anything(), "dlc35010r", { page: 0, preview: true, glass: "light" }));
-    // The new page after the last (HA-3, HA-60) has no screen of its own: the editor draws it, with its hint.
+    // The new page after the last (HA-3, HA-60) is asked for as an empty one, and has the editor's hint.
     turnGlass(1);
     expect(await screen.findByText("A new page: drop a device here, or pick one with +.")).toBeTruthy();
-    expect(document.querySelector("canvas.render")).toBeNull();
+    await waitFor(() => expect((compile.mock.calls.at(-1) as unknown as [Design])[0].pages.map((p) => p.tiles.length)).toEqual([2, 0]));
   });
 
   it("an edit's compile goes out from its handler, before any timer or paint, and the glass and outlines change together", async () => {
@@ -992,8 +992,8 @@ describe("the editor", () => {
       // A real page now, holding the device; the editor shows it.
       await waitFor(() => expect(pageAt()).toBe("Page 2 of 2: Page 2"));
       await drawn(1);
-      // What is compiled never holds an empty page: the trailing one exists in the editor only.
-      for (const [d] of compile.mock.calls) expect((d as Design).pages.every((p) => p.tiles.length)).toBe(true);
+      // Only the trailing page is ever asked for empty: it is drawn, and not yet in the design.
+      for (const [d] of compile.mock.calls) expect((d as Design).pages.slice(0, -1).every((p) => p.tiles.length)).toBe(true);
     });
   }
 
