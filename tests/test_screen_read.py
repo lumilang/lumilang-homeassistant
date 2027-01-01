@@ -193,7 +193,7 @@ async def test_a_reading_tiles_template_keys_are_named_and_its_marks_declared(ws
     spec = {"pages": [{"tiles": [{"entity": "sensor.hall"}, {"entity": "lock.front_1"}]}]}
     await hass.data[DESIGNS].async_create({"name": "Hall", "board": "dlc35010r", "spec": spec})
     got = await read(cloud, await connect(ws), name="Hall")
-    assert "t0.txt" in got["formatted"] and "t0.txt" not in got["shows"]
+    assert "t0.num" in got["formatted"] and "t0.num" not in got["shows"]
     assert "{{" not in json.dumps(got["formatted"]) and "sensor.hall" not in json.dumps(got["formatted"])
     assert "lock.front_1" in json.dumps(got["shows"])
     marks = {k for k in state_keys(got["documents"][0]) if k.endswith((".busy", ".sheet"))}

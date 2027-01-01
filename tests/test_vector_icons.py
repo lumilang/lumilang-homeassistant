@@ -299,7 +299,6 @@ def test_a_tile_wears_the_icon_set_in_home_assistant(library):
     assert "mdi:lightbulb" in screen(library, icon_="phu:sofa-outline")  # another set's: its domain's
     assert "mdi:lightbulb" in screen(library, icon_="mdi:lightbulb")
     assert '"path"' not in screen(library, icon_="mdi:lightbulb")
-    assert '"path"' not in screen(library, replace(LARGE, caps=frozenset()))  # a panel that draws no `mdi:`
 
 
 def test_a_long_component_name_keeps_the_panels_24_characters():

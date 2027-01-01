@@ -46,7 +46,6 @@ from .const import CONF_CLOUD, CONF_LUMILANG_MCP, DEFAULT_CLOUD_URL, DOMAIN
 from .designs import DESIGNS
 from .display import CATALOGUE
 from .relay import Relay, RelayError, address_problem, installation
-from .spec import PAGE_KEY
 from .tiles import WHILE_CAP
 from .websocket import async_compile, theme_for
 
@@ -690,26 +689,12 @@ class Assistants:
             raise RelayError("no_design")
         board = design["board"] or next(iter(CATALOGUE))
         # The hub's checker refuses `states` (UI-66): the pad is `while`, as a panel announcing it is sent.
-        first = await async_compile(
+        screen = await async_compile(
             self.hass, design["spec"], board, 0, design.get("area_id"), caps=_PAD_CAPS, named=True
         )
-        screens = [first]
-        if first["pages"] > 1 and PAGE_KEY not in first["state"]:  # one document per page, not one holding them all
-            screens += [
-                await async_compile(
-                    self.hass, design["spec"], board, n, design.get("area_id"), caps=_PAD_CAPS, named=True
-                )
-                for n in range(1, first["pages"])
-            ]
-        if len(screens) > proto.MAX_DOCUMENTS:
-            raise RelayError("pad_too_big")
-        bindings: dict[str, Any] = {}
-        actions: dict[str, Any] = {}
-        for screen in screens:
-            bindings |= screen["bindings"]
-            actions |= screen["actions"]
+        bindings, actions = screen["bindings"], screen["actions"]
         pad: dict[str, Any] = {
-            "documents": [{"slug": f"page-{n}", "document": s["document"]} for n, s in enumerate(screens, 1)],
+            "documents": [{"slug": "page-1", "document": screen["document"]}],
             "origin": proto.origin_tag(design["id"], design["rev"]),
         }
         if bindings or actions:

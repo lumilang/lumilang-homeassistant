@@ -116,7 +116,7 @@ async def test_the_panel_says_a_gone_or_unavailable_entity_in_home_assistants_wo
     screen = compile_spec({"tiles": ["switch.gone", "sensor.t"]}, displays.BOARDS["dlc35010r"], ctx)
     text = parse_bindings(None, {"k": screen["bindings"]["t0.txt"]})[0]  # type: ignore[arg-type]
     assert convert(text, None) == "Entity not available" and convert(text, "unavailable") == "Unavailable"
-    assert "{% else %}Entity not available{% endif %}" in screen["bindings"]["t1.txt"]["template"]
+    assert "{% else %}Entity not available{% endif %}" in screen["bindings"]["t1.num"]["template"]
 
 
 async def _flow(hass, hass_client, design_id: str):

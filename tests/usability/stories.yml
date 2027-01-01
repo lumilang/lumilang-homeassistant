@@ -35,7 +35,7 @@ stories:
     goal: "add, remove and size tiles without losing work"
     why: "to lay the screen out as I want it"
     accepts: ["What I add or remove is what the panel gets", "The editor says why something is not possible"]
-    requirements: [HA-3, HA-122, HA-132, HA-136, HA-137, HA-143]
+    requirements: [HA-3, HA-122, HA-132, HA-136, HA-143]
 
   - id: US-06
     who: "a person with a panel already added"

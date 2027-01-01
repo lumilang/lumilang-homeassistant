@@ -304,16 +304,6 @@ scenarios:
     tests:
       - tests/e2e/test_usability.py::test_e03_the_offer_to_restore_unsaved_changes_says_what_differs
 
-  - id: E4
-    story: US-05
-    title: "A layout that allows one tile size"
-    steps: ["In a one-at-a-time layout, select a tile"]
-    expected: "The size buttons are disabled and the reason is given once above them"
-    requirements: [HA-137]
-    run: browser
-    tests:
-      - tests/e2e/test_usability.py::test_e04_a_layout_without_sizes_gives_the_reason_once
-
   - id: E5
     story: US-12
     title: "Tell the editor's room from the panel's room"
@@ -326,9 +316,9 @@ scenarios:
 
   - id: E6
     story: US-05
-    title: "Add a device to a bedside display"
-    steps: ["Open a display with the bedside layout and add a device"]
-    expected: "The editor shows where the next key goes"
+    title: "Add a device to a display"
+    steps: ["Open a display and add a device"]
+    expected: "The editor shows where the new tile goes"
     requirements: [HA-3]
     run: fresh-eyes
 

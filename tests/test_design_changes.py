@@ -24,11 +24,10 @@ def spec(*tiles: dict, **more) -> dict:
     [
         (spec(LAMP, COFFEE, FAN | {"name": "Fan"}), [{"what": "renamed", "n": 1, "name": "fan.hall"}]),
         (spec(FAN, LAMP, COFFEE), [{"what": "moved", "n": 1, "name": "fan.hall"}]),
-        (spec(LAMP, COFFEE | {"at": [1, 1]}, FAN), [{"what": "moved", "n": 1, "name": "switch.coffee"}]),
         (spec(LAMP), [{"what": "removed", "n": 2, "name": "switch.coffee"}]),
         (spec(LAMP, COFFEE, FAN, LAMP), [{"what": "added", "n": 1, "name": "Lamp"}]),
         (spec(LAMP | {"size": "2x1"}, COFFEE, FAN), [{"what": "changed", "n": 1, "name": "Lamp"}]),
-        (spec(LAMP, COFFEE, FAN, layout="scroll", theme="ha_dark"), [{"what": "layout"}, {"what": "colours"}]),
+        (spec(LAMP, COFFEE, FAN, theme="ha_dark"), [{"what": "colours"}]),
         ({"name": "Hall"}, [{"what": "design_name"}]),
         ({"board": "esp32_8048s070c"}, [{"what": "size"}]),
     ],

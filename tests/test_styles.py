@@ -14,8 +14,9 @@ from custom_components.lumilang import display as displays, library, styles, the
 from custom_components.lumilang.alerts import LAYER
 from custom_components.lumilang.const import CONF_DISPLAY, CONF_LOOK, CONF_THEME, DOMAIN
 from custom_components.lumilang.designs import spec_of
-from custom_components.lumilang.lumilang import check_document, count_nodes
-from custom_components.lumilang.spec import compile_spec
+from custom_components.lumilang.document import MOST_VALUES
+from custom_components.lumilang.lumilang import check_document
+from custom_components.lumilang.spec import _values, compile_spec
 from custom_components.lumilang.themes import THEMES
 from custom_components.lumilang.tiles import CLASSES, SHEET_EDGE
 
@@ -69,7 +70,7 @@ def test_every_component_compiles_in_each_look_within_the_panels_budget(look, bo
             screen = _compile(design, look, board, caps, page=page)
             doc = screen["document"]
             check_document(doc)
-            assert count_nodes(doc["root"], doc.get("components") or {}) <= displays.BOARDS[board].nodes
+            assert _values(doc) <= MOST_VALUES
             if look == "glass" and not displays.BOARDS[board].paper:
                 wall = doc["root"]["children"][0]
                 assert wall["id"] == "wall" and wall["cache"] is True and styles.GLOW_COMPONENT in doc["components"]
@@ -90,7 +91,7 @@ def test_material_lights_the_whole_tile_and_recolours_its_text():
     tile = doc["components"]["tile"]["root"]
     names = [n for n in _walk(tile) if n.get("class") in ("name", "state")]
     assert names and all(n["checked"] == tile["checked"] for n in names)
-    assert doc["classes"]["tile"]["states"]["checked"] == {"background-color": "accent-container"}
+    assert {"state": "checked", "background-color": "accent-container"}.items() <= doc["classes"]["tile"]["while"][0].items()
     assert doc["classes"]["tile"]["border-radius"] == styles.RADIUS
 
 
@@ -138,8 +139,8 @@ def test_a_player_has_its_cover_what_plays_and_its_keys(size, component):
     root = screen["document"]["components"][component]["root"]
     ids = {n.get("id") for n in _walk(root)}
     assert "pp" in ids and ({"prev", "next"} <= ids) == (size != "1x1") and ("vol" in ids) == (size == "2x2")
-    art = next(n for n in _walk(root) if n.get("type") == "image")
-    assert art["src"] == {"$": "art"} and art["hidden"] == "{art_on == 0}"
+    art = next(n for n in _walk(root) if n.get("type") == "image" and n["src"] == {"$": "art"})
+    assert art["hidden"] == "{art_on == 0}"
     assert screen["bindings"]["t0.art"]["camera"] == "media_player.speaker"
     assert screen["actions"]["t0.pp"] == [
         {"action": "media_player.media_play_pause", "target": {"entity_id": "media_player.speaker"}}

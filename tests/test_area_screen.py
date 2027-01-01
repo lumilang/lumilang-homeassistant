@@ -89,7 +89,7 @@ async def test_adding_a_panel_shows_its_room(hass, mqtt_mock):
     # The 3.5" shows three rows: the lights, the air conditioner's one-row tile and the sensor, on one page.
     assert _entities_shown(panel.screen) == [ids["b"], ids["a"], ids["climate"], ids["sensor"]]
     assert panel.screen["pages"] == 1
-    first = json.dumps(shown(panel.screen["document"], 0))
+    first = json.dumps(shown(panel.screen, panel.display, 0))
     assert all(f'"id": "t{n}"' in first for n in range(4))
     assert panel.screen["document"]["id"] == "ha_kitchen"
     sent = [p for p, _ in published(mqtt_mock, "dn/lumilang/doc")]

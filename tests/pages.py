@@ -1,4 +1,4 @@
-"""A document of every page as the panel draws one of them: what `hidden` on the page key leaves, classes resolved."""
+"""A document as one screen draws one of its pages: its size class's own keys, what is hidden gone, dots settled."""
 
 from __future__ import annotations
 
@@ -6,30 +6,44 @@ import copy
 import re
 from typing import Any
 
-_OTHER = re.compile(r"^\{floor\(page\) != (\d+)\}$")
-_DOT = re.compile(r"^\{floor\(page\) == (\d+) \? '([^']*)' : '([^']*)'\}$")
+from custom_components.lumilang.display import Display
+from custom_components.lumilang.document import SHAPES, size_class
+
+_PAGED = re.compile(r"^\{[floor()pagest\d\s<>=!&|+?'_:dtn]+\}$")
 
 
-def shown(document: dict[str, Any], page: int) -> dict[str, Any]:
-    """`document` drawn at state `page`: other pages' nodes gone, this page's `hidden` and dot classes settled."""
+def shown(screen: dict[str, Any], display: Display, page: int | None = None) -> dict[str, Any]:
+    """The document of `screen` (compile_spec's for `display`) at `page`, its own where none is given."""
+    shape = size_class(*display.mm, display.shape)
+    state = {"page": screen["page"] if page is None else page, "last": screen["pages"] - 1}
+
+    def value(v: Any) -> Any:
+        if not (isinstance(v, str) and _PAGED.match(v) and re.search(r"\b(page|last)\b", v)):
+            return v
+        if m := re.match(r"^\{(.*) \? '([^']*)' : '([^']*)'\}$", v):
+            return m[2] if truth(m[1]) else m[3]
+        return truth(v[1:-1])
+
+    def truth(text: str) -> bool:
+        said = text.replace("||", " or ").replace("&&", " and ")
+        return bool(eval(said, {"__builtins__": {}, "floor": int}, dict(state)))  # noqa: S307  our own compiler's
 
     def walk(node: Any) -> Any:
         if isinstance(node, list):
-            return [walk(x) for x in node if not _hidden(x)]
+            return [x for x in map(walk, node) if x is not None]
         if not isinstance(node, dict):
             return node
-        out = {k: walk(v) for k, v in node.items() if not (k == "hidden" and _on(v) is not None)}
-        cls = node.get("class")
-        if isinstance(cls, str) and (m := _DOT.match(cls)):
-            out["class"] = m.group(2) if int(m.group(1)) == page else m.group(3)
-        return out
+        when = node.get("when") if isinstance(node.get("when"), dict) else {}
+        out = {k: v for k, v in node.items() if k != "when"} | when.get(shape, {})
+        if rest := {k: v for k, v in when.items() if k not in SHAPES}:
+            out["when"] = rest
+        for key in ("hidden", "class"):
+            if key in out:
+                out[key] = value(out[key])
+        if out.get("hidden") is True:
+            return None
+        if out.get("hidden") is False:
+            del out["hidden"]
+        return {k: walk(v) for k, v in out.items()}
 
-    def _hidden(node: Any) -> bool:
-        return isinstance(node, dict) and (k := _on(node.get("hidden"))) is not None and k != page
-
-    return walk(copy.deepcopy(document))
-
-
-def _on(hidden: Any) -> int | None:
-    m = isinstance(hidden, str) and _OTHER.match(hidden)
-    return int(m.group(1)) if m else None
+    return walk(copy.deepcopy(screen["document"]))

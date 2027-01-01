@@ -135,18 +135,6 @@ def test_a_wide_person_tile_is_a_presence_on_a_wide_glass_and_never_binds_a_coor
     assert {b["part"] for b in screen["bindings"].values() if "person" in b} == {"distance", "since"}
 
 
-def test_a_small_tile_a_one_column_glass_or_an_unticked_feature_stays_a_reading():  # @req HA-72
-    ctx = type(CTX)(CTX.entities | PERSON, CTX.translations, CTX.temp_unit)
-    for spec, glass in (
-        ({"entity": ANNA}, displays.Display(480, 320, 165, nodes=200)),
-        ({"entity": ANNA, "size": "2x1", "features": []}, displays.Display(480, 320, 165, nodes=200)),
-        ({"entity": ANNA, "size": "2x1"}, displays.Display(320, 240, 167)),
-        ({"entity": ANNA, "size": "2x1"}, displays.Display(466, 466, 326, "round", nodes=200)),
-    ):
-        screen = compile_spec({"tiles": [spec]}, glass, ctx)
-        assert "presence" not in json.dumps(screen["document"]["root"])
-
-
 def test_presence_golden():
     """The 3.5" 2x1 presence tile; UPDATE_GOLDEN=1 rewrites it after a deliberate change."""
     ctx = type(CTX)(CTX.entities | PERSON, CTX.translations, CTX.temp_unit)

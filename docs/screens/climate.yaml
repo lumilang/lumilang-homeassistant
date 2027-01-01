@@ -3,5 +3,5 @@ tiles:
   - {entity: climate.living_room, size: 2x2, name: Living room}
   - {entity: climate.bedroom, size: 2x2, name: Bedroom}
   - {entity: sensor.co2, size: 2x2, name: CO2}
-  - {entity: fan.ceiling, size: 2x1, name: Ceiling fan}
+  - {entity: fan.ceiling, size: 1x1, name: Ceiling fan}
   - {entity: sensor.humidity, name: Humidity}

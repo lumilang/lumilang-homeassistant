@@ -11,7 +11,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import BASE_FORMAT, DESIGNS, FORMAT, DesignStore, bind, migrate
+from custom_components.lumilang.designs import BASE_FORMAT, DESIGNS, FORMAT, DesignStore, bind, migrate, pages_of
 
 KEY = f"{DOMAIN}.designs"
 # A designs store as the release before HA-5 wrote it: no `format`, tiles by entity id alone.
@@ -90,10 +90,10 @@ async def test_a_renamed_entity_keeps_its_binding(hass):
     made = await store.async_create(
         {"name": "K", "spec": {"pages": [{"tiles": ["light.kitchen", {"entity": "switch.coffee", "tap": tap}]}]}}
     )
-    assert made["spec"]["pages"][0]["tiles"][0] == {"entity": "light.kitchen", "uid": "hue:k1"}
+    assert pages_of(made["spec"])[0]["tiles"][0] == {"entity": "light.kitchen", "uid": "hue:k1"}
     reg.async_update_entity("light.kitchen", new_entity_id="light.island")
     await hass.async_block_till_done()
-    tiles = store.get(made["id"])["spec"]["pages"][0]["tiles"]
+    tiles = pages_of(store.get(made["id"])["spec"])[0]["tiles"]
     assert tiles[0] == {"entity": "light.island", "uid": "hue:k1"}
     assert tiles[1]["tap"][0]["target"] == {"entity_id": "light.island"}
 
@@ -110,7 +110,7 @@ async def test_an_entity_back_under_a_new_id_is_followed(hass):
     back = reg.async_get_or_create("light", "hue", "k1", suggested_object_id="kitchen")
     await hass.async_block_till_done()
     assert back.entity_id != "light.kitchen"
-    assert store.get(made["id"])["spec"]["tiles"] == [{"entity": back.entity_id, "uid": "hue:k1"}]
+    assert pages_of(store.get(made["id"])["spec"])[0]["tiles"] == [{"entity": back.entity_id, "uid": "hue:k1"}]
 
 
 async def test_a_stale_id_on_load_is_the_uids_entity_now(hass, hass_storage):
@@ -133,15 +133,15 @@ async def test_a_save_takes_the_persons_pick(hass):
     saved = await store.async_update(
         made["id"], {"spec": {"tiles": [{"entity": "light.pantry", "uid": "hue:k1"}]}}, made["rev"]
     )
-    assert saved["spec"]["tiles"] == [{"entity": "light.pantry", "uid": "hue:p1"}]
+    assert pages_of(saved["spec"])[0]["tiles"] == [{"entity": "light.pantry", "uid": "hue:p1"}]
     yaml = await store.async_update(
         made["id"], {"spec": {"tiles": [{"entity": "sensor.yaml_only", "uid": "hue:p1"}]}}, saved["rev"]
     )
-    assert yaml["spec"]["tiles"] == [{"entity": "sensor.yaml_only"}]  # no unique id: by its id, the old uid gone
+    assert pages_of(yaml["spec"])[0]["tiles"] == [{"entity": "sensor.yaml_only"}]  # no unique id: by its id, the old uid gone
     stale = await store.async_update(
         made["id"], {"spec": {"tiles": [{"entity": "light.renamed_away", "uid": "hue:k1"}]}}, yaml["rev"]
     )
-    assert stale["spec"]["tiles"] == [{"entity": "light.kitchen", "uid": "hue:k1"}]  # a stale id saved back
+    assert pages_of(stale["spec"])[0]["tiles"] == [{"entity": "light.kitchen", "uid": "hue:k1"}]  # a stale id saved back
 
 
 def test_migrate_steps_and_refuses_a_newer_format():

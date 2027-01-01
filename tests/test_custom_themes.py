@@ -469,11 +469,11 @@ async def test_a_panel_wears_its_designs_custom_theme_and_follows_its_saves(hass
     assert _sent(mqtt_mock)[-1] == DARK[0]["message"]
     # It never answered up/lumilang/theme: its document carries the colours, and follows the theme's saves.
     doc = lambda: json.dumps(panel_entry.runtime_data.screen["document"])  # noqa: E731
-    assert DARK[0]["shown"]["surface-1"] in doc()
+    assert DARK[0]["shown"]["bg"] in doc()
     await hass.data[THEMES].async_update(made["id"], {"variants": _theme(DARK[1])["variants"], "pin": looks.PIN})
     await hass.async_block_till_done()
     assert _sent(mqtt_mock)[-1] == DARK[1]["message"]
-    assert DARK[1]["shown"]["surface-1"] in doc()
+    assert DARK[1]["shown"]["bg"] in doc()
     count = len(_sent(mqtt_mock))
     await hass.data[THEMES].async_update(made["id"], {"name": "Dusk"})  # the same message: nothing sent
     await hass.async_block_till_done()

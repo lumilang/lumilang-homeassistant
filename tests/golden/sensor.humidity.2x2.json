@@ -242,82 +242,35 @@
    },
    "chip": {
     "background-color": "surface-2",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "dot": {
-    "background-color": "fg",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
-   },
-   "feature": {
-    "background-color": "surface-2",
-    "border-radius": "4.5mm",
+   "count": {
     "color": "fg",
-    "font": "icon",
-    "height": "9mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "9mm"
+    "font": "title"
    },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
    },
-   "fill_light": {
-    "background-color": "light",
-    "border-radius": "2mm"
-   },
-   "fill_shade": {
-    "background-color": "shade",
-    "border-radius": "2mm"
-   },
    "glyph": {
     "color": "muted",
-    "font": "icon"
-   },
-   "glyph_key": {
-    "font": "icon"
+    "font": "icon",
+    "tint": "muted"
    },
    "head": {
     "border-radius": "2mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "key": {
-    "background-color": "surface-2",
-    "border-radius": "1.5mm",
-    "color": "fg",
-    "font": "label",
-    "height": "7mm",
-    "states": {
-     "checked": {
-      "background-color": "accent",
-      "background-opacity": 20
-     },
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    }
-   },
-   "lit": {
-    "color": "bg"
+    ]
    },
    "name": {
     "color": "fg",
     "font": "label"
-   },
-   "rail": {
-    "background-color": "surface-2",
-    "border-radius": "2mm"
    },
    "state": {
     "color": "muted",
@@ -325,7 +278,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "title"
+    "font": "body"
    },
    "step": {
     "background-color": "surface-2",
@@ -333,11 +286,12 @@
     "color": "fg",
     "font": "icon",
     "height": "7mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
+    "while": [
+     {
+      "background-color": "surface-3",
+      "state": "pressed"
      }
-    },
+    ],
     "width": "7mm"
    },
    "tile": {
@@ -346,43 +300,12 @@
     "border-radius": "2.5mm",
     "border-width": 1,
     "padding": "1.5mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "title": {
-    "color": "fg",
-    "font": "title"
-   },
-   "tone_cool": {
-    "background-color": "cool"
-   },
-   "tone_danger": {
-    "background-color": "danger"
-   },
-   "tone_heat": {
-    "background-color": "heat"
-   },
-   "tone_light": {
-    "background-color": "light"
-   },
-   "tone_ok": {
-    "background-color": "ok"
-   },
-   "tone_shade": {
-    "background-color": "shade"
-   },
-   "tone_warn": {
-    "background-color": "warn"
-   },
-   "tone_water": {
-    "background-color": "water"
-   },
-   "trace": {
-    "stroke-color": "accent",
-    "stroke-width": 2
+    ]
    }
   },
   "components": {
@@ -404,13 +327,14 @@
            "align": "center",
            "children": [
             {
+             "alt": "icon",
              "class": [
               "glyph"
              ],
-             "text": {
+             "src": {
               "param": "icon"
              },
-             "type": "label"
+             "type": "image"
             }
            ],
            "class": [
@@ -421,11 +345,22 @@
            "when": {
             "compact": {
              "hidden": true
-            },
-            "round": {
-             "hidden": true
             }
-           }
+           },
+           "while": [
+            {
+             "background-color": "accent",
+             "duration": 700,
+             "repeat": -1,
+             "state": "{busy == 1}",
+             "timing-function": "ease-in-out"
+            },
+            {
+             "background-color": "danger",
+             "duration": 150,
+             "state": "{busy == 2}"
+            }
+           ]
           },
           {
            "children": [
@@ -1279,9 +1214,6 @@
        "when": {
         "compact": {
          "hidden": true
-        },
-        "round": {
-         "hidden": true
         }
        },
        "width": "fill"
@@ -1341,38 +1273,70 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "5.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
-       "at": [
-        50.0,
-        50.0
-       ],
-       "height": "40.9mm",
-       "icon": "",
+       "height": "100%",
+       "hidden": false,
+       "icon": "mdi:gauge",
        "id": "t0",
        "lines": 2,
+       "max-height": "39mm",
        "name": "Humidity",
        "now": "Now",
+       "span": 1,
        "type": "history",
-       "width": "68.7mm"
+       "when": {
+        "portrait": {
+         "max-height": "60mm"
+        },
+        "regular": {
+         "height": "100%",
+         "hidden": false,
+         "max-height": "60mm",
+         "span": 1
+        },
+        "wide": {
+         "max-height": "60mm"
+        }
+       }
       }
      ],
+     "columns": 1,
+     "gap": "2mm",
      "height": "fill",
-     "id": "grid",
-     "type": "box",
-     "width": "68.8mm"
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "scroll": "y",
+     "type": "row",
+     "when": {
+      "portrait": {
+       "columns": 1
+      },
+      "regular": {
+       "columns": 1
+      },
+      "wide": {
+       "columns": 1
+      }
+     },
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

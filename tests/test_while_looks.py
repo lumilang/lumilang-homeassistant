@@ -18,7 +18,7 @@ from custom_components.lumilang import display as displays
 from custom_components.lumilang.spec import compile_spec
 from custom_components.lumilang.tiles import BUSY_LOOKS, CLASSES, WHILE_CAP, WHILE_CLASSES, states_as_while, waited
 
-from .conftest import fire, published
+from .conftest import ANNOUNCE, fire, published
 from .test_spec import CTX, MIXED
 
 WHILE_SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "lumilang_while.schema.json").read_text())
@@ -98,41 +98,17 @@ def test_the_compiler_writes_its_classes_once() -> None:
     assert all(e["state"].startswith("{") for e in BUSY_LOOKS)
 
 
-def _both(board: str) -> tuple[dict, dict]:
-    # Four: with the time's header and the local swipe, five tiles' `while` looks take a C3's 2.4" past its 800 parsed
-    # values, where the classes alone fit: one document a page there, a document of every page here.
-    old, spec = displays.BOARDS[board], {"tiles": MIXED[:4]}
-    return compile_spec(spec, old, CTX), compile_spec(spec, replace(old, caps=old.caps | {WHILE_CAP}), CTX)
-
-
-@pytest.mark.parametrize("board", BOARDS)
-def test_the_cap_changes_looks_only_on_every_board(board: str) -> None:
-    before, after = _both(board)
-    assert WHILE_CAP not in displays.BOARDS[board].caps
-    assert _all(before["document"], "states") and not _all(before["document"], "while")
-    assert not _all(after["document"], "states") and _all(after["document"], "while")
-    for key in ("placed", "pages", "titles", "actions", "bindings", "state", "tiles", "dots"):
-        assert before[key] == after[key], key
-    assert {**after["document"], "classes": None, "components": None} == {
-        **before["document"],
-        "classes": None,
-        "components": None,
-    }
-    assert after["document"]["components"] == waited(before["document"]["components"])
-    chips = [c for c in _all(after["document"]["components"], "class") if isinstance(c, list) and c[:1] == ["chip"]]
-    assert chips and _all(after["document"]["components"], "while") == [BUSY_LOOKS] * len(chips)  # a wait on each chip
-    _valid(after["document"])
-
-
 def test_e_paper_with_the_cap_snaps_what_it_names() -> None:
     epd = displays.BOARDS["nm-epd-420"]
-    before, after = _both("nm-epd-420")
-    assert json.dumps(before, sort_keys=True) == json.dumps(
-        compile_spec({"tiles": MIXED[:4]}, epd, CTX), sort_keys=True
-    )
+    after = compile_spec({"tiles": MIXED[:4]}, epd, CTX)
     states = ("checked", "focused", "disabled", "dragging")
     checked = [e for looks in _all(after["document"], "while") for e in looks if e.get("state") in states]
     assert checked and all(e["duration"] == 0 for e in checked)
+
+
+@pytest.fixture
+def announce() -> dict:
+    return {k: v for k, v in ANNOUNCE.items() if k != "caps"}
 
 
 async def test_a_document_is_rewritten_for_a_panel_that_announces_while(hass, mqtt_mock, panel_entry, announce):
@@ -156,12 +132,3 @@ async def test_a_document_is_rewritten_for_a_panel_that_announces_while(hass, mq
     assert json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0]) == doc
 
 
-async def test_a_spec_is_recompiled_when_the_cap_arrives(hass, mqtt_mock, panel_entry, announce):
-    hass.states.async_set("light.kitchen", "on", {"friendly_name": "Kitchen"})
-    await panel_entry.runtime_data.async_show_spec({"tiles": ["light.kitchen"]})
-    assert _all(json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0]), "states")
-    fire(hass, "up/announce", {**announce, "caps": [*announce.get("caps", []), WHILE_CAP]})
-    await hass.async_block_till_done()
-    sent = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
-    assert not _all(sent, "states") and _all(sent, "while")
-    _valid(sent)

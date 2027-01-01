@@ -1,46 +1,14 @@
 {
  "document": {
   "classes": {
-   "big": {
-    "color": "#e1e1e1",
-    "font": "title"
-   },
    "chip": {
     "background-color": "#2a2a2a",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "dot": {
-    "background-color": "#e1e1e1",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
-   },
-   "feature": {
-    "background-color": "#2a2a2a",
-    "border-radius": "4.5mm",
-    "color": "#e1e1e1",
-    "font": "icon",
-    "height": "9mm",
-    "while": [
-     {
-      "background-color": "#353535",
-      "state": "pressed"
-     }
-    ],
-    "width": "9mm"
-   },
    "fill": {
     "background-color": "#009ac7",
-    "border-radius": "2mm"
-   },
-   "fill_light": {
-    "background-color": "#ffc107",
-    "border-radius": "2mm"
-   },
-   "fill_shade": {
-    "background-color": "#aa8ecf",
     "border-radius": "2mm"
    },
    "glyph": {
@@ -48,33 +16,11 @@
     "font": "icon",
     "tint": "#b4b4b4"
    },
-   "glyph_key": {
-    "font": "icon"
-   },
    "head": {
     "border-radius": "2mm",
     "while": [
      {
       "background-color": "#2a2a2a",
-      "state": "pressed"
-     }
-    ]
-   },
-   "key": {
-    "background-color": "#2a2a2a",
-    "border-radius": "1.5mm",
-    "color": "#e1e1e1",
-    "font": "label",
-    "height": "7mm",
-    "while": [
-     {
-      "background-color": "#009ac7",
-      "background-opacity": 20,
-      "duration": 0,
-      "state": "checked"
-     },
-     {
-      "background-color": "#353535",
       "state": "pressed"
      }
     ]
@@ -87,31 +33,13 @@
     "color": "#e1e1e1",
     "font": "label"
    },
-   "rail": {
-    "background-color": "#2a2a2a",
-    "border-radius": "2mm"
-   },
    "state": {
     "color": "#b4b4b4",
     "font": "label"
    },
    "status": {
     "color": "#e1e1e1",
-    "font": "title"
-   },
-   "step": {
-    "background-color": "#2a2a2a",
-    "border-radius": "3.5mm",
-    "color": "#e1e1e1",
-    "font": "icon",
-    "height": "7mm",
-    "while": [
-     {
-      "background-color": "#353535",
-      "state": "pressed"
-     }
-    ],
-    "width": "7mm"
+    "font": "body"
    },
    "tile": {
     "background-color": "#1c1c1c",
@@ -125,10 +53,6 @@
       "state": "pressed"
      }
     ]
-   },
-   "title": {
-    "color": "#e1e1e1",
-    "font": "title"
    },
    "tone_cool": {
     "background-color": "#2b9af2"
@@ -153,10 +77,6 @@
    },
    "tone_water": {
     "background-color": "#00bcd4"
-   },
-   "trace": {
-    "stroke-color": "#009ac7",
-    "stroke-width": 2
    }
   },
   "components": {
@@ -290,37 +210,63 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "5.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
-       "at": [
-        24.27,
-        15.04
-       ],
-       "height": "12.1mm",
+       "height": "100%",
+       "hidden": false,
        "icon": "mdi:toggle-switch-variant",
        "id": "t0",
        "lines": 2,
+       "max-height": "18mm",
        "name": "switch.fan",
+       "span": 1,
        "type": "tile",
-       "width": "33.2mm"
+       "when": {
+        "regular": {
+         "height": "100%",
+         "hidden": false,
+         "max-height": "18mm",
+         "span": 1
+        }
+       }
       }
      ],
+     "columns": 1,
+     "gap": "2mm",
      "height": "fill",
-     "id": "grid",
-     "type": "box",
-     "width": "68.8mm"
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "scroll": "y",
+     "type": "row",
+     "when": {
+      "portrait": {
+       "columns": 1
+      },
+      "regular": {
+       "columns": 1
+      },
+      "wide": {
+       "columns": 1
+      }
+     },
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

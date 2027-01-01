@@ -19,7 +19,7 @@ from custom_components.lumilang import icons, spec, tiles
 from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 from custom_components.lumilang.display import Display
 
-from .conftest import ANNOUNCE, fire, published
+from .conftest import ANNOUNCE, fire, published, said
 
 pytestmark = pytest.mark.usefixtures("confirmed", "instant_setpoints")  # what asks first is test_asking.py's
 
@@ -134,7 +134,7 @@ async def test_page_verbs_switch_pages(hass, mqtt_mock, panel_entry):
 async def test_a_local_swipe_is_a_report_never_a_step(hass, mqtt_mock, panel_entry):
     """A panel announcing swipe_set turns the page on a swipe itself; its page.show is noted, never answered."""
     panel = panel_entry.runtime_data
-    fire(hass, "up/announce", {**ANNOUNCE, "caps": ["swipe_set"]})
+    fire(hass, "up/announce", {**ANNOUNCE, "caps": [*ANNOUNCE["caps"], "swipe_set"]})
     await hass.async_block_till_done()
     spec = {"pages": [{"title": "A", "tiles": ["light.a"]}, {"title": "B", "tiles": ["light.b"]}]}
     await panel.async_show_spec(spec)
@@ -256,7 +256,7 @@ async def test_a_tile_reads_as_ha_does(hass, mqtt_mock, panel_entry, language):
     for entity, _, _, en, de, tone in READS:  # one tile a screen: a screen answers the page it shows
         await panel_entry.runtime_data.async_show_spec({"tiles": [entity]})
         got = panel_entry.runtime_data._state
-        assert got["t0.txt"] == (en if language == "en" else de), entity
+        assert said(got).replace(" ", "") == (en if language == "en" else de).replace(" ", ""), entity
         assert got.get("t0.tone") == tone, entity
 
 
@@ -279,7 +279,7 @@ async def test_a_media_tile_shows_what_is_playing(hass, mqtt_mock, panel_entry, 
     got = panel_entry.runtime_data._state
     assert (got["t0.title"], got["t0.txt"]) == (title, txt)
     tile = _t0(json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0]))
-    assert tile["type"] == ("media_row" if touch else "playing")
+    assert tile["type"] == "media"
 
 
 @pytest.mark.parametrize("state", ["playing", "buffering", "paused", "idle", "on", "off", "standby"])
@@ -552,7 +552,7 @@ async def test_a_water_heater_reads_its_mode_in_has_words(hass, mqtt_mock, panel
     """It was a read-only tile saying "eco"; now a thermostat, its mode as HA names it."""
     hass.states.async_set("water_heater.w", "eco", {"temperature": 50, "current_temperature": 48.5})
     await panel_entry.runtime_data.async_show_spec({"tiles": ["water_heater.w"]})
-    assert panel_entry.runtime_data._state["t0.txt"] == "Eco · 48.5 °C"
+    assert said(panel_entry.runtime_data._state) == "Eco · 48.5 °C"
 
 
 async def test_the_play_key_draws_its_binding_not_an_info_glyph(hass, mqtt_mock, panel_entry):

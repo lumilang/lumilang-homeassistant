@@ -471,17 +471,6 @@ def test_e03_the_offer_to_restore_unsaved_changes_says_what_differs(stack, ha, c
         page.context.close()
 
 
-def test_e04_a_layout_without_sizes_gives_the_reason_once(stack, ha, chrome, design):  # noqa: F811
-    page = _editor(chrome, stack, design("Usability focus", [{"entity": "light.kitchen"}], layout="focus"))
-    try:
-        _tile(page, 0).click()
-        page.locator(".sizes").wait_for()
-        assert page.locator(".sizes button.off").count() > 0
-        assert page.locator(".sizes .why").count() == 0
-    finally:
-        page.context.close()
-
-
 def test_e08_a_connected_screen_file_is_listed_under_displays(stack, ha, chrome, connected):  # noqa: F811
     page = _home(chrome, stack)
     try:

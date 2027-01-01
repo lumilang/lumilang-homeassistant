@@ -400,6 +400,8 @@ def convert(b: Binding, raw: Any, unit: str | None = None) -> Any:
     """A raw state or attribute as the LumiLang value the binding asks for; `unit`, the one the entity reports it in."""
     if isinstance(raw, tuple):  # Home Assistant reads a template's "20,5" as two numbers
         raw = getattr(raw, "render_result", raw)
+    if isinstance(raw, str):
+        raw = raw.removesuffix("\u2060")  # document.py's mark that a number is a text
     value = _converted(b, raw)
     missing = raw is None or raw in (STATE_UNAVAILABLE, STATE_UNKNOWN)  # its default, never shaped
     if b.shape is None or missing or isinstance(value, bool) or not isinstance(value, (int, float)):

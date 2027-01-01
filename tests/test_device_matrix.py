@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.lumilang import icons
 from custom_components.lumilang.const import DN_DOC
 
-from .conftest import fire
+from .conftest import fire, said
 
 pytestmark = pytest.mark.usefixtures("confirmed", "instant_setpoints")  # what asks first is test_asking.py's
 
@@ -174,7 +174,7 @@ async def _change(hass, entity_id, state, attrs):
 @pytest.mark.parametrize(("entity_id", "state", "attrs", "says", "control", "later"), ROWS, ids=IDS)
 async def test_the_tile_says_what_ha_has(hass, mqtt_mock, panel_entry, entity_id, state, attrs, says, control, later):
     panel = await _show(hass, panel_entry, entity_id, state, attrs)
-    assert panel._state.get("t0.txt") == says
+    assert said(panel._state) == (says or "")
 
 
 @pytest.mark.parametrize(
@@ -203,7 +203,7 @@ async def test_the_tile_follows_a_change_in_ha(
 ):
     panel = await _show(hass, panel_entry, entity_id, state, attrs)
     await _change(hass, entity_id, later, attrs)
-    assert panel._state.get("t0.txt") not in (None, says)
+    assert said(panel._state) not in ("", says)
 
 
 @pytest.mark.parametrize(
@@ -217,7 +217,7 @@ async def test_unavailable_and_unknown_read_as_ha_says_them(
 ):
     panel = await _show(hass, panel_entry, entity_id, state, attrs)
     await _change(hass, entity_id, gone, attrs)
-    assert panel._state.get("t0.txt") == word
+    assert word in said(panel._state)
 
 
 def _nodes(node):

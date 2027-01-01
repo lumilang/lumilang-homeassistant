@@ -8,14 +8,15 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 import pytest
 
+from custom_components.lumilang import display as displays
 from custom_components.lumilang.spec import Context, compile_spec
 from custom_components.lumilang.tiles import COMPONENTS, MARK, MARKED, TEXTS, marked
 from custom_components.lumilang.values import read, tenths
 
 from .test_card import _opened, home  # noqa: F401  the fixture
-from .test_fullpage import GLASSES
 from .test_spec import CTX, _ok
 
+GLASSES = {b["id"]: displays.BOARDS[b["id"]] for b in displays.catalogue()}
 SPECS = {
     **{size: {"tiles": [{"entity": "climate.living", "size": size}]} for size in ("1x1", "2x1", "2x2")},
     "focus": {"layout": "focus", "tiles": ["climate.living"]},
@@ -45,7 +46,7 @@ def _targets(document: dict[str, Any]) -> list[str]:
 @pytest.mark.parametrize("shape", SPECS)
 def test_every_size_has_the_languages_mark(shape: str, board: str) -> None:
     german = _targets(_document(SPECS[shape], board, ","))
-    assert german or (shape == "focus" and not GLASSES[board].touch)  # a page of its own there shows no target
+    assert german
     assert all("," in t.replace(", 1)", "") and "fixed(" not in t and "{sp}" not in t for t in german)
     assert not [t for t in german if MARK in t]
 

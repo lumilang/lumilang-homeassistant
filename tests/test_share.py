@@ -72,7 +72,7 @@ async def test_a_tile_design_leaves_with_slots_and_made_up_values(hass, store_en
     assert got["left_out"] == ["service"]
     assert got["document"]["lumilang"] == 1 and got["document"]["root"]
     assert '"states"' not in json.dumps(got["document"]), "the store refuses the older way to write a look per state"
-    assert "21.4 °C" in got["state"].values(), "the picture shows readings, made up"
+    assert {"21.4", "°C"} <= set(got["state"].values()), "the picture shows readings, made up"
     said = json.dumps(got, ensure_ascii=False).encode()
     for personal in PERSONAL:
         assert personal not in said, personal

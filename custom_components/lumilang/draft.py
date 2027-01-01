@@ -339,6 +339,8 @@ def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     what 6.5, 9, 10 mm are in px there."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
     mm_w, mm_h = documents.room(display, glass.get("header"))
+    if display.shape == "round":  # the square inside the circle
+        mm_w = mm_h = min(mm_h, display.mm[0] * 0.707)
     px = lambda mm: math.ceil(mm * glass["dpi"] / 25.4 - 1e-6)  # noqa: E731  a touch size is never a pixel short
     area = lambda mm: math.floor(mm * glass["dpi"] / 25.4 + 1e-6)  # noqa: E731  the room never a pixel over
     return {

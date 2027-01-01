@@ -83,82 +83,49 @@
    },
    "chip": {
     "background-color": "surface-2",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "dot": {
-    "background-color": "fg",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
-   },
    "feature": {
     "background-color": "surface-2",
-    "border-radius": "4.5mm",
+    "border-radius": "12mm",
     "color": "fg",
     "font": "icon",
-    "height": "9mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
+    "height": "8.5mm",
+    "while": [
+     {
+      "background-color": "surface-3",
+      "state": "pressed"
      }
-    },
-    "width": "9mm"
+    ],
+    "width": "8.5mm"
    },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
    },
-   "fill_light": {
-    "background-color": "light",
-    "border-radius": "2mm"
-   },
-   "fill_shade": {
-    "background-color": "shade",
-    "border-radius": "2mm"
-   },
    "glyph": {
     "color": "muted",
-    "font": "icon"
-   },
-   "glyph_key": {
-    "font": "icon"
+    "font": "icon",
+    "tint": "muted"
    },
    "head": {
     "border-radius": "2mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "key": {
-    "background-color": "surface-2",
-    "border-radius": "1.5mm",
-    "color": "fg",
-    "font": "label",
-    "height": "7mm",
-    "states": {
-     "checked": {
-      "background-color": "accent",
-      "background-opacity": 20
-     },
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    }
+    ]
    },
    "lit": {
-    "color": "bg"
+    "color": "bg",
+    "tint": "bg"
    },
    "name": {
     "color": "fg",
     "font": "label"
-   },
-   "rail": {
-    "background-color": "surface-2",
-    "border-radius": "2mm"
    },
    "state": {
     "color": "muted",
@@ -166,20 +133,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "title"
-   },
-   "step": {
-    "background-color": "surface-2",
-    "border-radius": "3.5mm",
-    "color": "fg",
-    "font": "icon",
-    "height": "7mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "7mm"
+    "font": "body"
    },
    "tile": {
     "background-color": "surface-1",
@@ -187,15 +141,12 @@
     "border-radius": "2.5mm",
     "border-width": 1,
     "padding": "1.5mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "title": {
-    "color": "fg",
-    "font": "title"
+    ]
    },
    "tone_cool": {
     "background-color": "cool"
@@ -220,10 +171,6 @@
    },
    "tone_water": {
     "background-color": "water"
-   },
-   "trace": {
-    "stroke-color": "accent",
-    "stroke-width": 2
    }
   },
   "components": {
@@ -247,14 +194,15 @@
          "align": "center",
          "children": [
           {
+           "alt": "icon",
            "class": [
             "glyph",
             "{tone > 0 ? 'lit' : ''}"
            ],
-           "text": {
+           "src": {
             "param": "icon"
            },
-           "type": "label"
+           "type": "image"
           }
          ],
          "class": [
@@ -263,11 +211,20 @@
          ],
          "justify": "center",
          "type": "col",
-         "when": {
-          "round": {
-           "hidden": true
+         "while": [
+          {
+           "background-color": "accent",
+           "duration": 700,
+           "repeat": -1,
+           "state": "{busy == 1}",
+           "timing-function": "ease-in-out"
+          },
+          {
+           "background-color": "danger",
+           "duration": 150,
+           "state": "{busy == 2}"
           }
-         }
+         ]
         },
         {
          "children": [
@@ -361,7 +318,7 @@
          "type": "button"
         }
        ],
-       "gap": "2mm",
+       "gap": "0.5mm",
        "type": "row",
        "width": "fill"
       }
@@ -421,42 +378,74 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "5.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
-       "at": [
-        50.0,
-        50.0
-       ],
-       "height": "40.9mm",
-       "icon": "",
+       "height": "100%",
+       "hidden": false,
+       "icon": "mdi:robot-vacuum",
        "id": "t0",
        "l_battery": "Battery",
        "lean": 0,
        "lines": 2,
+       "max-height": "39mm",
        "name": "Robot",
        "no_dock": 0,
        "no_go": 0,
        "no_stop": 0,
+       "span": 1,
        "type": "robot_card_keys",
-       "width": "68.7mm"
+       "when": {
+        "portrait": {
+         "max-height": "60mm"
+        },
+        "regular": {
+         "height": "100%",
+         "hidden": false,
+         "max-height": "60mm",
+         "span": 1
+        },
+        "wide": {
+         "max-height": "60mm"
+        }
+       }
       }
      ],
+     "columns": 1,
+     "gap": "2mm",
      "height": "fill",
-     "id": "grid",
-     "type": "box",
-     "width": "68.8mm"
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "scroll": "y",
+     "type": "row",
+     "when": {
+      "portrait": {
+       "columns": 1
+      },
+      "regular": {
+       "columns": 1
+      },
+      "wide": {
+       "columns": 1
+      }
+     },
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

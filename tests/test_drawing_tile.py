@@ -56,8 +56,7 @@ def test_a_drawing_gets_the_rows_it_needs():
     """On 3.5 inches a row is 79 px: a 249 px drawing was cut to one, its value and key gone."""
     screen = _screen(DIAL, "480x320")
     placed = {t["index"]: t for page in screen["placed"] for t in page}
-    assert placed[0]["rows"] == 3 and placed[0]["drawn"] == {"rows": 3, "span": 1}
-    assert "cut" not in placed[0]
+    assert placed[0]["rows"] == 3 and "too_big" not in placed[0]
 
 
 def test_a_drawing_asked_smaller_keeps_its_rows():
@@ -74,7 +73,7 @@ def test_a_drawing_taller_than_the_glass_is_swiped_to():
     tall = {"type": "col", "children": [{"type": "box", "height": 600, "width": 50}, LABEL]}
     screen = _screen(tall, "480x320")
     node = _node(screen["document"], "t0")
-    assert node["scroll"] == "y" and node["children"][0]["height"] == 637
+    assert node["scroll"] == "y" and node["children"][0]["min-height"] == 637
     assert screen["placed"][0][0]["too_big"] == "scroll"
 
 
@@ -106,7 +105,6 @@ async def test_an_ai_card_in_the_editor(hass, home, ws, mqtt_mock):  # noqa: F81
     reply = await client.receive_json()
     assert reply["success"], reply
     got = reply["result"]
-    assert got["drawn"]["0"]["rows"] == 3
     assert [t["rows"] for t in got["layout"][0]["tiles"] if t["index"] == 0] == [3]
     for index in range(2):
         assert _node(got["screen"]["document"], f"t{index}")

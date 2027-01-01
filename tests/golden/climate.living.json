@@ -46,6 +46,14 @@
   ]
  },
  "bindings": {
+  "t0.mode": {
+   "as": "string",
+   "template": "{% set t %}{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ '· ' ~ t.split(' · ')[0] if ' · ' in t else '' }}"
+  },
+  "t0.now": {
+   "as": "string",
+   "template": "{% set t %}{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}{% endset %}{% set t = t | trim %}{{ t.split(' · ')[-1] }}"
+  },
   "t0.sel": {
    "as": "number",
    "default": -1,
@@ -74,9 +82,6 @@
     "heat": 2,
     "heat_cool": 1
    }
-  },
-  "t0.txt": {
-   "template": "{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
   }
  },
  "document": {
@@ -87,55 +92,45 @@
    },
    "chip": {
     "background-color": "surface-2",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "dot": {
-    "background-color": "fg",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
+   "count": {
+    "color": "fg",
+    "font": "title"
    },
    "feature": {
     "background-color": "surface-2",
-    "border-radius": "4.5mm",
+    "border-radius": "12mm",
     "color": "fg",
     "font": "icon",
-    "height": "9mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
+    "height": "8.5mm",
+    "while": [
+     {
+      "background-color": "surface-3",
+      "state": "pressed"
      }
-    },
-    "width": "9mm"
+    ],
+    "width": "8.5mm"
    },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
    },
-   "fill_light": {
-    "background-color": "light",
-    "border-radius": "2mm"
-   },
-   "fill_shade": {
-    "background-color": "shade",
-    "border-radius": "2mm"
-   },
    "glyph": {
     "color": "muted",
-    "font": "icon"
-   },
-   "glyph_key": {
-    "font": "icon"
+    "font": "icon",
+    "tint": "muted"
    },
    "head": {
     "border-radius": "2mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
+    ]
    },
    "key": {
     "background-color": "surface-2",
@@ -143,26 +138,29 @@
     "color": "fg",
     "font": "label",
     "height": "7mm",
-    "states": {
-     "checked": {
+    "while": [
+     {
       "background-color": "accent",
-      "background-opacity": 20
+      "background-opacity": 20,
+      "duration": 0,
+      "state": "checked"
      },
-     "pressed": {
-      "background-color": "surface-3"
+     {
+      "background-color": "surface-3",
+      "state": "pressed"
      }
-    }
+    ]
+   },
+   "line": {
+    "height": 20
    },
    "lit": {
-    "color": "bg"
+    "color": "bg",
+    "tint": "bg"
    },
    "name": {
     "color": "fg",
     "font": "label"
-   },
-   "rail": {
-    "background-color": "surface-2",
-    "border-radius": "2mm"
    },
    "state": {
     "color": "muted",
@@ -170,7 +168,7 @@
    },
    "status": {
     "color": "fg",
-    "font": "title"
+    "font": "body"
    },
    "step": {
     "background-color": "surface-2",
@@ -178,11 +176,12 @@
     "color": "fg",
     "font": "icon",
     "height": "7mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
+    "while": [
+     {
+      "background-color": "surface-3",
+      "state": "pressed"
      }
-    },
+    ],
     "width": "7mm"
    },
    "tile": {
@@ -191,15 +190,12 @@
     "border-radius": "2.5mm",
     "border-width": 1,
     "padding": "1.5mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "title": {
-    "color": "fg",
-    "font": "title"
+    ]
    },
    "tone_cool": {
     "background-color": "cool"
@@ -224,14 +220,10 @@
    },
    "tone_water": {
     "background-color": "water"
-   },
-   "trace": {
-    "stroke-color": "accent",
-    "stroke-width": 2
    }
   },
   "components": {
-   "climate_row": {
+   "climate": {
     "params": {
      "hi": 35,
      "icon": null,
@@ -241,7 +233,6 @@
      "step": 0.5
     },
     "root": {
-     "align": "center",
      "children": [
       {
        "align": "center",
@@ -250,14 +241,15 @@
          "align": "center",
          "children": [
           {
+           "alt": "icon",
            "class": [
             "glyph",
             "{tone > 0 ? 'lit' : ''}"
            ],
-           "text": {
+           "src": {
             "param": "icon"
            },
-           "type": "label"
+           "type": "image"
           }
          ],
          "class": [
@@ -273,7 +265,21 @@
            }
           }
          },
-         "type": "col"
+         "type": "col",
+         "while": [
+          {
+           "background-color": "accent",
+           "duration": 700,
+           "repeat": -1,
+           "state": "{busy == 1}",
+           "timing-function": "ease-in-out"
+          },
+          {
+           "background-color": "danger",
+           "duration": 150,
+           "state": "{busy == 2}"
+          }
+         ]
         },
         {
          "children": [
@@ -290,10 +296,25 @@
            "width": "fill"
           },
           {
-           "class": "state",
-           "text": "{txt}",
-           "type": "label",
-           "width": "fill"
+           "children": [
+            {
+             "class": "state",
+             "max-lines": 1,
+             "text": "{now}",
+             "type": "label"
+            },
+            {
+             "class": "state",
+             "max-lines": 1,
+             "text": "{mode}",
+             "type": "label"
+            }
+           ],
+           "class": "line",
+           "gap": "1mm",
+           "type": "row",
+           "width": "fill",
+           "wrap": true
           }
          ],
          "gap": "0.5mm",
@@ -311,7 +332,6 @@
        "children": [
         {
          "class": "feature",
-         "height": "8.5mm",
          "id": "down",
          "on": {
           "tap": {
@@ -322,19 +342,36 @@
           }
          },
          "text": "",
-         "type": "button",
-         "width": "8.5mm"
+         "type": "button"
         },
         {
-         "class": "big",
-         "text": "{sp}",
-         "text-align": "center",
-         "type": "label",
-         "width": "12mm"
+         "children": [
+          {
+           "class": "count",
+           "text": "{sp}",
+           "text-align": "center",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "hidden": true,
+           "style": {
+            "color": "muted",
+            "font": "label"
+           },
+           "text": "Target",
+           "text-align": "center",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": 0,
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
         },
         {
          "class": "feature",
-         "height": "8.5mm",
          "id": "up",
          "on": {
           "tap": {
@@ -345,17 +382,18 @@
           }
          },
          "text": "",
-         "type": "button",
-         "width": "8.5mm"
+         "type": "button"
         }
        ],
        "gap": "2mm",
-       "type": "row"
+       "type": "row",
+       "width": "fill"
       }
      ],
      "class": "tile",
      "gap": "2mm",
-     "type": "row"
+     "justify": "center",
+     "type": "col"
     }
    }
   },
@@ -369,103 +407,155 @@
    {
     "anchor": "bottom",
     "dismiss": "button",
-    "hidden": "{t0.sheet < 1}",
-    "id": "t0s",
+    "hidden": "{(t0.sheet < 1)}",
+    "id": "sheets0",
     "root": {
      "children": [
       {
-       "align": "center",
        "children": [
         {
-         "class": "name",
-         "text": "Living",
-         "type": "label",
+         "align": "center",
+         "children": [
+          {
+           "class": "name",
+           "text": "Living",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "feature",
+           "id": "t0s_x",
+           "on": {
+            "tap": {
+             "set": {
+              "t0.sheet": 0
+             }
+            }
+           },
+           "text": "",
+           "type": "button"
+          }
+         ],
+         "gap": "2mm",
+         "type": "row",
          "width": "fill"
         },
         {
-         "class": "feature",
-         "id": "t0s_x",
-         "on": {
-          "tap": {
-           "set": {
-            "t0.sheet": 0
-           }
+         "align": "center",
+         "children": [
+          {
+           "class": "feature",
+           "id": "t0s_dn",
+           "on": {
+            "tap": {
+             "emit": "t0.sp",
+             "set": {
+              "t0.sp": "{clamp(t0.sp - 0.5, 7, 30)}"
+             }
+            }
+           },
+           "text": "",
+           "type": "button"
+          },
+          {
+           "class": "big",
+           "text": "{fixed(t0.sp, 1)}",
+           "text-align": "center",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "feature",
+           "id": "t0s_up",
+           "on": {
+            "tap": {
+             "emit": "t0.sp",
+             "set": {
+              "t0.sp": "{clamp(t0.sp + 0.5, 7, 30)}"
+             }
+            }
+           },
+           "text": "",
+           "type": "button"
           }
-         },
-         "text": "",
-         "type": "button"
+         ],
+         "gap": "2mm",
+         "type": "row",
+         "width": "fill"
+        },
+        {
+         "children": [
+          {
+           "checked": "{t0.sel == 0}",
+           "class": "key",
+           "id": "t0s_0",
+           "on": {
+            "tap": {
+             "emit": "t0.o0",
+             "set": {
+              "t0.sheet": 0
+             }
+            }
+           },
+           "text": "off",
+           "type": "button",
+           "width": "fill"
+          },
+          {
+           "checked": "{t0.sel == 1}",
+           "class": "key",
+           "id": "t0s_1",
+           "on": {
+            "tap": {
+             "emit": "t0.o1",
+             "set": {
+              "t0.sheet": 0
+             }
+            }
+           },
+           "text": "heat",
+           "type": "button",
+           "width": "fill"
+          },
+          {
+           "checked": "{t0.sel == 2}",
+           "class": "key",
+           "id": "t0s_2",
+           "on": {
+            "tap": {
+             "emit": "t0.o2",
+             "set": {
+              "t0.sheet": 0
+             }
+            }
+           },
+           "text": "auto",
+           "type": "button",
+           "width": "fill"
+          }
+         ],
+         "columns": 3,
+         "gap": "1.5mm",
+         "scroll": "y",
+         "type": "row",
+         "width": "fill"
         }
        ],
-       "gap": "2mm",
-       "type": "row",
-       "width": "fill"
-      },
-      {
-       "children": [
-        {
-         "checked": "{t0.sel == 0}",
-         "class": "key",
-         "id": "t0s_0",
-         "on": {
-          "tap": {
-           "emit": "t0.o0",
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "off",
-         "type": "button",
-         "width": "fill"
-        },
-        {
-         "checked": "{t0.sel == 1}",
-         "class": "key",
-         "id": "t0s_1",
-         "on": {
-          "tap": {
-           "emit": "t0.o1",
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "heat",
-         "type": "button",
-         "width": "fill"
-        },
-        {
-         "checked": "{t0.sel == 2}",
-         "class": "key",
-         "id": "t0s_2",
-         "on": {
-          "tap": {
-           "emit": "t0.o2",
-           "set": {
-            "t0.sheet": 0
-           }
-          }
-         },
-         "text": "auto",
-         "type": "button",
-         "width": "fill"
-        }
-       ],
-       "columns": 3,
-       "gap": "1.5mm",
-       "scroll": "y",
-       "type": "row",
+       "gap": "1mm",
+       "hidden": "{t0.sheet < 1}",
+       "id": "t0s",
+       "padding": "1.5mm",
+       "style": {
+        "background-color": "surface-1",
+        "border-color": "muted",
+        "border-radius": "2.5mm",
+        "border-width": 1
+       },
+       "type": "col",
        "width": "fill"
       }
      ],
-     "gap": "1mm",
-     "padding": "1.5mm",
-     "style": {
-      "background-color": "surface-1",
-      "border-color": "muted",
-      "border-radius": "2.5mm",
-      "border-width": 1
-     },
+     "gap": 0,
      "type": "col",
      "width": "fill"
     }
@@ -513,40 +603,66 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "5.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
-       "at": [
-        50.0,
-        15.04
-       ],
-       "height": "12.1mm",
+       "height": "100%",
        "hi": 30,
-       "icon": "",
+       "hidden": false,
+       "icon": "mdi:thermostat",
        "id": "t0",
        "lines": 2,
        "lo": 7,
+       "max-height": "39mm",
        "name": "Living",
+       "span": 1,
        "step": 0.5,
-       "type": "climate_row",
-       "width": "68.7mm"
+       "type": "climate",
+       "when": {
+        "regular": {
+         "height": "100%",
+         "hidden": false,
+         "max-height": "39mm",
+         "span": 1
+        }
+       }
       }
      ],
+     "columns": 1,
+     "gap": "2mm",
      "height": "fill",
-     "id": "grid",
-     "type": "box",
-     "width": "68.8mm"
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "scroll": "y",
+     "type": "row",
+     "when": {
+      "portrait": {
+       "columns": 1
+      },
+      "regular": {
+       "columns": 1
+      },
+      "wide": {
+       "columns": 1
+      }
+     },
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

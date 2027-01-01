@@ -28,6 +28,7 @@ ANNOUNCE = {
     "lumilang": 1,
     "remote": True,
     "display": {"w": 480, "h": 320, "dpi": 165, "shape": "rect"},
+    "caps": ["mdi", "tint_state", "while"],  # what every panel released since 2026-12-28 says
 }
 
 
@@ -215,3 +216,12 @@ def panel_ws(hass, hass_ws_client):
 def instant_setpoints(monkeypatch):
     """A setpoint's call goes on the next tick, not after the quiet that gathers a run of taps."""
     monkeypatch.setattr("custom_components.lumilang.setpoints.SETPOINT_QUIET", 0.0)
+
+
+def said(state: dict, tid: str = "t0") -> str:
+    """A tile's text as a person reads it: a number stands apart from its unit, a heating's mode from its reading."""
+    if f"{tid}.now" in state and f"{tid}.mode" in state:
+        words = (state[f"{tid}.mode"].removeprefix("· "), state[f"{tid}.now"])
+        return " · ".join(word for word in words if word)
+    parts = [state.get(f"{tid}.{key}") for key in ("num", "unit")]
+    return state.get(f"{tid}.txt") or " ".join(part for part in parts if part)

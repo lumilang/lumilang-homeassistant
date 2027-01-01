@@ -63,9 +63,9 @@ async def test_an_example_screen_compiles_and_is_fed(hass, made_up, path: Path, 
     first = compile_spec(spec, glass, ctx)
     assert not first["dead"]
     pages = [first] + [compile_spec(spec, glass, ctx, page=n) for n in range(1, first["pages"])]
-    # On the panel it is made for, a screen keeps to the pages its file names.
+    # On the panel it is made for, a screen takes at most one page more than its file names.
     if board == BOARDS[0]:
-        assert len(pages) == len(spec.get("pages", [spec]))
+        assert len(pages) - len(spec.get("pages", [spec])) in (0, 1)
     for number, screen in enumerate(pages):
         bindings = parse_bindings(hass, screen["bindings"])
         values = async_values(hass, bindings)

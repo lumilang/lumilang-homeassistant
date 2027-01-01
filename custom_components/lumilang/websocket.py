@@ -473,16 +473,21 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
         for i, t in enumerate(spec_page["tiles"])
     ]
     where = [(p, i) for p, i, _ in tiles]
-    layout = []
+    layout, big = [], []
     for n, page_placed in enumerate(screen["placed"]):
         placed = _placed(page_placed, screen["columns"][n], where)
         for t in placed:
             t["entity"] = tiles[t["index"]][2].get("entity")
+        for t in page_placed:
+            if how := t.get("too_big"):
+                said = "taller than the screen: swipe it" if how == "scroll" else "bigger than the screen: it is cut"
+                at = {"index": t["index"], "page": n, "message": f"this drawing is {said}"}
+                big.append({"severity": "warning", "code": f"drawing_{how}"} | at)
         layout.append({"page": n, "title": screen["titles"][n], "tiles": placed, "columns": screen["columns"][n]})
     return {
         "pages": screen["pages"],
         "layout": layout,
-        "findings": _hints(exists, [t for *_, t in tiles], where),
+        "findings": big + _hints(exists, [t for *_, t in tiles], where),
         "screen": {k: screen[k] for k in ("document", "state", "bindings", "actions", "page", "tiles")},
     }
 

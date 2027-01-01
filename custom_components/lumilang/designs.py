@@ -379,11 +379,12 @@ class DesignStore:
             raise vol.Invalid(f"not YAML: {err}") from err
         from .asking import guarded  # asking reads modules that read this one
 
-        more: list[str] = []
+        asked, more = spec, set[str]()
         if isinstance(spec, dict) and "document" in spec:
             spec = DESIGN_SCHEMA({"name": name, "spec": spec})["spec"]
-            more = await documents.async_read(self.hass, spec)
-        if not controls and (devices := sorted({*guarded(self.hass, spec), *more})):
+            asked = await documents.async_read(self.hass, spec)
+            more = {step for part in asked["parts"].values() for step in documents.calls(part["actions"])}
+        if not controls and (devices := sorted({*guarded(self.hass, asked), *more})):
             raise ControlsAsked(devices)
         found, without = picture_sources.written_in(spec, bool(pictures))
         if found and pictures is None:

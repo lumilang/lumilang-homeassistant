@@ -22,6 +22,7 @@ import voluptuous as vol
 
 from . import spec as specs
 from .display import Display
+from .lumilang import state_keys
 from .stamps import STATE_STAMP_CAP
 from .tiles import (
     CARD_WEAR,
@@ -81,7 +82,7 @@ def _larger_classes(shape: str, few: bool) -> dict[str, dict[str, str]]:
 # A number a tile is about stands apart from its words: the panel's large digits are digits alone, and where a line is
 # short it is the words that go. What the tile's `txt` reads, as two keys: component -> key -> what it is of that text.
 READING = {
-    "num": r"{{ t | regex_findall('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])') | join }}",
+    "num": r"{{ t | regex_findall('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])') | join }}" "\u2060",  # so that "20.50" stays a text, not 20.5
     "unit": r"{{ t | regex_replace('^-?\d[\d.,]*(?:\s?%)?(?![\d.,e%])', '') | trim }}",
 }
 SPLIT = {
@@ -261,10 +262,10 @@ def starts(sizes: list[list[tuple[int, int, int]]], shape: str) -> list[int]:
 class Cell:
     """The room every tile is made for: one column, or two (a small screen's whole width)."""
 
-    columns, rows, row_mm, column_mm, whole, room_mm = 3, 99, ROW_MM, 33.0, False, 0.0
+    columns, rows, row_mm, column_mm, wide_mm, whole, room_mm = 3, 99, ROW_MM, 33.0, 45.0, False, 0.0
 
     def width(self, span: int) -> float:
-        return 45.0 if span > 1 else self.column_mm
+        return self.wide_mm if span > 1 else self.column_mm
 
     def tall(self, rows: int) -> float:
         return _tall(rows)
@@ -384,10 +385,10 @@ def _facts(ctx: specs.Context, tile: dict[str, Any], titles: list[str | None]) -
 
 
 def settle(
-    spec: dict[str, Any], ctx: specs.Context, card: bool = False, lost: list[str] | None = None
+    spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list[str] | None = None
 ) -> dict[str, Any]:
     """`spec`, its `pages` now in its document: a tile it has is moved, a new one made, one no longer there dropped.
-    `card`: on a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost` gets
+    `card`: the mm of a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost` gets
     the name of each tile changed by hand that is not taken over, and "" for a change around the tiles."""
     old, left = _joined(spec.get("document"), spec.get("places") or {}), dict(spec.get("parts") or {})
     asked = specs._pages(spec)
@@ -400,7 +401,9 @@ def settle(
 
     def make(tile: dict[str, Any], tid: str) -> Tile:
         cell = Whole() if alone else Cell()
-        t = specs._tile(tile, tid, cell, ctx, titles, MADE_ON.dpi, card)
+        if card:  # as wide as it is there
+            cell.column_mm, cell.wide_mm = (card - 5 - GAP_MM) / 2, card - 5
+        t = specs._tile(tile, tid, cell, ctx, titles, MADE_ON.dpi, bool(card))
         if alone:
             t.rows = 9  # as high as the page
         elif tile.get("tile") == "lumilang":
@@ -416,7 +419,7 @@ def settle(
         return next((k for k, p in left.items() if p["tile"] == tile), None)
 
     for page in asked:
-        tiles, fresh, alone = [], [], _alone(page)
+        tiles, fresh, alone = [], [], not card and _alone(page)
         for k, tile in enumerate(page["tiles"]):
             if tile.get("page", 0) > len(asked):
                 raise specs.SpecError(f"a page tile shows page {tile['page']}; the design has {len(asked)}")
@@ -433,9 +436,10 @@ def settle(
                 tiles.append(make(tile, place))
                 fresh.append(k)
             parts[place] = {"tile": tile, "facts": part["facts"] if part and facts is None else facts}
-        names, title = specs._own_names(
-            page["tiles"], tiles, ctx, page.get("title"), spec.get("header") or specs.HEADERS[0]
-        )
+        names, title = {}, page.get("title")
+        if not card:
+            names, title = specs._own_names(page["tiles"], tiles, ctx, title, spec.get("header") or specs.HEADERS[0])
+        titles[len(screens)] = title
         for k in names.keys() & set(fresh):  # a name that would be cut is the device's own  @req HA-211
             tiles[k] = make({**page["tiles"][k], "name": names[k]}, tiles[k].node["id"])
         for k in fresh:
@@ -447,6 +451,10 @@ def settle(
         screens.append(({"title": title} if title else {}, tiles))
     every = [t for _, ts in screens for t in ts]
     for t in every:
+        part = parts[moved.get(t.node["id"], "") if id(t) in kept else t.node["id"]]
+        if "page" in part["tile"] and (named := titles[part["tile"]["page"] - 1]) and part["facts"] != [named]:
+            part["facts"] = [named]  # the page got its title after this tile was made
+            t.node |= {} if part["tile"].get("name") else {"name": named}
         if id(t) in kept:
             t.node, t.layers, t.bindings, t.actions, t.state = _renamed(
                 [t.node, t.layers, t.bindings, t.actions, t.state], moved
@@ -761,24 +769,25 @@ async def async_lost(hass: HomeAssistant, spec: dict[str, Any]) -> list[str]:
     return lost
 
 
-async def async_read(hass: HomeAssistant, spec: dict[str, Any]) -> list[str]:
+async def async_read(hass: HomeAssistant, spec: dict[str, Any]) -> dict[str, Any]:
     """Marks a document from a file by what its settings make here, for its own marks are the file's word, and gives
-    the actions it has beyond that."""
+    it with only the actions it has beyond that, for the person to be asked about."""
     plain = {k: v for k, v in spec.items() if k not in (*OWN, "frame")} | {"pages": pages(spec)}
     made = await async_settled(hass, plain)
     grids = [{k.get("id") for k in g["children"]} for g in _grids(spec["document"])]
-    more: set[str] = set()
+    more = dict(spec["parts"])  # one on no page too, whole
     for (tid, part), mine in zip(
         [(t, p) for here in grids for t, p in spec["parts"].items() if t in here], made["parts"].values(), strict=True
     ):
         part |= {"mark": mine["mark"], "facts": mine["facts"]}
         ours = _renamed(mine["actions"], dict.fromkeys(made["parts"], tid))
-        more |= {step for verb, steps in part["actions"].items() if steps != ours.get(verb) for step in _calls(steps)}
+        extra = {verb: steps for verb, steps in part["actions"].items() if steps != ours.get(verb)}
+        more[tid] = {**part, "actions": extra}
     spec["frame"] = made["frame"]
-    return sorted(more)
+    return {**spec, "parts": more}
 
 
-def _calls(steps: Any) -> set[str]:
+def calls(steps: Any) -> set[str]:
     return set(re.findall(r'"(?:action|service)": "([^"]+)"', json.dumps(steps)))
 
 
@@ -835,13 +844,24 @@ def _beside(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _too_big(tile: dict[str, Any], display: Display, header: str | None) -> dict[str, str]:
+    """Whether a drawing is taller than this screen, so it is swiped there, or else bigger than it."""  # @req HA-171
+    if tile.get("tile") != "lumilang" or display.card:
+        return {}
+    w, h = specs.drawn_size(tile["node"], display.dpi)
+    wide, high = (mm * display.dpi / 25.4 for mm in room(display, header))
+    if h > high and display.touch:
+        return {"too_big": "scroll"}
+    return {"too_big": "cut"} if h > high or w > wide else {}
+
+
 def show(
     spec: dict[str, Any], display: Display, ctx: specs.Context, page: int, design_page: int | None
 ) -> dict[str, Any]:
     """The saved document as a screen, as `compile_spec` answers; the caller puts the look's colours in."""
     lost: list[str] = []
     if "document" not in spec or "pages" in spec or "tiles" in spec or display.card:  # as it would be saved
-        spec = settle(spec, ctx, bool(display.card), lost)
+        spec = settle(spec, ctx, display.mm[0] if display.card else 0, lost)
     document, parts = spec["document"], spec["parts"]
     shape = size_class(*display.mm, display.shape)
     nodes = [g["children"] if "columns" in g else [] for g in _grids(document)]
@@ -869,6 +889,9 @@ def show(
     if not display.touch:  # nothing to press: its pages turn by themselves
         document = specs._still({k: v for k, v in document.items() if k != "layers"})
         out["actions"] = {}
+        read = state_keys(document)  # no link to a picture that nothing opens
+        out["bindings"] = {k: v for k, v in out["bindings"].items() if k in read}
+        out["state"] = {k: v for k, v in out["state"].items() if k in read}
         out |= {"rotate": specs.ROTATE_S} if n > 1 else {}
     index = {tid: k for k, tid in enumerate(parts)}
     placed: list[list[dict[str, Any]]] = [[] for _ in range(n)]
@@ -882,7 +905,8 @@ def show(
         for node, place in zip(kids, places, strict=True):
             if (tid := node.get("id")) in parts:
                 entry = {"index": index[tid], "span": place.span, "rows": place.rows}
-                placed[first + place.page].append(entry | {"size": parts[tid]["size"]})
+                entry |= {"size": parts[tid]["size"]} | _too_big(parts[tid]["tile"], display, spec.get("header"))
+                placed[first + place.page].append(entry)
     return out | {
         "document": document,
         "nodes": sorted((k for p in nodes for k in p if k.get("id") in index), key=lambda k: index[k["id"]]),

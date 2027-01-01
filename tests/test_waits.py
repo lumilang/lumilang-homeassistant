@@ -194,18 +194,6 @@ async def test_a_tile_with_its_own_tap_has_no_wait(hass, mqtt_mock, panel_entry)
     assert "t0.busy" not in panel_entry.runtime_data.screen["state"]
 
 
-async def test_a_panel_without_the_while_look_gets_no_wait(hass, mqtt_mock, panel_entry, announce):
-    """No look to draw it: a wait would only cost patches."""
-    fire(hass, "up/announce", {**announce, "caps": []})
-    await _idle(hass)
-    hass.states.async_set("light.kitchen", "off")
-    async_mock_service(hass, "light", "turn_on")
-    await _show(hass, panel_entry)
-    await _tap(hass)
-    await _after(hass, 5)
-    assert _busy(mqtt_mock) == []
-
-
 VALUE_TILES = pytest.mark.parametrize(
     ("tile", "attrs", "service", "verb", "value"),
     [

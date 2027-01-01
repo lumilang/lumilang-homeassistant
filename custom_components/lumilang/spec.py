@@ -744,9 +744,8 @@ def _tile(
         node = dict(tile["node"])
         if not card:  # taller than the screen it is swiped to; as high as its tile where that is higher
             least = math.ceil(drawn_size(node, dpi)[1])
-            node = {"type": "col", "width": "fill", "height": "fill", "gap": 0, "scroll": "y"} | {
-                "children": [{"height": "fill", **node, "min-height": least}]
-            }
+            node = {"height": "fill", **node, "min-height": least}
+            node = {"type": "col", "width": "fill", "gap": 0, "scroll": "y", "children": [node]}
         elif "id" in node:  # its own name stays, inside the tile's
             node = {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [node]}
         node["id"] = tid  # the tile the editor selects and moves  @req HA-171

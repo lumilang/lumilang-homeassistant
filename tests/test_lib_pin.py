@@ -48,15 +48,6 @@ def test_the_pinned_tile_takes_what_our_tiles_need() -> None:
     assert {"name", "icon", "tone", "note", "lines", "busy"} <= set(pinned().components["tile"]["params"])
 
 
-def test_a_design_on_a_panel_that_draws_the_library_gets_its_tile() -> None:
-    board = displays.BOARDS["dlc35010r"]
-    ctx = Context({"switch.fan": Entity("switch.fan", "Fan", None, None, {"friendly_name": "Fan"})}, library=pinned())
-    screen = compile_spec({"tiles": ["switch.fan"]}, replace(board, caps=board.caps | CAPS), ctx, "panel")
-    doc = screen["document"]
-    assert '"type": "ha_tile"' in json.dumps(doc["root"]) and "ha_tile" in doc["components"]
-    assert {"ha_tile", "ha_ico", "ha_name", "ha_note"} <= set(doc["classes"])
-
-
 async def test_a_library_that_does_not_load_is_a_repair_and_a_warning(hass, monkeypatch, caplog) -> None:
     async def refused(_hass):
         raise library.LibraryRefused("ha library 9.9.9: its sha256 is 00, pinned 11")

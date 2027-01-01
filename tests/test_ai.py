@@ -26,7 +26,7 @@ from custom_components.lumilang.const import CONF_LUMILANG_MCP, DOMAIN
 from custom_components.lumilang.lumilang import state_keys
 
 from .conftest import fire, published
-from .test_busy_scope import CASES, _screen as _busy_screen
+from .test_spec import CTX, KITCHEN, MIXED, SIZES
 
 MCP = "http://lumilang-mcp.test/mcp"
 DOC = {"lumilang": 1, "id": "hello", "root": {"type": "label", "text": "{t}"}}
@@ -133,7 +133,8 @@ async def test_a_spec_screen_is_edited_as_its_spec(hass, ai, mqtt_mock):
     """Its compiled document reads templates apply_screen refuses: an edit of that would lose what they show."""
     spec = {"title": "Kitchen", "tiles": [{"entity": "light.kitchen", "size": "2x1"}]}
     await _applied(hass, spec=spec)
-    assert (await call(hass, "get_screen", panel="disp-b2")) == {"screen": {"spec": spec, "page": 0}}
+    screen = (await call(hass, "get_screen", panel="disp-b2"))["screen"]
+    assert screen["spec"]["tiles"] == spec["tiles"] and "document" not in screen
 
 
 async def test_render_checks_locally_without_a_server(hass, ai):
@@ -438,12 +439,13 @@ async def test_the_agents_with_the_api_turned_on_are_named(hass, ai, panel_ws):
     assert diagnostics["ai"] == {"agents": ["Claude", "GPT"], "lumilang_mcp": False}
 
 
-@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_a_spec_render_declares_what_the_compiler_leaves_to_the_panel(case: dict) -> None:
+@pytest.mark.parametrize("tiles", [KITCHEN, MIXED])
+def test_a_spec_render_declares_what_the_compiler_leaves_to_the_panel(tiles: list[str]) -> None:
     """lumilang-mcp refuses a document reading an undeclared key: a read-only chip's wait is 0 on the panel."""
     from custom_components.lumilang.ai import as_drawn
+    from custom_components.lumilang.spec import compile_spec
 
-    screen = _busy_screen(case, None)
+    screen = compile_spec({"tiles": tiles}, SIZES["480x320"], CTX)
     drawn = as_drawn(screen["document"], screen["state"])
     assert state_keys(screen["document"]) - set(drawn) - set(screen["bindings"]) == set()
 

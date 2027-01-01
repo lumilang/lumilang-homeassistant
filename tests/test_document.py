@@ -277,14 +277,6 @@ async def test_a_reading_that_is_no_number_is_words_and_a_player_always_has_its_
     assert _values(hass, screen)["t1.pp"].strip()
 
 
-async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: HomeAssistant) -> None:
-    new = (await _screens(hass, SPEC))["three"]["document"]["components"]
-    grid = (await _screens(hass, {**SPEC, "layout": "grid"}))["seven"]["document"]["components"]
-    assert new["dimmer"] == grid["dimmer"]
-    keys = [[k for k in c["climate"]["root"]["children"][1]["children"] if k["type"] == "button"] for c in (new, grid)]
-    assert keys[0] == keys[1]
-
-
 async def test_the_sheets_of_many_tiles_are_one_layer(hass: HomeAssistant) -> None:
     screen = (await _screens(hass, {"layout": "flow", "tiles": ["climate.living"] * 5}))["tab5"]
     check_document(screen["document"])
@@ -397,6 +389,10 @@ def _steps(actions: dict[str, Any]) -> set[str]:
     return {json.dumps(step, sort_keys=True) for steps in actions.values() for step in steps}
 
 
+def _bare(tile: Any) -> Any:
+    return {k: v for k, v in tile.items() if k != "at"} if isinstance(tile, dict) else tile  # a chosen cell
+
+
 async def test_saved_designs_become_documents_and_what_they_were_again(
     hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any
 ) -> None:
@@ -417,7 +413,7 @@ async def test_saved_designs_become_documents_and_what_they_were_again(
         return answer["result"]
 
     def bare(pages: list[dict[str, Any]]) -> list[Any]:
-        return [{k: v for k, v in p.items() if k not in ("layout", "fill")} for p in pages]
+        return [{k: v for k, v in p.items() if k not in ("layout", "fill")} | {"tiles": [_bare(t) for t in p["tiles"]]} for p in pages]
 
     for design_id, was in stored["data"]["designs"].items():
         before = store.get(design_id)
@@ -437,16 +433,22 @@ async def test_saved_designs_become_documents_and_what_they_were_again(
         await store._versions.async_remove(design_id)  # as if a hundred saves had pushed every version out
         rev = (await send(type="lumilang/designs/history", design_id=design_id))["versions"][-1]["rev"]
         await send(type="lumilang/designs/restore", design_id=design_id, rev=rev)
-        assert store.get(design_id)["spec"] == before["spec"], was["name"]
+        again = store.get(design_id)["spec"]  # made again, from the tiles as they were
+        assert bare(documents.pages(again)) == bare(got["pages"]), was["name"]
 
 
 async def test_a_design_that_cannot_be_converted_stays_and_says_why(hass: HomeAssistant) -> None:
     clash = [{"tile": "lumilang", "node": {"type": "label", "text": "{a}"}, "bindings": {"a": e}} for e in HOME][:2]
     assert await async_setup_component(hass, DOMAIN, {})
-    made = await hass.data[DESIGNS].async_create({"name": "K", "spec": {"pages": [{"tiles": [t]} for t in clash]}})
+    made = await hass.data[DESIGNS].async_create({"name": "K", "spec": {"pages": [{"tiles": [clash[0]]}]}})
     with pytest.raises(vol.Invalid, match="two drawings"):
-        await hass.data[DESIGNS].async_update(made["id"], {"spec": {**made["spec"], "layout": "flow"}})
+        await hass.data[DESIGNS].async_update(made["id"], {"spec": {"pages": [{"tiles": [t]} for t in clash]}})
     assert hass.data[DESIGNS].get(made["id"]) == made
+
+
+@pytest.fixture
+def announce() -> dict[str, Any]:
+    return {k: v for k, v in ANNOUNCE.items() if k != "caps"}
 
 
 async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeAssistant, panel_entry: Any) -> None:
@@ -456,15 +458,11 @@ async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeA
     await hass.async_block_till_done()
     with pytest.raises(SpecError, match="needs newer software"):
         await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})
-    store = hass.data[DESIGNS]
-    made = await store.async_create({"name": "K", "spec": {"layout": "grid", "tiles": ["light.desk"]}})
-    await panel.async_show_design(made["id"])
-    await store.async_update(made["id"], {"spec": {**made["spec"], "layout": "flow"}})
-    await hass.async_block_till_done()
-    assert panel.screen["spec"]["layout"] == "grid"  # what it showed stays
-    fire(hass, "up/announce", {**ANNOUNCE, "caps": sorted(CAPS)})
-    await hass.async_block_till_done()
-    assert panel.screen["spec"]["layout"] == "flow"  # updated, it shows the design by itself
+    made = await hass.data[DESIGNS].async_create({"name": "K", "spec": {"tiles": ["light.desk"]}})
+    before = panel.screen
+    with pytest.raises(SpecError, match="needs newer software"):
+        await panel.async_show_design(made["id"])
+    assert panel.screen == before  # what it showed stays
 
 
 async def test_a_whole_screen_drawn_by_an_ai_fills_its_page_until_it_gets_a_neighbour(hass: HomeAssistant) -> None:
@@ -568,17 +566,22 @@ async def test_what_is_changed_by_hand_is_kept_or_said(hass: HomeAssistant) -> N
     assert await documents.async_lost(hass, documents.beside(fewer, saved)) == [""]
 
 
+def asked(read: dict) -> list[str]:
+    """The actions a file's document has beyond what its settings make."""
+    return sorted({step for part in read["parts"].values() for step in documents.calls(part["actions"])})
+
+
 async def test_a_file_s_own_marks_do_not_count(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, DOMAIN, {})
     saved = await _settled(hass, {"layout": "flow", "tiles": ["light.desk", "sensor.outside"]})
     read = copy.deepcopy(saved)
-    assert await documents.async_read(hass, read) == [] and read == saved
+    assert asked(await documents.async_read(hass, read)) == [] and read == saved
     read["parts"]["t1"]["actions"] = {"t1.tap": [{"action": "script.night"}]}
     whole = documents._joined(read["document"], read["places"])
     read["parts"]["t1"]["mark"] = documents._mark(documents._taken(whole, "t1", read["parts"]["t1"]), "sensor.outside")
     assert not documents.by_hand(read)
     store, text = hass.data[DESIGNS], yaml.safe_dump(json.loads(json.dumps(read)))
-    assert await documents.async_read(hass, read) == ["script.night"] and documents.by_hand(read) == {"t1"}
+    assert asked(await documents.async_read(hass, read)) == ["script.night"] and documents.by_hand(read) == {"t1"}
     with pytest.raises(ControlsAsked, match=r"script\.night"):  # its tile shows a sensor that does nothing
         await store.async_import_yaml("K", text)
     made = await store.async_import_yaml("K", text, controls=True)

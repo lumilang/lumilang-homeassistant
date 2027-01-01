@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.lumilang.const import SLEEPER_QUIET
 from custom_components.lumilang.panel import digest
 
-from .conftest import fire, published
+from .conftest import fire, published, said
 
 SPEC = {"tiles": ["sensor.outside"]}
 
@@ -65,7 +65,7 @@ async def test_a_sleeper_gets_one_newest_state_and_no_patch(hass, mqtt_mock, pan
     await _quiet(hass)
     assert not published(mqtt_mock, "dn/lumilang/patch")
     states = published(mqtt_mock, "dn/lumilang/state")
-    assert len(states) == 1 and json.loads(states[0][0])["t0.txt"] == "8 °C" and states[0][1] is True
+    assert len(states) == 1 and said(json.loads(states[0][0])) == "8 °C" and states[0][1] is True
     assert len(published(mqtt_mock, "dn/lumilang/rev")) == 1
 
 
@@ -77,7 +77,7 @@ async def test_the_wake_publishes_what_was_held_at_once(hass, mqtt_mock, panel_e
     assert not published(mqtt_mock, "dn/lumilang/state")
     fire(hass, "up/status", "online")
     await hass.async_block_till_done()
-    assert json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["t0.txt"] == "9 °C"
+    assert said(json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])) == "9 °C"
     assert len(published(mqtt_mock, "dn/lumilang/rev")) == 1
 
 
@@ -90,7 +90,7 @@ async def test_only_a_live_up_power_is_a_wake(hass, mqtt_mock, panel_entry):
     assert not published(mqtt_mock, "dn/lumilang/rev")[1:]  # still held
     fire(hass, "up/power", {"v": 1})
     await hass.async_block_till_done()
-    assert json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["t0.txt"] == "9 °C"
+    assert said(json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])) == "9 °C"
     assert json.loads(published(mqtt_mock, "dn/lumilang/rev")[-1][0])["state"] == digest(
         published(mqtt_mock, "dn/lumilang/state")[-1][0]
     )
