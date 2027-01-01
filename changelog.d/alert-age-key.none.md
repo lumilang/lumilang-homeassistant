@@ -1,0 +1,1 @@
+- A shorter name for the key that counts the age of the picture in an alert; nothing changes for a person.
