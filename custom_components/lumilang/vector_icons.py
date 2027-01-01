@@ -5,9 +5,7 @@ at any other size, and for any other of the 7,447 names, the image becomes a `sh
 outline on its 24-unit view, which the panel draws at the size of the box. `d` is a text no value can change, so an
 icon that follows a value is one path per name the value can be, all but one `hidden`: those its expression picks
 between, or its binding's `map` holds. Where an outline is missing, or
-the document already holds as many as its panel takes, the nearest built-in is drawn as before.
-
-frontend/src/compile/vector.ts is this in the browser, held to it by CI's parity job.  @req HA-280"""
+the document already holds as many as its panel takes, the nearest built-in is drawn as before.  @req HA-280"""
 
 from __future__ import annotations
 

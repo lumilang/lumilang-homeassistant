@@ -8,7 +8,6 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "dev": "vite",
-    "parity": "vitest run --config vitest.parity.config.ts",
     "perf": "vite build --config perf/vite.config.ts && node perf/run.mjs",
     "layouts": "vite build --config perf/vite.config.ts && node perf/layouts.mjs"
   },

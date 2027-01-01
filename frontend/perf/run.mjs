@@ -33,7 +33,7 @@ const CASES = [
   { design: "stress30", board: "esp32_8048s070c", label: '7" stress30' },
   { design: "kitchen", board: "dlc35010r", label: '3.5" Kitchen' },
 ];
-const BOARDS = JSON.parse(readFileSync(join(HERE, "../src/compile/data.json"), "utf8")).boards;
+const BOARDS = Object.fromEntries(JSON.parse(readFileSync(join(HERE, "../../tests/fixtures/board_catalogue.json"), "utf8")).map((b) => [b.id, b]));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css" };
 
 function serve() {

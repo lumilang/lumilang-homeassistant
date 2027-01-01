@@ -9,7 +9,7 @@ import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
 import { boardById, boardOfPanel } from "../model/boards";
 import { reachable } from "../model/panels";
-import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { RenderedThumb } from "../setup/draw";
 
 /** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
 export function ago(iso: string, t: T, lang?: string, now = Date.now()): string {
@@ -140,7 +140,6 @@ export function contents(d: Design, t: T, hass: { states: Record<string, { attri
 /** `onConnect`: open a screen file's Connect sheet (HA-145), also for one that no panel shows now. */
 export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void; onConnect?: (file: string) => void }) {
   const { t, api, toast, hass, boards } = useApp();
-  const info = useDrawInfo(api);
   const title = t("panel.pick_title", { panel: panel.name });
   const [files, setFiles] = useState<ScreenFile[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -218,7 +217,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
           <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
             {mark(design === d.id, d.id)}
             <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass)}</small></span>
-            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
+            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}
         {files.map(({ file, origin, code }) => {

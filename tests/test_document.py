@@ -33,8 +33,8 @@ from custom_components.lumilang.lumilang import check_document, emit_verbs, stat
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
 from custom_components.lumilang.repairs import BindingsFlow
 from custom_components.lumilang.spec import SPEC_SCHEMA, SpecError, async_context, compile_spec
-from scripts import browser_compiler
 
+from . import documents as drawn
 from .conftest import ANNOUNCE, fire
 
 CAPS = frozenset({*library.CAPS, "mdi"})
@@ -225,8 +225,7 @@ def _asked(rng: random.Random, tile: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize("seed", range(20))
 def test_what_the_editor_did_is_never_by_hand(seed: int) -> None:
     """Every kind of tile, set, moved, added and removed in any order, and saved each time."""
-    rng, fx = random.Random(seed), json.loads(browser_compiler.FIXTURES.read_text())
-    ctx = browser_compiler._context(fx, None)
+    rng, ctx = random.Random(seed), drawn.context(None)
     some = [[{"entity": e} for e in rng.sample(sorted(ctx.entities), 4)] for _ in range(2)]
     own: dict[str, Any] = {}
     for _ in range(12):

@@ -33,7 +33,6 @@ BEFORE = [
     "node perf/resize.mjs --phone",
     "node perf/scrollers.mjs",
     "node perf/themes.mjs",
-    "node perf/libtile.mjs",
     "node perf/epaper.mjs",
     "node perf/setup.mjs --out perf/out/setup",
     "node perf/pseudo.mjs",

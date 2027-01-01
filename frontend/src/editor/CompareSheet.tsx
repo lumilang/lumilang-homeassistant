@@ -7,7 +7,7 @@ import { localCompile } from "../model/layout";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "./Glass";
-import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { RenderedThumb } from "../setup/draw";
 import { isPaper } from "./paper";
 
 const SITE = "https://lumilang.ai/";
@@ -15,7 +15,6 @@ const SITE = "https://lumilang.ai/";
 /** [Compare boards] (editor.md): the page on every product board, one millimetre scale, with the compile's verdict. */
 export function CompareSheet({ design, page, onUse, onClose }: { design: Design; page: number; onUse: (board: string) => void; onClose: () => void }) {
   const { t, hass, boards, api } = useApp();
-  const info = useDrawInfo(api);
   const list = productBoards(boards);
   const local = useMemo(() => Object.fromEntries(list.map((b) => [b.id, localCompile(design, b, hass)])), [design, list]);
   const [remote, setRemote] = useState<Record<string, Compiled>>({});
@@ -54,7 +53,7 @@ export function CompareSheet({ design, page, onUse, onClose }: { design: Design;
           return (
             <div class={`cmpcard${b.id === design.board ? " cur" : ""}`} tabIndex={0} aria-label={`${b.name}${b.id === design.board ? `, ${t("compare.current")}` : ""}`}>
               <div class="gl">
-                <RenderedThumb api={api} board={b} design={design} hass={hass} info={info} page={page} px={thumbScale(b)} label={b.name} light={light(b)} />
+                <RenderedThumb api={api} board={b} design={design} hass={hass} page={page} px={thumbScale(b)} label={b.name} light={light(b)} />
               </div>
               <h4>{b.name}</h4>
               <div>{verdict(b)}</div>

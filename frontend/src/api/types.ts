@@ -1,8 +1,6 @@
 /* The editor's websocket contract with the integration: docs/api.md §1. */
-import type { CompilerInfo } from "../compile/index";
-import type { EnergySetup } from "../compile/energy";
 import type { Wired, Wiring } from "../model/wiring";
-import type { Json } from "../compile/py";
+import type { Json, Obj } from "../compile/py";
 
 export type Size = "1x1" | "2x1" | "2x2";
 export const SIZES: Size[] = ["1x1", "2x1", "2x2"];
@@ -227,6 +225,9 @@ export interface Compiled {
 }
 
 /** Devices for a picture that Home Assistant need not have (samples.py), and the Energy setup of it. */
+export interface EnergySetup { solar: string[]; grid: string[]; battery: string[]; devices: [string, string][] }
+/** What the editor reads of `designs/compiler`: the tile library in use (HA-10), and each script's own service and fields (HA-25). */
+export interface CompilerInfo { library: { version: string; sha256: string } | null; scripts?: Record<string, Obj> }
 export interface Sample { states: Record<string, { state: string; attributes: object }>; energy?: EnergySetup }
 
 /** A compiled page as a panel is sent it: `values` are its bindings as they are now, `theme` its dn/lumilang/theme. */
@@ -1063,11 +1064,8 @@ export interface Api {
   panelWake?(panelId: string): Promise<PanelWake>;
   setPanelWake?(panelId: string, sensors: string[], delay: number): Promise<void>;
   previewBundle(board: string): Promise<PreviewBundle>;
-  /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
-   * integration. */
+  /** Absent: no library to compare, no scripts to offer. */
   compiler?(): Promise<CompilerInfo>;
-  /** The outlines of icons `compiler` did not send, by name without `mdi:` (HA-280). */
-  outlines?(names: string[]): Promise<Record<string, string>>;
   /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
   wiring?(): Promise<Wiring>;
   /**

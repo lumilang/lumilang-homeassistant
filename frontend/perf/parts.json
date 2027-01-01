@@ -28,7 +28,6 @@
       {"run": "node perf/scrollers.mjs", "s": 153},
       {"run": "node perf/resize.mjs", "s": 57},
       {"run": "node perf/resize.mjs --phone", "s": 57},
-      {"run": "node perf/libtile.mjs", "s": 4},
       {"run": "node perf/epaper.mjs", "s": 5},
       {"run": "node perf/setup.mjs --out perf/out/setup", "s": 10}
     ]
