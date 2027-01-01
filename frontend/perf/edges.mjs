@@ -29,6 +29,7 @@ export const CASES = {
   first: "first tile on an empty design",
   row: "a tile that starts a new row",
   overflow: "a tile that overflows to a new page, swiped to",
+  note: "a new warning's note leaves the glass where it is (HA-13)",
   add_page: "the new page after the last, swiped to and back",
   drag_turn: "a sideways drag inside the glass turns the screen (UI-98)",
   empty: "an empty page",
@@ -251,6 +252,17 @@ for (const board of process.argv.includes("--merge") ? [] : boards) {
       let s = await still(page);
       for (let n = 0; n < 40 && s.screens < 2 && s.screen === 0; n++) s = await add(page, "switch.coffee");
       if (s.screens < 2) throw new Error(`${s.total} tiles and no continuation`);
+      // The note goes by itself after 8 s: a glass that moves then takes the tile from under a finger about to press it.
+      await attempt(board, layout, "note", async () => {
+        const note = page.locator(S(".alert.fresh")), close = note.getByRole("button", { name: "Close" });
+        if (!(await note.count())) return na(board, layout, "note", "no new warning here");
+        const before = await glassBox(page);
+        await close.click({ timeout: 2000 }).catch(() => {}); // gone by itself meanwhile: the same thing
+        await note.waitFor({ state: "detached" });
+        const after = await glassBox(page);
+        if (before.y !== after.y || before.height !== after.height) throw new Error(`the glass moved from ${before.y} to ${after.y} px as the note went`);
+        ok(board, layout, "note", "the note went, the glass stayed");
+      });
       const back = s.screen;
       if (back !== 0) { const r = await turn(t, page, "prev"); s = r.after; }
       const total = s.total, first = s.tiles;

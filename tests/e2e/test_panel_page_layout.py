@@ -21,7 +21,7 @@ import websocket
 from . import touch
 from .fixtures import wait_for
 from .test_virtual import add_virtual
-from .test_virtual_panel import Mirror, render
+from .test_virtual_panel import Mirror, keep_when_failing, render
 
 # (width, height): 320, 390 and 600 px wide, upright, and the same turned
 VIEWS = [(320, 568), (568, 320), (390, 844), (844, 390), (600, 960), (960, 600)]
@@ -40,6 +40,11 @@ MEASURE = """(host) => {
         buttons: [...root.querySelectorAll("button, a")].filter(shown)
             .map((e) => ({ name: e.className || e.tagName, ...box(e) })) };
 }"""
+
+# What the page heard of a finger, and on what: a tap that does not arrive says where it ended.
+HEARD = """() => { window.__heard = []; for (const k of ["pointerdown", "pointerup", "pointercancel"])
+    window.addEventListener(k, (e) =>
+        window.__heard.push(`${k} ${e.composedPath()[0].tagName} ${e.clientX},${e.clientY}`), true); }"""
 
 
 @pytest.fixture(scope="module")
@@ -66,6 +71,7 @@ def page_at(chrome: Browser, stack, panel_id: str, width: int, height: int) -> P
     context = chrome.new_context(viewport={"width": width, "height": height}, has_touch=True)
     context.add_init_script(f"localStorage.setItem('hassTokens', {json.dumps(json.dumps(tokens))})")
     page = context.new_page()
+    keep_when_failing(context, page, stack.token)
     page.goto(stack.url + f"/lumilang?panel={panel_id}")
     return page
 
@@ -179,8 +185,14 @@ def test_the_control_in_the_glass_top_right_corner_can_be_tapped(stack, ha, chro
         top_right = (x + widget["cx"] * scale, y + widget["cy"] * scale)
         # in the glass's top row, and upright (a phone) at its right end, where the menu button used to lie
         assert top_right[1] < 200 and (width > height or top_right[0] > width * 0.6), f"the + key: {top_right}"
+        page.evaluate(HEARD)
+        doc_at = mirror.doc_at
         touch.tap(page, *top_right, hold=0.1)
-        wait_for(lambda: any(e["verb"].startswith("t0.") for e in emits), "the tap reaching Home Assistant", 20)
+        try:
+            wait_for(lambda: any(e["verb"].startswith("t0.") for e in emits), "the tap reaching Home Assistant", 20)
+        except TimeoutError as err:
+            heard, replaced = page.evaluate("window.__heard"), mirror.doc_at != doc_at
+            raise AssertionError(f"{err}; tapped {top_right}, {heard=}, screen {replaced=}, {emits=}") from err
     finally:
         sock.close()
         page.context.close()
