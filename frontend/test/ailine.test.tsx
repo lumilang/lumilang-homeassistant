@@ -62,6 +62,38 @@ describe("the AI line", () => {
     expect(screen.queryByRole("button", { name: "Add page" })).toBeNull();
   });
 
+  it("keeps the note of a new warning back until the draft is kept or undone (HA-13)", async () => {
+    const api = nativeApi({ designs: [{ ...kitchen, pages: [{ title: "Kitchen", tiles: [{ entity: "light.gone" }] }] }] });
+    render(<Harness api={api} hass={home(claude, () => '{"tiles": ["switch.coffee"]}')} start="/design/k1" />);
+    const note = () => document.querySelector(".alert.fresh");
+    await waitFor(() => expect(note()).toBeTruthy());
+    fireEvent.input(line(), { target: { value: "the coffee machine" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(/The AI's draft, not saved yet/);
+    expect(note()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(note()).toBeTruthy());
+  });
+
+  it("says nothing of a warning that went with the draft it came with (HA-13)", async () => {
+    const api = nativeApi({ designs: [{ ...kitchen, board: "esp32_2432s024" }] });
+    render(<Harness api={api} hass={home(claude, () => '{"tiles": [{"entity": "climate.kitchen", "size": "2x1"}]}')} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    const draft = async () => {
+      fireEvent.input(line(), { target: { value: "the heating" } });
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await screen.findByText(/The AI's draft, not saved yet/);
+      await screen.findByRole("button", { name: /1 issue/ }); // the draft brought it
+    };
+    await draft();
+    fireEvent.click(within(document.querySelector<HTMLElement>(".addslot")!).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
+    await screen.findByRole("button", { name: /No issues/ });
+    expect(document.querySelector(".alert.fresh")).toBeNull();
+  });
+
   it("answers as a draft in the design, not saved, to keep or to undo, beside what the page has", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const asked: any[] = [];
