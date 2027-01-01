@@ -98,5 +98,3 @@ async def test_the_clock_tile_names_the_day_in_home_assistants_language(hass, fr
         "%a %b %-d", "Mo Di Mi Do Fr Sa So", "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez."
     )
     assert Template(tpl, hass).async_render() == "So Okt. 11"
-
-
