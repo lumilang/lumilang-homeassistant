@@ -728,7 +728,7 @@ export function PanelPreview(p: PreviewProps) {
       const [x, y] = at(e);
       const rec = new EdgeStroke(geometry.current);
       rec.feed(x, y, true, e.timeStamp);
-      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle, .part");
+      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .name-hit, .cell, .handle, .part");
       // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;

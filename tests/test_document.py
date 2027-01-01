@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 from dataclasses import replace
 import json
@@ -9,6 +10,7 @@ import os
 from pathlib import Path
 import random
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -17,12 +19,19 @@ import pytest
 import voluptuous as vol
 import yaml
 
-from custom_components.lumilang import display as displays, document as documents, library, tiles as builders
+from custom_components.lumilang import (
+    display as displays,
+    document as documents,
+    library,
+    picture_sources,
+    tiles as builders,
+)
 from custom_components.lumilang.bindings import async_values, parse_bindings
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS, ControlsAsked, PicturesAsked, pages_of
 from custom_components.lumilang.lumilang import check_document, emit_verbs, state_keys
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
+from custom_components.lumilang.repairs import BindingsFlow
 from custom_components.lumilang.spec import SPEC_SCHEMA, SpecError, async_context, compile_spec
 from scripts import browser_compiler
 
@@ -225,10 +234,8 @@ def test_what_the_editor_did_is_never_by_hand(seed: int) -> None:
             ctx.entities[entity].state = rng.choice(["on", "off", "unavailable", "5"])
         pages = [{"tiles": copy.deepcopy(p)} for p in some]
         saved = json.loads(json.dumps(documents.settle(SPEC_SCHEMA({"layout": "flow", "pages": pages, **own}), ctx)))
-        own = {k: saved[k] for k in documents.OWN}
-        whole = documents._joined(own["document"], own["places"])
-        for tid, part in own["parts"].items():
-            assert documents._mark(documents._taken(whole, tid, part), part["tile"].get("entity")) == part["mark"], part
+        own = {k: saved[k] for k in (*documents.OWN, "frame")}
+        assert not documents.by_hand(saved)
         page = rng.choice(some)
         match rng.choice(["set", "set", "set", "add", "move", "remove"]):
             case "set" if page:
@@ -361,11 +368,12 @@ async def test_a_changed_device_renews_its_tile_but_not_one_changed_by_hand(hass
     nodes = _nodes(renewed)
     assert nodes["t0"] == _nodes(saved)["t0"] and nodes["t2"] == _nodes(saved)["t2"]
     assert "Anders" in json.dumps(nodes["t1"]) and "Deckenlampe" in json.dumps(_nodes(saved)["t1"])
-    with pytest.raises(vol.Invalid, match="changed by hand") as refused:
-        await documents.async_settled(
-            hass, {**SPEC, "pages": [{"tiles": [{"entity": "light.desk", "name": "X"}]}]}, saved
-        )
-    assert refused.value.translation_placeholders == {"name": "Anders"}
+    asked = {
+        "layout": "flow",
+        "pages": [{"tiles": [{"entity": "light.desk", "name": "X"}, *pages_of(saved)[0]["tiles"][1:]]}],
+    }
+    assert await documents.async_lost(hass, documents.beside(asked, saved)) == ["Anders"]  # said before it is saved
+    assert "Meins" not in json.dumps(await _settled(hass, asked, saved))
 
 
 SAVED_HOME = {
@@ -460,7 +468,7 @@ async def test_a_panel_with_old_software_is_not_sent_it_and_says_why(hass: HomeA
     await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})  # never heard: it may be new enough
     fire(hass, "up/health", {"version": "0.2.0", "up_ms": 5000})
     await hass.async_block_till_done()
-    with pytest.raises(SpecError, match="software too old for this design"):
+    with pytest.raises(SpecError, match="needs newer software"):
         await panel.async_show_spec({"layout": "flow", "tiles": ["light.desk"]})
 
 
@@ -497,8 +505,9 @@ async def test_a_large_screen_enlarges_what_is_in_a_tile_and_no_line_grows_witho
     screens = await _screens(hass, SPEC)
     doc, small = screens["seven"]["document"], screens["three"]["document"]
     assert (doc["classes"]["state"]["font"], small["classes"]["state"]["font"]) == ("title", "label")  # two rows a page
-    many = (await _screens(hass, {"layout": "flow", "tiles": ["sensor.outside"] * 9}))["seven"]["document"]["classes"]
-    assert (many["count"]["font"], doc["classes"]["count"]["font"]) == ("title", "numeral")
+    assert doc["classes"]["count"]["font"] == "title"  # digits of the same letters as the words beside them
+    target = doc["components"]["climate"]["root"]["children"][1]["children"][1]["children"][1]
+    assert (target["text"], target["hidden"], small["classes"]["count"]["font"]) == ("Ziel", False, "title")
     keys = [d["components"]["climate"]["root"]["children"][1].get("max-width") for d in (doc, small)]
     assert keys == ["50mm", None]  # minus and plus stay near the number
     assert {k["max-height"] for g in documents._grids(doc) for k in g["children"]} == {"46.8mm", "65mm"}
@@ -541,3 +550,97 @@ async def test_a_wide_screen_that_is_regular_too_undoes_what_regular_says(hass: 
         for shape in ("wide", "portrait"):
             for key in when.get("regular", {}).keys() - when.get(shape, {}).keys():
                 assert when["regular"][key] == node.get(key), (node.get("id"), shape, key)
+
+
+async def test_what_is_changed_by_hand_is_kept_or_said(hass: HomeAssistant) -> None:
+    """A clock has no device to know it by, and the header and the classes are no tile's."""
+    tiles = [{"tile": "clock"}, "light.desk", "light.ceiling"]
+    saved = await _settled(hass, {"layout": "flow", "tiles": tiles})
+    _nodes(saved)["t0"]["min-height"] = "30mm"
+    other = {"layout": "flow", "tiles": [{"tile": "clock", "size": "2x1"}, *pages_of(saved)[0]["tiles"][1:]]}
+    assert await documents.async_lost(hass, documents.beside(other, saved)) == ["clock"]
+    swapped = {"layout": "flow", "tiles": [pages_of(saved)[0]["tiles"][0], "light.kitchen"]}
+    assert await documents.async_lost(hass, documents.beside(swapped, saved)) == []
+
+    _nodes(saved)["t0"].pop("min-height")
+    saved["document"]["root"]["background"] = "#123456"
+    assert documents.by_hand(saved) == {""}
+    hass.states.async_set("light.desk", "on", DIMS | {"friendly_name": "Anders"})
+    assert await documents.async_settled(hass, saved) == saved  # a device's new name does not cost it
+    same = {"layout": "flow", "pages": pages_of(saved), "theme": "ha"}
+    assert await _settled(hass, same, saved) == {**saved, "theme": "ha"}
+    fewer = {"layout": "flow", "pages": [{"tiles": pages_of(saved)[0]["tiles"][:2]}]}
+    assert await documents.async_lost(hass, documents.beside(fewer, saved)) == [""]
+
+
+async def test_a_file_s_own_marks_do_not_count(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    saved = await _settled(hass, {"layout": "flow", "tiles": ["light.desk", "sensor.outside"]})
+    read = copy.deepcopy(saved)
+    assert await documents.async_read(hass, read) == [] and read == saved
+    read["parts"]["t1"]["actions"] = {"t1.tap": [{"action": "script.night"}]}
+    whole = documents._joined(read["document"], read["places"])
+    read["parts"]["t1"]["mark"] = documents._mark(documents._taken(whole, "t1", read["parts"]["t1"]), "sensor.outside")
+    assert not documents.by_hand(read)
+    store, text = hass.data[DESIGNS], yaml.safe_dump(json.loads(json.dumps(read)))
+    assert await documents.async_read(hass, read) == ["script.night"] and documents.by_hand(read) == {"t1"}
+    with pytest.raises(ControlsAsked, match=r"script\.night"):  # its tile shows a sensor that does nothing
+        await store.async_import_yaml("K", text)
+    made = await store.async_import_yaml("K", text, controls=True)
+    assert documents.by_hand(made["spec"]) == {"t1"}
+
+
+async def test_a_design_no_panel_can_hold_is_refused_and_says_why(hass: HomeAssistant) -> None:
+    await _screens(hass, SPEC)
+    pages = [{"tiles": [{"entity": "climate.living", "size": "2x1"}] * 12} for _ in range(20)]
+    with pytest.raises(vol.Invalid, match="zwei Designs"):
+        await documents.async_settled(hass, {"layout": "flow", "pages": pages})
+
+
+async def test_a_design_follows_a_rename_and_keeps_what_was_changed_by_hand(hass: HomeAssistant) -> None:
+    """Also where the entity with the new name is one a tile's tap runs, and not its own."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    registry, store = er.async_get(hass), hass.data[DESIGNS]
+    registry.async_get_or_create("scene", "x", "1", suggested_object_id="abend")
+    tap = [{"action": "scene.turn_on", "target": {"entity_id": "scene.abend"}}]
+    tiles = [{"entity": "light.desk", "tap": tap}, {"entity": "light.ceiling", "tap": tap}]
+    await _screens(hass, SPEC)
+    design = await store.async_create({"name": "K", "spec": {"layout": "flow", "tiles": tiles}})
+    _nodes(store._designs[design["id"]]["spec"])["t1"]["label"] = "Meins"
+    registry.async_update_entity("scene.abend", new_entity_id="scene.nacht")
+    await hass.async_block_till_done()
+    spec = store.get(design["id"])["spec"]
+    assert "scene.abend" not in json.dumps(spec) and "scene.nacht" in json.dumps(spec["parts"]["t0"]["actions"])
+    assert documents.by_hand(spec) == {"t1"}
+
+
+async def test_two_designs_made_at_once_get_two_names(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    one = {"name": "K", "spec": {"layout": "flow", "tiles": ["light.desk"]}}
+    made = await asyncio.gather(*(hass.data[DESIGNS].async_create(one) for _ in range(3)))
+    assert sorted(d["name"] for d in made) == ["K", "K 2", "K 3"]
+
+
+async def test_the_pictures_of_a_saved_drawing_are_held_to_what_was_said_yes_to(hass: HomeAssistant) -> None:
+    node = {"type": "image", "src": "{t0.src}", "alt": "x"}
+    drawn = {"tile": "lumilang", "node": node, "bindings": {"t0.src": "https://example.com/a.png"}}
+    saved = await _settled(hass, {"layout": "flow", "tiles": [drawn], "pictures": []})
+    with patch.object(picture_sources, "held", side_effect=picture_sources.held) as held:
+        await picture_sources.async_held_screen(hass, saved, (await _screens(hass, saved))["seven"])
+    assert [n["type"] for n in held.call_args.args[1]["state"][""]] == ["image"]
+
+
+async def test_a_repair_says_that_a_change_by_hand_goes_before_it_does_it(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    await _screens(hass, SPEC)
+    store = hass.data[DESIGNS]
+    design = await store.async_create({"name": "K", "spec": {"layout": "flow", "tiles": ["light.desk"]}})
+    _nodes(store._designs[design["id"]]["spec"])["t0"]["label"] = "Meins"
+    flow = BindingsFlow(design["id"])
+    flow.hass, flow.index, flow.rev = hass, 0, design["rev"]
+    with patch.object(flow, "_broken", return_value={0: {"index": 0, "class": "missing", "entity": "light.desk"}}):
+        told = await flow._ask({"entity_id": "light.kitchen"})
+        assert told["errors"] == {"base": "by_hand"} and store.get(design["id"])["rev"] == 1
+        assert (await flow._ask({"entity_id": "light.kitchen"}))["type"] == "create_entry"
+    assert "Meins" not in json.dumps(store.get(design["id"])["spec"])
+    assert "Meins" in json.dumps((await store.async_version(design["id"], 1))["spec"])

@@ -2672,7 +2672,7 @@
     "date": "2026-10-08"
   },
   "config_panel.text.panel_too_old": {
-    "sha": "fea36671b444",
+    "sha": "ae825e2bea54",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2027-01-01"
@@ -3154,8 +3154,14 @@
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
   },
-  "exceptions.tile_by_hand.message": {
-    "sha": "9558c7db37d8",
+  "issues.bindings_broken.fix_flow.error.by_hand": {
+    "sha": "416b33f68c8a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
+  },
+  "config_panel.panel.too_much": {
+    "sha": "e9d531a02445",
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2027-01-01"

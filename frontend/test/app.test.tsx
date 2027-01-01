@@ -434,6 +434,41 @@ describe("the editor", () => {
     await waitFor(async () => expect(await entities(api)).toEqual(["climate.kitchen", "light.kitchen_ceiling", "switch.coffee"]));
   });
 
+  it.each([["the tile beside it", 0, 1, 0.25], ["the tile before it", 1, 0, 0.75]])("a tile dropped on %s takes its place, on either half of it", async (_, from, onto, share) => {
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow" }] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    const was = await entities(api), at = (i: number, part: number) => {
+      const t = tiles()[i].style;
+      return { clientX: 100 + parseFloat(t.left) + parseFloat(t.width) * part, clientY: 100 + parseFloat(t.top) + parseFloat(t.height) / 2 };
+    };
+    const held = tiles()[from], [l, t, width, height] = (["left", "top", "width", "height"] as const).map((k) => parseFloat(held.style[k]));
+    vi.spyOn(held, "getBoundingClientRect").mockReturnValue({ left: 100 + l, top: 100 + t, right: 100 + l + width, bottom: 100 + t + height, width, height, x: 100 + l, y: 100 + t, toJSON() {} } as DOMRect);
+    const to = at(onto, share);
+    await act(async () => {
+      fireEvent.pointerDown(tiles()[from], { pointerId: 1, button: 0, pointerType: "mouse", ...at(from, share) });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400, clientY: 400 }); // the glass is tiny here: far enough to be a drag
+    });
+    await act(async () => { fireEvent.pointerMove(window, { pointerId: 1, ...to }); });
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, ...to }); });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(async () => expect(await entities(api)).toEqual([...was].reverse()));
+  });
+
+  it("an edit that another takes back leaves the save bar where it is, so a click meant for it lands on nothing else", async () => {
+    const sized = { ...kitchen, pages: [{ title: "K", tiles: [{ entity: "light.kitchen_ceiling", size: "2x1" as const }] }] };
+    render(<Harness api={nativeApi({ designs: [sized] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(1);
+    fireEvent.click(tiles()[0]);
+    const sizes = () => screen.getAllByRole("button").filter((x) => /^[12]×[12]/.test(x.textContent ?? "") && x.hasAttribute("aria-pressed"));
+    const was = sizes().find((x) => x.getAttribute("aria-pressed") === "true")!, other = sizes().find((x) => x !== was)!;
+    fireEvent.click(other);
+    await screen.findByRole("button", { name: /^Save/ });
+    fireEvent.click(was);
+    await waitFor(() => expect(document.querySelector(".savebar")?.textContent).toContain("No unsaved changes"));
+    expect((screen.getByRole("button", { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("a tile held over the glass says which page it lands on, and the glass stays as it was (HA-61)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
@@ -1239,11 +1274,16 @@ describe("the editor", () => {
     expect(leave.guard).toBeNull(); // else every later way out asks about a display no longer open
   });
 
-  it("warns when the model saved differs from every panel's own screen, draws the panel's, and one tap saves it", async () => {
+  it("warns when the model saved differs from every panel's own screen, draws either, and one tap saves the panel's", async () => {
     const shown = { ...panel, design_id: "k1", display: { w: 480, h: 320, dpi: 165, shape: "rect" } };
     const api = nativeApi({ designs: [{ ...kitchen, board: "amoled_143", panels: ["p1"] }], panels: [shown] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await drawn(2); // on the panel's 480 × 320 glass, two to a screen, not the round model's one
+    await drawn(1); // the round model it was made for shows one to a screen
+    const [made, there] = (await screen.findAllByRole("group", { name: "See it as on" }))[0].querySelectorAll("button");
+    expect([made.getAttribute("aria-pressed"), there.textContent]).toEqual(["true", "Kitchen panel"]);
+    fireEvent.click(there);
+    await drawn(2); // the panel's 480 × 320 glass shows two, and looking changes nothing
+    expect(document.querySelector(".savebar")).toBeNull();
     const checks = await screen.findByRole("button", { name: /1 issue/ });
     fireEvent.click(checks);
     const listed = () => [...document.querySelectorAll(".findings .finding")].map((f) => f.textContent ?? "");

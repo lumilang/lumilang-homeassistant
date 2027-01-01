@@ -1017,9 +1017,6 @@
     },
     "studio_design_refused": {
       "message": "This Home Assistant cannot show the design. Open it in the studio, save it again and send it."
-    },
-    "tile_by_hand": {
-      "message": "The tile \"{name}\" was changed by hand. Its settings can no longer be changed. Remove it, save, and add it again."
     }
   },
   "issues": {
@@ -1142,7 +1139,8 @@
           }
         },
         "error": {
-          "pick_one": "Pick one of these."
+          "pick_one": "Pick one of these.",
+          "by_hand": "This tile was changed by hand in the design's file, and that change goes when the repair makes the tile again. The version before stays in the design's history. Submit again to go on."
         },
         "abort": {
           "fixed": "Nothing on this design is broken any more."
@@ -1230,6 +1228,7 @@
   "config_panel": {
     "panel": {
       "empty": "Nothing to show yet",
+      "too_much": "This design needs {percent} % of what a panel can hold. Put some of its tiles into a second design.",
       "no_room": "Pick a room for this panel on its device page in Home Assistant, or a design under Displays.",
       "empty_room": "{area} has no devices yet. Add some to the room in Home Assistant, or pick a design for this panel under Displays.",
       "position": "Position",
@@ -1326,7 +1325,7 @@
       "fp_deleted": "{deleted} setup records this Home Assistant sent were deleted.",
       "fp_deleted_pending": "{deleted} setup records this Home Assistant sent were deleted; {failed} could not be reached yet and are deleted as soon as the service answers (Home Assistant tries every hour).",
       "first_display": "Clock (sample)",
-      "panel_too_old": "{panel} has software too old for this design. Update the panel, or choose another layout for the design.",
+      "panel_too_old": "{panel} needs newer software to show this design. Install its update first: in LumiLang, open the panel and press \"Install update\". Until then it shows what it showed before.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang panel",
       "panel_in_room": "{area} panel",

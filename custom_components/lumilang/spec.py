@@ -431,6 +431,7 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("parts"): {cv.string: PART_SCHEMA},
             vol.Optional("screens"): vol.All([SCREEN_SCHEMA], vol.Length(min=1)),
             vol.Optional("places"): {cv.string: {cv.string: dict}},
+            vol.Optional("frame"): cv.string,
             vol.Optional("grouped"): True,  # of a document: its tiles in groups under headings, as `sections` has them
             vol.Optional("empty"): cv.string,
             # Somebody else made these tiles: of the web addresses their pictures name, only these are used. @req HA-287

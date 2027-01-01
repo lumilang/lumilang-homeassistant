@@ -1017,9 +1017,6 @@
     },
     "studio_design_refused": {
       "message": "Dieses Home Assistant kann das Design nicht zeigen. Öffne es im Studio, speichere es neu und schicke es."
-    },
-    "tile_by_hand": {
-      "message": "Die Kachel „{name}“ wurde von Hand geändert. Ihre Einstellungen lassen sich nicht mehr ändern. Entferne sie, speichere, und füge sie neu hinzu."
     }
   },
   "issues": {
@@ -1142,7 +1139,8 @@
           }
         },
         "error": {
-          "pick_one": "Wähle eine der Möglichkeiten."
+          "pick_one": "Wähle eine der Möglichkeiten.",
+          "by_hand": "Diese Kachel wurde in der Datei des Designs von Hand geändert, und diese Änderung geht verloren, wenn die Reparatur die Kachel neu macht. Die Fassung davor bleibt im Verlauf des Designs. Sende noch einmal ab, um fortzufahren."
         },
         "abort": {
           "fixed": "An diesem Design ist nichts mehr defekt."
@@ -1230,6 +1228,7 @@
   "config_panel": {
     "panel": {
       "empty": "Noch nichts anzuzeigen",
+      "too_much": "Dieses Design braucht {percent} % von dem, was ein Panel halten kann. Verteile seine Kacheln auf zwei Designs.",
       "no_room": "Wähle auf der Geräteseite in Home Assistant einen Raum für dieses Panel oder unter Displays ein Design.",
       "empty_room": "{area} hat noch keine Geräte. Ordne dem Raum in Home Assistant Geräte zu oder wähle unter Displays ein Design für dieses Panel.",
       "position": "Position",
@@ -1326,7 +1325,7 @@
       "fp_deleted": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht.",
       "fp_deleted_pending": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht; {failed} waren noch nicht erreichbar und werden gelöscht, sobald der Dienst antwortet (Home Assistant versucht es jede Stunde).",
       "first_display": "Uhr (Beispiel)",
-      "panel_too_old": "{panel} hat eine zu alte Software für dieses Design. Aktualisiere das Panel oder wähle für das Design ein anderes Layout.",
+      "panel_too_old": "{panel} braucht neuere Software, um dieses Design zu zeigen. Installiere zuerst sein Update: Öffne in LumiLang das Panel und drücke „Update installieren“. Bis dahin zeigt es, was es vorher gezeigt hat.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang-Panel",
       "panel_in_room": "Panel {area}",

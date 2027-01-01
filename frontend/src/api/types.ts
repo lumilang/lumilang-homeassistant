@@ -155,6 +155,8 @@ export interface Finding {
   fitted?: Size;
   /** `more_controls`: the controls a tile gets that it did not have here (document.py CONTROLS). */
   what?: string[];
+  /** `by_hand`: the tile changed by hand; empty: what is around the tiles. */
+  name?: string;
   /** `binding_*`: the tile's input the check is about (wiring.py KIND_INPUTS' name: setpoint, brightness…). */
   binding?: string;
   /** `binding_missing`: the entity, its attribute or the action Home Assistant lacks. */

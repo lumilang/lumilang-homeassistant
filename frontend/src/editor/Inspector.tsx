@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
 import { PROPOSED } from "../setup/model";
@@ -194,7 +195,8 @@ export interface InspectorProps {
   compiled: Compiled | null;
   panels: Panel[];
   /** The panel whose glass is drawn, where that is another size than the design was made for. */
-  drawnOn?: { board: string; panel: string };
+  /** The choice to see it on a panel of another size. */
+  viewAs?: ComponentChildren;
   selected: { index: number; tile: Tile; finding?: Finding } | null;
   /** The selected tile's bindings as the integration checked them (HA-5). */
   wired?: Wired[];
@@ -260,7 +262,7 @@ export function Inspector(p: InspectorProps) {
               <span class="grow">{p.board.name.includes(`${p.board.w} × ${p.board.h}`) ? p.board.name : `${p.board.name} · ${p.board.w} × ${p.board.h}`}</span>
               <button class="btn out" id="df-d-board" onClick={p.onSize}>{t("size.change")}</button>
             </div>
-            {p.drawnOn && <small class="fine">{t("size.drawn_on", p.drawnOn)}</small>}
+            {p.viewAs}
           </div>
         )}
         <div class="fld">
