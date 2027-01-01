@@ -564,7 +564,27 @@ async def test_a_panel_short_of_memory_gets_a_page_at_a_time_that_looks_the_same
     assert seen == set(screen["ids"])
 
 
-async def test_a_key_alone_on_a_filled_page_has_its_large_name_under_its_icon(hass: HomeAssistant) -> None:  # @req HA-46
+async def test_a_dashboard_card_has_as_many_rows_as_it_is_high(hass: HomeAssistant) -> None:  # @req HA-110 @req HA-50
+    light, heating = {"entity": "light.ceiling", "size": "2x1"}, {"entity": "climate.living", "size": "2x1"}
+    await _screens(hass, SPEC)
+    for high, kind, tiles, drawn in (
+        (64, "one", [light], ["dimmer_row"]),  # its slider beside its name
+        (64, "one", [heating], ["info"]),  # no room for its keys: what it says
+        (130, "one", [light], ["card_dimmer"]),
+        (310, "pages", [light, heating, light], ["card_dimmer", "card_climate"]),
+    ):
+        spec = SPEC_SCHEMA({"header": "none", "pages": [{"tiles": tiles}]})
+        card = displays.Display(498, high, 119, nodes=200, caps=CAPS, card=kind)
+        screen = compile_spec(spec, card, await async_context(hass, spec))
+        shown = {p["index"] for p in screen["placed"][0]}
+        nodes = [n for g in documents._grids(screen["document"]) for n in g["children"]]
+        assert [n["type"] for n in nodes if int(n["id"][1:]) in shown] == drawn
+        check_document(screen["document"])
+
+
+async def test_a_key_alone_on_a_filled_page_has_its_large_name_under_its_icon(
+    hass: HomeAssistant,
+) -> None:  # @req HA-46
     for page, large in ({"fill": True, "tiles": ["switch.coffee"]}, True), ({"tiles": ["switch.coffee"]}, False):
         spec = await _settled(hass, {"layout": "flow", "pages": [page]})
         said = json.dumps(documents.resolved(spec["document"], BOARDS["seven"], spec["places"])["components"])

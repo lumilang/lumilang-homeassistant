@@ -29,6 +29,7 @@ from .tiles import (
     CARD_WEAR,
     CHART_CLASSES,
     CHART_COMPONENTS,
+    CHIP_MM,
     CLOCK_GLOBALS,
     COMPONENTS,
     ROW_KEY,
@@ -59,6 +60,8 @@ ROOMY = {
 ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, and with no room for the bands
 SHAPES |= ROOMY
 ROW_MM, GAP_MM = 12.0, 2.0
+CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
+CARD_ROW = CHIP_MM + 2 * specs.TILE_PAD  # mm: a card's row holds a tile's icon, as high as its two lines of text
 READS = 8  # the most state keys LumiLang reads in one value; past it a layer's `hidden` would say that it is open
 # What a panel's parsed document may hold of a design's pages, 8 B a value: 13 KB on an S3 (nodes > 100), a C3's half.
 TREE_VALUES = {True: 1_600, False: 800}
@@ -70,6 +73,13 @@ LAST = "last"  # the state key with the number of the last page, which differs b
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
 BANDS = {"head": "4.5mm", "dots": "3.5mm"}
 BARE = 2.5  # the edge over the tiles where the header is nothing
+
+
+def _bands(card: Display, header: str | None) -> dict[str, float]:
+    """The mm over and under a dashboard card's tiles: its header and its dots where it has them, else its edge."""
+    return {"head": CARD_PAD if header == "none" else 5.5, "dots": CARD_PAD if card.card == "one" else 4.8}
+
+
 PAGE_DOTS = {
     "page_dot": {"background-color": "surface-3", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
     "page_dot_on": {"background-color": "fg", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
@@ -83,16 +93,24 @@ CAPS = frozenset({"mdi", "tint_state", WHILE_CAP})
 MADE_ON = Display(800, 480, 160, nodes=32767, caps=CAPS)
 
 
-def size_class(display: Display) -> str:
-    """The class of a screen: the largest grid it has room for."""  # @req HA-50
+def _grid(shape: str) -> tuple[int, int]:
+    """A class's columns and rows: a dashboard card's are its name."""
+    columns, rows = SHAPES.get(shape) or map(int, shape.split("x"))
+    return columns, rows
+
+
+def size_class(display: Display, header: str | None = None) -> str:
+    """The class of a screen: the largest grid it has room for. A dashboard card has one of its own: its rows are as low
+    as Home Assistant's, but never so low that a tile's icon and texts are cut."""  # @req HA-50 @req HA-110
     wide, high = display.mm
+    if display.card:
+        room = high - sum(_bands(display, header).values())
+        return f"{1 + (wide >= 53)}x{max(1, min((display.h + 16) // 64, int((room + GAP_MM) // (CARD_ROW + GAP_MM))))}"
     if display.shape == "round":
         return "round"
     line = 381 / display.dpi + 1.5  # mm: a line of text over the tiles, and the dots under them as high
     columns, rows = int((wide - 3) // 34), int((high - 2 * max(line, 2.5) + GAP_MM) // (ROW_MM + GAP_MM))
-    if display.card:  # no bands, lower rows, and a tile is as wide as the card or half of it
-        columns, rows = 1 + (wide >= 53), int((high - 2) // 12.5)
-    elif high < 20:
+    if high < 20:
         return "tiny"
     fits = {k: c * r for k, (c, r) in SHAPES.items() if c <= max(1, columns) and r <= max(1, rows)}
     return max(fits, key=lambda k: fits[k])
@@ -130,7 +148,7 @@ def arrange(
     rows two columns hold it in. A tile with a cell of its own keeps it where that is free; each other one takes the
     first free cells in reading order, on the first page that has them. `fill`: the page's rows are those its tiles
     take, and each tile grows right, then down, over the cells left free."""  # @req HA-50
-    columns, lines = SHAPES[shape]
+    columns, lines = _grid(shape)
     headed = lines > 2 and not all(rows for _, rows, _ in sizes)  # two rows are for two tiles, not for a heading
     unit = 2 if headed else 1
     lines *= unit
@@ -186,9 +204,11 @@ def arrange(
 
 def _box(p: Place, shape: str) -> dict[str, Any]:
     """A place in % of its page, as if its columns were 34 mm wide (a 3.5" or 7" screen's) and its rows ROW_MM high."""
-    wide, high = (n * (mm + GAP_MM) - GAP_MM for n, mm in zip(SHAPES[shape], (34, ROW_MM), strict=True))
+    wide, high = (n * (mm + GAP_MM) - GAP_MM for n, mm in zip(_grid(shape), (34, ROW_MM), strict=True))
     column, row = 34 + GAP_MM, (high + GAP_MM) / p.of
     w, h = p.span * column - GAP_MM, p.rows * row - GAP_MM
+    if shape not in SHAPES and p.span == 1:  # a card's right column ends inside it, however its pixels round
+        w -= 0.3
     at = [round(100 * (p.col * column + w / 2) / wide, 2), round(100 * (p.row * row + h / 2) / high, 2)]
     return {"at": at, "width": f"{100 * w / wide:.2f}%", "height": f"{100 * h / high:.2f}%"}
 
@@ -315,9 +335,11 @@ def _facts(ctx: specs.Context, tile: dict[str, Any], titles: list[str | None]) -
     return [e.name, e.icon, e.device_class, e.made_for]
 
 
-def settle(spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list[str] | None = None) -> dict[str, Any]:
+def settle(
+    spec: dict[str, Any], ctx: specs.Context, card: Display | None = None, lost: list[str] | None = None
+) -> dict[str, Any]:
     """`spec`, its `pages` now in its document: a tile it has is moved, a new one made, one no longer there dropped.
-    `card`: the mm of a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost`
+    `card`: a dashboard card, whose tiles open Home Assistant's own dialogs, so they are made for it. `lost`
     gets the name of each tile changed by hand that is not taken over, and "" for a change around the tiles."""
     old, left = _joined(spec.get("document"), spec.get("places") or {}), dict(spec.get("parts") or {})
     asked = specs._pages(spec)
@@ -327,14 +349,17 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list
     parts: dict[str, dict[str, Any]] = {}
     screens: list[tuple[dict[str, Any], list[Tile]]] = []
     hand = by_hand(spec) if old else set()
+    shapes = [size_class(card, spec.get("header"))] if card else list(SHAPES)
+    (columns, lines), dpi = _grid(shapes[0]), (card or MADE_ON).dpi
 
     def make(tile: dict[str, Any], tid: str) -> Tile:
         cell = Whole() if alone else Cell()
         if card:  # as wide as it is there
-            cell.column_mm, cell.wide_mm = (card - 5 - GAP_MM) / 2, card - 5
-        t = specs._tile(tile, tid, cell, ctx, titles, MADE_ON.dpi, bool(card))
+            cell.wide_mm = card.mm[0] - 2 * CARD_PAD
+            cell.rows, cell.column_mm = lines, (cell.wide_mm + GAP_MM) / columns - GAP_MM
+        t = specs._tile(tile, tid, cell, ctx, titles, dpi, bool(card))
         if tile.get("tile") == "lumilang":
-            t.rows = max(t.rows, specs.drawn_cells(tile["node"], cell, MADE_ON.dpi)[0])
+            t.rows = max(t.rows, specs.drawn_cells(tile["node"], cell, dpi)[0])
         t.low = int(t.rows == 2 and t.size == "2x1" and t.node["type"] in ROWS and not card)
         if alone and t.size == "1x1":  # @req HA-46
             t.low = -1
@@ -390,7 +415,7 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: float = 0, lost: list
     if lost is not None:
         lost += [_named(left[k]["tile"], ctx) if k else k for k in sorted(hand - moved.keys())]
     specs._apart(every)
-    document = _document(spec, screens, parts, ctx, old or {}, [t for t in every if id(t) in kept])
+    document = _document(spec, screens, parts, ctx, old or {}, [t for t in every if id(t) in kept], shapes, card)
     for t in every:
         tid = t.node["id"]
         part = parts[tid]
@@ -510,6 +535,8 @@ def _document(
     ctx: specs.Context,
     old: dict[str, Any],
     kept: list[Tile],
+    shapes: list[str],
+    card: Display | None,
 ) -> dict[str, Any]:
     """The document around the tiles: header, a grid a page, dots, swipes, and every sheet in one layer for each way
     they open (a panel takes few layers, and one sheet is open)."""
@@ -519,7 +546,7 @@ def _document(
         for t in ts:
             parts[t.node["id"]] |= {"rows": t.rows, "low": t.low, "span": specs._span(t)}
     nodes = [list(_groups(ts, parts, ctx.texts)) if spec.get("grouped") else [t.node for t in ts] for _, ts in screens]
-    arranged = {shape: _arranged(nodes, [s for s, _ in screens], parts, shape) for shape in SHAPES}
+    arranged = {shape: _arranged(nodes, [s for s, _ in screens], parts, shape) for shape in shapes}
     ends = {shape: end for shape, (_, end) in arranged.items()}
     most = max(e[-1] for e in ends.values())
     head = _head(header, titles)
@@ -545,9 +572,13 @@ def _document(
     foot = {"type": "row", "id": "dots", "align": "center", **(_dots(most) if most > 1 else {})}
     kids = [head, *grids, foot]
     kids = [{**k, **ASIDE, "width": "fill", "height": BANDS[k["id"]]} if k["id"] in BANDS else k for k in kids]
+    if card:
+        kids = [{**k, **dict.fromkeys(ASIDE, f"{CARD_PAD:g}mm")} for k in kids]
+        for k, high in zip((kids[0], kids[-1]), _bands(card, header).values(), strict=True):
+            k["height"] = f"{high:g}mm"
     if head.get("children"):
         kids = [{**k, "when": CLEAR[k["id"]]} if k["id"] in CLEAR else k for k in kids]
-    else:
+    elif not card:
         kids[0]["height"] = f"{BARE:g}mm"
     tiles = [t for _, ts in screens for t in ts]
     used = {t.node["type"] for t in tiles}
@@ -721,10 +752,12 @@ def calls(steps: Any) -> set[str]:
     return set(re.findall(r'"(?:action|service)": "([^"]+)"', json.dumps(steps)))
 
 
-def resolved(document: dict[str, Any], display: Display, places: dict[str, Any] | None = None) -> dict[str, Any]:
+def resolved(
+    document: dict[str, Any], display: Display, places: dict[str, Any] | None = None, shape: str | None = None
+) -> dict[str, Any]:
     """The document with this screen's own places in it: where LumiLang has no class for it, and for the editor, which
     marks the tiles."""
-    shape = size_class(display)
+    shape = shape or size_class(display)
     beside = (places or {}).get(shape, {})
 
     def own(v: Any, at: str) -> Any:
@@ -735,7 +768,7 @@ def resolved(document: dict[str, Any], display: Display, places: dict[str, Any] 
             return v
         when = v.get("when") if isinstance(v.get("when"), dict) else {}
         out = {k: own(x, f"{at}/{k}") for k, x in v.items() if k != "when" or not when}
-        rest = {k: x for k, x in when.items() if k not in SHAPES}
+        rest = {k: x for k, x in when.items() if k not in SHAPES and k != shape}
         out |= when.get(shape, {}) | beside.get(at, {})
         if out.get("type") in ("row", "col") and v.get("type") != out["type"]:  # a component's: only `when` changes it
             turned = {k: out.pop(k) for k in ("type", "align", "justify") if k in out}
@@ -827,16 +860,16 @@ def show(
     """The saved document as a screen, as `compile_spec` answers; the caller puts the look's colours in."""
     lost: list[str] = []
     if "document" not in spec or "pages" in spec or "tiles" in spec or display.card:  # as it would be saved
-        spec = settle(spec, ctx, display.mm[0] if display.card else 0, lost)
+        spec = settle(spec, ctx, display if display.card else None, lost)
     document, parts = spec["document"], spec["parts"]
-    shape = size_class(display)
+    shape = size_class(display, spec.get("header"))
     nodes = [g["children"] if g["type"] == "box" else [] for g in _grids(document)]
     arranged, begin = _arranged(nodes, spec["screens"], parts, shape)
     n = begin.pop()
     if design_page is not None:
         page = begin[max(0, min(design_page, len(begin) - 1))]
     page = max(0, min(page, n - 1))
-    document = resolved(document, display, spec["places"])  # a panel holds only its own places
+    document = resolved(document, display, spec["places"], shape)  # a panel holds only its own places
     if n > 1 and STATE_STAMP_CAP in display.caps:
         document = {**document, "shared": [specs.PAGE_KEY]}
     state = {specs.PAGE_KEY: page, LAST: n - 1} if PAGED in json.dumps(document) else {}
@@ -877,7 +910,7 @@ def show(
         "titles": titles,
         "page_names": specs.page_names([titles[k] for k in begin], ctx.texts.get("page") or specs.TEXTS["page"]),
         "placed": placed,
-        "columns": SHAPES[shape][0],
+        "columns": _grid(shape)[0],
         "shape": shape,
         "ids": list(parts),
         "lost": lost,

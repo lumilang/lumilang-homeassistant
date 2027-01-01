@@ -162,6 +162,32 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  // A tile larger than a cell moved onto cells it covers itself (HA-61): stress30's first 2x2 on the 7" (4 columns).
+  const big = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await big.goto(`http://127.0.0.1:${server.address().port}/?design=stress30`);
+  await big.locator(S(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
+  await big.waitForTimeout(1500);
+  await check("a 2x2 tile dragged one column over lands there, on cells it covered itself (HA-61)", async () => {
+    const labels = await big.evaluate(() => [...document.querySelector("lumilang-displays").shadowRoot.querySelectorAll(".glass .tile.hit")].map((t) => [Number(t.dataset.index), t.getAttribute("aria-label")]));
+    const [index] = labels.find(([, l]) => /2×2 tile/.test(l)) ?? [];
+    assert.ok(index != null, "a 2×2 tile on screen 1");
+    const box = await big.locator(S(`.glass .tile.hit[data-index="${index}"]`)).boundingBox();
+    const before = await drawnAt(big, index);
+    const col = box.width / 2 + 4; // a cell and its gap, near enough: half the 2×2's width
+    const start = [box.x + box.width / 4, box.y + box.height / 4];
+    await big.mouse.move(...start);
+    await big.mouse.down();
+    for (let k = 1; k <= 12; k++) { await big.mouse.move(start[0] + (col * k) / 12, start[1]); await big.evaluate(() => new Promise((ok) => requestAnimationFrame(() => ok()))); }
+    await big.waitForTimeout(400);
+    await big.screenshot({ path: join(OUT, "dnd-oversized.png") });
+    await big.mouse.up();
+    await big.waitForTimeout(900);
+    const name = labels.find(([i]) => i === index)[1].split(",")[0];
+    const now = await big.evaluate((n) => [...document.querySelector("lumilang-displays").shadowRoot.querySelectorAll(".glass .tile.hit")].find((t) => t.getAttribute("aria-label").startsWith(`${n},`))?.dataset.index, name);
+    const after = await drawnAt(big, Number(now));
+    assert.ok(after && after[0] > before[0] + before[2] / 4 && Math.abs(after[1] - before[1]) < 4, `${name} moved one column right: ${before} → ${after}`);
+  });
+
   // Across pages: the "pages" design (3, 0, 12 and 1 tiles).
   const pg = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await pg.goto(`http://127.0.0.1:${server.address().port}/?design=pages`);

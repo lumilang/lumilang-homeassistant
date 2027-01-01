@@ -68,6 +68,7 @@ from .tiles import (
     NAME_EM,
     NAME_TWO_LINES_PX,
     NO_ENTITY,
+    ROWS,
     SIZES,
     TEXTS,
     WAIT_KINDS,
@@ -802,6 +803,15 @@ def _tile(
     )
     built = make(b, span)
     if card:
+        while built.rows > cell.rows:  # a card lower than its tile: the keys beside the name, a size down, or no keys
+            if built.rows == 2 and built.node["type"] in ROWS:
+                built.node["type"], built.rows = ROWS[built.node["type"]], 1
+            elif b.size == "1x1":
+                said = {k: built.node[k] for k in ("id", "name", "icon", "say") if k in built.node}
+                built.node, built.rows = {"type": "info", **said}, 1
+            else:
+                b.size = "2x1" if b.size == "2x2" else "1x1"
+                built = make(b, span)
         built = on_card(b, built)
     if span > 1:
         built.node["span"] = span
