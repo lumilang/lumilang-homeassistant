@@ -1255,6 +1255,7 @@
       "no_picture_offline": "Kamera offline",
       "no_picture_missing": "Kamera nicht gefunden",
       "no_new_picture": "Kein neues Bild seit {time}",
+      "picture_old": "Kein neues Bild seit",
       "no_picture_sent": "Kamera liefert kein Bild",
       "unavailable": "Nicht verfügbar",
       "unknown": "Unbekannt",

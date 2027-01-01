@@ -470,7 +470,9 @@ async def test_an_alerts_camera_that_stops_shows_no_old_picture(hass, mqtt_mock,
     assert image["hidden"] == "{df_alert_cam == '' || df_alert_age > 30}" and image["age"] == "df_alert_age"
     assert len(image["age"]) <= 15  # what lumilang takes as a key (lumilang.py KEY_MAX)
     said = next(k for k in kids if k.get("hidden") == "{df_alert_cam != '' && df_alert_age <= 30}")
-    assert [line["text"] for line in said["children"]] == ["{df_alert_cam_since}", "Camera sends no picture"]
+    since, why = (line["text"] for line in said["children"])
+    assert since == "{df_alert_cam_since}"
+    assert why.startswith("{df_alert_cam == '' ? 'Camera sends no picture' : 'No new picture for '}")
 
 
 def _display_lines(mqtt_mock) -> list[str]:

@@ -216,7 +216,7 @@
           {
            "class": "state",
            "hidden": "{pic_since != ''}",
-           "text": "{why}",
+           "text": "{pic_on == 0 || pic == '' ? why : old}{pic_on == 0 || pic == '' ? '' : pic_age < 120 ? pic_age : floor(pic_age / 60)}{pic_on == 0 || pic == '' ? '' : pic_age < 120 ? ' s' : ' min'}",
            "text-align": "center",
            "type": "label",
            "width": "fill"
@@ -362,6 +362,7 @@
   }
  },
  "state": {
+  "t0.old": "No new picture for ",
   "t0.pic_age": -1,
   "t0.pic_since": ""
  }

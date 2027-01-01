@@ -1549,6 +1549,13 @@ _AGENDA = {
 _OLD, _FRESH = f"pic_age > {PICTURE_STAND_SECONDS}", f"pic_age <= {PICTURE_STAND_SECONDS}"
 
 
+def no_answer(none: str, age: str, old: str, why: str) -> str:
+    """The words in a picture's place: `why` where Home Assistant says there is `none`, else `old` with how long the
+    panel has had no answer, which is true whether the camera or the way to Home Assistant failed.  @req HA-170"""
+    short = f"{none} ? '' : {age} < 120"
+    return f"{{{none} ? {why} : {old}}}{{{short} ? {age} : floor({age} / 60)}}{{{short} ? ' s' : ' min'}}"
+
+
 def _art(
     src: str = "art", on: str = "art_on", toned: bool = True, blank: bool = False, link: Any = None
 ) -> dict[str, Any]:
@@ -1580,11 +1587,13 @@ def _art(
 # chip's place; a tap opens it full screen where that shows more (`camera_opens`), else the tile is its `_still` twin,
 # with no tap and no pressed look. The frame shows the reason (`why`) while there is no picture (`pic_on` 0).
 def _why(since: str) -> list[dict[str, Any]]:
-    """Why there is no picture: when the last new one came (`since`, camera_feed.async_bind), else `why`."""
+    """Why there is no picture: when the last new one came (`since`, camera_feed.async_bind), else `why`, or for how
+    long the panel has had no answer."""
+    lost = no_answer("pic_on == 0 || pic == ''", "pic_age", "old", "why")
     line = {"type": "label", "class": "state", "width": "fill", "text-align": "center"}
     return [
         line | {"text": f"{{{since}}}", "hidden": f"{{{since} == ''}}"},
-        line | {"text": "{why}", "hidden": f"{{{since} != ''}}"},
+        line | {"text": lost, "hidden": f"{{{since} != ''}}"},
     ]
 
 
@@ -3157,7 +3166,13 @@ def camera(b: Build, span: int) -> Tile:
     }
     component = CAMERA_COMPONENTS[b.size] + ("" if b.touch else STILL)
     tile = _fitted(
-        b, Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): "", b.key("pic_age"): -1})
+        b,
+        Tile(
+            _instance(b, component),
+            bindings,
+            rows=rows,
+            state={b.key("pic_since"): "", b.key("pic_age"): -1, b.key("old"): f"{b.texts['picture_old']} "},
+        ),
     )
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         tile.state[b.key("sheet")] = 0
@@ -3167,9 +3182,10 @@ def camera(b: Build, span: int) -> Tile:
     link, since, age = b.key("big"), b.key("big_since"), b.key("big_age")
     picture = {"type": "image", "src": read(link), "alt": b.name, "fit": "contain", "width": "fill", "height": "fill"}
     line = {"type": "label", "class": "name", "width": "fill", "text-align": "center"}
+    lost = no_answer(cmp(link, "==", ""), age, b.key("old"), b.key("why"))
     said = [  # as the tile's `_why`: full screen never shows an old picture as if it were of now (HA-170)
         line | {"text": read(since), "hidden": check(since, "==", "")},
-        line | {"text": read(b.key("why")), "hidden": check(since, "!=", "")},
+        line | {"text": lost, "hidden": check(since, "!=", "")},
     ]
     gone_col = {"type": "col", "width": "fill", "height": "fill", "align": "center", "justify": "center", "gap": "2mm"}
     glyph = {"type": "label", "class": "glyph", "text": icons.glyph("camera")}

@@ -33,7 +33,7 @@ from .display import Display
 from .lumilang import check_document
 from .panel import DisplayPanel
 from .spec import SpecError, async_texts, device_entry_ids
-from .tiles import SHEET_EDGE, SHEET_FILL
+from .tiles import SHEET_EDGE, SHEET_FILL, no_answer
 from .values import check, cmp, pick
 
 _LOGGER = logging.getLogger(__name__)
@@ -197,7 +197,7 @@ def _inset(glass: Display) -> int:
     return _mm(glass, 2 if full(glass) else 3)
 
 
-def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -> dict[str, Any]:
+def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "", picture_old: str = "") -> dict[str, Any]:
     """The alert as a LumiLang layer for `glass`, up while the state key `df_alert` is 1.
 
     On a small or round glass it takes the whole of it, centred; on a larger one it is a sheet. A glass without touch
@@ -225,11 +225,12 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -
         picture |= {"object-position": position} if position != "center" else {}
         old, fresh = f"{AGE} > {PICTURE_STAND_SECONDS}", f"{AGE} <= {PICTURE_STAND_SECONDS}"
         shown = [picture | {"age": AGE, "hidden": f"{{{PICTURE} == '' || {old}}}"}]
-        # Said in its place: when the last new picture came, or that the camera sends none (HA-170).
+        # In its place: when the last new picture came, that the camera sends none, or for how long none came (HA-170).
+        why = no_answer(f"{PICTURE} == ''", AGE, f"'{picture_old} '", f"'{no_picture}'")
         said = {"type": "label", "style": {"font": "body", "color": "muted"}, "width": "fill", "text-align": "center"}
         lines = [
             said | {"text": f"{{{SINCE}}}", "hidden": f"{{{SINCE} == ''}}"},
-            said | {"text": no_picture, "hidden": f"{{{SINCE} != ''}}"},
+            said | {"text": why, "hidden": f"{{{SINCE} != ''}}"},
         ]
         gone = {"type": "col", "width": w, "height": h, "align": "center", "justify": "center", "children": lines}
         shown.append(gone | {"hidden": f"{{{PICTURE} != '' && {fresh}}}"})
@@ -295,7 +296,7 @@ class Alert:
         self.state: dict[str, Any] = {}  # its keys on the glass
         self.dark_after = False  # an automation turned the screen off under it: dark once it ends
         self._unlit = False  # its DISPLAY ON could not be sent yet
-        self._ok, self._no_picture = "OK", ""
+        self._ok, self._no_picture, self._picture_old = "OK", "", ""
         self._timer: Callable[[], None] | None = None
         self._flash: Callable[[], None] | None = None
         self._camera: Callable[[], None] | None = None
@@ -326,7 +327,7 @@ class Alert:
         layers = [la for la in doc.get("layers") or [] if la.get("id") != LAYER]
         if len(layers) >= MAX_LAYERS:
             raise SpecError(f"the screen has {MAX_LAYERS} layers already, the most a panel builds")
-        alert = layer(data, self.panel.display, self._ok, self._no_picture)
+        alert = layer(data, self.panel.display, self._ok, self._no_picture, self._picture_old)
         look, style = self.panel.look, self.panel.style
         alert = styles.layer(alert, style, self.panel.theme_mode(look, style) if style != styles.STANDARD else "dark")
         out = {**doc, "layers": [*layers, alert]}
@@ -339,7 +340,8 @@ class Alert:
     async def async_show(self, data: dict[str, Any], until: float | None = None) -> None:
         """Put `data` up, replacing an alert already up (which ends `replaced`); `until`: its end, when resumed."""
         texts = await async_texts(self.hass)
-        self._ok, self._no_picture = texts.get("alert_ok", "OK"), texts.get("no_picture_sent", "")
+        self._ok = texts.get("alert_ok", "OK")
+        self._no_picture, self._picture_old = texts.get("no_picture_sent", ""), texts.get("picture_old", "")
         self._compose(data, self.panel.screen["document"] if self.panel.screen else None)  # refused: nothing changes
         if self.up:
             self._ended(REPLACED)

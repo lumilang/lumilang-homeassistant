@@ -823,6 +823,12 @@ export function settleCamera(t: Tile, width: number, height: number, glass: [num
   t.state = without(t.state, `${id}.sheet`, `${id}.big_since`, `${id}.big_age`);
 }
 
+/** tiles.py `no_answer`: the words in a picture's place. */
+function noAnswer(none: string, age: string, old: string, why: string): string {
+  const short = `${none} ? '' : ${age} < 120`;
+  return `{${none} ? ${why} : ${old}}{${short} ? ${age} : floor(${age} / 60)}{${short} ? ' s' : ' min'}`;
+}
+
 /** tiles.py `camera`: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap, which
  * closes it too; `settleCamera` takes it away where it shows no more (HA-170). */
 function camera(b: Build): Tile {
@@ -846,7 +852,7 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "", [key(b, "pic_age")]: -1 } }));
+  const t = artFitted(b, tile(instance(b, C.COMPONENTS[b.size] + (b.touch ? "" : C.STILL)), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "", [key(b, "pic_age")]: -1, [key(b, "old")]: `${b.texts.picture_old} ` } }));
   if (!b.touch) return t;
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
   const link = key(b, "big"), since = key(b, "big_since"), age = key(b, "big_age");
@@ -855,7 +861,7 @@ function camera(b: Build): Tile {
   const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
   const said = [ // full screen never shows an old picture as if it were of now (tiles.py, HA-170)
     { ...line, text: read(since), hidden: check(since, "==", "") },
-    { ...line, text: read(key(b, "why")), hidden: check(since, "!=", "") },
+    { ...line, text: noAnswer(cmp(link, "==", "").text, age, key(b, "old"), key(b, "why")), hidden: check(since, "!=", "") },
   ];
   const missing = { type: "col", width: "fill", height: "fill", align: "center", justify: "center", gap: "2mm",
     children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: `{${cmp(link, "!=", "").text} && ${cmp(age, "<=", C.STAND).text}}` };
