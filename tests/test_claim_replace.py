@@ -110,10 +110,15 @@ async def test_umlauts_are_written_out_and_a_screen_kept_before_stays_its_own(ha
     design = await hass.data[DESIGNS].async_create({"name": "K\u00fcche", "board": "dlc35010r", "spec": spec})
     await read(cloud, link, name="K\u00fcche")
     review = await review_of(ws, cloud, link, "first", screen="K\u00fcche")
-    assert review["name"] == "kueche" and review["existing"] == []
+    assert review["name"] == "kueche" and review["existing"] == [] and review["title"] == "K\u00fcche"
     await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="K che")  # as it was named before
     review = await review_of(ws, cloud, link, "second", screen="K\u00fcche")
     assert design["id"] and review["name"] == "k-che" and review["existing"] == ["k-che"] and review["same"] is True
+    assert review["title"] == "K\u00fcche"
+    review = await review_of(ws, cloud, link, "third", of="k-che")  # the kept screen itself, by its design's name
+    assert review["name"] == "k-che" and review["title"] == "K\u00fcche"
+    review = await review_of(ws, cloud, link, "abend new", of="abend")
+    assert review["name"] == "abend" and review["title"] is None  # no design behind it: the page writes it as words
 
 
 async def test_a_copy_saved_before_is_an_earlier_version_after_a_start(hass, ws, cloud, link):  # @req HA-82
@@ -133,3 +138,25 @@ async def test_a_copy_saved_before_is_an_earlier_version_after_a_start(hass, ws,
     await ok(ws, type="lumilang/screens/edit_restore", file=file, version=opened["versions"][0]["id"])
     assert text_of(hass, "assistant") == "overwritten"
     assert len(screen_edit.versions(folder, file)) == 2  # the one it was put back over is kept as well
+
+
+async def test_a_second_screen_of_a_design_is_suggested_by_the_design_s_name(hass, ws, cloud, link):  # @req HA-82
+    spec = {"pages": [{"tiles": [{"entity": "light.kitchen"}]}]}
+    await hass.data[DESIGNS].async_create({"name": "K\u00fcche", "board": "dlc35010r", "spec": spec})
+    await read(cloud, link, name="K\u00fcche")
+    for stem in ("kueche", "kueche-2"):
+        review = await review_of(ws, cloud, link, f"for {stem}", screen="K\u00fcche")
+        done = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="K\u00fcche")
+        assert done["files"][0]["stem"] == stem
+    review = await review_of(ws, cloud, link, "changed", of="kueche-2")
+    assert review["name"] == "kueche-2" and review["title"] == "K\u00fcche"
+
+
+async def test_a_screen_that_is_gone_gives_no_title(hass, ws, cloud, link):  # @req HA-82
+    document = doc("new") | {"id": (await read(cloud, link, name="abend"))["documents"][0]["id"]}
+    got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT)
+    for end in (".lumi.json", ".lumi.yaml"):
+        (hass.data[FILES].folder / f"abend{end}").unlink()
+    await hass.data[FILES].async_poll()
+    review = await ok(ws, type=f"{C}/review", entry_id=got["result"]["entry_id"])
+    assert review["name"] == "abend" and review["title"] is None  # the page writes it as words

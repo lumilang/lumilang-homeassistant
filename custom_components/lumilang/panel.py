@@ -1184,8 +1184,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._short_of = None
             ir.async_delete_issue(self.hass, DOMAIN, f"{repairs.SCREEN_REFUSED}.{self.config_entry.entry_id}")
         elif report.get("t") == "refused":
-            _LOGGER.warning("%s refused a %s: %s", self.panel_id, report.get("what"), report.get("why"))
-            short = report.get("why") == "no_memory"
+            why = " ".join(str(report[k]) for k in ("why", "err") if report.get(k))
+            _LOGGER.warning("%s refused a %s: %s", self.panel_id, report.get("what"), why)
+            short = repairs.no_memory(report)
             self._short_of = (str(report.get("what")), time.monotonic()) if short else None
             repairs.async_screen_refused(self.hass, self.config_entry.entry_id, self.config_entry.title, report)
         self._update(**changes)

@@ -1,5 +1,6 @@
 /* The editor's websocket contract with the integration: docs/api.md §1. */
 import type { CompilerInfo } from "../compile/index";
+import type { EnergySetup } from "../compile/energy";
 import type { Wired, Wiring } from "../model/wiring";
 import type { Json } from "../compile/py";
 
@@ -66,7 +67,7 @@ export interface Tile {
  * document for every screen size, whose panel finds the columns itself (flow, for all pages of a design). */
 export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside" | "flow";
 export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow"];
-/** The layouts a person is offered ("one tile per page" read as one huge tile): `focus` is
+/** The layouts a design that is not one document yet is offered ("one tile per page" read as one huge tile): `focus` is
  * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
  * glass still shows one tile a screen by itself (HA-58). */
 export const OFFERED: Layout[] = ["flow", ...LAYOUTS.filter((l) => l !== "focus" && l !== "flow")];
@@ -223,6 +224,9 @@ export interface Compiled {
   wiring?: Wired[];
 }
 
+/** Devices for a picture that Home Assistant need not have (samples.py), and the Energy setup of it. */
+export interface Sample { states: Record<string, { state: string; attributes: object }>; energy?: EnergySetup }
+
 /** A compiled page as a panel is sent it: `values` are its bindings as they are now, `theme` its dn/lumilang/theme. */
 export interface Screen {
   document: unknown;
@@ -274,7 +278,9 @@ export interface SaveResult {
 }
 
 /** A design's saved versions (designs/history, lumilang-ha issue 247): newest first, the last `max` kept, `dropped` older saves gone. */
-export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean }
+export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean;
+  /** What it changed against the version before (design_changes.py); absent for the oldest kept. */
+  changes?: { what: "added" | "removed" | "renamed" | "moved" | "changed" | "pages" | "design_name" | "size" | "layout" | "colours" | "other"; n?: number; name?: string }[] }
 export interface DesignHistory { versions: DesignVersion[]; kept: number; saves: number; dropped: number; max: number }
 
 /** unknown: not heard for 3 minutes after saying online (the broker kept its "online"), or not heard at all yet. */
@@ -528,6 +534,8 @@ export interface ClaimReview {
   claim_id: string;
   source: "entry" | "link" | "token";
   name: string;
+  /** The name as the person wrote it, where a design gives `name`. */
+  title?: string | null;
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];
@@ -957,11 +965,12 @@ export interface Api {
   deleteTheme(id: string): Promise<void>;
   /**
    * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
-   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
+   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given. `sample`: devices
+   * drawn as if Home Assistant had them.
    */
   /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
   subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
-  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
+  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[]; sample?: Sample }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
   assign(designId: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;

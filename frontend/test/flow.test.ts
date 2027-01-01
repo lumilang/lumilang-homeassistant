@@ -25,7 +25,7 @@ const names = (d: Design) => d.pages.map((p) => p.tiles.map((t) => t.entity));
 describe("a design that is one document", () => {
   it("pages by the screen's size class, as the integration does", () => {
     for (const { mm: [wMm, hMm], sizes, columns, pages } of ARRANGED) {
-      expect(arrange(sizes.map(([span, rows]: number[]) => ({ span, rows })), { wMm, hMm })).toEqual({ columns, pages });
+      expect(arrange(sizes.map(([span, rows, low]: number[]) => ({ span, rows, low })), { wMm, hMm })).toMatchObject({ columns, pages });
     }
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.layout, l.columns, l.tiles.length])))

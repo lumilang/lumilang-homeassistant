@@ -95,6 +95,7 @@ from .messages import send_translated
 from .outlines import async_outlines
 from .panel import ACTIONS_SCHEMA, DATA_DEFAULT_DARK_THEME, DATA_DEFAULT_THEME, DATA_THEMES, action_scripts
 from .repairs import PANEL_AWAY
+from .samples import SAMPLE, sampled
 from .seen import SEEN
 from .spec import (
     AREA_THIS,
@@ -333,7 +334,10 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         # Deleting it removes its add-on login, which restarts the Mosquitto add-on (the built-in broker's does not).
         "broker_restart_on_delete": bool(panel.config_entry.data.get(CONF_LOGIN))
         and panel.config_entry.data.get(CONF_TRANSPORT) != TRANSPORT_WS,
-        "display": panel.display.as_dict(),
+        # None while nobody knows the glass: a guess would redraw the design for a panel it was just put on (HA-312).
+        "display": panel.display.as_dict()
+        if displays.known(announce, panel.config_entry.options.get(CONF_DISPLAY))
+        else None,
         "theme_tokens": list(panel.theme_tokens),  # its own contract's colour tokens, else lumilang-theme's
     }
 
@@ -1068,12 +1072,14 @@ def _spec_from(hass: HomeAssistant, msg: dict[str, Any]) -> tuple[dict[str, Any]
         vol.Optional("preview", default=False): bool,
         vol.Optional("glass"): vol.In(("light", "dark")),
         vol.Optional("caps", default=list): [str],  # a panel's announced features, as it compiles for that panel
+        vol.Optional("sample"): SAMPLE,
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The authoritative layout of a design on a board: pages, where each tile lands, findings, a page's screen."""
+    hass = sampled(hass, msg.get("sample"))
     try:
         design, spec = _spec_from(hass, msg)
         ref = _board_of(design, msg.get("board"))

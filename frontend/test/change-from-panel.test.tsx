@@ -92,7 +92,7 @@ describe("a new design for a panel starts from what is on it (HA-299)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Living room TV" }));
     fireEvent.click(screen.getByRole("button", { name: "Add Front door" }));
     const d = await finish(api);
-    expect(d.layout).toBe("list");
+    expect(d.layout).toBe("flow");
     expect(d.pages.map((p) => [p.title, p.tiles.map((x) => x.entity ?? x.tile)])).toEqual([
       ["Work", ["clock", "page"]], ["Evening", ["light.living_floor", "media_player.living_tv"]], ["Hallway", ["lock.front_door"]],
     ]);

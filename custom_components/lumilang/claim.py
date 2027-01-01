@@ -641,6 +641,7 @@ class Claims:
             "claim_id": claim_id,
             "source": kind,
             "name": name,
+            "title": self._title(name, design, edits if edits and edits["kind"] == screen_read.DESIGN else None),
             "pads": out,
             "existing": existing,
             "same": bool(existing) and same,
@@ -648,6 +649,13 @@ class Claims:
             "blocked": any(p.problems for p in pads),
             "keep_seconds": KEEP_S,
         }
+
+    def _title(self, stem: str, *of: dict[str, Any] | None) -> str | None:
+        """The name a person gave the design behind the file name `stem`."""
+        kept = self.hass.data[DESIGNS].get(self._began(stem) or "")
+        names = [str(d["name"]) for d in (*of, kept) if d]
+        either = (stem, re.sub(r"-\d+$", "", stem))  # a second screen of one design is `kueche-2`
+        return next((n for s in either for n in names if s in (_stem(n), _stem(n, {}))), None)
 
     def _began(self, stem: str) -> str | None:
         """The id of the design a kept screen came from."""

@@ -53,7 +53,7 @@ export function HistoryDialog({ design, dirty, onClose, onRestored }: {
               <div class="grow">
                 <b>{t("history.version", { rev: v.rev })}</b>
                 {v.rev === design.rev && <span class="chip ok" style={{ marginLeft: 8 }}>{t("history.current")}</span>}
-                <div class="fine">{when(v.saved)} · {v.room ? t("history.room") : t("history.summary", { pages: v.pages, tiles: v.tiles })}{v.name !== design.name ? ` · ${v.name}` : ""}</div>
+                <div class="fine">{when(v.saved)} · {v.changes?.length ? v.changes.map((c) => t(`history.change.${c.what}`, { n: c.n ?? 0, name: c.name ?? "" })).join(", ") : v.room ? t("history.room") : t("history.summary", { pages: v.pages, tiles: v.tiles })}{v.name !== design.name ? ` · ${v.name}` : ""}</div>
               </div>
               {v.rev !== design.rev && (
                 <button class="btn text" disabled={busy !== null} aria-busy={busy === v.rev} onClick={() => restore(v.rev, v.saved)}>{t("history.restore")}</button>
