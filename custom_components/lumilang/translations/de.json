@@ -1104,7 +1104,7 @@
         },
         "abort": {
           "updating": "{panel} installiert ein Update. Das Panel startet selbst neu, und diese Reparatur verschwindet, wenn das Problem behoben ist.",
-          "newest": "{panel} hat schon die neueste Firmware, ein Update hilft also nicht. Ändere stattdessen das Design: Es nutzt etwas, das das Panel nicht kennt, vielleicht wegen eines falsch geschriebenen Namens.",
+          "newest": "{panel} hat schon die neueste Firmware, ein Update hilft also nicht. Ändere stattdessen das Design: Es nutzt etwas, das das Panel noch nicht kennt.",
           "off": "Auf {panel} sind Updates ausgeschaltet. Schalte sie in den Einstellungen des Panels ein und drücke dann erneut.",
           "offline": "{panel} erreicht lumilang.ai nicht, woher Panels ihre Updates holen. Prüfe, ob das Panel Internetzugang hat, und drücke dann erneut.",
           "battery": "Der Akku von {panel} ist zu schwach für ein Update. Lade ihn und drücke dann erneut.",
@@ -1116,7 +1116,7 @@
     },
     "screen_unknown_part": {
       "title": "{panel} kann einen Teil seines Bildschirms nicht anzeigen",
-      "description": "**Warum:** Der Bildschirm nutzt etwas, das auch die neueste Firmware für {panel} nicht kennt. Vielleicht ist der Name eines Teils falsch geschrieben. Der Rest funktioniert.\n\n**Lösung:** Öffne das Design des Bildschirms und ändere oder entferne diesen Teil. Diese Reparatur verschwindet, sobald das Panel alles anzeigt."
+      "description": "**Warum:** Der Bildschirm nutzt etwas, das auch die neueste Firmware für {panel} noch nicht kennt. Der Rest funktioniert.\n\n**Lösung:** Öffne das Design des Bildschirms und ändere oder entferne diesen Teil. Oder warte: {panel} installiert neuere Firmware von selbst. Diese Reparatur verschwindet, sobald das Panel den ganzen Bildschirm anzeigt."
     },
     "ws_unavailable": {
       "title": "Die WebSocket-Verbindung ist nicht verfügbar",

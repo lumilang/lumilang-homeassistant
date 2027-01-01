@@ -1104,7 +1104,7 @@
         },
         "abort": {
           "updating": "{panel} is installing an update. It restarts by itself, and this repair goes away when it is solved.",
-          "newest": "{panel} already runs the newest firmware, so an update does not help. Change the design instead: it uses something the panel doesn't know, perhaps because of a misspelled name.",
+          "newest": "{panel} already runs the newest firmware, so an update does not help. Change the design instead: it uses something the panel doesn't know yet.",
           "off": "Updates are switched off on {panel}. Switch them on in the panel's own settings, then press again.",
           "offline": "{panel} can't reach lumilang.ai, where panels get their updates. Check that it has internet access, then press again.",
           "battery": "The battery of {panel} is too low for an update. Charge it, then press again.",
@@ -1116,7 +1116,7 @@
     },
     "screen_unknown_part": {
       "title": "{panel} can't show a part of its screen",
-      "description": "**Why:** the screen uses something that even the newest firmware for {panel} doesn't know. The name of a part may be misspelled. The rest works.\n\n**Fix:** open the screen's design and change or remove that part. This repair goes away when the panel shows all of it."
+      "description": "**Why:** the screen uses something that even the newest firmware for {panel} doesn't know yet. The rest works.\n\n**Fix:** open the screen's design and change or remove that part. Or wait: {panel} installs newer firmware by itself. This repair goes away when the panel shows the whole screen."
     },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",
