@@ -1,0 +1,1 @@
+- The code editor no longer marks a colour that follows a value on a 3D solid as an error.

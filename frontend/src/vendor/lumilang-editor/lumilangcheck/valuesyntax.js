@@ -16,8 +16,10 @@ const pointerSeg = (k) => (/[~/]/.test(k) ? String(k).replaceAll("~", "~0").repl
 const VALUE_ROOTS = new Set(["root", "classes", "layers", "components", "on"]);
 /** A name, never a value: a brace in one is refused. */
 const NAME_KEYS = new Set(["id", "type", "nav", "use", "as", "param", "emit"]);
-/** The types a node may have; any other `type` names a component, and what it holds is a parameter. */
+/** The types a node may have, and those only a `shapes` group draws; any other `type` names a component, and what it holds is a parameter. */
 const NODE_TYPES = new Set(lumilangSchema.$defs.node.properties.type.enum);
+const SHAPE_TYPES = new Set(lumilangSchema.$defs.shape.properties.type.enum);
+const SOLIDS = new Set(["cuboid", "prism", "extrusion"]);
 const PICK_KEYS = new Set(["class", "tint", "src"]);
 const FREE_TEXT_KEYS = new Set(["alt", "placeholder", "title", "label", "description", "object-position"]);
 const INTERACTION = new Set(["pressed", "checked", "disabled", "focused", "dragging", "edited"]);
@@ -44,18 +46,74 @@ export function readsOf(ast) {
       default:
     }
   })(ast, "any");
-  return { num, any, rules, units, at };
+  return { num, any, rules, units, at, numbers: numbersWanted(ast) };
+}
+
+const ARITHMETIC = new Set(["+", "-", "*", "/", "%"]), ORDER = new Set(["<", ">", "<=", ">="]);
+/** Whether an expression gives a number whatever the state holds. */
+const givesNumber = (n) => ["num", "i", "total", "tick"].includes(n?.t) || (n?.t === "group" && givesNumber(n.x)) || (n?.t === "un" && n.op === "-") || (n?.t === "bin" && ARITHMETIC.has(n.op));
+
+/** The names whose value has to be a number for the expression to say anything: in arithmetic (a branch under it too), as a function's argument, put in order, or compared with a number. */
+function numbersWanted(ast) {
+  const names = new Set();
+  (function walk(n, wanted) {
+    if (!n || typeof n !== "object") return;
+    if (n.t === "var") { if (wanted) names.add(n.name); }
+    else if (n.t === "group") walk(n.x, wanted);
+    else if (n.t === "un") walk(n.x, n.op === "-");
+    else if (n.t === "call") n.args.forEach((a, k) => walk(a, k > 0 || (n.name !== "fixed" && n.name !== "pad") || wanted));   // those two write a text as it is
+    else if (n.t === "tpl") n.parts.forEach((p) => walk(p.expr, false));
+    else if (n.t === "tern") { walk(n.cond, false); walk(n.yes, wanted); walk(n.no, wanted); }
+    else if (n.t === "bin") {
+      const number = ARITHMETIC.has(n.op) || ORDER.has(n.op), equal = n.op === "==" || n.op === "!=";
+      walk(n.a, number || (equal ? givesNumber(n.b) : wanted));
+      walk(n.b, number || (equal ? givesNumber(n.a) : wanted));
+    }
+  })(ast, false);
+  return names;
 }
 
 /** Whether the state holds `name` as text; `/name` is the document's own key, read from inside a component. */
 const stateText = (state, name) => Boolean(state) && typeof state[name.replace(/^\//, "")] === "string";
 
+/** The names a `repeat` binds, `outer` its parent's, whose list in the state holds texts, or texts and numbers. The panel shows and compares such an item as it is; only arithmetic reads it as a number. */
+function listTexts(node, state, outer) {
+  if (node.type !== "repeat" || !isObj(node.binding)) return outer;
+  const texts = new Set(outer);
+  for (const [name, entry] of Object.entries(node.binding)) {
+    const list = isObj(entry) && typeof entry.$ === "string" ? state?.[entry.$] : null;
+    const text = Array.isArray(list) && list.some((v) => typeof v === "string") && list.every((v) => typeof v === "string" || typeof v === "number");
+    if (text) texts.add(name); else texts.delete(name);
+  }
+  return texts;
+}
+
+/** The name the other checks see for a text-or-number read: a list's text is said as the index it follows, so the read still counts and is no number read. */
+const readAs = (name, scope, reads) => (scope.texts?.has(name) && !reads.numbers.has(name) ? "i" : name);
+
 /** `expr` over the names `reads` hands the other checks: numbers, rules and units, and the text-or-number keys unless the state says they are text. */
 function synthetic(reads, state, scope = { params: new Set() }) {
   const names = [...reads.num];
   /* a key read as text or a number, unless the state says it is text; a parameter read so is the component's to say, not a number read */
-  for (const k of reads.any) if (!reads.num.has(k) && !scope.params.has(k) && !stateText(state, k)) names.push(k);
-  return [...names, ...reads.rules, ...reads.units].join(" + ") || "0";
+  for (const k of reads.any) if (!reads.num.has(k) && !scope.params.has(k) && (scope.texts?.has(k) || !stateText(state, k))) names.push(readAs(k, scope, reads));
+  return [...new Set([...names, ...reads.rules]), ...reads.units].join(" + ") || "0";
+}
+
+/** Keys that hold a number or a yes or no, and what to write where a value gives one a colour or a word: the panel draws its default there. */
+const NUMBER_FIX = "Write a number for each case, such as {x == 1 ? 4 : 2}";
+const SIZE_FIX = "Write a size for each case, such as {x == 1 ? '40%' : '60%'}";
+const NO_TEXT_KEYS = new Map([["cast", "Write a condition, such as {x == 1}"], ["opacity", NUMBER_FIX], ["width", SIZE_FIX], ["height", SIZE_FIX], ["stroke-width", `${NUMBER_FIX}; its colour is \`stroke-color\``], ["arc-width", `${NUMBER_FIX}; its colour is \`arc-color\``], ["route-gap", "Write a length, such as \"2mm\""]]);
+
+/** The texts those keys take all the same: a length such as '2mm', and for a size a share, 'fill' or 'hug'. */
+const LENGTH = /^[\d.]*(mm|px)?$/, SIZE = /^([\d.]*(mm|px|%)?|fill|hug)$/;
+
+/** The first result of an expression that is a colour or a word, as its node, or null. */
+function wordResult(n, takes) {
+  if (n.t === "group") return wordResult(n.x, takes);
+  if (n.t === "tern") return wordResult(n.yes, takes) ?? wordResult(n.no, takes);
+  if (n.t === "color" || (n.t === "call" && (n.name === "mix" || n.name === "ramp"))) return n;
+  const text = quoted(n);
+  return text !== null && !takes.test(text) ? n : null;
 }
 
 const quoted = (n) => (n.t === "tpl" && n.quoted && n.parts.every((p) => p.lit !== undefined) ? n.parts.map((p) => p.lit).join("") : null);
@@ -118,7 +176,7 @@ function wireOf(c, key, owner, state, holder, scope) {
     if (lone) return { $: lone.name };
     if (c.collapsed && c.ast.t === "tern") { const p = pickWire(c.ast, state, 0, scope); if (twoWay(p)) return p; }   /* a whole text that is a pick of two stays one */
     /* A template is its size as the panel holds it (valueTextBytes): one expression part over every name it reads, which costs 20, and a literal to make up the rest. */
-    const names = [...new Set([...reads.num, ...[...reads.any].filter((k) => !scope.params.has(k) && !stateText(state, k)), ...reads.rules])];
+    const names = [...new Set([...reads.num, ...[...reads.any].filter((k) => !scope.params.has(k) && !reads.num.has(k) && (scope.texts?.has(k) || !stateText(state, k))).map((k) => readAs(k, scope, reads)), ...reads.rules])];
     const bytes = textBytesOf(c.source);
     if (!names.length) return "x".repeat(bytes - 1);
     const part = { expr: names.join(" + ") }, filler = bytes - 21;
@@ -152,7 +210,7 @@ function whenWire(c, state, scope) {
   const names = [...c.names];
   const named = names.filter((n) => INTERACTION.has(n));
   const reads = readsOf(c.ast);
-  const keyReads = { num: new Set([...reads.num].filter((n) => !INTERACTION.has(n))), any: new Set([...reads.any].filter((n) => !INTERACTION.has(n))), rules: reads.rules, units: reads.units };
+  const keyReads = { num: new Set([...reads.num].filter((n) => !INTERACTION.has(n))), any: new Set([...reads.any].filter((n) => !INTERACTION.has(n))), rules: reads.rules, units: reads.units, numbers: reads.numbers };
   if (!keyReads.num.size && !keyReads.any.size && !keyReads.rules.size) return { state: named[0] ?? "pressed" };
   const lone = c.collapsed && c.ast.t === "var" && !INTERACTION.has(c.ast.name) ? c.ast : null;
   return lone && !scope.params.has(lone.name) ? { $: lone.name } : { expr: lone ? lone.name : synthetic(keyReads, state, scope) };
@@ -170,7 +228,7 @@ function spansOf(c, wire, source) {
  * `state`, when given, tells a text key from a number so the key is read as the kind the string reads it. `doc` is the same object when nothing changed. */
 export function lowerValues(doc, state = null) {
   const problems = [], warnings = [], changed = [], spans = new Map(), alias = new Map(), textReads = new Set();
-  const scope = { params: new Set(), points: false };   // the parameters of the component walked, and whether a `points` is
+  const scope = { params: new Set(), points: false, texts: new Set() };   // the parameters of the component walked, whether a `points` is, and the names around it that a list of texts binds
   /* A text key may leave the wire form (it would read as a number there), so its read is kept here. A component's names are its instance's own. */
   function noteTextReads(names, pointer) {
     if (!pointer.startsWith("/components/")) for (const name of names) if (typeof state?.[name] === "string") textReads.add(name);
@@ -199,7 +257,13 @@ export function lowerValues(doc, state = null) {
     if (c.tick) for (const w of uptimePeriods(c.ast, key)) warnings.push({ rule: "uptime-period", pointer, ...w });
     if (FREE_TEXT_KEYS.has(key)) { changed.push(pointer); spans.set(pointer, spansOf(c, null, s)); return "…"; }
     if (key === "state" && owner === "while") return s;
-    const instance = typeof owner === "string" && !NODE_TYPES.has(owner) && !["class", "id", "type"].includes(key);
+    const drawn = NODE_TYPES.has(owner) || (SHAPE_TYPES.has(owner) && !Object.hasOwn(doc.components ?? {}, owner));   // a component may have a shape's name
+    const instance = typeof owner === "string" && !drawn && !["class", "id", "type"].includes(key);
+    const word = !instance && holder !== "params" && NO_TEXT_KEYS.has(key) && (key !== "cast" || (SOLIDS.has(owner) && holder !== "style")) ? wordResult(c.ast, key === "width" || key === "height" ? SIZE : LENGTH) : null;
+    if (word) {
+      problems.push({ rule: "value-color", pointer, what: `\`${key}\` is given ${s.slice(word.at, word.end)}, a colour or a word`, why: `\`${key}\` takes ${key === "cast" ? "a yes or no" : "a number"}, and the panel draws its default`, fix: NO_TEXT_KEYS.get(key), at: word.at, end: word.end });
+      return s;
+    }
     const wire = holder === "params" || instance ? paramWire(c, state, scope) : wireOf(c, key, owner, state, holder, scope);
     changed.push(pointer);
     spans.set(pointer, { ...spansOf(c, wire, s), key });
@@ -240,6 +304,7 @@ export function lowerValues(doc, state = null) {
     const saved = { ...scope };
     if (/^\/components\/[^/]+$/.test(pointer)) scope.params = new Set(Object.keys(isObj(x.params) ? x.params : {}));
     if (key === "points") scope.points = true;
+    scope.texts = listTexts(x, state, scope.texts);
     let touched = false;
     try {
       for (const [k, v] of Object.entries(x)) {

@@ -678,7 +678,7 @@
         },
         "tint": {
           "description": "The colour an A8 image (a mask) is drawn in, as `color` is a label's: a token follows the theme. Read on an `image` only.",
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/tint_value"
         },
         "border-color": {
           "$ref": "#/$defs/colour"
@@ -6282,7 +6282,7 @@
           "$ref": "#/$defs/length"
         },
         "camera": {
-          "description": "This group is a 3D scene (UI-104). Its children are solids (`cuboid`, `prism`, `extrusion`), `face`s and `polyline`s in world units, and `box`es placed at a `position` world point; the panel projects them through an orthographic camera turned by `angle`, culls back faces, shades each face by its normal against `light` along a class ramp (`name0`, `name1`, ... reached at `levels`), sorts each run of consecutive solids, faces and boxes back to front by a separating plane, else centroid depth, and fills them with the one-pass rasteriser. Needs the panel's `scene3d` feature.",
+          "description": "This group is a 3D scene (UI-104). Its children are solids (`cuboid`, `prism`, `extrusion`), `face`s and `polyline`s in world units (at `angle` 0: x to the right, y toward the viewer, z up), and `box`es placed at a `position` world point; the panel projects them through an orthographic camera turned by `angle`, culls back faces, shades each face by its normal against `light` along a class ramp (`name0`, `name1`, ... reached at `levels`), sorts each run of consecutive solids, faces and boxes back to front by a separating plane, else centroid depth, and fills them with the one-pass rasteriser. Needs the panel's `scene3d` feature.",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -6291,7 +6291,7 @@
           ],
           "properties": {
             "angle": {
-              "description": "The camera's turn about the vertical axis, degrees: a number, a `$` binding or an `expr`.",
+              "description": "The camera's turn about the vertical axis, degrees: 0 looks straight from the front, 20 to 35 shows the front and the left side. A number or a value string.",
               "oneOf": [
                 {
                   "type": "number"
@@ -6305,7 +6305,7 @@
               ]
             },
             "pitch": {
-              "description": "Elevation, degrees above the ground plane: a number, a `$` binding or an `expr`; a change lays the scene out once.",
+              "description": "How steeply the camera looks down, degrees above the ground plane: 0 level, 90 from above, 30 when left out. A number or a value string; a change lays the scene out once.",
               "oneOf": [
                 {
                   "type": "number",
@@ -6321,7 +6321,7 @@
               ]
             },
             "scale": {
-              "description": "Percent of the group's width and height one world unit spans, at most 1000; each a number or a binding (a bound one past it is held at 1000 and counted).",
+              "description": "Percent of the group's width and height one world unit spans, at most 1000, so a group that is not square takes [s, s * width / height]; each a number or a binding (a bound one past it is held at 1000 and counted).",
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
@@ -6342,7 +6342,7 @@
               }
             },
             "at": {
-              "description": "Where the world origin lands, percent of the group's box, -1000 to 1000; each a number or a binding (a bound one past it is held at the edge and counted).",
+              "description": "Where the world origin lands, percent of the group's box, -1000 to 1000. A point (x, y, z) lands at at[0] + scale[0]*(x*cos(angle) + y*sin(angle)) across and at[1] + scale[1]*((y*cos(angle) - x*sin(angle))*sin(pitch) - z*cos(pitch)) down. Each a number or a binding (a bound one past it is held at the edge and counted).",
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
@@ -6700,7 +6700,7 @@
           }
         },
         "size": {
-          "description": "cuboid [width, depth, height, top width, top depth] (the top tapers when given); prism (a gable roof along x) [length, depth, eave, ridge, overhang]; extrusion [length].",
+          "description": "cuboid [width, depth, height, top width, top depth] (the top tapers when given); prism (a gable roof along x) [length, depth, eave, ridge, overhang], eave and ridge as heights above `position`; extrusion [length].",
           "type": "array",
           "minItems": 1,
           "maxItems": 5,
@@ -7298,7 +7298,7 @@
       }
     },
     "shape_label": {
-      "description": "A text a `shapes` group draws itself, no widget: its box is its text's size, centred on `at`, or in a `camera` group upright on its projected `position` (UI-130), or lying flat in a solid's face with `lie` (UI-136); its font, `color` and `opacity` come from `class`/`style`. One line; no pick, size, alignment or overflow of its own.",
+      "description": "A text a `shapes` group draws itself, no widget: its box is its text's size, centred on `at`, or in a `camera` group lying flat in a solid's face with `lie` (UI-136); an upright one is not drawn there; its font, `color` and `opacity` come from `class`/`style`. One line; no size, alignment or overflow of its own.",
       "type": "object",
       "required": [
         "type",
@@ -7310,7 +7310,7 @@
           "const": "label"
         },
         "text": {
-          "description": "A string, or a value in braces read in place when the state changes: \"{temp}\", \"{fixed(temp, 1)} °C\".",
+          "description": "A string, or a value in braces read in place when the state changes: \"{temp}\", \"{fixed(temp, 1)} °C\", \"{on ? 'On' : 'Off'}\".",
           "oneOf": [
             {
               "type": "string",
@@ -7318,6 +7318,9 @@
             },
             {
               "$ref": "#/$defs/binding"
+            },
+            {
+              "$ref": "#/$defs/pick"
             },
             {
               "$ref": "#/$defs/text_list"
@@ -7344,7 +7347,7 @@
           }
         },
         "position": {
-          "description": "In a `camera` group: the text is centred on this world point (x, y, z), each a number or a binding, projected and drawn upright. A solid's label with `on-face` defaults to that face's centre, any other to the origin.",
+          "description": "An upright text at a world point (x, y, z) of a `camera` group, which the panel does not draw: put the label after the group, over the scene, or lay it on a face with `lie`.",
           "type": "array",
           "minItems": 3,
           "maxItems": 3,
