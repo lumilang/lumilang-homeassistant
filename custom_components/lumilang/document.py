@@ -47,7 +47,7 @@ CONTROLS = {
 }  # fmt: skip
 WHOLE = ("weather.", "climate.")  # what has a form of its own where it is alone, its number large
 GROWS = 1.5  # how far a line may grow past its mm: a page of few tiles ends above the screen's foot
-FEW = {1: 2.5, 2: 2.5, 3: 2.0}  # on a large screen further, the fewer lines its page has
+FEW = {1: 1.8, 2: 2.5, 3: 2.0}  # on a large screen further, the fewer lines its page has
 
 
 def _larger_classes(shape: str, few: bool) -> dict[str, dict[str, str]]:

@@ -501,7 +501,7 @@ async def test_a_large_screen_enlarges_what_is_in_a_tile_and_no_line_grows_witho
     assert (many["count"]["font"], doc["classes"]["count"]["font"]) == ("title", "numeral")
     keys = [d["components"]["climate"]["root"]["children"][1].get("max-width") for d in (doc, small)]
     assert keys == ["50mm", None]  # minus and plus stay near the number
-    assert all(k["max-height"] in ("30mm", "35mm", "65mm") for g in documents._grids(doc) for k in g["children"])
+    assert {k["max-height"] for g in documents._grids(doc) for k in g["children"]} == {"46.8mm", "65mm"}
 
 
 async def test_controls_stand_beside_the_name_where_that_saves_a_page(hass: HomeAssistant) -> None:
