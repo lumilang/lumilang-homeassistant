@@ -64,15 +64,17 @@ export function boardById(all: Board[], id: string | null | undefined): Board {
   return all.find((b) => b.id === id) ?? all.find((b) => b.id === recommended(all)) ?? all[0];
 }
 
-/** `board` as a panel showing design `designId` announces it: a catalogue board names no features, the panel does (mdi
+/** `ticked` is the panel put on last, which goes before the others. `board` as a panel showing design `designId` announces it: a catalogue board names no features, the panel does (mdi
  * icons, themes), and its glass (size, dpi, shape) is the one it draws on: the editor draws on that glass too. The
  * catalogue board is the fallback for a design no panel shows. */
-export function shownOn(board: Board, panels: Panel[], designId: string | undefined): Board {
-  const d = designId ? panels.find((p) => p.design_id === designId && p.display?.w && p.display.h)?.display : undefined;
+export function shownOn(board: Board, panels: Panel[], designId: string | undefined, ticked?: string): Board {
+  const on = designId ? panels.filter((p) => p.design_id === designId && p.display?.w && p.display.h) : [];
+  const d = (on.find((p) => p.panel_id === ticked) ?? on[0])?.display;
   return d ? onGlass(board, d) : board;
 }
 
-/** `board` with the glass a panel announced: its own size, dpi and shape, under the board's name. */
+/** `board` with the glass a panel announced: its own size, dpi and shape, under the board's name while it is that
+ * board's size, else named by its own: a model's name beside another size names two panels. */
 export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const caps = [...new Set([...(board.caps ?? []), ...(d.caps ?? [])])].sort();
   const shape = d.shape === "round" ? "round" : "rect";
@@ -80,7 +82,7 @@ export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const nodes = Math.max(d.nodes ?? 0, board.nodes); // a browser panel takes more widgets than a size alone says (HA-306)
   if (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && shape === board.shape && nodes === board.nodes) return caps.length ? { ...board, caps } : board;
   const glass: Glass = { w: d.w, h: d.h, dpi: d.dpi ?? board.dpi, shape, touch: board.touch, color: board.color, nodes, ...(caps.length ? { caps } : {}) };
-  return { ...customBoard(customId(glass), glass), name: board.name };
+  return { ...customBoard(customId(glass), glass), name: d.w === board.w && d.h === board.h ? board.name : customBoard("", glass).name };
 }
 
 /** The glass a screen file is drawn on: that of a panel showing it, as the panel announced it, else the one it was drawn

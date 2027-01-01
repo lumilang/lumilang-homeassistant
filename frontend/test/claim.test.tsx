@@ -42,7 +42,17 @@ function mount(review: ClaimReview, extra: Record<string, unknown> = {}) {
   return api;
 }
 
+const NAMED = "Name of the design";
+
 describe("Keep as a design (HA-82)", () => {
+  it("suggests the design's own name, or the file's name as words", async () => {  // @req HA-82
+    mount({ ...REVIEW, name: "kueche", title: "Küche" });
+    expect(((await screen.findByLabelText(NAMED)) as HTMLInputElement).value).toBe("Küche");
+    cleanup();
+    mount({ ...REVIEW, name: "living-room", title: null });
+    expect(((await screen.findByLabelText(NAMED)) as HTMLInputElement).value).toBe("Living room");
+  });
+
   it("shows the differences, the entities the assistant added and the values that need an entity", async () => {
     const api = mount(REVIEW);
     await screen.findByText(/can no longer be edited in the tile editor/);
@@ -85,7 +95,7 @@ describe("Keep as a design (HA-82)", () => {
     expect(await screen.findByText("Hall panel then shows the new version.")).toBeTruthy();
     expect(screen.queryByLabelText("Name of the design")).toBeNull();
     fireEvent.click(screen.getByLabelText("Save as a new design"));
-    expect((screen.getByLabelText("Name of the design") as HTMLInputElement).value).toBe("kitchen");
+    expect((screen.getByLabelText("Name of the design") as HTMLInputElement).value).toBe("Kitchen");
   });
 
   it("leaves the name empty and waits for one where nothing gives it", async () => {
@@ -102,7 +112,7 @@ describe("Keep as a design (HA-82)", () => {
     const api = mount({ ...REVIEW, existing: ["kitchen"], same: false });
     await screen.findByText(/Replace kitchen/);
     fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
-    await waitFor(() => expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "kitchen" }));
+    await waitFor(() => expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "Kitchen" }));
   });
 
   it("cannot be kept while a file is damaged, and shows a refusal", async () => {

@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 import pytest
 
+from custom_components.lumilang.bindings import async_values, parse_bindings
 from custom_components.lumilang.spec import Context, compile_spec
 from custom_components.lumilang.tiles import COMPONENTS, MARK, MARKED, TEXTS, marked
 from custom_components.lumilang.values import read, tenths
@@ -82,3 +83,17 @@ async def test_a_dashboard_card_has_the_mark_in_the_target_and_both_ends(
     shown = json.dumps(_targets(document))
     assert ("','" in shown) is marked and ("fixed(sp" in shown) is not marked and ("fixed(low" in shown) is not marked
     assert state["t0.aim"] == ("20,5–24 °C" if marked else "20.5–24 °C")
+
+
+@pytest.mark.parametrize(("mark", "shown"), [(",", "20,5"), (".", 20.5)])
+@pytest.mark.parametrize(
+    ("entity", "state", "key"),
+    [("climate.living", "heat", "current_temperature"), ("weather.home", "sunny", "temperature")],
+)
+async def test_the_large_number_of_a_full_page_has_a_value(
+    hass: HomeAssistant, entity: str, state: str, key: str, mark: str, shown: str | float
+) -> None:
+    hass.states.async_set(entity, state, {key: 20.5, "temperature_unit": "°C"})
+    ctx = Context(CTX.entities, CTX.translations, CTX.temp_unit, {**TEXTS, "decimal": mark})
+    screen = compile_spec({"layout": "focus", "tiles": [{"entity": entity, "size": "2x2"}]}, GLASSES["dlc35010r"], ctx)
+    assert async_values(hass, parse_bindings(hass, screen["bindings"]))["t0.now"] == shown

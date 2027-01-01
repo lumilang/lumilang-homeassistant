@@ -6,6 +6,7 @@ from datetime import timedelta
 from http import HTTPStatus
 import io
 import json
+from pathlib import Path
 from time import monotonic
 from unittest.mock import AsyncMock, patch
 
@@ -16,7 +17,7 @@ from PIL import Image
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.lumilang import camera_feed, display as displays
+from custom_components.lumilang import camera_feed, display as displays, tiles
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS, spec_of
 from custom_components.lumilang.spec import Context, compile_spec
@@ -91,6 +92,24 @@ def test_a_panel_cut_off_from_home_assistant_shows_no_old_picture(size):  # @req
         assert screen["state"]["t0.big_age"] == -1
         assert any(n.get("hidden") == "{t0.big != '' && t0.big_age <= 30}" for n in full)
     assert big or size != "1x1"
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_picture_without_an_answer_says_for_how_long_and_blames_no_camera(language):  # @req HA-170
+    """Cut off, the panel cannot know which end failed. What Home Assistant says of the camera keeps its own words."""
+    texts = json.loads((Path(tiles.__file__).parent / "translations" / f"{language}.json").read_text("utf-8"))
+    ctx = Context(CTX_CAM.entities, CTX_CAM.translations, CTX_CAM.temp_unit, texts["config_panel"]["panel"])
+    screen = compile_spec({"tiles": [{"entity": "camera.door", "size": "2x2"}]}, BOARDS["800x480"], ctx)
+    assert screen["state"]["t0.old"] == {"en": "No new picture for", "de": "Kein neues Bild seit"}[language]
+    doc = screen["document"]
+    for nodes, old, age, none in (
+        (doc["components"], "{old}", "pic_age", "pic_on == 0 || pic == ''"),
+        (doc["layers"], "{t0.old}", "t0.big_age", "t0.big == ''"),
+    ):
+        said = next(n for n in _walk(nodes) if str(n.get("text")).startswith(old))
+        assert said["text"] == f"{old} {{{age} < 120 ? {age} : floor({age} / 60)}}{{{age} < 120 ? ' s' : ' min'}}"
+        assert said["hidden"].endswith(f"!= '' || {none}}}")  # in turn with what Home Assistant says of the camera
+        assert any(str(n.get("hidden")).endswith(f"!= '' || !({none})}}") for n in _walk(nodes))
 
 
 def test_the_picture_is_asked_for_only_while_the_camera_has_one():

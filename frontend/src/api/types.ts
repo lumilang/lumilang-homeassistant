@@ -269,7 +269,9 @@ export interface SaveResult {
 }
 
 /** A design's saved versions (designs/history, lumilang-ha issue 247): newest first, the last `max` kept, `dropped` older saves gone. */
-export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean }
+export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean;
+  /** What it changed against the version before (design_changes.py); absent for the oldest kept. */
+  changes?: { what: "added" | "removed" | "renamed" | "moved" | "changed" | "pages" | "design_name" | "size" | "layout" | "colours" | "other"; n?: number; name?: string }[] }
 export interface DesignHistory { versions: DesignVersion[]; kept: number; saves: number; dropped: number; max: number }
 
 /** unknown: not heard for 3 minutes after saying online (the broker kept its "online"), or not heard at all yet. */
@@ -523,6 +525,8 @@ export interface ClaimReview {
   claim_id: string;
   source: "entry" | "link" | "token";
   name: string;
+  /** The name as the person wrote it, where a design gives `name`. */
+  title?: string | null;
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];

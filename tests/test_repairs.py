@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.repairs import DOMAIN as REPAIRS
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -60,9 +61,9 @@ async def test_a_refused_screen_raises_a_repair_with_the_reason(hass, panel_entr
     assert _issues(hass) == {}
 
 
-def _short(hass, what: str) -> None:
+def _short(hass, what: str, why: str = "no_memory", **more: str) -> None:
     figures = {"asked": 700, "free": 16812, "largest": 8704, "reserve": 23384, "lowest": 1912}
-    fire(hass, "up/lumilang/report", {"t": "refused", "what": what, "why": "no_memory", "bytes": 0, **figures})
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": what, "why": why, "bytes": 0, **figures, **more})
 
 
 @pytest.mark.parametrize(("what", "key"), [("settings", "settings"), ("clock-faces", "app")])
@@ -87,10 +88,13 @@ async def test_a_screen_of_the_panels_own_is_named_and_its_repair_ends_when_it_o
     assert hass.states.get("sensor.kitchen_panel_screen").state == "ha_1"
 
 
-@pytest.mark.parametrize("what", ["settings", "doc"])
-async def test_a_restart_ends_the_repair_for_memory(hass, panel_entry, freezer, what):
+@pytest.mark.parametrize(
+    ("what", "more"), [("settings", {}), ("doc", {}), ("doc", {"why": "render", "err": "ESP_ERR_NO_MEM"})]
+)
+async def test_a_restart_ends_the_repair_for_memory(hass, panel_entry, freezer, caplog, what, more):
     """@req HA-302"""
-    _short(hass, what)
+    _short(hass, what, **more)
+    assert " ".join(more.values()) in caplog.text  # the repair does not say the code: the log does
     freezer.tick(60)
     fire(hass, "up/health", {"up_ms": 3_000_000})  # still the run that refused it
     fire(hass, "up/health", {"up_ms": 1000}, retain=True)  # an old one the broker kept says nothing of now
@@ -157,3 +161,25 @@ async def test_the_only_entity_of_its_kind_is_replaced_by_any_other(hass, mqtt_m
     assert (await (await client.post(fix, json={"entity_id": "light.pantry"})).json())["type"] == "create_entry"
     await hass.async_block_till_done()
     assert panel.screen["spec"] == {"tiles": [{"entity": "light.pantry"}]} and _issues(hass) == {}
+
+
+@pytest.mark.parametrize(
+    ("why", "err", "key"),
+    [
+        ("render", "ESP_ERR_INVALID_VERSION", "screen_refused"),  # made for newer firmware: memory is not the reason
+        ("render", "ESP_ERR_NO_MEM", "screen_refused_memory"),
+        ("too_large", None, "screen_refused_limit"),
+        ("no_memory", None, "screen_refused_memory"),
+        ("parse", None, "screen_refused_unreadable"),
+    ],
+)
+async def test_a_refused_screen_may_say_so_on_the_panel(hass, mqtt_mock, panel_entry, why, err, key):  # @req HA-312
+    fire(hass, "up/lumilang/report", {"t": "refused", "what": "doc", "why": why, "err": err, "bytes": 0})
+    await hass.async_block_till_done()
+    (issue,) = _issues(hass).values()
+    assert issue.translation_key == key
+    for language in ("en", "de"):
+        said = await async_get_translations(hass, language, "issues", [DOMAIN])
+        text = said[f"component.{DOMAIN}.issues.{issue.translation_key}.description"]
+        assert "This screen could not be shown" in text
+        assert "{why}" not in text and "{what}" not in text  # the panel's own words are for the log

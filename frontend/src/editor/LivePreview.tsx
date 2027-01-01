@@ -133,10 +133,11 @@ export function useLivePreview(design: Design | null, page: number, panels: Pane
   };
 
   const why = (blocked && held) || refused;
+  const full = t(on ? "preview.on" : "preview.off", { panel: name }); // beside the picker, which names the panel, the key says less
   const ui = real.length && design ? (
     <span class="live-preview row" style={{ gap: 6 }}>
-      <button class={`btn ${on ? "" : "out"}`} aria-pressed={on} onClick={() => (on ? stop() : start())} title={t("preview.hint")}>
-        <Icon name="tablet-dashboard" />{on ? t("preview.on", { panel: name }) : t("preview.off", { panel: name })}
+      <button class={`btn ${on ? "" : "out"}`} aria-pressed={on} aria-label={full} onClick={() => (on ? stop() : start())} title={t("preview.hint")}>
+        <Icon name="tablet-dashboard" /><span class="lbl">{real.length > 1 ? t(on ? "preview.on_picked" : "preview.off_picked") : full}</span>
       </button>
       {real.length > 1 && (
         <select aria-label={t("preview.target")} value={choice?.panel_id} onChange={(e) => switchTo((e.target as HTMLSelectElement).value)}>
