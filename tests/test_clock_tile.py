@@ -41,19 +41,6 @@ def test_the_large_clock_reads_the_time_and_dashes_before_the_panel_has_it(time,
     assert "".join(SEVEN.get(x, "?") for x in lit) == reads
 
 
-@pytest.mark.parametrize("board", sorted(displays.BOARDS))
-def test_an_old_bedside_page_is_a_large_clock_over_its_keys(board):  # @req HA-47
-    keys = ["light.kitchen", "lock.front", "alarm_control_panel.home"]
-    old = {"layout": "bedside", "tiles": keys}
-    screen = compile_spec(old, displays.BOARDS[board], CTX)
-    _ok(screen)
-    used = {name.removesuffix("_l") for name in screen["document"]["components"]}
-    assert screen["document"]["globals"] == CLOCK_GLOBALS and used & {"clock_large", "clock_large_key"}
-    new, small = {"layout": "flow", "header": "none"}, [{"entity": e, "size": "1x1"} for e in keys]
-    new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *small]}]
-    assert compile_spec(new, displays.BOARDS[board], CTX)["document"] == screen["document"]
-
-
 def _hhmm(lines: list[dict], hour: int, minute: int, valid: int) -> str:
     """What the clock tile's time reads at this time: its nodes not hidden, a bound label its global's number."""
     env = {"g.time.hour": hour, "g.time.minute": minute, "g.time.valid": valid}

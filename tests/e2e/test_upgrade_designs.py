@@ -1,7 +1,7 @@
-"""A person updates, changes and makes designs, goes back to the release they came from, and updates again (HA-311).
+"""A person updates from 0.4.11, then changes and makes designs (HA-311).
 
-The released 0.4.11 runs first and writes its own storage. At every step each design holds its devices, a dashboard card
-draws it, and a panel shows it, takes a tap, and keeps its design; a browser panel keeps its design too."""
+The released version runs first and writes its own storage. At every step each design holds its devices, a dashboard
+card draws it, and a panel shows it, takes a tap, and keeps its design; a browser panel keeps its design too."""
 
 from __future__ import annotations
 
@@ -9,18 +9,17 @@ from collections.abc import Iterator
 from functools import partial
 import json
 import os
-from pathlib import Path
-import shutil
 from typing import Any
 
 import pytest
 import websocket
 
 from .fixtures import HA, Panel, Stack, keep, wait_for
-from .test_upgrade_old_port import emptied, free_ports, update_to_this_checkout
+from .test_upgrade_old_port import free_ports, update_to_this_checkout
 
 RELEASED = os.environ.get("E2E_RELEASED", "v0.4.11")  # the last release that stores a design as its tiles alone
 HALL = {"Hall": ["light.kitchen", "switch.coffee"], "Heat": ["climate.living", "sensor.porch_temperature"]}
+OTHER = {"Other": ["light.kitchen", "climate.living"]}
 
 
 @pytest.fixture
@@ -31,16 +30,8 @@ def stack() -> Iterator[Stack]:
     try:
         yield made
     finally:
-        keep(f"back-and-forth-{made.version}.log", made.log())
+        keep(f"upgrade-designs-{made.version}.log", made.log())
         made.down()
-
-
-def back_to_the_release(stack: Stack, kept: Path) -> None:
-    """What going back does: the installed folder becomes the release's again, and Home Assistant restarts."""
-    installed = stack._installed()
-    wait_for(partial(emptied, installed), "the installed folder emptied", 10)
-    shutil.copytree(kept, installed, dirs_exist_ok=True)
-    stack.restart_ha()
 
 
 def carded(stack: Stack, design_id: str) -> dict[str, Any]:
@@ -51,7 +42,7 @@ def carded(stack: Stack, design_id: str) -> dict[str, Any]:
         conn.send(json.dumps({"type": "auth", "access_token": stack.token}))
         conn.recv()
         glass = {"w": 498, "h": 375}
-        ask = {"id": 1, "type": "lumilang/card/open", "session": "back-and-forth", "glass": glass, "screen": design_id}
+        ask = {"id": 1, "type": "lumilang/card/open", "session": "upgrade-designs", "glass": glass, "screen": design_id}
         conn.send(json.dumps({**ask, "caps": ["mdi", "while"]}))
         while True:
             said = json.loads(conn.recv())
@@ -98,11 +89,8 @@ def alive(stack: Stack, panel: Panel, browser: str, shown: str, designs: dict[st
     wait_for(switched, "the lamp switched from the panel", 60)
 
 
-def test_designs_cards_and_panels_live_through_an_update_the_way_back_and_another_update(stack, tmp_path):
-    # @req HA-311
+def test_an_update_keeps_every_design_card_and_panel_and_all_can_be_changed(stack, tmp_path):  # @req HA-311
     ha = HA(stack.url, stack.token)
-    kept = tmp_path / "released"
-    shutil.copytree(stack._installed(), kept)
     panel = Panel(stack, ha, tmp_path)
     try:
         panel.accept_discovery()
@@ -110,39 +98,25 @@ def test_designs_cards_and_panels_live_through_an_update_the_way_back_and_anothe
         ha.flow(f"/{menu['flow_id']}", {"next_step_id": "virtual"})
         browser = next(r["panel_id"] for r in ha.ws(type="lumilang/panels/list")["panels"] if r["virtual"])
 
+        def pages(holds: dict[str, list[str]]) -> list[dict[str, Any]]:
+            return [{"title": title, "tiles": [{"entity": e} for e in ids]} for title, ids in holds.items()]
+
         def make(name: str, holds: dict[str, list[str]]) -> str:
-            pages = [{"title": title, "tiles": [{"entity": e} for e in ids]} for title, ids in holds.items()]
-            return ha.ws(type="lumilang/designs/create", name=name, board="esp32_8048s070c", pages=pages)["id"]
+            return ha.ws(type="lumilang/designs/create", name=name, board="esp32_8048s070c", pages=pages(holds))["id"]
 
-        def change(design_id: str, holds: dict[str, list[str]]) -> None:
-            pages = [{"title": title, "tiles": [{"entity": e} for e in ids]} for title, ids in holds.items()]
-            ha.ws(type="lumilang/designs/update", design_id=design_id, design={"pages": pages})
-
-        hall = make("Hall", HALL)
+        designs = {(hall := make("Hall", HALL)): HALL, make("Other", OTHER): OTHER}
         ha.ws(type="lumilang/designs/assign", design_id=hall, panel_ids=[panel.id, browser])
-        designs = {hall: HALL}
         check = partial(alive, stack, panel, browser, hall, designs)
         check()
 
         update_to_this_checkout(stack)
         check()
-        designs[hall] = {**HALL, "Hall": [*HALL["Hall"], "sensor.porch_temperature"]}  # changed in the new version
-        change(hall, designs[hall])
-        fresh = make("Fresh", {"Fresh": ["light.kitchen", "climate.living"]})  # made in it
-        other = make("Other", {"Other": ["light.kitchen"]})
-        designs |= {fresh: {"Fresh": ["light.kitchen", "climate.living"]}, other: {"Other": ["light.kitchen"]}}
+        designs[hall] = {**HALL, "Hall": [*HALL["Hall"], "sensor.porch_temperature"]}
+        ha.ws(type="lumilang/designs/update", design_id=hall, design={"pages": pages(designs[hall])})
+        designs[make("Fresh", OTHER)] = OTHER
         check()
-        newest = design(ha, hall)
-
-        back_to_the_release(stack, kept)
+        stack.restart_ha()
         check()
-        designs[other] = {"Other": ["light.kitchen", "switch.coffee"]}  # changed in the old version: this one counts
-        change(other, designs[other])
-        check()
-
-        update_to_this_checkout(stack)
-        check()
-        assert design(ha, hall)["pages"] == newest["pages"]  # what the new version saved is as it was left there
     finally:
         panel.close()
-        keep(f"back-and-forth-emulator-{stack.version}.log", (tmp_path / "emulator.log").read_text())
+        keep(f"upgrade-designs-emulator-{stack.version}.log", (tmp_path / "emulator.log").read_text())

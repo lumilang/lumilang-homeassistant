@@ -161,23 +161,6 @@ async def test_a_control_inside_a_component_is_told_apart_too(hass, store_env, s
     assert sent()["a.open"] == 1 and sent()["a.level"] is None
 
 
-async def test_a_stored_screen_of_an_earlier_release_whose_file_is_gone_shows_no_sample(
-    hass, store_env, panel_entry, mqtt_mock, sent
-):
-    """The panel falls back to the screen it stored; 0.3.0 stored the samples in it and no word on the store."""
-    store_env.fake.add_version(THIRD, ITEM, _controls(), {"view": 2, "goal": 21, "blind": 55}, None, 4)
-    await _install(store_env, THIRD)
-    panel = panel_entry.runtime_data
-    old = {**panel.screen, "state": {"view": 2, "goal": 21, "blind": 55}}
-    old.pop("store")
-    hass.data[FILES].screens.pop("weather.lumi.json")
-    mqtt_mock.async_publish.reset_mock()
-    await panel._async_restore(old)
-    await _settle(hass)
-    state = sent()
-    assert (state["view"], state["goal"], state["blind"]) == (2, None, None)
-
-
 async def test_every_input_of_a_design_with_more_than_a_pin_lists_is_missing(hass, store_env, sent):
     keys = [f"value_{at:03}" for at in range(70)]
     store_env.fake.add_version(THIRD, ITEM, _texts(*keys), dict.fromkeys(keys, 7), None, 4)

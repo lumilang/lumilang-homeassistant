@@ -47,6 +47,7 @@ from .calls import scripts as script_services
 from .camera_feed import FITS
 from .const import DOMAIN, TEXTS_CATEGORY
 from .display import Display
+from .from_0_4_11 import one_form as older_form  # MIGRATION(from 0.4.11, remove after 2027-07-01)
 from .library import (
     LIBRARY,
     Library,
@@ -150,9 +151,6 @@ SHOWN = f"floor({PAGE_KEY})"
 ROTATE_S = 10  # a panel without touch shows each page this long
 AREA_THIS = "this"
 KEYS = ("light", "toggle", "button")  # alone on a filled page, one key its size whatever theirs  @req HA-46
-BEDSIDE = {"tile": "clock", "size": "2x2"}
-# What a spec may still say of how its tiles were laid out before every design was one document; `flow` says that it is.
-LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
 # A sections page's groups, by entity domain, in the order a group's first tile has; the rest is `other`. Each group's
 # heading is the glass text `section_<group>`.
 SECTIONS = {
@@ -250,7 +248,7 @@ TILE_SCHEMA = vol.Any(
 PAGE_SCHEMA = vol.Schema(
     {
         vol.Optional("title"): cv.string,
-        vol.Optional("layout"): vol.In(LAYOUTS),
+        vol.Optional("layout"): cv.string,
         vol.Optional("fill"): bool,  # a grid page's tiles grow over the cells it leaves free
         vol.Optional("keys"): bool,  # its 1x1 tiles are keys in a row, as under a bedside page's clock
         vol.Required("tiles"): [TILE_SCHEMA],
@@ -284,31 +282,14 @@ def _one_source(spec: dict[str, Any]) -> dict[str, Any]:
 
 
 def _one_form(spec: dict[str, Any]) -> dict[str, Any]:
-    """A spec from before every screen was one document (HA-311): its tiles and pages stay, a bedside page gets the
-    large clock that made it one, a design all in groups keeps their headings, and a grid page its tiles' cells and
-    whether it is filled."""
-    pages, were = [], spec.get("pages", [spec] if "tiles" in spec else [])
-    if were and all((page.get("layout") or spec.get("layout")) == "sections" for page in were):
-        spec = {**spec, "grouped": True}
-    for page in were:
-        kind, tiles = page.get("layout") or spec.get("layout"), page["tiles"]
-        if kind != documents.LAYOUT:  # a clock was as large as its words until then
-            tiles = [{**t, "size": "2x1"} if t.get("tile") == "clock" and t.get("size") == "2x2" else t for t in tiles]
-        if kind == "bedside":
-            tiles = [{**t, "size": "1x1"} for t in tiles if t.get("tile") != "clock"]
-            page, tiles = {**page, "keys": True}, [dict(BEDSIDE), *tiles]
-            spec = {"header": HEADERS[2], **spec}  # the time is the page's own
-        if kind == "focus" and len(tiles) == 1:  # one tile a screen: it fills it
-            page, kind = {**page, "fill": True}, "grid"
-        gone = {"layout"} if kind in (None, "grid", documents.LAYOUT) else {"layout", "fill", "at"}
-        tiles = [{k: v for k, v in t.items() if k not in gone} for t in tiles]
-        pages.append({**{k: v for k, v in page.items() if k not in gone}, "tiles": tiles})
-    if "pages" in spec or (pages and pages[0].keys() & {"fill", "keys"}):  # only a page holds those
-        now = {"pages": [{k: v for k, v in page.items() if k in PAGE_SCHEMA.schema} for page in pages]}
-        spec = {k: v for k, v in spec.items() if k != "tiles"}
-    else:
-        now = {"tiles": pages[0]["tiles"]} if pages else {}
-    return {**spec, **now, "layout": documents.LAYOUT}
+    """Every screen is one document: a spec says so, or says nothing of its layout."""
+    spec = older_form(spec)  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+    for said in (spec.get("layout"), *(page.get("layout") for page in spec.get("pages", []))):
+        if said not in (None, documents.LAYOUT):
+            raise vol.Invalid(
+                f"`layout: {said}` is no longer known: take that line out, every screen is laid out alike"
+            )
+    return {**spec, "layout": documents.LAYOUT}
 
 
 def _raw_tiles_in_values(spec: Any) -> Any:
@@ -336,7 +317,7 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("title"): cv.string,
             vol.Optional("theme"): vol.Any(vol.In(looks.THEMES), vol.Match(looks.CUSTOM_LOOK)),
             vol.Optional("look"): vol.In(styles.STYLES),
-            vol.Optional("layout"): vol.In(LAYOUTS),
+            vol.Optional("layout"): cv.string,
             vol.Optional("header"): vol.In(HEADERS),
             vol.Optional("tiles"): [TILE_SCHEMA],
             vol.Optional("pages"): vol.All([PAGE_SCHEMA], vol.Length(min=1)),

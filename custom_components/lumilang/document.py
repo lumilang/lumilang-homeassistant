@@ -874,44 +874,13 @@ def _shut(sheets: list[dict[str, Any]]) -> str:
     return calc(" && ".join(f"({s['hidden'][1:-1]})" for s in sheets))
 
 
-def both(kept: dict[str, Any]) -> dict[str, Any]:
-    """A design, one of its versions or a panel's screen as it is stored: its `spec` as releases to 0.4.12 read one, and
-    the document beside it, so that a way back to one of them, and here again, loses nothing."""  # @req HA-311
-    spec = kept.get("spec")
-    if not isinstance(spec, dict) or "newer" in kept or spec.get("layout") != LAYOUT:
-        return kept
-    return {**kept, "spec": _older(spec), "newer": {"spec": spec, "rev": kept.get("rev")}}
-
-
-def newest(kept: dict[str, Any]) -> dict[str, Any]:
-    """What `both` was given; what an older release saved over it since is newer than the document."""
-    if "newer" not in kept:
-        return kept
-    kept = {**kept}
-    newer = kept.pop("newer")
-    if newer["rev"] == kept.get("rev") or _older(newer["spec"]) == kept["spec"]:
-        kept["spec"] = newer["spec"]
-    return kept
-
-
-def _older(spec: dict[str, Any]) -> dict[str, Any]:
-    out = {k: v for k, v in spec.items() if k not in (*KEPT, "layout")}
-    out = deepcopy(out)
-    if "document" in spec and not spec.keys() & {"pages", "tiles"}:
-        out["pages"] = pages(spec)
-    for page in out.get("pages", []):
-        if page.pop("keys", None):  # its clock was the page's own
-            page |= {"layout": "bedside", "tiles": [t for t in page["tiles"] if t.get("tile") != "clock"]}
-    return out | ({"layout": "sections"} if spec.get("grouped") else {})
-
-
 def beside(spec: dict[str, Any], saved: dict[str, Any] | None) -> dict[str, Any]:
     """An edited design's spec with the document it was saved with, which its tiles are then put into; one that had its
     tiles in groups under headings keeps them."""
     if "document" in spec or "area" in spec or not saved:
         return spec
     if "document" not in saved:
-        return {**spec, **{k: True for k in ("grouped",) if k in specs.SPEC_SCHEMA(saved)}}
+        return spec | ({"grouped": True} if "grouped" in saved else {})
     own = {k: saved[k] for k in KEPT if k in saved}
     asked = [(p.get("title"), p["tiles"]) for p in specs._pages(spec)]
     same = asked == [(p.get("title"), p["tiles"]) for p in pages(saved)]

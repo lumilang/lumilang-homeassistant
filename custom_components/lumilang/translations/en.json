@@ -712,6 +712,9 @@
     "design_conflict": {
       "message": "“{name}” was saved elsewhere (version {rev})."
     },
+    "design_older": {
+      "message": "“{name}” was saved by an older release. Update LumiLang to version {version} first, then to this one: nothing is lost."
+    },
     "design_newer": {
       "message": "“{name}” was saved by a newer release (format {format}). Update the integration to open it."
     },

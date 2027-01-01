@@ -263,16 +263,17 @@ async def test_a_file_a_person_wrote_is_offered_at_once_whatever_it_links_to(has
     assert _outside(mqtt_mock)
 
 
-@pytest.mark.parametrize("mark", [{}, {"assistant": True}])
 @pytest.mark.parametrize("copy", ["as written", "with the one written out", "only written out"])
-async def test_a_stored_copy_is_judged_as_it_goes_to_the_panel(hass, panel_entry, mqtt_mock, mark, copy):
+async def test_a_stored_copy_is_judged_as_it_goes_to_the_panel(hass, panel_entry, mqtt_mock, copy):
     panel, written = panel_entry.runtime_data, await async_write_out(hass, BAD)
     shape = {
         "as written": {"document": BAD},
         "with the one written out": {"document": written, "source": BAD},
         "only written out": {"document": written},
     }
-    await panel._async_restore({**shape[copy], "bindings": {}, "state": {}, "file": "gone.lumi.json", **mark})
+    await panel._async_restore(
+        {**shape[copy], "bindings": {}, "state": {}, "file": "gone.lumi.json", "assistant": True}
+    )
     assert panel.screen is None and not _outside(mqtt_mock)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"copy_stopped.{panel_entry.entry_id}")
     assert issue is not None
@@ -287,7 +288,7 @@ async def test_a_stored_copy_that_cannot_be_written_out_again_is_judged_too(
     monkeypatch.setitem(sys.modules, "quickjs", None)  # it cannot be loaded
     write_out.written_text.cache_clear()
     stored = {"document": written, "source": document, "bindings": {}, "state": {}, "actions": {}}
-    await panel._async_restore({**stored, "file": "gone.lumi.json"})
+    await panel._async_restore({**stored, "file": "gone.lumi.json", "assistant": True})
     assert (panel.screen is not None) is stays and not _outside(mqtt_mock)
     if stays:
         assert panel.screen["assistant"] is True and panel.screen["source"] == document
@@ -316,7 +317,7 @@ async def test_a_refused_copy_does_not_take_a_newer_screen_off(hass, panel_entry
     assert panel.screen["document"]["id"] == "newer"
 
 
-@pytest.mark.parametrize("mark", [{}, {"assistant": True}, {"assistant": False}])
+@pytest.mark.parametrize("mark", [{"assistant": True}, {"assistant": False}])
 async def test_a_copy_from_before_that_cannot_be_judged_leaves_the_panel(
     hass, panel_entry, mqtt_mock, monkeypatch, mark
 ):

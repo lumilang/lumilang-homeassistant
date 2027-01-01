@@ -125,10 +125,11 @@ from .const import (
     WAKE_ID,
 )
 from .cycle import Cycle
-from .designs import DESIGNS, pages_of, renamed
-from .files import FILES, templated
+from .designs import DESIGNS, FORMAT, READS_OLDER, DesignError, pages_of, renamed, unread
+from .files import FILES
+from .from_0_4_11 import panel_screen as older_screen  # MIGRATION(from 0.4.11, remove after 2027-07-01)
 from .health import kept
-from .lumilang import LumiLangError, check_document, declared_verbs, emit_verbs, parse_document, state_keys
+from .lumilang import LumiLangError, check_document, declared_verbs, emit_verbs, parse_document
 from .rotation import Rotation
 from .spec import (
     AREA_THIS,
@@ -146,7 +147,6 @@ from .spec import (
     expand,
     pushed,
 )
-from .store_ports import missing_inputs
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
 from .transport import LEVEL, Transport, read_announce, read_message
@@ -296,6 +296,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._report_waiters: list[tuple[str | None, asyncio.Future[dict[str, Any]]]] = []
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.screen: dict[str, Any] | None = None  # document, bindings, state, actions[, spec, page, pages]
+        # A stored screen in a format no longer read, and its stand-in.
+        self._unread: tuple[dict[str, Any], dict[str, Any]] | None = None
         self.before_ai: dict[str, Any] | None = None  # the screen the last AI change replaced; {}: none
         # An alert up over every screen shown (alerts.Alert): `glass(doc)` puts its layer on each document sent,
         # `state` its keys; and the alert the store kept over a restart, until alerts.async_resume takes it.
@@ -418,10 +420,14 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._unsubs.append(custom.async_listen(self._on_custom_themes))
             self._unsubs.append(async_track_state_change_event(self.hass, [SUN], self._on_sun))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._on_core_config))
-        stored = documents.newest(stored)
+        if stored.get("format", 1) < FORMAT:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+            stored = older_screen(stored) | {"format": FORMAT}  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+        if stored.pop("format", 1) < FORMAT and (stored.get("spec") or stored.get("document")):
+            err = DesignError("design_older", name=self.config_entry.title, version=READS_OLDER)
+            self._unread = (stored, await unread(self.hass, err))
+            stored = {**stored, "spec": self._unread[1]}
+            stored.pop("before_ai", None)
         self.before_ai = stored.pop("before_ai", None)
-        if self.before_ai is not None:
-            self.before_ai = documents.newest(self.before_ai)
         self.alert_kept = stored.pop("alert", None)
         self._layered = bool(stored.pop("layered", False))
         self.clock.resume(stored.pop("clock", 0))
@@ -1745,17 +1751,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
         marks = {k: screen[k] for k in (*_KEPT_MARKS, "store") if k in screen}
-        if "studio_version" in screen:  # a studio screen stored before its addresses were asked
-            marks.setdefault("pictures", [])
         state = screen.get("state") or {}
-        if (
-            file and "assistant" not in marks and not extra.get("spec")
-        ):  # stored before its origin was: an assistant's as likely as the person's
-            own = {k: b for k, b in bindings.items() if not templated(b)}
-            marks = {"assistant": True, "stopped": bool(actions) or len(own) < len(bindings)}
-            bindings, actions = own, {}
-        if file and "store" not in marks:  # stored by 0.3.0, a store design's samples among its values: not told apart
-            state = {**state, **missing_inputs(screen["document"], state_keys(screen["document"]), bindings)}
         try:
             return await self.async_show(
                 document,
@@ -1797,9 +1793,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _save_data(self) -> dict[str, Any]:  # @req HA-200
         """What the store holds for this panel; also what the delayed save takes when its time comes."""
         self._seen_kept = False
-        data = {**documents.both(self.screen or {})}
-        if self.before_ai is not None:
-            data["before_ai"] = documents.both(self.before_ai)
+        if self._unread and (self.screen or {}).get("spec") == self._unread[1]:
+            return {**self._unread[0], "clock": self.clock.n}  # untouched, for the release that reads it
+        data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}
         if self.alert_kept is not None:
             data["alert"] = self.alert_kept
         if self.firmware_refused is not None:
@@ -1811,6 +1807,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.data.battery and self.interval is not None:
             data["battery"] = self.data.battery
         if data:
+            data["format"] = FORMAT
             data["clock"] = self.clock.n
             if DN_DOC in self.sent:
                 self._sent_doc = digest(self.sent[DN_DOC])

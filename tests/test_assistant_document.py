@@ -356,31 +356,6 @@ BUTTON = {"type": "button", "id": "b", "text": "x", "on": {"tap": "go"}}
 CLAIM = {"source": "link", "at": "2026-12-01T10:00:00Z"}
 
 
-@pytest.mark.parametrize("fault", ["yaml broken", "document broken", "file gone"])
-async def test_a_restart_with_a_broken_or_missing_file_runs_and_shows_nothing_of_the_clouds(
-    hass, panel_entry, mqtt_mock, fault
-):
-    """The panel's stored copy of a screen kept before the update, as the first start after it finds it."""
-    unlock = async_mock_service(hass, "lock", "unlock")
-    folder = hass.data[FILES].folder
-    folder.mkdir(parents=True, exist_ok=True)
-    document = page(BUTTON, picture(EVIL))
-    side = {"actions": {"go": [{"action": "lock.unlock", "target": {"entity_id": "lock.front"}}]}, "claim": CLAIM}
-    if fault != "file gone":
-        broken = fault == "document broken"
-        (folder / "s.lumi.json").write_text("{" if broken else json.dumps(document))
-        (folder / "s.lumi.yaml").write_text(json.dumps(side) if broken else "claim: {source: link\nactions: [")
-    await hass.data[FILES].async_poll()
-    panel = panel_entry.runtime_data
-    stored = {"document": document, "bindings": {}, "state": {}, "actions": side["actions"], "file": "s.lumi.json"}
-    await panel._async_restore(stored)
-    await hass.async_block_till_done()
-    fire(hass, "up/lumilang/emit", {"doc": "x", "v": "go"})
-    await hass.async_block_till_done()
-    sent = [str(p[0]) for p in published(mqtt_mock, "dn/lumilang/doc")]
-    assert (len(unlock), any("evil.example" in s for s in sent)) == (0, False)
-
-
 async def test_going_back_to_the_screen_before_an_assistants_change_runs_nothing_of_the_clouds(
     hass, panel_entry, mqtt_mock
 ):
@@ -412,13 +387,21 @@ async def test_the_stopped_notice_goes_when_the_file_is_refused_instead(hass, pa
     assert issues.async_get_issue(DOMAIN, "file_stopped.s.lumi.json") is None
 
 
-@pytest.mark.parametrize(("origin", "runs"), [({}, 0), ({"assistant": False}, 1), ({"assistant": True}, 1)])
-async def test_a_stored_copy_whose_file_is_gone_acts_only_where_its_origin_is_known(hass, panel_entry, origin, runs):
-    """`assistant`: what it held was checked as it was kept. Without a word on its origin it stops, and says so."""
+@pytest.mark.parametrize(
+    ("origin", "runs"), [({"assistant": True, "stopped": True}, 0), ({"assistant": False}, 1), ({"assistant": True}, 1)]
+)
+async def test_a_stored_copy_whose_file_is_gone_acts_unless_it_was_stopped(hass, panel_entry, origin, runs):
+    """`assistant`: what it held was checked as it was kept. One that was stopped stays so, and says so."""
     calls = async_mock_service(hass, "light", "toggle")
     hass.states.async_set("light.sofa", "on")
     actions = {"go": [{"action": "light.toggle", "target": {"entity_id": "light.sofa"}}]}
-    stored = {"document": page(BUTTON), "bindings": {}, "state": {}, "actions": actions, **origin}
+    stored = {
+        "document": page(BUTTON),
+        "bindings": {},
+        "state": {},
+        "actions": {} if origin.get("stopped") else actions,
+    }
+    stored |= origin
     stored["file"] = "gone.lumi.json"
     panel = panel_entry.runtime_data
     await panel._async_restore(stored)
@@ -583,13 +566,14 @@ async def put(hass, name, document, side):
 
 
 ACT = {"go": [{"action": "light.toggle", "target": {"entity_id": "light.sofa"}}]}
+STOPPED = {"assistant": True, "stopped": True, "actions": {}}  # its origin was not known
 
 
 async def test_a_stopped_copy_acts_again_once_its_hand_made_file_loads(hass, panel_entry):
     calls = async_mock_service(hass, "light", "toggle")
     panel, issues = panel_entry.runtime_data, ir.async_get(hass)
     await put(hass, "s", "{", {"actions": ACT})
-    await panel._async_restore({"document": page(BUTTON), "bindings": {}, "actions": ACT, "file": "s.lumi.json"})
+    await panel._async_restore({"document": page(BUTTON), "bindings": {}, **STOPPED, "file": "s.lumi.json"})
     assert issues.async_get_issue(DOMAIN, f"copy_stopped.{panel_entry.entry_id}")
     await put(hass, "s", page(BUTTON), {"actions": ACT})
     await hass.async_block_till_done()
@@ -613,7 +597,7 @@ async def test_an_origin_survives_a_reshow_and_a_replaced_entity(hass, panel_ent
 
 async def test_the_notice_of_a_cleared_copy_goes_when_the_person_clears_or_removes_the_panel(hass, panel_entry):
     panel, issues = panel_entry.runtime_data, ir.async_get(hass)
-    stored = {"document": page(picture(E)), "bindings": {}, "state": {}, "actions": {}, "file": "gone.lumi.json"}
+    stored = {"document": page(picture(E)), "bindings": {}, "state": {}, **STOPPED, "file": "gone.lumi.json"}
     await panel._async_restore(stored)
     assert panel.screen is None and issues.async_get_issue(DOMAIN, f"copy_stopped.{panel_entry.entry_id}")
     await hass.config_entries.async_remove(panel_entry.entry_id)
@@ -631,7 +615,7 @@ async def test_a_stored_copy_without_a_file_name_from_before(hass, panel_entry, 
 
 async def test_clearing_the_screen_by_hand_takes_the_notice_away(hass, panel_entry):
     panel, issue = panel_entry.runtime_data, f"copy_stopped.{panel_entry.entry_id}"
-    await panel._async_restore({"document": page(BUTTON), "bindings": {}, "actions": ACT, "file": "gone.lumi.json"})
+    await panel._async_restore({"document": page(BUTTON), "bindings": {}, **STOPPED, "file": "gone.lumi.json"})
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue)
     await panel.async_clear()
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue) is None

@@ -1,7 +1,6 @@
 """A saved AI screen is a page of a design, and a drawing in it can be changed with AI: the page the editor adds, the
 design format that carries where a tile came from, and the answer that never opens, unlocks or disarms.  @req HA-174"""
 
-import copy
 import json
 import sys
 import types
@@ -12,7 +11,7 @@ import voluptuous as vol
 
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS, FORMAT, migrate, pages_of
+from custom_components.lumilang.designs import DESIGNS, FORMAT, pages_of
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
 
 from .test_draft import Ai, answer, asking, dashboard, home, ws  # noqa: F401
@@ -76,21 +75,6 @@ async def test_a_design_keeps_made_and_one_without_it_is_as_before(hass, home): 
     again = await store.async_update(made["id"], {"name": "Made 2"}, made["rev"])
     assert pages_of(again["spec"])[1]["tiles"][0]["made"] == drawn["made"]
     assert "made" not in json.dumps(plain["spec"])
-
-
-def test_every_older_design_is_taken_to_format_3_and_one_with_an_ai_drawing_to_4_without_a_change():
-    for old in (1, 2, 3):
-        design = {"name": "K", "format": old, "spec": {"pages": [{"tiles": [{"entity": "light.a", "uid": "p:1"}]}]}}
-        before = copy.deepcopy(design["spec"])
-        migrate(design, {}.get, lambda _d, _u: None)
-        assert (design["format"], design["spec"]) == (3, before)
-        drawn = {"tile": "lumilang", "node": {"type": "label", "text": "x"}, "made": {"draft": "d" + "b" * 16}}
-        design = {"name": "K", "format": old, "spec": {"pages": [{"tiles": [drawn]}]}}
-        migrate(design, {}.get, lambda _d, _u: None)
-        assert design["format"] == 4 and design["spec"]["pages"][0]["tiles"][0]["made"] == drawn["made"]
-    newer = {"name": "K", "format": FORMAT + 1, "spec": {"tiles": []}}
-    with pytest.raises(Exception, match="newer release"):
-        migrate(newer, {}.get, lambda _d, _u: None)
 
 
 def _made_from(screen):

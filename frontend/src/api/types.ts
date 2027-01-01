@@ -78,8 +78,9 @@ export interface Design {
   theme?: string;
   /** How every tile, sheet and alert is drawn: Standard, Material or Glass (styles.py); absent is Standard. */
   look?: string;
-  /** "flow", one document for every screen; a design of an older version is read as one whatever it says. */
+  /** "flow", one document for every screen. */
   layout?: string;
+  older?: boolean; // made by an older version and not saved since: MIGRATION(from 0.4.11, remove after 2027-07-01)
   /** The line over the grid: the panel's time (unset), the page's title, or nothing (HA-50). */
   header?: Header;
   area_id?: string | null;

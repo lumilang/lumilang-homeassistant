@@ -1468,6 +1468,12 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-06"
   },
+  "exceptions.design_older.message": {
+    "sha": "11bbd6f856fa",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
+  },
   "exceptions.design_newer.message": {
     "sha": "80f55d2997a5",
     "review": "machine",

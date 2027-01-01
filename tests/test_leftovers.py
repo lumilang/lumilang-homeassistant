@@ -26,11 +26,11 @@ ALLOWED: list[tuple[str, str]] = [
     ("tests/test_assistant_document.py", "attacks written in the old forms: the gate reads them too"),
     (
         "tests/fixtures/designs_v1.json",
-        "saved designs as the release wrote them; tests/test_legacy.py holds that load takes them to value strings",
+        "designs as the release wrote them; tests/test_from_0_4_11.py holds that load takes them to value strings",
     ),
     (
         "tests/fixtures/designs_v2.json",
-        "saved designs as the release wrote them; tests/test_legacy.py holds that load takes them to value strings",
+        "designs as the release wrote them; tests/test_from_0_4_11.py holds that load takes them to value strings",
     ),
     (
         "tests/fixtures/xml_pairs.json.gz",
@@ -38,7 +38,11 @@ ALLOWED: list[tuple[str, str]] = [
     ),
     (
         "tests/test_legacy.py",
-        "the old forms the load of a stored design and the refusal of a document are held against",
+        "the old forms the refusal of a document is held against",
+    ),
+    (
+        "tests/test_from_0_4_11.py",
+        "the old forms the load of a saved design is held against",
     ),
     (
         "tests/fixtures/ha_lib_tile.json",

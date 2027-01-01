@@ -19,7 +19,7 @@ from .test_spec import CTX, _ok
 GLASSES = {b["id"]: displays.BOARDS[b["id"]] for b in displays.catalogue()}
 SPECS = {
     **{size: {"tiles": [{"entity": "climate.living", "size": size}]} for size in ("1x1", "2x1", "2x2")},
-    "focus": {"layout": "focus", "tiles": ["climate.living"]},
+    "focus": {"layout": "flow", "tiles": ["climate.living"]},
 }
 
 

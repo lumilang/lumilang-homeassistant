@@ -16,17 +16,16 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.setup import async_setup_component
-from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 import voluptuous as vol
 
-from custom_components.lumilang import document as documents, websocket
+from custom_components.lumilang import websocket
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import (
-    BASE_FORMAT,
     DESIGNS,
     DesignConflict,
+    DesignError,
     DesignNotFound,
     DesignStore,
     VersionNotFound,
@@ -91,23 +90,6 @@ async def test_store_round_trip(hass, hass_storage):
     await again.async_load()
     assert again.get(made["id"])["name"] == "Kitchen"
     assert hass_storage[f"{DOMAIN}.designs"]["minor_version"] == 3
-
-
-async def test_a_store_from_before_keeps_every_design_byte_for_byte_and_is_never_seeded(hass, hass_storage):
-    """HA-55's migration: a 1.2 store's designs are the displays, unchanged, and no first display is added."""
-    design = {
-        "id": "d0000001", "format": 2, "name": "Kitchen", "board": {"w": 640, "h": 400, "dpi": 160, "shape": "rect",
-        "touch": True, "color": "rgb565"}, "area_id": None, "spec": {"pages": [{"title": "One", "tiles": []},
-        {"title": "Two", "tiles": [{"entity": "switch.fan"}]}]}, "rev": 7, "created": "2026-01-01T00:00:00+00:00",
-        "updated": "2026-01-02T00:00:00+00:00",
-    }  # fmt: skip
-    hass_storage[f"{DOMAIN}.designs"] = {"version": 1, "minor_version": 2, "key": f"{DOMAIN}.designs",
-                                         "data": {"designs": {"d0000001": copy.deepcopy(design)}}}  # fmt: skip
-    store = DesignStore(hass)
-    await store.async_load()
-    assert store.get("d0000001") == {**design, "format": BASE_FORMAT}  # a format step on load, nothing else
-    assert await store.async_seed() is None
-    assert [d["id"] for d in store.list()] == ["d0000001"]
 
 
 async def test_the_first_open_makes_one_display_once(hass, hass_storage):
@@ -178,67 +160,6 @@ async def test_an_unchanged_save_is_no_version_and_one_design_is_written_alone(h
     assert list(_files(hass)) == [other]
 
 
-def _stored_as_0_4_10(hass_storage, revs, saves):
-    fields = {"name": "Kitchen", "board": None, "area_id": None, "spec": {"pages": PAGES}}
-    at = "2026-01-02T00:00:00+00:00"
-    design = {"id": "d0000001", "format": 3, **fields, "rev": revs[-1], "created": at, "updated": at}
-    versions = [{"rev": n, "saved": at, **fields, "name": f"Kitchen {n}"} for n in revs]
-    old = {"versions": versions, "saves": saves}
-    for key, data in (("designs", {"d0000001": design}), ("design_history", {"d0000001": old, "dgone": old})):
-        name = f"{DOMAIN}.{key}"
-        hass_storage[name] = {"version": 1, "minor_version": 1, "key": name, "data": {"designs": data}}
-
-
-async def test_the_history_of_0_4_10_is_taken_over_also_after_a_way_back(hass, hass_storage):
-    """@req HA-304 Planted: the old store not read, or its count lost. Watched: an empty history."""
-    _stored_as_0_4_10(hass_storage, range(11, 61), 60)
-    store = DesignStore(hass)
-    await store.async_load()
-    history = await store.async_history("d0000001")
-    assert (history["kept"], history["saves"], history["dropped"]) == (50, 60, 10)
-    assert f"{DOMAIN}.design_history" in hass_storage  # for a way back
-    assert list(_files(hass)) == ["d0000001.json.xz"]
-    _stored_as_0_4_10(hass_storage, range(61, 64), 3)  # 0.4.10 again for three saves, then this release
-    store = DesignStore(hass)
-    await store.async_load()
-    history = await store.async_history("d0000001")
-    assert (history["kept"], history["saves"], history["dropped"]) == (53, 63, 10)
-    assert (await store.async_version("d0000001", 11))["name"] == "Kitchen 11"
-
-
-async def test_a_design_is_stored_as_older_releases_read_it_and_as_its_document(hass, hass_storage):
-    """@req HA-311 Planted: the document alone. Watched: 0.4.11 showed no tile and no page of it, and refused it."""
-    name = f"{DOMAIN}.designs"
-
-    async def stored(store: DesignStore, design_id: str) -> dict:
-        await store._store.async_save(store._data())
-        return hass_storage[name]["data"]["designs"][design_id]
-
-    store = DesignStore(hass)
-    await store.async_load()
-    pages = [{"title": "Kitchen", "fill": True, "tiles": [{"entity": "light.a", "size": "2x1", "at": [0, 1]}]}]
-    made = await store.async_create({"name": "Kitchen", "spec": {"pages": pages, "theme": "ha_light"}})
-    kept = await stored(store, made["id"])
-    assert kept["format"] == BASE_FORMAT and not kept["spec"].keys() & {"layout", *documents.KEPT}
-    assert kept["spec"]["pages"] == pages and kept["spec"]["theme"] == "ha_light"
-    version = (await store._versions.async_read(made["id"]))["versions"][0]
-    assert version["spec"]["pages"] == pages  # its history too
-    assert "document" in (await store.async_version(made["id"], 1))["spec"]
-
-    async def read(**changes) -> dict:
-        hass_storage[name]["data"]["designs"][made["id"]] = copy.deepcopy(kept) | copy.deepcopy(changes)
-        again = DesignStore(hass)
-        await again.async_load()
-        return again.get(made["id"])
-
-    assert await read() == made
-    # An older release changed its name alone, then its tiles: only then is the document out of date.
-    assert (await read(name="Hall", rev=2))["spec"] == made["spec"]
-    pages[0]["tiles"].append({"entity": "light.b"})
-    later = await read(rev=2, spec={**kept["spec"], "pages": pages})
-    assert pages_of(later["spec"]) == pages and "document" not in later["spec"] and later["format"] == BASE_FORMAT
-
-
 def _weight(hass) -> int:
     """What all saved versions take on the disk."""
     return sum(f.stat().st_size for f in Path(hass.config.path(*FOLDER)).iterdir())
@@ -261,30 +182,6 @@ async def test_a_start_reads_no_versions(hass):
     await DesignStore(hass).async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
     with patch.object(Versions, "_read", side_effect=AssertionError("read at start")):
         await DesignStore(hass).async_load()
-
-
-async def test_the_old_store_stays_while_its_versions_cannot_be_written(hass, hass_storage):
-    """@req HA-304 Planted: removed all the same. Watched: the versions gone."""
-    _stored_as_0_4_10(hass_storage, range(11, 14), 13)
-    with patch("custom_components.lumilang.versions.write_utf8_file", side_effect=WriteError("full")):
-        store = DesignStore(hass)
-        await store.async_load()
-        saved = await store.async_update("d0000001", {"name": "Hall"})
-    assert saved["name"] == "Hall" and f"{DOMAIN}.design_history" in hass_storage
-    store = DesignStore(hass)
-    await store.async_load()
-    history = await store.async_history("d0000001")
-    assert (history["kept"], history["dropped"]) == (3, 10)
-    # Saved once more before it worked: the count of the dropped ones is not lost with it.
-    _stored_as_0_4_10(hass_storage, range(11, 14), 13)
-    with patch.object(Versions, "async_take_over", return_value=False):
-        store = DesignStore(hass)
-        await store.async_load()
-        await store._versions.async_remove("d0000001")
-        await store.async_update("d0000001", {"name": "Attic"})
-    store = DesignStore(hass)
-    await store.async_load()
-    assert (await store.async_history("d0000001"))["dropped"] == 10
 
 
 async def test_a_damaged_file_is_put_aside_not_written_over(hass, caplog):
@@ -490,23 +387,6 @@ async def test_compile_places_every_tile(hass, ws):
     assert placed == [(0, 0, 0, 1, "1x1"), (2, 1, 0, 1, "1x1"), (1, 0, 1, 2, "2x1")]
     assert [(f["code"], f["index"]) for f in result["findings"]] == [("missing_entity", 2)]
     assert result["layout"][0]["title"] == "K"
-
-
-async def test_an_older_designs_layout_is_read_and_drawn_as_every_design_is(hass, ws):  # @req HA-311
-    pages = [
-        {"title": "A", "tiles": PAGES[0]["tiles"]},
-        {"title": "B", "layout": "carousel", "tiles": [{"entity": "light.kitchen"}]},
-    ]
-    plain = [{k: v for k, v in page.items() if k != "layout"} for page in pages]
-    made = await ok(ws, type=f"{T}/create", name="L", board="dlc35010r", pages=pages, layout="scroll")
-    assert made["pages"] == plain
-    old, new = [
-        await ok(ws, type=f"{T}/compile", design=design, board="dlc35010r")
-        for design in ({"layout": "scroll", "pages": pages}, {"pages": plain})
-    ]
-    assert old == new
-    refused = await call(ws, type=f"{T}/create", name="Bad", pages=pages, layout="masonry")
-    assert not refused["success"]
 
 
 async def test_compile_on_a_board_with_no_touch(hass, ws):
@@ -1164,3 +1044,25 @@ async def test_the_full_check_reads_current_lumilang(hass, ws, aioclient_mock) -
         await ok(ws, type=f"{T}/compile", design=energy, board="dlc35010r", verify=True)
     state = aioclient_mock.mock_calls[-1][2]["params"]["arguments"]["state"]
     assert state["t0.hv"] == [0] * 12  # the history a tap fills, as the panel draws it until then
+
+
+# --- saved in another format ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("is_in", "says"), [(1, "Update LumiLang to version 0.4.13 first"), (99, "newer release")])
+async def test_a_design_of_another_format_says_what_to_do_and_stays_as_it_is(hass, hass_storage, is_in, says):
+    """This stays for good: the format number alone tells it.  @req HA-311"""
+    at = "2026-01-02T00:00:00+00:00"
+    design = {"id": "d0000001", "format": is_in, "name": "Kitchen", "board": None, "area_id": None,
+              "spec": {"pages": PAGES}, "rev": 3, "created": at, "updated": at}  # fmt: skip
+    key = f"{DOMAIN}.designs"
+    hass_storage[key] = {"version": 1, "minor_version": 3, "key": key, "data": {"designs": {"d0000001": design}}}
+    was = copy.deepcopy(design)
+    with patch("custom_components.lumilang.designs.older_design"):  # as once the reading of old formats is gone
+        store = DesignStore(hass)
+        await store.async_load()
+        with pytest.raises(DesignError):
+            await store.async_update("d0000001", {"name": "Hall"})
+    assert says in store.get("d0000001")["spec"]["empty"]
+    await store.async_create({"name": "Another"})  # which writes the file
+    assert hass_storage[key]["data"]["designs"]["d0000001"] == was

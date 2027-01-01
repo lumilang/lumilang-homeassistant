@@ -158,8 +158,8 @@ faults. In the Marketplace:
 
 When a pre-release becomes the stable version, you have it already and nothing is installed again. To leave, choose
 *⋮ → Exclude pre-releases*: you keep the version you have until a newer stable one comes out. To go back at once, choose
-*⋮ → Install another version*, pick the version and restart. A design that uses something new may not show on a panel
-until you update again.
+*⋮ → Install another version*, pick the version and restart. Designs saved since may not show
+there: to get them back too, restore the Home Assistant backup made before the update instead.
 
 In HACS it is a switch, off and hidden at first: *Settings → Devices & services → HACS*, open the device *LumiLang*, show
 its disabled entities and enable *Pre-release*. Half a minute later, turn the switch on.

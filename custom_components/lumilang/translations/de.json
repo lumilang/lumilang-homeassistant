@@ -709,6 +709,9 @@
     "design_conflict": {
       "message": "„{name}“ wurde anderswo gespeichert (Version {rev})."
     },
+    "design_older": {
+      "message": "„{name}“ wurde von einer älteren Version gespeichert. Aktualisiere LumiLang zuerst auf Version {version}, dann auf diese: Es geht nichts verloren."
+    },
     "design_newer": {
       "message": "„{name}“ wurde von einer neueren Version gespeichert (Format {format}). Aktualisiere die Integration, um es zu öffnen."
     },
