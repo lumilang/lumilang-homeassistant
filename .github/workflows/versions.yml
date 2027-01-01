@@ -1,0 +1,32 @@
+# HA-313: this change with the last released panel firmware, from nothing and over an update of the integration; nightly also
+# with the oldest firmware that pairs by a code. The panel is the firmware's own code built for Linux (scripts/versions_e2e.sh).
+name: versions
+on:
+  pull_request:
+    paths: [custom_components/**, harness/**, scripts/versions_e2e.*, scripts/lan_e2e.py, scripts/local_e2e.py, .github/workflows/versions.yml]
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: versions-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  pair:
+    name: with the last released panel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10  # 1 min 50 s with the cache, about 3 min the first time after a release (measured in a 16-CPU lab)
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - id: made-of
+        run: echo "key=$(scripts/versions_e2e.sh key)" >> "$GITHUB_OUTPUT"
+      # Home Assistant and the released versions, made again when either side has a new release.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/lumilang-versions
+          key: versions-${{ steps.made-of.outputs.key }}-${{ hashFiles('custom_components/lumilang/manifest.json') }}
+      - run: python3 -m venv "$RUNNER_TEMP/uv" && "$RUNNER_TEMP/uv/bin/pip" install -q uv==0.14.0 && echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - run: scripts/versions_e2e.sh integration
+      - if: github.event_name == 'schedule'
+        run: scripts/versions_e2e.sh integration --oldest
