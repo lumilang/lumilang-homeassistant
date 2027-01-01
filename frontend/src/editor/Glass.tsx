@@ -93,5 +93,5 @@ export function Glass(p: GlassProps) {
 /** px/mm that fits a board's glass (with bezel) into w × h px. */
 export function fitScale(board: Board, w: number, h: number): number {
   const g = gridFor(board, undefined, undefined, false);
-  return Math.max(1, Math.min((w - 8) / (g.wMm + 6), (h - 8) / (g.hMm + 6)));
+  return Math.max(0.1, Math.min((w - 8) / (g.wMm + 6), (h - 8) / (g.hMm + 6)));
 }

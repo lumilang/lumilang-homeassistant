@@ -14,6 +14,8 @@ import { readFileSync } from "node:fs";
 
 const ARRANGED = JSON.parse(readFileSync(new URL("../../tests/fixtures/arranged.json", import.meta.url), "utf8")); // tests/test_document.py writes it
 
+const MARKED = JSON.parse(readFileSync(new URL("../../tests/fixtures/marked.json", import.meta.url), "utf8"));
+
 const B = (id: string) => boardById(FALLBACK_BOARDS, id);
 const hass = fakeHass();
 const design = (n = 3): Design => ({
@@ -23,6 +25,16 @@ const design = (n = 3): Design => ({
 const names = (d: Design) => d.pages.map((p) => p.tiles.map((t) => t.entity));
 
 describe("a design that is one document", () => {
+  it("lays its marks over the tiles of the page shown, on every page and size", () => {
+    for (const { page, columns, tiles, root } of MARKED) {
+      const g = gridFor(B("dlc35010r"), undefined, undefined, false);
+      const laid = { page, layout: "flow", tiles: tiles.map((index: number) => ({ index, span: 1, rows: 1, col: 0, row: 0 })) };
+      const spec = { columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 0.16, free: false, focus: false, layout: "flow", first: tiles[0] ?? 0, n: tiles.length, cells: true, selected: null, severity: {}, moved: [], replacing: null, tags: { replace: "R" }, sizing: null, colours: {} } as unknown as MarkSpec;
+      const said = JSON.stringify(marked({ root, classes: {} }, laid as never, spec, 0).root);
+      expect([...said.matchAll(/"id":"t(\d+)"/g)].map((m) => +m[1])).toEqual(tiles);
+      if (!tiles.length) expect(said).toMatch(/"id":"c\d+_\d+"/); // an empty page has its "+"
+    }
+  });
   it("pages by the screen's size class, as the integration does", () => {
     for (const { mm: [wMm, hMm], sizes, columns, pages } of ARRANGED) {
       expect(arrange(sizes.map(([span, rows, low]: number[]) => ({ span, rows, low })), { wMm, hMm })).toMatchObject({ columns, pages });

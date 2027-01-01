@@ -17,13 +17,14 @@ import pytest
 import voluptuous as vol
 import yaml
 
-from custom_components.lumilang import display as displays, document as documents, library
+from custom_components.lumilang import display as displays, document as documents, library, tiles as builders
 from custom_components.lumilang.bindings import async_values, parse_bindings
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS, ControlsAsked, PicturesAsked, pages_of
 from custom_components.lumilang.lumilang import check_document, emit_verbs, state_keys
 from custom_components.lumilang.panel import ACTIONS_SCHEMA
-from custom_components.lumilang.spec import SpecError, async_context, compile_spec
+from custom_components.lumilang.spec import SPEC_SCHEMA, SpecError, async_context, compile_spec
+from scripts import browser_compiler
 
 from .conftest import fire
 
@@ -146,6 +147,7 @@ def test_no_page_is_higher_than_its_screen_and_every_tile_is_on_one(shape: str) 
         columns, places = documents.arrange(sizes, shape)
         most, room, _ = documents.SHAPES[shape]
         headed = not all(rows for _, rows, _ in sizes)  # then in order; else a tile may fill a hole before it
+        room *= documents.HUGE if shape == "huge" else 1
         assert columns <= most and (not headed or [p.page for p in places] == sorted(p.page for p in places))
         assert all(len([p for p in places if p.page == k]) for k in range(max(p.page for p in places) + 1))
         for place in places:
@@ -174,15 +176,107 @@ def test_the_editor_arranges_as_the_document() -> None:
     assert path.read_text() == said
 
 
+MARKED = {  # design pages whose marks the editor lays over the document: a page with tiles, one more, an empty one
+    "two": [
+        {"tiles": ["light.ceiling", "light.desk", "climate.living"]},
+        {"tiles": ["sensor.outside", "light.kitchen"]},
+    ],
+    "empty": [{"tiles": ["light.ceiling"]}, {"tiles": []}],
+}
+
+
+async def test_the_editor_finds_a_page_in_the_document(hass: HomeAssistant) -> None:
+    """frontend/test/flow.test.ts lays its marks over these documents, each page of each."""
+    cases = []
+    for pages in MARKED.values():
+        for name in ("three", "small", "seven", "upright"):
+            page, last = 0, 0
+            while page <= last:
+                screen = (await _screens(hass, {"layout": "flow", "pages": pages}, page=page))[name]
+                root = documents.resolved(screen["document"], BOARDS[name])["root"]
+                last = screen["pages"] - 1
+                tiles = [t["index"] for t in screen["placed"][page]]
+                cases.append({"page": page, "columns": screen["columns"], "tiles": tiles, "root": root})
+                page += 1
+    said = json.dumps(cases, ensure_ascii=False) + "\n"
+    path = Path(__file__).parent / "fixtures/marked.json"
+    if os.environ.get("WRITE"):
+        path.write_text(said)
+    assert path.read_text() == said
+
+
+def _asked(rng: random.Random, tile: dict[str, Any]) -> dict[str, Any]:
+    """The tile after one change in the editor: a setting given, or taken back."""
+    key = rng.choice(["size", "name", "icon", "features", "tap"])
+    values = {"size": ["1x1", "2x1", "2x2"], "name": ["Licht", "x"], "icon": ["mdi:lamp"], "tap": ["toggle", "none"]}
+    value = rng.choice(values[key]) if key in values else rng.sample(list(builders.OPTIONAL_PARTS), rng.randint(0, 2))
+    return {k: v for k, v in tile.items() if k != key} | ({key: value} if rng.random() < 0.8 else {})
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_what_the_editor_did_is_never_by_hand(seed: int) -> None:
+    """Every kind of tile, set, moved, added and removed in any order, and saved each time."""
+    rng, fx = random.Random(seed), json.loads(browser_compiler.FIXTURES.read_text())
+    ctx = browser_compiler._context(fx, None)
+    some = [[{"entity": e} for e in rng.sample(sorted(ctx.entities), 4)] for _ in range(2)]
+    own: dict[str, Any] = {}
+    for _ in range(12):
+        for entity in rng.sample(sorted(ctx.entities), 5):
+            ctx.entities[entity].state = rng.choice(["on", "off", "unavailable", "5"])
+        pages = [{"tiles": copy.deepcopy(p)} for p in some]
+        saved = json.loads(json.dumps(documents.settle(SPEC_SCHEMA({"layout": "flow", "pages": pages, **own}), ctx)))
+        own = {k: saved[k] for k in documents.OWN}
+        whole = documents._joined(own["document"], own["places"])
+        for tid, part in own["parts"].items():
+            assert documents._mark(documents._taken(whole, tid, part), part["tile"].get("entity")) == part["mark"], part
+        page = rng.choice(some)
+        match rng.choice(["set", "set", "set", "add", "move", "remove"]):
+            case "set" if page:
+                k = rng.randrange(len(page))
+                page[k] = _asked(rng, page[k])
+            case "add":
+                page.insert(rng.randint(0, len(page)), {"entity": rng.choice(sorted(ctx.entities))})
+            case "move" if page:
+                rng.choice(some).append(page.pop(0))
+            case "remove" if page:
+                page.pop()
+
+
 async def test_words_and_readings_are_those_of_the_grid(hass: HomeAssistant) -> None:
     new, grid = [(await _screens(hass, {**SPEC, "layout": k}))["seven"] for k in ("flow", "grid")]
-    assert _values(hass, new) == _values(hass, grid)
+    values, old = _values(hass, new), _values(hass, grid)
+    for key in [k for k in old if k not in values]:  # a number stands apart from its words
+        tid = key.removesuffix(".txt")
+        if f"{tid}.num" in values:
+            parts = [values.pop(f"{tid}.{k}") for k in ("num", "unit")]
+            values[key] = " ".join(p for p in parts if p)
+        else:
+            now, mode = (values.pop(f"{tid}.{k}") for k in ("now", "mode"))
+            values[key] = f"{mode.removeprefix('· ')} · {now}"
+    assert values == old
+
+
+async def test_a_reading_that_is_no_number_is_words_and_a_player_always_has_its_key(hass: HomeAssistant) -> None:
+    spec = {"layout": "flow", "tiles": ["sensor.outside", {"entity": "media_player.tv", "size": "2x1"}]}
+    hass.states.async_set("media_player.tv", "playing", {"supported_features": 152461})
+    screen = (await _screens(hass, spec))["wall"]
+    for state, said in {"-4.25": ("-4,25", "°C"), "unavailable": ("", "Nicht verfügbar"), "12": ("12", "°C")}.items():
+        hass.states.async_set("sensor.outside", state, CELSIUS)
+        values = _values(hass, screen)
+        assert (values["t0.num"], values["t0.unit"]) == said
+    for state in ("playing", "paused", "idle", "off", "standby", "buffering", "unavailable", "unknown"):
+        hass.states.async_set("media_player.tv", state, {})
+        assert _values(hass, screen)["t1.pp"].strip(), state
+    hass.states.async_remove("media_player.tv")
+    assert _values(hass, screen)["t1.pp"].strip()
 
 
 async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: HomeAssistant) -> None:
     new = (await _screens(hass, SPEC))["three"]["document"]["components"]
     grid = (await _screens(hass, {**SPEC, "layout": "grid"}))["seven"]["document"]["components"]
-    assert all(new[k] == grid[k] for k in ("dimmer", "climate"))
+    assert new["dimmer"] == grid["dimmer"]
+    keys = [[k for k in c["climate"]["root"]["children"][1]["children"] if k["type"] == "button"] for c in (new, grid)]
+    assert keys[0] == keys[1]
 
 
 async def test_the_sheets_of_many_tiles_are_one_layer(hass: HomeAssistant) -> None:
@@ -244,13 +338,13 @@ async def test_a_moved_tile_stays_and_a_new_one_is_made(hass: HomeAssistant) -> 
     saved = await _settled(hass, SPEC)
     pages = pages_of(saved)
     pages[0]["tiles"] = [*pages[0]["tiles"][::-1][:-1], {"entity": "light.kitchen", "name": "Neu"}]
-    saved["parts"]["t1"]["bindings"]["t1.txt"]["template"] = "meins"  # by hand
+    saved["parts"]["t1"]["bindings"]["t1.num"]["template"] = "meins"  # by hand
     _nodes(saved)["t1"]["min-height"] = "30mm"
     moved = await _settled(hass, {**SPEC, "pages": pages}, saved)
     assert sorted(k["id"] for k in documents._grids(moved["document"])[0]["children"]) == [f"t{n}" for n in range(5)]
     assert (
         _nodes(moved)["t3"]["min-height"] == "30mm"
-        and moved["parts"]["t3"]["bindings"]["t3.txt"]["template"] == "meins"
+        and moved["parts"]["t3"]["bindings"]["t3.num"]["template"] == "meins"
     )
     assert moved["parts"]["t4"]["tile"]["name"] == "Neu" and not (await _screens(hass, moved))["seven"]["dead"]
     back = await _settled(hass, {**SPEC, "pages": [{**p, "tiles": p["tiles"][::-1]} for p in pages_of(moved)]}, moved)
@@ -267,10 +361,11 @@ async def test_a_changed_device_renews_its_tile_but_not_one_changed_by_hand(hass
     nodes = _nodes(renewed)
     assert nodes["t0"] == _nodes(saved)["t0"] and nodes["t2"] == _nodes(saved)["t2"]
     assert "Anders" in json.dumps(nodes["t1"]) and "Deckenlampe" in json.dumps(_nodes(saved)["t1"])
-    with pytest.raises(vol.Invalid, match="changed by hand"):
+    with pytest.raises(vol.Invalid, match="changed by hand") as refused:
         await documents.async_settled(
             hass, {**SPEC, "pages": [{"tiles": [{"entity": "light.desk", "name": "X"}]}]}, saved
         )
+    assert refused.value.translation_placeholders == {"name": "Anders"}
 
 
 SAVED_HOME = {
@@ -401,10 +496,12 @@ async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssista
 async def test_a_large_screen_enlarges_what_is_in_a_tile_and_no_line_grows_without_end(hass: HomeAssistant) -> None:
     screens = await _screens(hass, SPEC)
     doc, small = screens["seven"]["document"], screens["three"]["document"]
-    assert (doc["classes"]["state"]["font"], small["classes"]["state"]["font"]) == ("body", "label")
+    assert (doc["classes"]["state"]["font"], small["classes"]["state"]["font"]) == ("title", "label")  # two rows a page
+    many = (await _screens(hass, {"layout": "flow", "tiles": ["sensor.outside"] * 9}))["seven"]["document"]["classes"]
+    assert (many["count"]["font"], doc["classes"]["count"]["font"]) == ("title", "numeral")
     keys = [d["components"]["climate"]["root"]["children"][1].get("max-width") for d in (doc, small)]
     assert keys == ["50mm", None]  # minus and plus stay near the number
-    assert all(k["max-height"] in ("18mm", "21mm", "39mm") for g in documents._grids(doc) for k in g["children"])
+    assert all(k["max-height"] in ("30mm", "35mm", "65mm") for g in documents._grids(doc) for k in g["children"])
 
 
 async def test_controls_stand_beside_the_name_where_that_saves_a_page(hass: HomeAssistant) -> None:

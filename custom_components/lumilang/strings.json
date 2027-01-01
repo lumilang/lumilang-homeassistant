@@ -1017,6 +1017,9 @@
     },
     "studio_design_refused": {
       "message": "This Home Assistant cannot show the design. Open it in the studio, save it again and send it."
+    },
+    "tile_by_hand": {
+      "message": "The tile \"{name}\" was changed by hand. Its settings can no longer be changed. Remove it, save, and add it again."
     }
   },
   "issues": {

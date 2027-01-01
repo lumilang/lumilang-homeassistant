@@ -126,7 +126,7 @@ function spacer(k: Obj): Obj {
   return { type: type === "label" ? "label" : "box", width: width ?? "fill", text, "text-align": textAlign, font, class: [...asList(k.class), "mk_ghost"] };
 }
 
-const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{floor\(page\) < (\d+) \|\| floor\(page\) >= (\d+)\}$/;
+const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{(?:floor\(page\) < (\d+))?(?: \|\| )?(?:floor\(page\) >= (\d+))?\}$/;
 /**
  * A document of every page (spec.py `_paged_document`) as page `page` alone, the shape the marks are laid over: the
  * other pages' nodes gone, this page's grid named `grid` and its focus holder unwrapped. Any other document as it is.
@@ -134,7 +134,7 @@ const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{floor\(page\) < (\d+)
 export function onePage(doc: Obj, page: number): Obj {
   const on = (n: Obj): number | null => {
     const hidden = typeof n?.hidden === "string" ? n.hidden : "", m = OTHER.exec(hidden), range = BEYOND.exec(hidden);
-    return m ? +m[1] : range ? (page >= +range[1] && page < +range[2] ? page : -1) : null; // a page of a document goes on over a range
+    return m ? +m[1] : range ? (page >= +(range[1] ?? 0) && page < +(range[2] ?? Infinity) ? page : -1) : null; // a page of a document goes on over a range, the first and the last open to one side
   };
   const walk = (n: Obj): Obj[] => {
     if (!n || typeof n !== "object" || Array.isArray(n)) return [n];
@@ -229,7 +229,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   };
 
   if (wrap) {
-    const cards: Obj[] = grid.children;
+    const empty = s.layout === "flow" && !laid.tiles.length; // its text makes way for the "+", as wide as a column
+    const cards: Obj[] = empty ? [] : grid.children;
     const carousel = s.layout === "carousel";
     // A tile in the scroller: a box of the span (or width) it had, holding the tile and the marks over it.
     const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
@@ -247,7 +248,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
     if (plus && last) Object.assign(plus, { height: last.height, "min-height": last["min-height"], "max-height": last["max-height"] });
     if (plus && !(last && trailingCell(laid, s.columns, "flow").col === 0) && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
     const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-    return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, children: wrapped } : k)) } };
+    return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, ...(empty ? { type: "row", columns: s.columns, gap: mm(GAP) } : {}), children: wrapped } : k)) } };
   }
 
   // A tile's node: in the grid, or in the grid beside a split page's first tile.
