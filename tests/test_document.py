@@ -422,6 +422,16 @@ async def test_controls_stand_beside_the_name_where_that_saves_a_page(hass: Home
     assert lamp_node["when"]["regular"]["type"] == "row" and "type" not in _nodes_of(few["three"])[0]["when"]["regular"]
 
 
+async def test_a_thermostat_alone_on_its_page_fills_it_and_is_made_again_beside_another(hass: HomeAssistant) -> None:
+    alone = await _settled(hass, {"layout": "flow", "tiles": [{"entity": "climate.living", "size": "2x2"}]})
+    screen = (await _screens(hass, alone))["seven"]
+    assert _values(hass, screen)["t0.now"] == "20,5"  # its large number, with the language's decimal mark
+    assert '"display"' in json.dumps(alone["document"]["root"]) and alone["parts"]["t0"]["rows"] == 9
+    tiles = [*pages_of(alone)[0]["tiles"], "sensor.outside"]
+    two = await _settled(hass, {"layout": "flow", "tiles": tiles}, alone)
+    assert two["parts"]["t0"]["rows"] == 3 and '"display"' not in json.dumps(two["document"]["root"])
+
+
 def _nodes_of(screen: dict[str, Any]) -> list[dict[str, Any]]:
     return documents._grids(screen["document"])[0]["children"]
 

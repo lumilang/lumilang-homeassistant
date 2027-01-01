@@ -645,9 +645,6 @@ def _hints(
         if features and "color" in features and "brightness" not in features:
             msg = "colour is shown with brightness on a light: without it the tile is a plain toggle"
             out.append({"severity": "warning", "code": "features_unmet", "message": msg, **at})
-        if tile.get("features") is not None and str(entity or "").split(".")[0] != "light":
-            msg = "shown features apply to lights for now; other tiles show all they have"
-            out.append({"severity": "info", "code": "features_pending", "message": msg, **at})
     return out
 
 

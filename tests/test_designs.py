@@ -30,6 +30,7 @@ from custom_components.lumilang.designs import (
     DesignNotFound,
     DesignStore,
     VersionNotFound,
+    pages_of,
     spec_of,
     view,
 )
@@ -114,9 +115,8 @@ async def test_the_first_open_makes_one_display_once(hass, hass_storage):
     store = DesignStore(hass)
     await store.async_load()
     made = await store.async_seed()
-    assert (made["name"], made["board"], made["spec"]["pages"]) == (
-        "Clock (sample)", "dlc35010r", [{"tiles": [{"tile": "clock"}]}],
-    )  # fmt: skip
+    assert (made["name"], made["board"], made["spec"]["layout"]) == ("Clock (sample)", "dlc35010r", "flow")
+    assert pages_of(made["spec"]) == [{"tiles": [{"tile": "clock"}]}]
     assert await store.async_seed() is None
     await store.async_delete(made["id"])
     again = DesignStore(hass)
@@ -518,7 +518,7 @@ async def test_compile_says_how_a_board_takes_a_design(hass, ws):
 async def test_compile_says_what_is_not_shown_yet(hass, ws):
     tile = {"entity": "switch.fan", "hold": {"page": 1}, "features": [], "while": [{"state": "on", "color": "fg"}]}
     result = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [tile]}]}, board="dlc35010r")
-    assert {f["code"] for f in result["findings"]} == {"hold_pending", "features_pending", "while_pending"}
+    assert {f["code"] for f in result["findings"]} == {"hold_pending", "while_pending"}
     bad = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [{**tile, "while": [{}]}]}]})
     assert not bad["ok"]
 

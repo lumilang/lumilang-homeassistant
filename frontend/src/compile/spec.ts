@@ -1324,9 +1324,6 @@ function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, num
     if (truthy(features) && features.includes("color") && !features.includes("brightness")) {
       out.push({ severity: "warning", code: "features_unmet", message: "colour is shown with brightness on a light: without it the tile is a plain toggle", ...at });
     }
-    if (t.features != null && String(entity || "").split(".")[0] !== "light") {
-      out.push({ severity: "info", code: "features_pending", message: "shown features apply to lights for now; other tiles show all they have", ...at });
-    }
   });
   return out;
 }

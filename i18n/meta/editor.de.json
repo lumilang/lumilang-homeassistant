@@ -3060,11 +3060,6 @@
     "review": "machine",
     "by": "legacy"
   },
-  "finding.features_pending": {
-    "sha": "877eff28e767",
-    "review": "machine",
-    "by": "legacy"
-  },
   "finding.verify_unavailable": {
     "sha": "94e25a980086",
     "review": "machine",

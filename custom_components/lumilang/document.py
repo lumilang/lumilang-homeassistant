@@ -42,6 +42,7 @@ CONTROLS = {
     "brightness_pct": "brightness", "color_temp_kelvin": "white", "hs_color": "colour", "volume_level": "volume",
     "media_play": "play", "todo.": "items",
 }  # fmt: skip
+WHOLE = ("weather.", "climate.")  # what has a form of its own where it is alone, its number large
 GROWS = 1.5  # how far a line may grow past its mm: a page of few tiles ends above the screen's foot
 # A large screen is read from further away: what its tiles look like there.
 LARGER = {
@@ -166,6 +167,17 @@ class Cell:
         return _tall(rows)
 
 
+class Whole(Cell):
+    """The room of a weather or thermostat tile that is alone on its page: all of it, down to a 2.4" screen's."""
+
+    columns, rows, column_mm, focus, room_mm = 1, 1, 50.0, True, 31.0
+
+
+def _alone(page: dict[str, Any]) -> bool:
+    tiles = page["tiles"]
+    return len(tiles) == 1 and tiles[0].get("size") == "2x2" and tiles[0].get("entity", "").startswith(WHOLE)
+
+
 def _grids(document: dict[str, Any]) -> list[dict[str, Any]]:
     return [k for k in document["root"]["children"] if str(k.get("id")).startswith("grid")]
 
@@ -250,9 +262,11 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
     lib: set[str] = set()
 
     def make(tile: dict[str, Any], tid: str) -> Tile:
-        cell = Cell()
+        cell = Whole() if alone else Cell()
         t = specs._tile(tile, tid, cell, ctx, titles, mdi=True, dpi=MADE_ON.dpi, lib=lib, card=card)
-        if tile.get("tile") == "lumilang":
+        if alone:
+            t.rows = 9  # as high as the page
+        elif tile.get("tile") == "lumilang":
             t.rows = max(t.rows, specs.drawn_cells(tile["node"], cell, MADE_ON.dpi)[0])
         elif t.rows == 2 and t.node["type"] in ROWS:  # in one line, or a row lower, where the page is short of room
             t.rows, t.low = (3, 2) if tile.get("size") == "2x2" else (2, int(t.size == "2x1"))
@@ -274,11 +288,12 @@ def settle(spec: dict[str, Any], ctx: specs.Context, card: bool = False) -> dict
         return _mark(_taken(old or {}, tid, part), part["tile"].get("entity")) != part["mark"]
 
     for page in asked:
-        tiles, fresh = [], []
+        tiles, fresh, alone = [], [], _alone(page)
         for k, tile in enumerate(page["tiles"]):
             if tile.get("page", 0) > len(asked):
                 raise specs.SpecError(f"a page tile shows page {tile['page']}; the design has {len(asked)}")
-            facts = _facts(ctx, tile, titles)
+            if (facts := _facts(ctx, tile, titles)) is not None and alone:
+                facts = [*facts, "alone"]  # one that is no longer so is made again
             tid = part_of(tile)
             part = left.pop(tid) if tid else None
             place = f"t{len(parts)}"

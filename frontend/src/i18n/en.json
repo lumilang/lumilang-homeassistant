@@ -675,7 +675,6 @@
   "finding.compile": "This screen doesn't compile: {detail}",
   "finding.hold_pending": "{name}: the hold action is saved, and works once the panel's tiles support it.",
   "finding.while_pending": "{name}: the looks are saved, and show once the panel's tiles support them.",
-  "finding.features_pending": "{name}: what it shows is saved, and applies once the panel's tiles support it.",
   "finding.verify_unavailable": "The full panel check isn't available; the basic checks passed.",
   "inspector.needs_size": "Needs a {size} tile. Tick it to make the tile {size}.",
   "inspector.needs_board": "Needs a {size} tile, which this panel can't show.",

@@ -549,6 +549,19 @@ describe("the editor", () => {
     expect(glass()).toBe(narrow);
   }, 20000);
 
+  it("moves a wide tile of a document at every step, past the small ones that fill its line", async () => {
+    const tiles_ = [{ entity: "light.kitchen_ceiling", size: "2x1" }, { entity: "switch.coffee" }, { entity: "sensor.hallway_temp" }, { entity: "light.living_floor", size: "2x1" }];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: tiles_ }] } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(4);
+    const lamp = () => tiles().findIndex((t) => t.getAttribute("aria-label")!.includes("Ceiling"));
+    fireEvent.click(tiles()[0]);
+    for (const place of [2, 3]) {
+      fireEvent.click(await screen.findByRole("button", { name: "Move later" }));
+      await waitFor(() => expect(lamp()).toBe(place));
+    }
+  });
+
   it("moves, resizes, removes and undoes from the keyboard alone", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
