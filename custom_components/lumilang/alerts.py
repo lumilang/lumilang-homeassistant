@@ -33,7 +33,7 @@ from .display import Display
 from .lumilang import check_document
 from .panel import DisplayPanel
 from .spec import SpecError, async_texts, device_entry_ids
-from .tiles import SHEET_EDGE, SHEET_FILL, no_answer
+from .tiles import SHEET_EDGE, SHEET_FILL, reasons
 from .values import check, cmp, pick
 
 _LOGGER = logging.getLogger(__name__)
@@ -226,12 +226,8 @@ def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "", p
         old, fresh = f"{AGE} > {PICTURE_STAND_SECONDS}", f"{AGE} <= {PICTURE_STAND_SECONDS}"
         shown = [picture | {"age": AGE, "hidden": f"{{{PICTURE} == '' || {old}}}"}]
         # In its place: when the last new picture came, that the camera sends none, or for how long none came (HA-170).
-        why = no_answer(f"{PICTURE} == ''", AGE, f"'{picture_old} '", f"'{no_picture}'")
         said = {"type": "label", "style": {"font": "body", "color": "muted"}, "width": "fill", "text-align": "center"}
-        lines = [
-            said | {"text": f"{{{SINCE}}}", "hidden": f"{{{SINCE} == ''}}"},
-            said | {"text": why, "hidden": f"{{{SINCE} != ''}}"},
-        ]
+        lines = reasons(said, SINCE, f"{PICTURE} == ''", AGE, picture_old, no_picture)
         gone = {"type": "col", "width": w, "height": h, "align": "center", "justify": "center", "children": lines}
         shown.append(gone | {"hidden": f"{{{PICTURE} != '' && {fresh}}}"})
         if dismissible:  # a tap on it closes the alert, as on a camera's full-screen picture  @req HA-170

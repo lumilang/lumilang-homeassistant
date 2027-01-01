@@ -100,17 +100,16 @@ def test_a_picture_without_an_answer_says_for_how_long_and_blames_no_camera(lang
     texts = json.loads((Path(tiles.__file__).parent / "translations" / f"{language}.json").read_text("utf-8"))
     ctx = Context(CTX_CAM.entities, CTX_CAM.translations, CTX_CAM.temp_unit, texts["config_panel"]["panel"])
     screen = compile_spec({"tiles": [{"entity": "camera.door", "size": "2x2"}]}, BOARDS["800x480"], ctx)
-    assert screen["state"]["t0.old"] == {"en": "No new picture for ", "de": "Kein neues Bild seit "}[language]
+    assert screen["state"]["t0.old"] == {"en": "No new picture for", "de": "Kein neues Bild seit"}[language]
     doc = screen["document"]
-    nodes = [*_walk(doc["components"]), *_walk(doc.get("layers", []))]
-    said = {n["text"] for n in nodes if "floor(" in str(n.get("text"))}
-    none = "pic_on == 0 || pic == ''"
-    assert (
-        f"{{{none} ? why : old}}{{{none} ? '' : pic_age < 120 ? pic_age : floor(pic_age / 60)}}"
-        f"{{{none} ? '' : pic_age < 120 ? ' s' : ' min'}}"
-    ) in said
-    full = "{t0.big == '' ? t0.why : t0.old}{t0.big == '' ? '' : t0.big_age < 120"
-    assert any(text.startswith(full) for text in said)
+    for nodes, old, age, none in (
+        (doc["components"], "{old}", "pic_age", "pic_on == 0 || pic == ''"),
+        (doc["layers"], "{t0.old}", "t0.big_age", "t0.big == ''"),
+    ):
+        said = next(n for n in _walk(nodes) if str(n.get("text")).startswith(old))
+        assert said["text"] == f"{old} {{{age} < 120 ? {age} : floor({age} / 60)}}{{{age} < 120 ? ' s' : ' min'}}"
+        assert said["hidden"].endswith(f"!= '' || {none}}}")  # in turn with what Home Assistant says of the camera
+        assert any(str(n.get("hidden")).endswith(f"!= '' || !({none})}}") for n in _walk(nodes))
 
 
 def test_the_picture_is_asked_for_only_while_the_camera_has_one():
