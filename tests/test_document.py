@@ -153,10 +153,10 @@ def test_the_editor_arranges_as_the_document() -> None:
     boards = {"compact": (48, 36), "regular": (74, 49), "wide": (150, 90), "portrait": (49, 74)}
     for shape, mm in boards.items():
         assert documents.size_class(*mm) == shape
-        for n in (1, 2, 3, 5, 8, 13, 20):
+        for n in (0, 1, 2, 3, 5, 8, 13, 20):
             sizes = [(rng.choice((1, 1, 2)), rng.choice((1, 1, 2, 3))) for _ in range(n)]
             columns, places = documents.arrange(sizes, shape)
-            pages = [[i for i, p in enumerate(places) if p.page == k] for k in range(places[-1].page + 1)]
+            pages = [[i for i, p in enumerate(places) if p.page == k] for k in sorted({p.page for p in places})]
             cases.append({"mm": mm, "sizes": sizes, "columns": columns, "pages": pages})
     said = json.dumps(cases) + "\n"
     path = Path(__file__).parent / "fixtures/arranged.json"
@@ -173,7 +173,13 @@ async def test_words_and_readings_are_those_of_the_grid(hass: HomeAssistant) -> 
 async def test_a_light_and_a_heating_are_as_easy_to_hit_as_in_the_grid(hass: HomeAssistant) -> None:
     new = (await _screens(hass, SPEC))["seven"]["document"]["components"]
     grid = (await _screens(hass, {**SPEC, "layout": "grid"}))["seven"]["document"]["components"]
-    assert new["dimmer"] == grid["dimmer"] and new["climate"] == grid["climate"]
+
+    def plain(v: Any) -> Any:  # without what a wide screen enlarges
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items() if k != "when"}
+        return [plain(x) for x in v] if isinstance(v, list) else v
+
+    assert all(plain(new[k]) == plain(grid[k]) for k in ("dimmer", "climate"))
 
 
 async def test_the_sheets_of_many_tiles_are_one_layer(hass: HomeAssistant) -> None:
@@ -387,3 +393,22 @@ async def test_an_imported_document_is_asked_about_as_any_file(hass: HomeAssista
     del saved["parts"]["t0"]
     with pytest.raises(vol.Invalid, match="does not go with"):
         await store.async_import_yaml("K", yaml.safe_dump(saved), pictures=True, controls=True)
+
+
+async def test_a_wide_screen_enlarges_what_is_in_a_tile_and_no_line_grows_without_end(hass: HomeAssistant) -> None:
+    doc = (await _screens(hass, SPEC))["seven"]["document"]
+    assert doc["classes"]["state"]["when"] == {"wide": {"font": "body"}} and "wide" in doc["classes"]["chip"]["when"]
+    keys = doc["components"]["climate"]["root"]["children"][1]
+    assert keys["when"]["wide"] == {"max-width": "50mm"}  # minus and plus stay near the number
+    tiles = [k for g in documents._grids(doc) for k in g["children"]]
+    assert all(k["max-height"] in ("18mm", "39mm") for k in tiles)
+
+
+async def test_a_wide_screen_that_is_regular_too_undoes_what_regular_says(hass: HomeAssistant) -> None:
+    """A 7" screen has both size classes, a 10" one only the wide one: both show a tile on the same page."""
+    doc = (await _screens(hass, SPEC))["seven"]["document"]
+    for node in [*documents._grids(doc), *(k for g in documents._grids(doc) for k in g["children"])]:
+        when = node.get("when", {})
+        for shape in ("wide", "portrait"):
+            for key in when.get("regular", {}).keys() - when.get(shape, {}).keys():
+                assert when["regular"][key] == node.get(key), (node.get("id"), shape, key)
