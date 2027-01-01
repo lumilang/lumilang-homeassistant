@@ -601,6 +601,18 @@ describe("the editor", () => {
     }
   });
 
+  it("steps a tile over one that holds a chosen cell", async () => {
+    const tiles_ = [{ entity: "switch.coffee", at: [0, 0] }, { entity: "light.kitchen_ceiling", size: "2x1", at: [0, 1] }];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: tiles_ }] } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    const lamp = () => tiles().findIndex((t) => t.getAttribute("aria-label")!.includes("Ceiling"));
+    fireEvent.click(tiles()[1]);
+    await waitFor(() => expect(tiles()[1].classList.contains("sel")).toBe(true));
+    fireEvent.keyDown(tiles()[1], { key: "ArrowLeft" });
+    await waitFor(() => expect(lamp()).toBe(0));
+  });
+
   it("moves, resizes, removes and undoes from the keyboard alone", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);

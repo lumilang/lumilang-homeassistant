@@ -61,7 +61,7 @@ export const TABS_BELOW = 1010;
 /** `k`: how much the picture was scaled down (fitGhost); aiming uses the tile's glass size, `w/k` × `h/k`. */
 type Ghost = { url?: string; w: number; h: number; ox: number; oy: number; k?: number };
 type Drag = { entity?: string; from?: number; x: number; y: number; target: DropTarget | null; ghost?: Ghost | null; landing?: Landing | null };
-type Spot = ops.Place & { cell?: Cell };
+type Spot = ops.Place & { cell?: Cell; past?: number }; // `past`: the page's tile that gives up its chosen cell for it
 type Pick = { anchor: DOMRect; at?: Spot; replace?: number; domainFirst?: string };
 
 const TYPING = (el: Element | null) => !!el && (["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName) || (el as HTMLElement).isContentEditable);
@@ -792,7 +792,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (from.page === to.page && (to.i === from.i || to.i === from.i + 1)) return;
     // The last page's only tile onto the trailing new page would leave an empty page behind, and move nothing.
     if (to.page >= d.pages.length && from.page === d.pages.length - 1 && d.pages[from.page].tiles.length === 1) return;
-    const moved = ops.moveTile(withPage(d, to.page), from, to);
+    const held = withPage(d, to.page), moved = ops.moveTile(to.past == null ? held : ops.placeTile(held, { page: to.page, i: to.past }, undefined), from, to);
     const i = from.page === to.page && from.i < to.i ? to.i - 1 : Math.min(to.i, moved.pages[to.page].tiles.length - 1);
     // Onto a cell it keeps that cell; anywhere else it takes the first free one.
     const next = ops.placeTile(moved, { page: to.page, i }, to.cell);
@@ -808,6 +808,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const was = order(d), to = (k: number) => ({ page: at.page, i: k > at.i ? k + 1 : k });
     for (let k = Math.max(0, Math.min(last, at.i + step)); k >= 0 && k <= last && k !== at.i; k += Math.sign(step)) {
       if (order(ops.moveTile(d, at, to(k))) !== was) return moveTo(index, to(k));
+    }
+    // Cells chosen before hold the two where they are: they give them up.
+    for (let k = at.i + step; k >= 0 && k <= last; k += Math.sign(step)) {
+      const loose = ops.placeTile(ops.placeTile(d, at, undefined), { page: at.page, i: k }, undefined);
+      if (order(ops.moveTile(loose, at, to(k))) !== order(loose)) return moveTo(index, { ...to(k), past: k });
     }
   };
   const resize = (index: number, size: Size) => {

@@ -49,9 +49,6 @@ for (const lang of ["en", "de"]) for (const W of [1280, 1180, 1024, 900, 820]) f
     const b = await page.getByRole("button", { name: label, exact: true }).first().boundingBox();
     if (!b || b.height > 44) fail(`"${label}" is not on one line (${b ? b.height.toFixed(0) : "absent"} px high)`);
   }
-  const count = () => page.locator(".glass .tile.hit").count();
-  const pagesOf = async () => Number(await page.locator("section.center").first().getAttribute("data-pages"));
-  const before = await count(), pagesBefore = await pagesOf();
   if (wide) {
     const row = page.locator(`[role="listitem"]`).filter({ hasText: "Desk lamp" }).first();
     const from = await row.boundingBox();
@@ -64,7 +61,8 @@ for (const lang of ["en", "de"]) for (const W of [1280, 1180, 1024, 900, 820]) f
       await page.waitForTimeout(300);
       await page.mouse.up();
       await page.waitForTimeout(800);
-      if ((await count()) !== before + 1) fail(`dragging a device onto the glass added ${(await count()) - before} tiles`);
+      // It stands where it was dropped; the tiles after it move on, the last of a full screen to the next one.
+      if (!(await page.locator('.glass .tile.hit[aria-label^="Desk lamp"]').count())) fail("the device dragged onto the glass is not on it");
     }
   } else {
     await page.getByRole("tab", { name: S.devices }).first().click().catch(async () => { await page.getByRole("button", { name: S.devices }).last().click(); });

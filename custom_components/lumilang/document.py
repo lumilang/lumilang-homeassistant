@@ -643,12 +643,12 @@ def _round(component: dict[str, Any]) -> dict[str, Any]:
         if "now" in component.get("params", {}):  # a thermostat's own temperature, large in the icon's place
             now = {"type": "label", "style": {"font": "numeral", "color": "fg"}, "text": {"param": "now"}}
             unit = {"type": "label", "class": "status", "text": {"param": "unit"}}
-            read = {"type": "row", "gap": "0.7mm", "align": "start", "justify": "center", "width": "fill"}
+            read = {"type": "row", "gap": "0.5mm", "align": "start", "justify": "center", "width": "fill"}
             on(
                 chip,
-                at=[50, 79],
+                at=[50, 77],
                 width="60%",
-                height="11mm",
+                height="10mm",
                 children=[read | {"children": [now, unit]}],
                 **{"class": "open"},
             )

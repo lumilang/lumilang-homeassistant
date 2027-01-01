@@ -179,7 +179,7 @@ try {
 
   const big = await open("stress30");
   await check("Edit layout: a finger keeps the grip while its tile goes to another row, and the size it showed is the one made", async () => {
-    const tile = big.page.locator(S('.glass .tile.hit[data-index="2"]')), y = async () => Math.round((await tile.boundingBox()).y);
+    const tile = big.page.locator(S('.glass .tile.hit[data-index="3"]')), y = async () => Math.round((await tile.boundingBox()).y);
     await big.touch.tap(await centre(tile));
     await settle(big.page);
     const at = await y(), b = await tile.boundingBox(), grip = await centre(big.page.locator(S(".glass .tile.hit.sel .handle")));
