@@ -127,7 +127,7 @@ export function LimitDialog({ limit: now, field, onSend, onClose }: { limit: Lim
             <li>{t("ai.limit.step_set", { least: String(LEAST), advice: String(ADVICE) })}</li>
             <li>{t("ai.limit.step_end")}</li>
           </ol>}
-          <p class="fine"><a href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
+          <p class="fine"><a class="own-line" href={limitDocs(hass.language)} target="_blank" rel="noopener">{t("ai.limit.docs")}</a></p>
         </>}
     </Dialog>
   );
@@ -145,4 +145,15 @@ export function LimitWarning({ limit, unseen, onOpen }: { limit: Limit | null; u
       <button type="button" class="btn" onClick={onOpen}>{t("ai.limit.how")}</button>
     </div>
   );
+}
+
+/** The documentation on which model to choose, in the person's language. */
+const modelDocs = (language?: string) => limitDocs(language).replace("#token-limit", "");
+
+/** One quiet sentence where the AI draws the screen itself with a Haiku, which does badly at it; nothing is blocked. It adds
+ * tiles well, so nothing is said there. */
+export function ModelHint({ limit }: { limit: Limit | null }) {
+  const { t, hass } = useApp();
+  if (!/haiku/i.test(limit?.model ?? "")) return null;
+  return <p class="ai-note"><Icon name="information-outline" /><span>{t("ai.hint.haiku")}<a class="own-line" href={modelDocs(hass.language)} target="_blank" rel="noopener">{t("ai.hint.haiku_how")}</a></span></p>;
 }

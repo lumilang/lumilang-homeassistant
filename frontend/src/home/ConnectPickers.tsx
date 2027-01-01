@@ -21,12 +21,15 @@ export function controlLabel(t: T, control: string): string {
 }
 
 /** One thing a line can be connected to: `id` is what is kept, `text` what is said and searched. */
-export interface Choice { id: string; text: string; now?: string; likely?: boolean; safety?: boolean }
+export interface Choice { id: string; text: string; /** What it says now; worked out only for a row that is listed. */ now?: () => string; likely?: boolean; safety?: boolean; /** Of another kind than what is asked: found by its name alone. */ unlike?: boolean }
 
 /** The pressed one goes with the choice made: the line it belongs to has the focus then, not the top of the page. */
 export const toLine = (e: Event) => (e.currentTarget as HTMLElement).closest(".crow")?.querySelector<HTMLElement>(".crow-head")?.focus();
 
-/** The one way to choose, for a value and for a button: what fits well as a list, everything else by typing. What is
+/** How many of the devices that are no likely match are listed before anything is typed. */
+const LISTED = 200;
+
+/** The one way to choose, for a value and for a button: what fits well first, all others under it, and typing to find one. What is
  * chosen stands on the line above and is not said again. */
 export function Pick({ choices, value, label, onChange }: { choices: Choice[]; value: string; label: string; onChange: (id: string) => void }) {
   const { t } = useApp();
@@ -34,13 +37,22 @@ export function Pick({ choices, value, label, onChange }: { choices: Choice[]; v
   const terms = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const others = choices.filter((c) => c.id !== value);
   const found = terms.length ? others.filter((c) => terms.every((w) => `${c.text} ${c.id}`.toLowerCase().includes(w))) : others.filter((c) => c.likely).slice(0, 4);
+  const rest = terms.length ? [] : others.filter((c) => !found.includes(c) && !c.unlike).sort((a, b) => a.text.localeCompare(b.text));
+  const line = (c: Choice, now = c.now?.()) => <button type="button" key={c.id} class="cpick-row" data-choice={c.id} onClick={(e) => { toLine(e); setFilter(""); onChange(c.id); }}>
+    <span>{c.text}{c.safety && <small> · {t("connect.asks")}</small>}</span>{now && <b>{now}</b>}</button>;
   return (
     <div class="cpick">
       <input class="inp" type="search" aria-label={t("connect.search_for", { what: label })} placeholder={t(value ? "connect.search_other" : "connect.search")} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
       {!!found.length && <div class="cpick-list" role="group" aria-label={t(terms.length ? "connect.found" : "adopt.suggested", { n: found.length })}>
-        {found.slice(0, 30).map((c) => <button type="button" key={c.id} class="cpick-row" data-choice={c.id} onClick={(e) => { toLine(e); setFilter(""); onChange(c.id); }}>
-          <span>{c.text}{c.safety && <small> · {t("connect.asks")}</small>}</span>{c.now && <b>{c.now}</b>}</button>)}
+        {found.slice(0, 30).map((c) => line(c))}
       </div>}
+      {!!rest.length && <>
+        <span class="muted cpick-more">{t(found.length ? "connect.other_devices" : "connect.all_devices")}</span>
+        <div class="cpick-list all" role="group" aria-label={t(found.length ? "connect.other_devices" : "connect.all_devices")}>
+          {rest.slice(0, LISTED).map((c) => line(c))}
+          {rest.length > LISTED && <span class="muted">{t("connect.type_for_more", { n: rest.length - LISTED })}</span>}
+        </div>
+      </>}
       {!!terms.length && <span class="muted" role="status">{t("connect.found", { n: found.length })}</span>}
       {value && <button type="button" class="btn text cpick-off" onClick={(e) => { toLine(e); onChange(""); }}>{t("connect.disconnect")}</button>}
     </div>
@@ -56,13 +68,29 @@ export function buttonChoices(t: T, hass: Hass | undefined, button: ConnectButto
   }));
 }
 
+/** A value as the tiles write it: a number with the language's decimal mark, nothing made shorter or rounded. */
+export function shownValue(value: unknown, language?: string): string {
+  const s = String(value);
+  if (!/^-?\d+(\.\d+)?$/.test(s) || s.length > 15) return s;
+  return Number(s).toLocaleString(language, { useGrouping: false, minimumFractionDigits: (s.split(".")[1] ?? "").length, maximumFractionDigits: 15 });
+}
+
+/** What an entity says now, in the person's language; one that is away says so, and no unit after it. */
+function nowOf(t: T, hass: Hass, s: Hass["states"][string]): string {
+  if (s.state === "unavailable" || s.state === "unknown") return t("connect.away");
+  const unit = s.attributes.unit_of_measurement, plain = shownValue(s.state, hass.language);
+  return `${(plain === s.state && !unit && hass.formatEntityState?.(s)) || plain}`.slice(0, 24) + (unit ? ` ${unit}` : "");
+}
+
 /** Every entity a value could be read from: Home Assistant's best first, then the rest by name. */
-export function valueChoices(hass: Hass | undefined, need: ConnectNeed): Choice[] {
+export function valueChoices(t: T, hass: Hass | undefined, need: ConnectNeed): Choice[] {
   const all = Object.values(hass?.states ?? {}).filter((s) => need.domain === "*" || s.entity_id.split(".")[0] === need.domain);
   const best = new Map(need.candidates.filter((c) => !c.unlike && c.state !== "unavailable" && c.state !== "unknown").map((c, i) => [c.entity_id, i]));
+  const unlike = new Set(need.candidates.filter((c) => c.unlike).map((c) => c.entity_id)), kind = (u: unknown) => (/^°[CF]$/.test(String(u)) ? "°" : u);
+  const gives = (s: (typeof all)[number]) => !need.unit || kind(s.attributes.unit_of_measurement) === kind(need.unit) || attributesOf(s).length > 0;
   return all.map((s) => {
-    const name = friendlyName(hass!, s.entity_id), room = roomOf(hass!, s.entity_id), unit = s.attributes.unit_of_measurement;
-    return { id: s.entity_id, likely: best.has(s.entity_id), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: `${String(s.state).slice(0, 20)}${unit ? ` ${unit}` : ""}` };
+    const name = friendlyName(hass!, s.entity_id), room = roomOf(hass!, s.entity_id);
+    return { id: s.entity_id, likely: best.has(s.entity_id), unlike: !best.has(s.entity_id) && (unlike.has(s.entity_id) || !gives(s)), text: `${name}${room && !name.includes(room) ? ` · ${room}` : ""}`, now: () => nowOf(t, hass!, s) };
   }).sort((a, b) => (best.get(a.id) ?? 99) - (best.get(b.id) ?? 99) || a.text.localeCompare(b.text));
 }
 

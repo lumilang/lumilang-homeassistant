@@ -333,6 +333,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.presence: Any = None  # wake.PresenceWake, set at setup (HA-131)
         self._sleeper = False  # it has published up/power or said `sleeping`: it reads dn/lumilang/rev when it wakes
         self._held: dict[str, str] = {}  # retained doc and state not yet published because the panel sleeps
+        self._wake_turn = asyncio.Lock()
         self._release_unsub: Callable[[], None] | None = None
         self._rev = 0  # dn/lumilang/rev's `r`, as of the last save
         self._rev_sent: tuple[str, str] | None = None  # the (doc, state) digests the last rev named
@@ -823,11 +824,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     async def async_set_wake(self, source: str, allowed: bool) -> None:  # @req HA-89
         """Switch one wake source on or off: the retained, stamped wake_off list, applied at the panel's next wake."""
-        off = [name for name in self.data.wake_off if name != source] + ([] if allowed else [source])
-        payload = {"wake_off": off, **self.clock.tick().wire()}
-        await self.async_send(DN_POWER, json.dumps(payload), retain=True)
-        self._update(wake_off=off)
-        await self._async_save()
+        async with self._wake_turn:  # all sources go in one list: the next starts from this one's
+            off = [name for name in self.data.wake_off if name != source] + ([] if allowed else [source])
+            payload = {"wake_off": off, **self.clock.tick().wire()}
+            await self.async_send(DN_POWER, json.dumps(payload), retain=True)
+            self._update(wake_off=off)
+            await self._async_save()
 
     @property
     def sleeping(self) -> bool:

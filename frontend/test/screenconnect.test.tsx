@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
 import { groupOf, inOrder, pageNames, pageShown, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo } from "../src/home/connectPlaces";
-import { controlLabel } from "../src/home/ConnectPickers";
+import { controlLabel, shownValue, valueChoices } from "../src/home/ConnectPickers";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
 import { ChangeDesign } from "../src/home/PanelRow";
 import { translator } from "../src/i18n";
@@ -448,6 +448,40 @@ describe("The list by page (HA-145)", () => {
     expect(screen.queryByText(/Use the suggestions/)).toBeNull();
     fireEvent.input(screen.getByRole("searchbox"), { target: { value: "actual" } });
     await waitFor(() => expect(document.querySelector('[data-choice="sensor.noz"]')).toBeTruthy());
+  });
+
+  it("lists every other device under the likely ones, by name, before anything is typed", async () => {
+    const lights = Object.fromEntries(Array.from({ length: 260 }, (_, i) => [`light.l${i}`, { entity_id: `light.l${i}`, state: "on", attributes: { friendly_name: `Lamp ${String(i).padStart(3, "0")}` } }]));
+    const of = (n: number) => (mapping: ConnectMapping): ConnectCheck => ({ ...answer(mapping), needs: [],
+      buttons: [{ key: "lamp", direction: "out", domain: "light", candidates: Object.keys(lights).slice(0, n).reverse().map((e) => ({ entity_id: e, name: (lights as any)[e].attributes.friendly_name, state: "on", safety: false, controls: [`${e}.toggle`], ...(e === "light.l7" ? { score: 3 } : {}) })) }] });
+    for (const n of [12, 260]) {
+      const api: any = { connectCheck: vi.fn(async (input: any) => of(n)(input.mapping ?? { values: {}, controls: {} })), connectScreen: vi.fn() };
+      render(<App.Provider value={{ api, t: translator("en"), toast, hass: { states: lights }, boards: [] } as any}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+      const row = await line("lamp"), all = () => [...row.querySelectorAll(".cpick-list.all [data-choice]")].map((e) => e.getAttribute("data-choice"));
+      expect(screen.getByRole("group", { name: "Suggested" }).textContent).toContain("Lamp 007");
+      expect(all()).toHaveLength(Math.min(n - 1, 200));
+      expect(all().slice(0, 2)).toEqual(["light.l0.toggle", "light.l1.toggle"]);
+      expect(!!screen.queryByText("59 more: type a name to find one.")).toBe(n === 260);
+      fireEvent.input(screen.getByRole("searchbox"), { target: { value: "lamp 003" } });
+      expect(row.querySelector(".cpick-list.all")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("lists for a value with a unit only what can give one, and never what is of another kind", () => {
+    const st = (id: string, unit?: string, more = {}) => ({ entity_id: id, state: "20", attributes: { friendly_name: id, unit_of_measurement: unit, ...more } });
+    const hass: any = { states: Object.fromEntries([st("sensor.a", "°F"), st("sensor.b", "%"), st("sensor.actual", "°C"), st("climate.c", undefined, { temperature: 21 }), st("sun.sun")].map((s) => [s.entity_id, s])) };
+    const need: any = { key: "t", direction: "in", domain: "*", unit: "°C", required: false, safety: false, picked: false, candidates: [{ entity_id: "sensor.actual", unlike: true, state: "20" }] };
+    expect(valueChoices(translator("en"), hass, need).filter((c) => !c.unlike).map((c) => c.id)).toEqual(["climate.c", "sensor.a"]);
+    expect(valueChoices(translator("en"), hass, need)).toHaveLength(5);
+  });
+
+  it("writes a value with the language's decimal mark, and says of a device that is away that it is", () => {
+    expect([shownValue("219.40", "de"), shownValue(1234.5, "de"), shownValue("38", "de"), shownValue("1.2.3", "de"), shownValue(21.5, "en")]).toEqual(["219,40", "1234,5", "38", "1.2.3", "21.5"]);
+    const st = (id: string, state: string) => ({ entity_id: id, state, attributes: { friendly_name: id, unit_of_measurement: "°C" } });
+    const hass: any = { language: "de", states: { "sensor.a": st("sensor.a", "unavailable"), "sensor.b": st("sensor.b", "21.3") } };
+    const need: any = { key: "t", direction: "in", domain: "*", unit: "°C", candidates: [] };
+    expect(valueChoices(translator("de"), hass, need).map((c) => c.now!())).toEqual(["nicht erreichbar", "21,3 °C"]);
   });
 
   it("a value with a source of its own counts as filled, says so, and gives way only to a device that is picked", async () => {

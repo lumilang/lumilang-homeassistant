@@ -169,6 +169,7 @@ TILE_MIN_W = 32.0  # mm: a 7.5 mm icon, 2 mm, a name worth reading, 3 mm of padd
 CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
 CARD_COLUMNS = 2  # a card's tile is as wide as the card, or half of it
 CARD_ROW, CARD_GAP = 56, 8  # px: Home Assistant's own grid rows, which a card's height is counted in
+CARD_ROW_MIN = CHIP_MM + 2 * TILE_PAD  # mm: a card's row holds a tile's icon, as high as its two lines of text
 CARD_FRAME = 8  # px: a theme's frame around the card takes up to this much of that height
 FOCUS_W = 24.0  # mm: a column narrower than this shows one tile per page, stacked (a round watch face)
 MAX_COLUMNS = 6
@@ -665,7 +666,11 @@ class Grid:
         bottom = max(pad, band) if display.touch and display.card != "one" else pad
         rows_in = lambda room: 1 if focus else max(1, int((room + GAP) // (ROW_H + GAP)))  # noqa: E731
         if display.card and not focus:  # a tile's rows are as low as Home Assistant's, so as many of them fit
-            rows_in = lambda _room: max(1, (display.h + CARD_FRAME + CARD_GAP) // (CARD_ROW + CARD_GAP))  # noqa: E731
+            high = (display.h + CARD_FRAME + CARD_GAP) // (CARD_ROW + CARD_GAP)
+            # but never so low, beside the header's band and the dots', that a tile's icon and texts are cut
+            rows_in = lambda room: max(1, min(high, int((room + GAP) // (CARD_ROW_MIN + GAP))))  # noqa: E731
+            if headed:  # the header keeps its size on every card
+                top = max(pad, _line(display.dpi, HEAD_FONTS[0][1]))
         rows, head = rows_in(h - top - bottom), "caption"
         # A screen with a page title leaves air around the title's line, taken from what the rows leave over: as many
         # rows as before, so the room is only ever the slack, never a row's height   @req HA-212
