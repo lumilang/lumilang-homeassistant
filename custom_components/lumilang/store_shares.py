@@ -14,6 +14,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 import voluptuous as vol
 
+from .command import command
 from .const import DOMAIN
 from .store import _UUID, StoreError, _text, based_on, count, share_token, web_url
 from .store_browse import _decorate, _need, _send
@@ -56,60 +57,38 @@ def _share(raw: Any) -> dict[str, Any] | None:
     }
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/store/shares"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_shares(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/store/shares", None, StoreError, _send)
+async def ws_shares(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """The linked account's own store items, newest first: visibility, share link, pending approval."""
-    try:
-        answer = await async_call(hass, "GET", f"/v1/me/items?limit={MAX_SHARES}") or {}
-    except StoreError as err:
-        _send(connection, msg["id"], err)
-        return
+    answer = await async_call(hass, "GET", f"/v1/me/items?limit={MAX_SHARES}") or {}
     raw = answer.get("items")
     items = [s for x in (raw if isinstance(raw, list) else [])[:MAX_SHARES] if (s := _share(x))]
     # The store answers a page; more than one page is said, not dropped silently.
-    connection.send_result(msg["id"], {"items": items, "more": isinstance(answer.get("next"), str)})
+    return {"items": items, "more": isinstance(answer.get("next"), str)}
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/store/unlist", vol.Required("item_id"): vol.All(str, vol.Match(_UUID))}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_unlist(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/store/unlist", {vol.Required("item_id"): vol.All(str, vol.Match(_UUID))}, StoreError, _send)
+async def ws_unlist(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Make one of my items private again: its share link stops opening it, a listing ends (W7)."""
-    try:
-        await async_call(hass, "PATCH", f"/v1/items/{msg['item_id']}", {"visibility": "private"})
-    except StoreError as err:
-        _send(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"visibility": "private"})
+    await async_call(hass, "PATCH", f"/v1/items/{msg['item_id']}", {"visibility": "private"})
+    return {"visibility": "private"}
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/store/open_share", vol.Required("url"): vol.All(str, vol.Length(max=400))}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_open_share(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/store/open_share", {vol.Required("url"): vol.All(str, vol.Length(max=400))}, StoreError, _send)
+async def ws_open_share(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """A share link (or its token) as a Store page item, ready for the adopt sheet; `other_store` for a link to a
     store this Home Assistant does not read, `bad_link` for anything that is no share link."""
     link = msg["url"].strip()
-    try:
-        store = _need(hass)
-        if (token := share_token(link)) is None:
-            raise StoreError("bad_link")
-        host = urlsplit(link).netloc
-        if host and host.lower() != urlsplit(store.base).netloc.lower():
-            raise StoreError("other_store")
-        item = await store.async_open_share(token)
-    except StoreError as err:
-        _send(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"item": _decorate(hass, [item])[0]})
+    store = _need(hass)
+    if (token := share_token(link)) is None:
+        raise StoreError("bad_link")
+    host = urlsplit(link).netloc
+    if host and host.lower() != urlsplit(store.base).netloc.lower():
+        raise StoreError("other_store")
+    item = await store.async_open_share(token)
+    return {"item": _decorate(hass, [item])[0]}
 
 
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_shares, ws_unlist, ws_open_share):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_shares, ws_unlist, ws_open_share):
+        websocket_api.async_register_command(hass, one)

@@ -20,11 +20,12 @@ import re
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 import voluptuous as vol
 
 from . import display as displays, works_with
 from .bindings import named_entity, numeric_keys
+from .command import coded, command
 from .const import DOMAIN
 from .lineage import async_shares
 from .lumilang import MOST_ENDS, ends_together, state_keys, strip_notes
@@ -565,24 +566,21 @@ async def _async_of(hass: HomeAssistant, msg: dict[str, Any]) -> Shared:
 REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=20000))}, vol.Length(max=MOST_TEXTS))
 
 
-@websocket_api.websocket_command(
+@command(
+    f"{DOMAIN}/assist/ports",
     {
-        vol.Required("type"): f"{DOMAIN}/assist/ports",
         vol.Exclusive("entry_id", "what"): str,
         vol.Exclusive("source", "what"): SOURCE,
         vol.Optional("ports"): [PORT_IN],
         vol.Optional("replacements"): REPLACEMENTS,
-    }
+    },
+    StoreError,
+    coded,
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_assist_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+async def ws_assist_ports(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """The ports a version would share, exactly what would leave Home Assistant, its texts and any leak found."""
-    try:
-        got = await async_preview(hass, await _async_of(hass, msg), msg.get("ports"), msg.get("replacements"))
-        connection.send_result(msg["id"], got)
-    except StoreError as err:
-        connection.send_error(msg["id"], err.code, err.code)
+    got = await async_preview(hass, await _async_of(hass, msg), msg.get("ports"), msg.get("replacements"))
+    return got
 
 
 def _tags(tags: list[str]) -> list[str]:
@@ -862,73 +860,49 @@ async def ws_publish(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], err.code, err.code)
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/store/sharing", vol.Optional("pressed", default=False): bool}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_sharing(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/store/sharing", {vol.Optional("pressed", default=False): bool})
+async def ws_sharing(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Whether designs can be shared now: `open`, `closed`, or `unknown`. With no account linked nothing leaves the home
     until the person presses Share (`pressed`); a page that only opens gets null."""  # @req HA-163
     ask = msg["pressed"] or linked(hass)
-    connection.send_result(msg["id"], {"sharing": await async_sharing(hass) if ask else None})
+    return {"sharing": await async_sharing(hass) if ask else None}
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/store/shared_before", vol.Required("source"): SOURCE}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_shared_before(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
+@command(f"{DOMAIN}/store/shared_before", {vol.Required("source"): SOURCE}, StoreError, coded)
+async def ws_shared_before(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """What was said of this design when it was shared before, or `before: null`."""
-    try:
-        connection.send_result(msg["id"], {"before": await async_shared_before(hass, await _async_of(hass, msg))})
-    except StoreError as err:
-        connection.send_error(msg["id"], err.code, err.code)
+    return {"before": await async_shared_before(hass, await _async_of(hass, msg))}
 
 
-@websocket_api.websocket_command(
+@command(
+    f"{DOMAIN}/store/share_words",
     {
-        vol.Required("type"): f"{DOMAIN}/store/share_words",
         **{vol.Optional(k): vol.All(str, vol.Length(max=8000)) for k in SAID if k != "tags"},
         vol.Optional("tags"): vol.All([str], vol.Length(max=12)),
         vol.Optional("photos"): vol.All([str], vol.Length(max=2 * MOST_PHOTOS)),
-    }
+    },
 )
-@websocket_api.require_admin
-@callback
-def ws_share_words(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+def ws_share_words(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """What must not leave in the words the person writes about a design, said while they write."""
     words = {k: v for k, v in msg.items() if k in (*SAID, "photos")}
-    connection.send_result(msg["id"], {"leaks": listing_leaks(hass, words)})
+    return {"leaks": listing_leaks(hass, words)}
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/store/share_result", vol.Required("submission"): vol.All(str, vol.Match(_UUID))}
+@command(
+    f"{DOMAIN}/store/share_result", {vol.Required("submission"): vol.All(str, vol.Match(_UUID))}, StoreError, coded
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_share_result(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+async def ws_share_result(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Whether the person confirmed it on the store's page: `pending`, `approved` with its link, or how it ended."""
-    try:
-        answer = await async_call(hass, "GET", "/v1/me/submissions") or {}
-    except StoreError as err:
-        connection.send_error(msg["id"], err.code, err.code)
-        return
+    answer = await async_call(hass, "GET", "/v1/me/submissions") or {}
     rows = answer.get("submissions")
     row = next((r for r in rows if isinstance(r, dict) and r.get("id") == msg["submission"]), {}) if rows else {}
     url = row.get("share_url")
-    connection.send_result(
-        msg["id"],
-        {
-            "status": _cap(row.get("status"), 20) or "unknown",
-            "share_url": url
-            if isinstance(url, str) and url.startswith(("https://", "http://")) and len(url) <= 300
-            else None,
-        },
-    )
+    return {
+        "status": _cap(row.get("status"), 20) or "unknown",
+        "share_url": url
+        if isinstance(url, str) and url.startswith(("https://", "http://")) and len(url) <= 300
+        else None,
+    }
 
 
 def async_setup(hass: HomeAssistant) -> None:

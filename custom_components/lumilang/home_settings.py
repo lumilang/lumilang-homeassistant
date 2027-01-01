@@ -15,6 +15,7 @@ import voluptuous as vol
 
 from . import asking, catalog, display as displays, fingerprint, messages, relay, styles, theme as looks, themes, wake
 from .ai import SETTINGS, agents_with_api, assistants_with_api
+from .command import command
 from .const import (
     BOARD_AUTO,
     BOARD_CUSTOM,
@@ -62,11 +63,9 @@ def _settings(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/get"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], _settings(hass))
+@command(f"{DOMAIN}/settings/get")
+async def ws_get(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    return _settings(hass)
 
 
 @websocket_api.websocket_command(
@@ -108,25 +107,17 @@ async def ws_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.send_result(msg["id"], _settings(hass))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/reset_identity"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_reset_identity(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
+@command(f"{DOMAIN}/settings/reset_identity")
+async def ws_reset_identity(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Every open assistant link ends and the installation gets a new id and secret (SRV-24)."""
     done = await hass.data[ASSISTANTS].reset_identity()
-    connection.send_result(msg["id"], {"ended": done["revoked"] + done["unreached"]})
+    return {"ended": done["revoked"] + done["unreached"]}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/delete_records"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_delete_records(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
+@command(f"{DOMAIN}/settings/delete_records")
+async def ws_delete_records(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Ask the identification service to delete every record this Home Assistant sent."""
-    connection.send_result(msg["id"], await hass.data[fingerprint.SETUP_DATA].async_delete_all())
+    return await hass.data[fingerprint.SETUP_DATA].async_delete_all()
 
 
 def _panel(hass: HomeAssistant, panel_id: str) -> tuple[ConfigEntry, DisplayPanel] | None:
@@ -267,5 +258,5 @@ async def ws_set_wake(hass: HomeAssistant, connection: websocket_api.ActiveConne
 
 
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_get, ws_set, ws_reset_identity, ws_delete_records, ws_look, ws_set_look, ws_wake, ws_set_wake):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_get, ws_set, ws_reset_identity, ws_delete_records, ws_look, ws_set_look, ws_wake, ws_set_wake):
+        websocket_api.async_register_command(hass, one)

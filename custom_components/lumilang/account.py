@@ -23,6 +23,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import messages
+from .command import command
 from .const import CONF_KIND, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -274,13 +275,11 @@ def diagnostics(entry: ConfigEntry, hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/account"})
-@websocket_api.require_admin
-@callback
-def ws_account(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/account")
+def ws_account(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Who is signed in: {entry_id, name, email, state}, or null when no account is linked."""
     account = hass.data.get(ACCOUNT)
-    connection.send_result(msg["id"], account.status() if account else None)
+    return account.status() if account else None
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/account/unlink"})

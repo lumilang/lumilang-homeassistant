@@ -34,7 +34,7 @@ from typing import Any
 
 from homeassistant import config_entries
 from homeassistant.components import persistent_notification, websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_point_in_time
@@ -45,6 +45,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import display as displays, fingerprint, messages, wslink
+from .command import command, translated
 from .const import (
     ANNOUNCE_SUB,
     CONF_LOGIN,
@@ -58,7 +59,6 @@ from .const import (
     TRANSPORT_WS,
 )
 from .designs import DESIGNS, board_ref
-from .messages import send_translated
 from .transport import read_announce
 
 _LOGGER = logging.getLogger(__name__)
@@ -450,9 +450,9 @@ def _notify(
 # --- websocket ------------------------------------------------------------------------------
 
 
-@websocket_api.websocket_command(
+@command(
+    f"{DOMAIN}/install/link",
     {
-        vol.Required("type"): f"{DOMAIN}/install/link",
         vol.Optional("speaks"): [vol.In((SPEAKS_WS, SPEAKS_MQTT))],
         vol.Optional("name"): vol.All(str, vol.Length(min=1, max=60)),
         vol.Optional("area_id"): str,
@@ -460,43 +460,35 @@ def _notify(
         vol.Optional("board"): vol.Any(str, dict),
         vol.Optional("replace_panel_id"): str,
         vol.Optional("detect"): bool,
-    }
+    },
+    (HomeAssistantError, vol.Invalid),
+    translated("invalid"),
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_link(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+async def ws_link(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     asked = ("name", "area_id", "design_id", "board", "replace_panel_id", "detect", "speaks")
     fields = {k: msg[k] for k in asked if k in msg}
-    try:
-        link = await hass.data[INSTALLS].async_link(**fields)
-    except (HomeAssistantError, vol.Invalid) as err:
-        send_translated(connection, msg["id"], "invalid", err)
-        return
-    connection.send_result(msg["id"], link)
+    link = await hass.data[INSTALLS].async_link(**fields)
+    return link
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/install/cancel", vol.Required("panel_id"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_cancel(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    try:
-        await hass.data[INSTALLS].async_cancel(msg["panel_id"])
-    except HomeAssistantError as err:
-        send_translated(connection, msg["id"], websocket_api.ERR_NOT_FOUND, err)
-        return
-    connection.send_result(msg["id"])
+@command(
+    f"{DOMAIN}/install/cancel",
+    {vol.Required("panel_id"): str},
+    HomeAssistantError,
+    translated(websocket_api.ERR_NOT_FOUND),
+)
+async def ws_cancel(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    await hass.data[INSTALLS].async_cancel(msg["panel_id"])
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/install/pending"})
-@websocket_api.require_admin
-@callback
-def ws_pending(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/install/pending")
+def ws_pending(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Links not used yet: for "waiting for a Kitchen panel" on a design's card."""
-    connection.send_result(msg["id"], {"pending": hass.data[INSTALLS].pending()})
+    return {"pending": hass.data[INSTALLS].pending()}
 
 
 async def async_setup(hass: HomeAssistant, page: str | None = None) -> None:
     hass.data[INSTALLS] = Installs(hass, page=page)
     await hass.data[INSTALLS].async_load()
-    for command in (ws_link, ws_cancel, ws_pending):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_link, ws_cancel, ws_pending):
+        websocket_api.async_register_command(hass, one)

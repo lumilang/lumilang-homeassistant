@@ -42,6 +42,7 @@ from . import (
     theme as looks,
 )
 from .bindings import parse_bindings
+from .command import command
 from .const import DOMAIN
 from .designs import DESIGNS, board_display
 from .draft import DRAFTS, Faults
@@ -1013,12 +1014,10 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"])
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/card/printers"})
-@websocket_api.require_admin
-@callback
-def ws_printers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/card/printers")
+def ws_printers(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """The home's 3D printers, for the card's editor."""
-    connection.send_result(msg["id"], {"printers": printer.printers(hass)})
+    return {"printers": printer.printers(hass)}
 
 
 COMMANDS = (ws_renderer, ws_open, ws_press, ws_printers)
@@ -1027,5 +1026,5 @@ COMMANDS = (ws_renderer, ws_open, ws_press, ws_printers)
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     hass.data[CARDS] = {}
-    for command in COMMANDS:
-        websocket_api.async_register_command(hass, command)
+    for one in COMMANDS:
+        websocket_api.async_register_command(hass, one)

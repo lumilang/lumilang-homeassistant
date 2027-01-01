@@ -40,6 +40,7 @@ from . import (
 )
 from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
+from .command import command
 from .const import DOMAIN
 from .designs import board_display, board_ref
 from .lumilang import LumiLangError, parse_document, state_keys
@@ -378,13 +379,11 @@ async def _shown(
     return None
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{T}/list"})
-@websocket_api.require_admin
-@callback
-def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{T}/list")
+def ws_list(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """The entries, newest first, without document, state or pictures; `dropped`: older ones the caps pushed out;
     `waiting`: the studio's designs that wait for a yes (HA-100)."""
-    connection.send_result(msg["id"], _listing(hass))
+    return _listing(hass)
 
 
 def _listing(hass: HomeAssistant) -> dict[str, Any]:
@@ -591,21 +590,13 @@ async def _everything(hass: HomeAssistant, document: dict[str, Any]) -> list[dic
     return [{**f, "message": await messages.async_reason(hass, f["message"])} for f in found]
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{T}/check",
-        vol.Required("document"): vol.Any(str, dict),
-        vol.Optional("state"): vol.Any(str, dict),
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_check(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{T}/check", {vol.Required("document"): vol.Any(str, dict), vol.Optional("state"): vol.Any(str, dict)})
+async def ws_check(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """A document typed in the editor: what stops it (`errors`, with where) and HA-33's findings of it."""
     doc, errors = _parsed(msg["document"])
     _state, state_errors = _state_of(msg.get("state", {}))
     findings = await _everything(hass, doc) if doc is not None else []
-    connection.send_result(msg["id"], {"errors": errors + state_errors, "findings": findings})
+    return {"errors": errors + state_errors, "findings": findings}
 
 
 @websocket_api.websocket_command(
@@ -643,13 +634,10 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     connection.send_result(msg["id"], {"entry_id": saved["id"]})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{T}/save_dismiss", vol.Required("entry_id"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_save_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{T}/save_dismiss", {vol.Required("entry_id"): str})
+async def ws_save_dismiss(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """The person answered an assistant's save request with no (HA-149)."""
     await hass.data[HISTORY].async_save_answered(msg["entry_id"])
-    connection.send_result(msg["id"])
 
 
 @callback
@@ -666,5 +654,5 @@ def async_setup(hass: HomeAssistant) -> None:
         ws_check,
         ws_save,
     )
-    for command in (*commands, ws_save_dismiss):
-        websocket_api.async_register_command(hass, command)
+    for one in (*commands, ws_save_dismiss):
+        websocket_api.async_register_command(hass, one)

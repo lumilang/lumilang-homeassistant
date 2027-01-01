@@ -50,6 +50,7 @@ from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
 from .bindings import SHORT, implied, named_entity, numeric_keys, short_names
+from .command import command
 from .const import CONF_CLOUD, DOMAIN
 from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
@@ -829,24 +830,20 @@ def _fail(connection: websocket_api.ActiveConnection, msg_id: int, err: ClaimErr
     messages.send_error(connection, msg_id, err.code, _FAIL.get(err.code, "claim_failed"))
 
 
-@websocket_api.websocket_command(
+@command(
+    f"{T}/review",
     {
-        vol.Required("type"): f"{T}/review",
         vol.Exclusive("entry_id", "source"): str,
         vol.Exclusive("link_id", "source"): str,
         vol.Exclusive("url", "source"): vol.All(str, vol.Length(max=2048)),
-    }
+    },
+    ClaimError,
+    _fail,
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_review(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+async def ws_review(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Fetch and check an entry, a live link's pad or a pasted claim URL's pad; nothing is written."""  # @req HA-82
-    try:
-        result = await hass.data[CLAIMS].review(msg.get("entry_id"), msg.get("link_id"), msg.get("url"))
-    except ClaimError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    result = await hass.data[CLAIMS].review(msg.get("entry_id"), msg.get("link_id"), msg.get("url"))
+    return result
 
 
 @websocket_api.websocket_command(
@@ -873,20 +870,13 @@ async def ws_apply(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"], result)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{T}/undo", vol.Required("stem"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_undo(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    try:
-        await hass.data[CLAIMS].undo(msg["stem"])
-    except ClaimError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"])
+@command(f"{T}/undo", {vol.Required("stem"): str}, ClaimError, _fail)
+async def ws_undo(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    await hass.data[CLAIMS].undo(msg["stem"])
 
 
 async def async_setup(hass: HomeAssistant) -> None:
     hass.data[CLAIMS] = claims = Claims(hass)
     await claims.async_load()
-    for command in (ws_review, ws_apply, ws_undo):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_review, ws_apply, ws_undo):
+        websocket_api.async_register_command(hass, one)

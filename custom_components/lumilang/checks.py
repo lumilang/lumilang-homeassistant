@@ -10,9 +10,9 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-import voluptuous as vol
 
 from . import fingerprint, wslink
+from .command import command
 from .const import CONF_PANEL_ID, CONF_TRANSPORT, DN_DOC, DOMAIN, TRANSPORT_HA, TRANSPORT_VIRTUAL
 from .frontend import ABOUT
 from .websocket import _loaded, found, panels
@@ -103,11 +103,9 @@ async def async_run(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/diagnostics"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], await async_run(hass))
+@command(f"{DOMAIN}/diagnostics")
+async def ws_diagnostics(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    return await async_run(hass)
 
 
 @callback

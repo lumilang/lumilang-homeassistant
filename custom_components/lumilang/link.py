@@ -42,6 +42,7 @@ from . import assist, catalog, messages, pictures, relay_protocol as proto, scre
 from .account import ACCOUNT, SIGNED_OUT, linked, signed_in
 from .ai import SETTINGS
 from .assist_history import HISTORY, AssistHistory, digest
+from .command import command
 from .const import CONF_CLOUD, CONF_LUMILANG_MCP, DEFAULT_CLOUD_URL, DOMAIN
 from .designs import DESIGNS
 from .display import CATALOGUE
@@ -1294,13 +1295,11 @@ def _fail(connection: websocket_api.ActiveConnection, msg_id: int, err: RelayErr
     messages.send_error(connection, msg_id, err.code, key)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/status"})
-@websocket_api.require_admin
-@callback
-def ws_status(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/link/status")
+def ws_status(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """{address, signed_in, state, assistants}: the MCP server address, who is signed in, the socket's state, and
     every connected assistant.  @req HA-105"""
-    connection.send_result(msg["id"], hass.data[ASSISTANTS].status())
+    return hass.data[ASSISTANTS].status()
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/subscribe"})
@@ -1321,116 +1320,73 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     send()
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/preview", **_ASK})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/link/preview", {**_ASK}, RelayError, _fail)
+async def ws_preview(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """What a link made now would share, exactly, with the hash `link/create` must quote."""
-    try:
-        connection.send_result(msg["id"], await hass.data[ASSISTANTS].preview(msg.get("design_id"), msg.get("consent")))
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
+    return await hass.data[ASSISTANTS].preview(msg.get("design_id"), msg.get("consent"))
 
 
-@websocket_api.websocket_command(
+@command(
+    f"{DOMAIN}/link/create",
     {
-        vol.Required("type"): f"{DOMAIN}/link/create",
         vol.Required("accepted"): str,
         vol.Optional("mode"): vol.In(MODES),
         vol.Optional("kind"): vol.In(KINDS),
         vol.Optional("lifetime_s"): _LIFETIME,
         vol.Optional("replace"): bool,
         **_ASK,
-    }
+    },
+    RelayError,
+    _fail,
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_create(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+async def ws_create(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Connect an assistant for the consent whose preview hash is `accepted`: {link_id, kind, url, expires_at}; a trial
     link's url carries its secret and is shown this once.  @req HA-80"""
-    try:
-        result = await hass.data[ASSISTANTS].create(
-            msg.get("design_id"),
-            msg.get("consent"),
-            msg["accepted"],
-            msg.get("mode"),
-            msg.get("kind", proto.KIND_ACCOUNT),
-            msg.get("lifetime_s"),
-            msg.get("replace", False),
-        )
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    result = await hass.data[ASSISTANTS].create(
+        msg.get("design_id"),
+        msg.get("consent"),
+        msg["accepted"],
+        msg.get("mode"),
+        msg.get("kind", proto.KIND_ACCOUNT),
+        msg.get("lifetime_s"),
+        msg.get("replace", False),
+    )
+    return result
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/catch_up", vol.Required("link_id"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_catch_up(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/link/catch_up", {vol.Required("link_id"): str}, RelayError, _fail)
+async def ws_catch_up(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Pull the pad versions the history missed (HA was offline): {added}."""
-    try:
-        added = await hass.data[ASSISTANTS].catch_up(msg["link_id"])
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"added": added})
+    added = await hass.data[ASSISTANTS].catch_up(msg["link_id"])
+    return {"added": added}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/reset_identity"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_reset_identity(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
+@command(f"{DOMAIN}/link/reset_identity")
+async def ws_reset_identity(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Revoke every open grant, tell the hub, and make a new installation identity: {revoked, unreached, hub}."""
-    connection.send_result(msg["id"], await hass.data[ASSISTANTS].reset_identity())
+    return await hass.data[ASSISTANTS].reset_identity()
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/revoke", vol.Required("link_id"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_revoke(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/link/revoke", {vol.Required("link_id"): str}, RelayError, _fail)
+async def ws_revoke(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """End one connection, whichever way it came in: {confirmed}, false while the cloud has not said so.  @req HA-105"""
-    try:
-        confirmed = await hass.data[ASSISTANTS].revoke(msg["link_id"])
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"confirmed": confirmed})
+    confirmed = await hass.data[ASSISTANTS].revoke(msg["link_id"])
+    return {"confirmed": confirmed}
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/link/widen",
-        vol.Required("link_id"): str,
-        vol.Required("accepted"): str,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_widen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/link/widen", {vol.Required("link_id"): str, vol.Required("accepted"): str}, RelayError, _fail)
+async def ws_widen(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Let an account connection made with a picked list read everything, for the preview hash `accepted`: {widened}.
     @req HA-176"""
-    try:
-        await hass.data[ASSISTANTS].widen(msg["link_id"], msg["accepted"])
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"widened": True})
+    await hass.data[ASSISTANTS].widen(msg["link_id"], msg["accepted"])
+    return {"widened": True}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/move", vol.Required("link_id"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_move(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/link/move", {vol.Required("link_id"): str}, RelayError, _fail)
+async def ws_move(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Take the assistant that wants the waiting connection from its other Home Assistant: {moved}.  @req HA-105"""
-    try:
-        await hass.data[ASSISTANTS].move(msg["link_id"])
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"moved": True})
+    await hass.data[ASSISTANTS].move(msg["link_id"])
+    return {"moved": True}
 
 
 @websocket_api.websocket_command(
@@ -1453,23 +1409,13 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], {"screen": screen})
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/link/extend",
-        vol.Required("link_id"): str,
-        vol.Required("lifetime_s"): _LIFETIME,
-    }
+@command(
+    f"{DOMAIN}/link/extend", {vol.Required("link_id"): str, vol.Required("lifetime_s"): _LIFETIME}, RelayError, _fail
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_extend(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+async def ws_extend(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Give a connected assistant more time, counted from now: {expires_at}.  @req HA-176"""
-    try:
-        until = await hass.data[ASSISTANTS].extend(msg["link_id"], msg["lifetime_s"])
-    except RelayError as err:
-        _fail(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], {"expires_at": until})
+    until = await hass.data[ASSISTANTS].extend(msg["link_id"], msg["lifetime_s"])
+    return {"expires_at": until}
 
 
 async def async_setup(hass: HomeAssistant) -> None:
@@ -1480,7 +1426,7 @@ async def async_setup(hass: HomeAssistant) -> None:
     links.studio = await studio.async_setup(hass, links)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, links.async_stop)
     assist.async_setup(hass)
-    for command in (
+    for one in (
         ws_status,
         ws_subscribe,
         ws_preview,
@@ -1493,4 +1439,4 @@ async def async_setup(hass: HomeAssistant) -> None:
         ws_assign,
         ws_reset_identity,
     ):
-        websocket_api.async_register_command(hass, command)
+        websocket_api.async_register_command(hass, one)

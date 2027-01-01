@@ -29,6 +29,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import discovery_lan, messages
+from .command import command, translated
 from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
@@ -49,7 +50,6 @@ from .const import (
     UP_HEALTH,
     UP_STATUS,
 )
-from .messages import send_translated
 from .transport import PANEL_ID, BrokerConfig, Transport, read_announce
 
 _LOGGER = logging.getLogger(__name__)
@@ -396,53 +396,39 @@ async def ws_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], {"removed": msg["panel_id"]})
 
 
-@websocket_api.websocket_command(
+@command(
+    f"{DOMAIN}/panels/add",
     {
-        vol.Required("type"): f"{DOMAIN}/panels/add",
         vol.Required("panel_id"): str,
         vol.Optional(CONF_NAME): vol.Any(None, str),
         vol.Optional("area_id"): vol.Any(None, str),
         vol.Optional(CONF_CODE): vol.Any(None, str),
         vol.Optional(CONF_CONNECTION): vol.In(("https", "http")),
-    }
+    },
+    HomeAssistantError,
+    translated("not_added"),
 )
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    try:
-        entry_id = await hass.data[SEEN].async_add(
-            msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE), msg.get(CONF_CONNECTION)
-        )
-    except HomeAssistantError as err:
-        send_translated(connection, msg["id"], "not_added", err)
-        return
-    connection.send_result(msg["id"], {"entry_id": entry_id})
+async def ws_add(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    entry_id = await hass.data[SEEN].async_add(
+        msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE), msg.get(CONF_CONNECTION)
+    )
+    return {"entry_id": entry_id}
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/panels/reach", vol.Optional("opened", default=""): str}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_reach(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], await discovery_lan.async_reach(hass, msg["opened"]))
+@command(f"{DOMAIN}/panels/reach", {vol.Optional("opened", default=""): str})
+async def ws_reach(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    return await discovery_lan.async_reach(hass, msg["opened"])
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/panels/forget", vol.Required("panel_ids"): [str]})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_forget(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    try:
-        forgotten = await hass.data[SEEN].async_forget(msg["panel_ids"])
-    except HomeAssistantError as err:
-        send_translated(connection, msg["id"], "not_forgotten", err)
-        return
-    connection.send_result(msg["id"], {"forgotten": forgotten})
+@command(f"{DOMAIN}/panels/forget", {vol.Required("panel_ids"): [str]}, HomeAssistantError, translated("not_forgotten"))
+async def ws_forget(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    forgotten = await hass.data[SEEN].async_forget(msg["panel_ids"])
+    return {"forgotten": forgotten}
 
 
 async def async_setup(hass: HomeAssistant) -> Sightings:
-    for command in (ws_add, ws_forget, ws_reach, ws_remove):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_add, ws_forget, ws_reach, ws_remove):
+        websocket_api.async_register_command(hass, one)
     hass.data[SEEN] = sightings = Sightings(hass)
     async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, callback(lambda *_: sightings._changed()))
     async_dispatcher_connect(hass, discovery_lan.SIGNAL_WAITING, sightings._changed)

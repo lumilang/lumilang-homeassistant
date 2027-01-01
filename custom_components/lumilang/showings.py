@@ -27,6 +27,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
+from .command import command
 from .const import CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL
 from .designs import DESIGNS
 from .files import FILES
@@ -183,26 +184,19 @@ class Showings:
         self._last = rows
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/store/counting", vol.Optional("on"): bool, vol.Optional("said"): bool}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_counting(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/store/counting", {vol.Optional("on"): bool, vol.Optional("said"): bool})
+async def ws_counting(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """The "count my panels" switch: `available` only with a linked account and a store that counts; `said`: the
     adopt sheet told the person once."""  # @req HA-285
     showings = hass.data[SHOWINGS]
     await showings.async_load()
     if changes := {k: msg[k] for k in ("on", "said") if k in msg}:
         await showings.async_set(**changes)
-    connection.send_result(
-        msg["id"],
-        {
-            "on": showings.on,
-            "said": showings.data.get("said", False),
-            "available": linked(hass) and not showings.absent,
-        },
-    )
+    return {
+        "on": showings.on,
+        "said": showings.data.get("said", False),
+        "available": linked(hass) and not showings.absent,
+    }
 
 
 def async_setup(hass: HomeAssistant) -> None:

@@ -15,14 +15,14 @@ from typing import Any
 
 import aiohttp
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
-import voluptuous as vol
 
 from . import account, display as displays
+from .command import command
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -162,24 +162,18 @@ class Relay:
         return await self._call("DELETE", f"/v1/identify/{setup['id']}", None, setup["key"]) is not None
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/setup_data"})
-@websocket_api.require_admin
-@callback
-def ws_setup_data(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/setup_data")
+def ws_setup_data(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """What this HA sent to the detection service: {sent, undeleted}."""
-    connection.send_result(msg["id"], hass.data[SETUP_DATA].status())
+    return hass.data[SETUP_DATA].status()
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/setup_data/delete"})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_setup_data_delete(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
+@command(f"{DOMAIN}/setup_data/delete")
+async def ws_setup_data_delete(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     """Delete what this HA sent: the status with {deleted, failed}."""
     data = hass.data[SETUP_DATA]
     done = await data.async_delete_all()
-    connection.send_result(msg["id"], {**data.status(), **done})
+    return {**data.status(), **done}
 
 
 async def async_setup(hass: HomeAssistant, identify_url: str | None = None) -> None:
@@ -189,5 +183,5 @@ async def async_setup(hass: HomeAssistant, identify_url: str | None = None) -> N
     data = hass.data[SETUP_DATA] = SetupData(hass)
     await data.async_load()
     async_track_time_interval(hass, data.async_retry, RETRY, cancel_on_shutdown=True)
-    for command in (ws_setup_data, ws_setup_data_delete):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_setup_data, ws_setup_data_delete):
+        websocket_api.async_register_command(hass, one)

@@ -39,6 +39,7 @@ import voluptuous as vol
 from . import catalog, legacy, messages, picture_sources, relay_protocol as proto
 from .account import ACCOUNT, SIGNAL_LINKED, SIGNAL_UNLINKED, linked
 from .assist_history import HISTORY
+from .command import command
 from .const import DOMAIN, MAX_MESSAGE
 from .lumilang import LumiLangError, parse_document
 from .relay import RelayError
@@ -560,21 +561,15 @@ def _report(report: dict[str, Any] | None) -> dict[str, Any] | None:
     return {k: report[k] for k in ("t", "why", "delivery") if k in report} if report else None
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/studio"})
-@websocket_api.require_admin
-@callback
-def ws_studio(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], hass.data[STUDIO].status())
+@command(f"{DOMAIN}/studio")
+def ws_studio(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
+    return hass.data[STUDIO].status()
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/studio/allow", vol.Required("allowed"): bool, vol.Optional("consent"): dict}
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_allow(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@command(f"{DOMAIN}/studio/allow", {vol.Required("allowed"): bool, vol.Optional("consent"): dict})
+async def ws_allow(hass: HomeAssistant, msg: dict[str, Any]) -> Any:
     await hass.data[STUDIO].async_allow(msg["allowed"], msg.get("consent"))
-    connection.send_result(msg["id"], hass.data[STUDIO].status())
+    return hass.data[STUDIO].status()
 
 
 _CODES = {
@@ -606,8 +601,8 @@ async def async_setup(hass: HomeAssistant, assistants: Any) -> Studio:
     studio = hass.data[STUDIO] = Studio(hass, assistants)
     await studio.async_load()
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, studio.async_stop)
-    for command in (ws_studio, ws_allow, ws_answer):
-        websocket_api.async_register_command(hass, command)
+    for one in (ws_studio, ws_allow, ws_answer):
+        websocket_api.async_register_command(hass, one)
     return studio
 
 
