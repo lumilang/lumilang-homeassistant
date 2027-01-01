@@ -45,6 +45,7 @@ from . import (
     control,
     controls,
     display as displays,
+    document as documents,
     firmware,
     kept_screen,
     legacy,
@@ -632,6 +633,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if spec := screen.get("spec"):
             state = self.hass.states.get(new)
             if state and new.split(".", 1)[0] != old.split(".", 1)[0]:  # its tile becomes what the other kind offers
+                if "document" in spec:
+                    spec["pages"] = pages_of(spec)
                 for page in pages_of(spec):
                     page["tiles"][:] = [
                         kept(t, Entity.of(state)) if isinstance(t, dict) and t.get("entity") == new else t
@@ -1659,6 +1662,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         colours = self._theme_colours(look, style) if self.data.theme is None else None
         mode = self.theme_mode(look, style)
         screen = compile_spec(full, self.display, ctx, look, page, colours, design_page, style, mode)
+        old = self.data.last_seen and not self.display.caps >= documents.CAPS  # one never heard may be new enough
+        if old and documents.LAYOUT in screen.get("layouts", ()):
+            name = self.config_entry.title
+            raise SpecError(await messages.async_text(self.hass, "panel_too_old", panel=name))
         self._drawn_mode = mode
         return await picture_sources.async_held_screen(self.hass, spec, screen)
 

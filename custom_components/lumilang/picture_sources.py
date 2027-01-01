@@ -59,9 +59,9 @@ def written_in(spec: Any, choice: bool = True) -> tuple[list[str], Any]:
         if not isinstance(node, dict):
             return node
         raw = node.get("tile") == "lumilang"
-        if raw:
+        if raw or isinstance(node.get("tile"), dict):  # a drawn tile, or a saved document's part
             bound(node.get("bindings"))
-        return {k: walk(v, drawn or (raw and k == "node")) for k, v in node.items()}
+        return {k: walk(v, drawn or (raw and k == "node") or k == "document") for k, v in node.items()}
 
     def bound(value: Any) -> None:
         if isinstance(value, str):

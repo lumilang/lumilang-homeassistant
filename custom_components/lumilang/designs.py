@@ -25,7 +25,7 @@ from homeassistant.util.yaml import dump
 import voluptuous as vol
 import yaml
 
-from . import display as displays, legacy, messages, picture_sources
+from . import display as displays, document as documents, legacy, messages, picture_sources
 from .const import DOMAIN
 from .files import FILES
 from .library import LIBRARY
@@ -43,8 +43,9 @@ STORE_MINOR = 3
 # key, tiles by entity id; 2: a tile's entity also by its registry unique id (`uid`); 3: a raw LumiLang tile's node
 # holds value strings, not the old read forms (legacy.py); 4: a drawing may say which AI-drawn screen it came from
 # (`made`), which "Change with AI" goes on from. Only a design that holds such a tile is stored as 4: every other stays
-# at 3, so a release that knows only 3 still opens it.  @req HA-174
-FORMAT = 4
+# at 3, so a release that knows only 3 still opens it.  @req HA-174  5: saved as one document (document.py), which no
+# release before knows.  @req HA-311
+FORMAT = 5
 BASE_FORMAT = 3
 MAX_NAME = 60
 RESERVED = ("room", "configured")  # the names of a panel's built-in screens
@@ -53,7 +54,7 @@ MAX_YAML = 256 * 1024
 MAX_PAGES, MAX_TILES = 20, 240  # well past any glass; they bound what one save costs
 # What "Copy layout from…" takes from the other design: its tiles and how they are arranged, not its name, board,
 # room, title or look.
-LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty")
+LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty", *documents.OWN)
 # The spec keys the editor shows beside `pages` and passes back unchanged.
 SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to", "library", "pictures")
 
@@ -111,7 +112,8 @@ def _plain_yaml(text: str) -> Any:
 
 def _bounded(spec: dict[str, Any]) -> dict[str, Any]:
     pages = spec.get("pages") or [{"tiles": spec.get("tiles") or []}]
-    if len(pages) > MAX_PAGES or sum(len(p.get("tiles") or []) for p in pages) > MAX_TILES:
+    tiles = max(sum(len(p.get("tiles") or []) for p in pages), len(spec.get("parts") or {}))
+    if len(pages) > MAX_PAGES or tiles > MAX_TILES:
         raise vol.Invalid(f"a design has at most {MAX_PAGES} pages and {MAX_TILES} tiles")
     return spec
 
@@ -255,6 +257,23 @@ class DesignStore:
         if changed:
             self.hass.async_create_task(self._async_changed(changed), eager_start=True)
 
+    async def async_renew(self) -> None:
+        """The tiles of saved documents whose device changed, made again (document.py)."""  # @req HA-311
+        changed = set()
+        for design_id, design in list(self._designs.items()):
+            if "document" not in design["spec"]:
+                continue
+            try:
+                spec = await documents.async_settled(self.hass, design["spec"])
+            except vol.Invalid as err:
+                _LOGGER.warning("%s: its tiles stay as they are: %s", design["name"], err)
+                continue
+            if spec != design["spec"] and self._designs.get(design_id) is design:
+                self._designs[design_id] = {**design, "spec": spec}
+                changed.add(design_id)
+        if changed:
+            await self._async_changed(changed)
+
     @callback
     def async_listen(self, listener: Callable[[set[str]], None]) -> Callable[[], None]:
         """`listener(ids)` after designs were saved or deleted."""
@@ -280,6 +299,7 @@ class DesignStore:
         valid["name"] = self.free_name(valid["name"])
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
+        valid["spec"] = await documents.async_settled(self.hass, valid["spec"])
         now = dt_util.utcnow().isoformat()
         design_id = design_id or f"d{secrets.token_hex(4)}"
         while design_id in self._designs:
@@ -310,10 +330,16 @@ class DesignStore:
         valid["name"] = self.free_name(valid["name"], design_id)
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
+        valid["spec"] = await documents.async_settled(self.hass, valid["spec"], current["spec"])
+        if (now_rev := self._require(design_id)["rev"]) != current["rev"]:  # saved by another meanwhile
+            raise DesignConflict("design_conflict", name=current["name"], rev=now_rev)
         now = dt_util.utcnow().isoformat()
+        # What it was before it became one document stays, however many versions follow.  @req HA-311
+        turned = "document" in valid["spec"] and "document" not in current["spec"]
         self._designs[design_id] = {
             **current,
             **valid,
+            **({"before": _version(current)} if turned else {}),
             "format": format_of(valid["spec"]),
             "rev": current["rev"] + 1,
             "updated": now,
@@ -371,6 +397,7 @@ class DesignStore:
     async def async_history(self, design_id: str) -> dict[str, Any]:
         """The design's saved versions, newest first, as the editor lists them; `dropped`: saves no longer kept."""
         entry = await self._async_kept(design_id)
+        kept = len(entry["versions"])
         versions = [
             {
                 "rev": v["rev"],
@@ -380,9 +407,8 @@ class DesignStore:
                 "tiles": sum(len(p.get("tiles") or []) for p in pages_of(v["spec"])),
                 "room": "area" in v["spec"],
             }
-            for v in reversed(entry["versions"])
+            for v in reversed(self._with_before(design_id, entry["versions"]))
         ]
-        kept = len(versions)
         return {
             "versions": versions,
             "kept": kept,
@@ -391,10 +417,15 @@ class DesignStore:
             "dropped": max(0, entry["saves"] - kept),
         }
 
+    def _with_before(self, design_id: str, versions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """`versions`, oldest first, with what the design was before it became one document, where that was dropped."""
+        before = self._require(design_id).get("before")
+        return versions if before is None or any(v["rev"] == before["rev"] for v in versions) else [before, *versions]
+
     async def async_version(self, design_id: str, rev: int) -> dict[str, Any]:
         """One saved version's fields (name, board, area_id, spec)."""
         current = self._require(design_id)
-        for v in (await self._async_kept(design_id))["versions"]:
+        for v in self._with_before(design_id, (await self._async_kept(design_id))["versions"]):
             if v["rev"] == rev:
                 lower_raw_tiles(v["spec"])  # as current as the design is
                 return {k: v[k] for k in FIELDS}
@@ -476,6 +507,12 @@ def bind(
     `picked` says whether HA has an entity id: one it has is the person's pick, and the uid follows it (or goes,
     for an entity with no unique id); one it hasn't was a stale id saved back, and follows its uid. A tile without
     a uid takes its entity's; one whose entity the registry doesn't have keeps its id alone. In place."""  # @req HA-5
+    for tid, part in spec.get("parts", {}).items():  # one saved as its document: what feeds the tile follows too
+        one: dict[str, Any] = {"tiles": [part["tile"]]}
+        bind(one, uid_of, resolve, picked)
+        if (now := one["tiles"][0]).get("entity") != (was := part["tile"].get("entity")):
+            part = renamed(part, was, now["entity"])
+        spec["parts"][tid] = {**part, "tile": now}
     for page in spec.get("pages") or [{"tiles": spec.get("tiles") or []}]:
         tiles = page.get("tiles") or []
         for i, t in enumerate(tiles):
@@ -518,13 +555,16 @@ def _to_4(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> None:
 
 
 def format_of(spec: dict[str, Any]) -> int:
-    """The format a design with this spec is stored in: 4 where a tile names its AI-drawn screen (`made`), else 3."""
+    """The format a design with this spec is stored in: 5 for one saved as its document, 4 where a tile names its
+    AI-drawn screen (`made`), else 3."""
+    if "document" in spec:
+        return FORMAT
     made = any("made" in t for p in pages_of(spec) for t in p.get("tiles") or [] if isinstance(t, dict))
-    return FORMAT if made else BASE_FORMAT
+    return 4 if made else BASE_FORMAT
 
 
 # A design of format n is taken to n + 1 by MIGRATIONS[n], in place.
-MIGRATIONS: dict[int, Callable[[dict[str, Any], Callable, Callable], None]] = {1: _to_2, 2: _to_3, 3: _to_4}
+MIGRATIONS: dict[int, Callable[[dict[str, Any], Callable, Callable], None]] = {1: _to_2, 2: _to_3, 3: _to_4, 4: _to_4}
 
 
 def migrate(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> dict[str, Any]:
@@ -546,6 +586,8 @@ def pages_of(spec: dict[str, Any]) -> list[dict[str, Any]]:
         return (
             [{"title": spec.get("title"), "tiles": spec["tiles"]}] if spec.get("title") else [{"tiles": spec["tiles"]}]
         )
+    if "document" in spec:
+        return documents.pages(spec)
     return []
 
 

@@ -1523,7 +1523,7 @@ class Drafts:
             built = self.spec(self._drafts[draft_id])["pages"][0]["tiles"]
         except Faults:  # a device is gone or no longer shared: the AI is told so when it answers
             return answer
-        pages = design["spec"].get("pages") or [{"tiles": design["spec"].get("tiles") or []}]
+        pages = pages_of(design["spec"])
         tiles = [t for p in pages for t in p.get("tiles") or []]
         if [_bare(t) for t in tiles] == [_bare(t) for t in built]:
             return answer

@@ -262,6 +262,7 @@ class Entity:
     state: str | None = None  # as HA has it now, where the compiler was given it
     state_names: dict[str, str] = field(default_factory=dict)  # HA's words for its own states (its translation_key)
     device_id: str | None = None  # the device it belongs to, where it has one
+    made_for: Any = None  # what Home Assistant's registry says it can do: a saved tile is made for that (HA-311)
     device: str | None = None  # that device's name as a person sees it (name_by_user, else name)
 
     @property
@@ -325,7 +326,7 @@ class Build:
     dpi: int = 160
     room_mm: float = 0.0  # a focus page: the height between its bands, which its one tile fills
     card: bool = False  # on a dashboard card (HA-110): Home Assistant asks what a panel's own sheet would
-    flow: bool = False  # in the one document for every screen (flow.py): larger readings, what the heating does
+    flow: bool = False  # in the one document for every screen (document.py): larger readings, what the heating does
     row_mm: float = 12.0  # the grid's row, and the gap between rows: what a picture's frame has to fill (HA-170)
     gap_mm: float = 2.0
 
