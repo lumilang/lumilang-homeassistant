@@ -86,7 +86,7 @@ async function still(page, ms = 250) {
   for (let i = 0; i < 24; i++) {
     await wait(ms);
     const next = await state(page);
-    if (JSON.stringify([next.screen, next.tiles, next.glass, next.hits.map((h) => [h.i, Math.round(h.x), Math.round(h.y)])]) === JSON.stringify([now.screen, now.tiles, now.glass, now.hits.map((h) => [h.i, Math.round(h.x), Math.round(h.y)])])) return next;
+    if (JSON.stringify([next.screen, next.tiles, next.glass, next.hits.map((h) => [h.i, Math.round(h.x), Math.round(h.y)])]) === JSON.stringify([now.screen, now.tiles, now.glass, now.hits.map((h) => [h.i, Math.round(h.x), Math.round(h.y)])]) && (agrees(next) || i > 11)) return next; // a busy machine may still be drawing the next screen
     now = next;
   }
   return now;
