@@ -29,7 +29,7 @@ describe("a design that is one document", () => {
     }
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.layout, l.columns, l.tiles.length])))
-      .toEqual([[["flow", 2, 6], ["flow", 2, 6], ["flow", 2, 2]], [["flow", 3, 14]]]);
+      .toEqual([[["flow", 2, 6], ["flow", 2, 6], ["flow", 2, 2]], [["flow", 4, 14]]]);
   });
   it("adds, moves, resizes and removes a tile and sends one to a second page", () => {
     let d = ops.addTile(design(2), 0, 1, { entity: "switch.coffee" });
