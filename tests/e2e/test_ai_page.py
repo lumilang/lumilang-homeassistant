@@ -195,7 +195,7 @@ def test_a_saved_ai_screen_is_a_page_changed_with_ai_and_shown_on_a_panel(stack,
             lambda: (d := _stored(ha, mine)) and len(d["pages"]) == 2 and d, "the design saved with its second page", 20
         )
         drawing = got["pages"][1]["tiles"][0]
-        assert got["format"] == 4 and drawing["tile"] == "lumilang" and drawing["made"]["draft"] == saved
+        assert got["format"] == 5 and drawing["tile"] == "lumilang" and drawing["made"]["draft"] == saved
         assert got["pages"][0]["tiles"][0]["entity"] == "light.kitchen", "the person's own page is as it was"
 
         # Try it: the page is there to turn to.
@@ -234,7 +234,7 @@ def test_a_saved_ai_screen_is_a_page_changed_with_ai_and_shown_on_a_panel(stack,
         )
         tile = kept["pages"][1]["tiles"][0]
         assert (
-            kept["format"] == 4
+            kept["format"] == 5
             and "turn_off" in json.dumps(tile["actions"])
             and "unlock" not in json.dumps(tile["actions"])
         )

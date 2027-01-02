@@ -94,7 +94,7 @@ def laggy(stack, ha, tmp_path_factory):
         tmp_path_factory.mktemp("laggy"),
         "e2e-laggy",
         "Laggy panel",
-        ("--latency", "50:500", "--caps", "swipe_set"),
+        ("--latency", "50:500", "--caps", "mdi,swipe_set,tint_state,while"),
     )
     try:
         p.accept_discovery()
@@ -174,7 +174,14 @@ def test_swipes_and_the_service_between_taps_never_turn_a_page_after_the_last_ta
 @pytest.fixture(scope="module")
 def swiper(stack, ha, tmp_path_factory):
     """A panel announcing swipe_set (display-fleet #1447): its swipes turn the page itself."""
-    p = Panel(stack, ha, tmp_path_factory.mktemp("swiper"), "e2e-swiper", "Swiper", ("--caps", "swipe_set"))
+    p = Panel(
+        stack,
+        ha,
+        tmp_path_factory.mktemp("swiper"),
+        "e2e-swiper",
+        "Swiper",
+        ("--caps", "mdi,swipe_set,tint_state,while"),
+    )
     try:
         p.accept_discovery()
         out = ha.call("lumilang.show", True, device_id=p.device_id, spec=SPEC)

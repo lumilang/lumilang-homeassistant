@@ -261,7 +261,7 @@ class Panel:
             "features": ["swipe", "checked"],
             "brightness": self.a.brightness,
         }
-        if self.a.caps:
+        if self.a.caps:  # "" is a panel from before 2026-12-28
             announce["caps"] = self.a.caps.split(",")
         if self.a.display:
             announce["display"] = parse_display(self.a.display)
@@ -598,7 +598,11 @@ def main() -> None:
     ap.add_argument("--render-harness", help="display-fleet's lumilang/render_harness/build/render_harness")
     ap.add_argument("--out", help="keep doc.json and state.json here; the PNGs too (default emulator-frames)")
     ap.add_argument("--commands", help="a FIFO to read tap/emit lines from instead of stdin")
-    ap.add_argument("--caps", help="comma-separated caps to announce")
+    ap.add_argument(
+        "--caps",
+        default="mdi,tint_state,while",  # every firmware release announces them, from the first, 2026-12-28
+        help="comma-separated caps to announce",
+    )
     ap.add_argument("--client-id", help="the MQTT client id; the local broker wants the panel's own id")
     ap.add_argument("--claim", help="an install link's claim: announce it, not retained, until Home Assistant adopts")
     ap.add_argument(

@@ -31,7 +31,7 @@ from panel_emulator import find_node
 STATIC = "/lumilang_static/"  # frontend.py STATIC: where the editor, the renderer and their files are served
 
 I18N = ROOT / "frontend" / "src" / "i18n"
-CAPS = "mdi,tint_state,theme,state_stamp"
+CAPS = "mdi,tint_state,theme,state_stamp,while"
 GLASS = {  # the case's board: the display its emulated panel announces, and its id when the catalogue has one
     "esp32_2432s024": ("320x240@167", "esp32_2432s024"),
     "dlc35010r": ("480x320@165", "dlc35010r"),
