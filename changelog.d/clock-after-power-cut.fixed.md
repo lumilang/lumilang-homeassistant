@@ -1,0 +1,1 @@
+- **Clock after a power cut:** a panel that comes back gets the time from Home Assistant right away. Without a time server on the internet its clock stayed empty for up to an hour.
