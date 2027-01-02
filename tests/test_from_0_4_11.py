@@ -16,6 +16,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
+import voluptuous as vol
 
 from custom_components.lumilang import display as displays, legacy
 from custom_components.lumilang.const import DOMAIN
@@ -28,12 +29,13 @@ from custom_components.lumilang.designs import (
     migrate,
     pages_of,
 )
+from custom_components.lumilang.document import async_settled
 from custom_components.lumilang.files import FILES
-from custom_components.lumilang.from_0_4_11 import design as design_from_before, lower, panel_screen
+from custom_components.lumilang.from_0_4_11 import LAYOUTS, design as design_from_before, lower, panel_screen
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
 
 from .conftest import fire, published
-from .old_designs import DESIGNS, GLASSES, PLACED, context, placed, seen
+from .old_designs import DESIGNS, GLASSES, HOUSE, PLACED, context, placed, seen
 from .test_assistant_document import ACT, BUTTON, CLAIM, EVIL, page, picture
 from .test_clock_tile import CLOCK_GLOBALS, CTX, _ok
 from .test_design_bindings import KEY, V1, _registry
@@ -307,6 +309,49 @@ def test_an_update_keeps_the_pages_tiles_order_header_and_functions(name: str, g
         assert {*now["over"]} == {*was["over"]}
     for entity, calls in was["does"].items():
         assert {*calls} <= {*now["does"].get(entity, [])}, entity
+
+
+@pytest.mark.parametrize("glass", [*PLACED, *GLASSES])
+def test_no_old_layout_loses_a_tile_that_does_not_fit(glass: str) -> None:  # @req HA-311
+    """More tiles than any screen holds, in each layout and size: every one is on exactly one page, in cells of its own
+    inside it, and drawn there."""
+    display = PLACED[glass][0] if glass in PLACED else GLASSES[glass]
+    sizes, by_page = ("2x1", "2x2"), glass in ("800x480", "320x240", "round 466")
+    for layout in (*LAYOUTS[:-1], None):
+        tiles = [{"entity": e, "size": size} for size in sizes for e in HOUSE][: 9 if by_page else None]
+        kept = {"spec": {**({"layout": layout} if layout else {}), "pages": [{"title": "All", "tiles": tiles}]}}
+        design_from_before(kept)
+        want = len(tiles) + (layout == "bedside")  # its clock is a tile now
+        screen = compile_spec(kept["spec"], display, context())
+        placed = [(n, t) for n, page in enumerate(screen["placed"]) for t in page]
+        assert sorted(t["index"] for _, t in placed) == list(range(want)), layout
+        held = [(n, t["col"] + x, t["row"] + y) for n, t in placed for x in range(t["span"]) for y in range(t["rows"])]
+        assert len(held) == len({*held}), layout
+        for _, t in placed:
+            assert t["col"] + t["span"] <= t["cols"] and t["row"] + t["rows"] <= t["of"], layout
+        drawn = set()
+        for n in range(screen["pages"]) if by_page else ():  # a small panel gets a page at a time
+            root = json.dumps(compile_spec(kept["spec"], display, context(), page=n)["document"]["root"])
+            drawn |= {*re.findall(r'"id": "(t\d+)"', root)}
+        assert len(drawn) == want * by_page, layout
+
+
+async def test_a_large_old_design_is_shown_and_saved_but_does_not_grow(hass):  # @req HA-311
+    tiles = [{"entity": f"light.l{n}", "size": "2x1"} for n in range(80)]
+    for tile in tiles:
+        hass.states.async_set(tile["entity"], "on", {"supported_color_modes": ["brightness"], "brightness": 9})
+    old = {"spec": {"layout": "grid", "pages": [{"title": "All", "tiles": tiles}]}}
+    design_from_before(old)
+    saved = await async_settled(hass, old["spec"], old["spec"])
+    assert len(saved["parts"]) == 80
+    assert await async_settled(hass, saved, saved) == saved  # a device changed: its tiles are made again
+    less = {"pages": [{"title": "All", "tiles": tiles[:79]}]}
+    assert len((await async_settled(hass, less, saved))["parts"]) == 79
+    more = {"pages": [{"title": "All", "tiles": [*tiles, {"entity": "light.l0"}]}]}
+    with pytest.raises(vol.Invalid, match="second design"):
+        await async_settled(hass, more, saved)
+    with pytest.raises(vol.Invalid, match="second design"):
+        await async_settled(hass, {"pages": old["spec"]["pages"]})
 
 
 CELLS = json.loads((Path(__file__).parent / "fixtures/cells_v0.4.11.json").read_text("utf-8"))  # 0.4.11 wrote it

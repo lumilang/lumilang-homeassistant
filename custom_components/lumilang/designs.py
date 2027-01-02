@@ -299,7 +299,7 @@ class DesignStore:
             if design_id in self._unread or "document" not in design["spec"]:
                 continue
             try:
-                spec = await documents.async_settled(self.hass, design["spec"])
+                spec = await documents.async_settled(self.hass, design["spec"], design["spec"])
             except Exception as err:  # one design never stops the others
                 _LOGGER.warning("%s: its tiles stay as they are: %s", design["name"], err)
                 continue

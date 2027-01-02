@@ -604,8 +604,6 @@ def settle(
         part["mark"] = was["mark"] if was else _mark(_taken(document, tid, part), part)
     frame = _frame(document, parts)
     places = _beside(document)
-    if (values := specs._values(document)) > MOST_VALUES and not card:
-        raise specs.SpecError(ctx.texts["too_much"].format(percent=math.ceil(100 * values / MOST_VALUES)))
     rest = {k: v for k, v in spec.items() if k not in ("tiles", "pages", *(() if "pages" in spec else ("title",)))}
     own = {"document": document, "parts": parts, "screens": [s for s, _ in screens], "places": places}
     return {**rest, **own, "frame": frame, **({"language": ctx.language} if ctx.language else {})}
@@ -1007,16 +1005,22 @@ async def async_settled(
     hass: HomeAssistant, spec: dict[str, Any], before: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """`spec` as it is saved: its tiles in its document (`before`, the saved one, where it has none of its own); a
-    room's own screen is made when it is shown. Raises vol.Invalid where the document cannot be made."""
+    room's own screen is made when it is shown. Raises vol.Invalid where the document cannot be made, or got too large;
+    one that was (before every design was a document) stays, for a panel gets it a page at a time."""
     if "area" in spec:
         return {k: v for k, v in spec.items() if k not in KEPT}
     spec = beside(spec, before)
     if "document" in spec and not spec.keys() & {"pages", "tiles"} and "" in by_hand(spec):
         return spec  # changed by hand around its tiles: none of it is made again
+    ctx = await specs.async_context(hass, spec)
     try:
-        return settle(specs.SPEC_SCHEMA(spec), await specs.async_context(hass, spec))
+        made = settle(specs.SPEC_SCHEMA(spec), ctx)
     except specs.SpecError as err:
         raise vol.Invalid(str(err)) from err
+    held = len((before or {}).get("parts") or [t for p in specs._pages(before or {}) for t in p["tiles"]])
+    if (values := specs._values(made["document"])) > MOST_VALUES and len(made["parts"]) > held:
+        raise vol.Invalid(ctx.texts["too_much"].format(percent=math.ceil(100 * values / MOST_VALUES)))
+    return made
 
 
 async def async_lost(hass: HomeAssistant, spec: dict[str, Any]) -> list[str]:
