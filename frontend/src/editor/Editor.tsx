@@ -11,7 +11,7 @@ import { tileKind } from "../setup/model";
 import { boardById, FALLBACK_BOARDS, otherSizes, shownOn, viewedOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
-import { designPageOf, flatIndex, fromFlat, gridFor, headerOf, localCompile, movedUp, pagesOf, placesFreely, seated } from "../model/layout";
+import { designPageOf, flatIndex, fromFlat, gridFor, headerOf, localCompile, movedUp, pagesOf, placesFreely, roomOf, seated } from "../model/layout";
 import { interim } from "./interim";
 import { D } from "../compile/data";
 import { make } from "../model/kinds";
@@ -599,7 +599,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   shownLaid.current = laid;
   const g = gridFor(board, laid, headerOf(design));
   // A "+" or a drop gives the tile that cell (HA-50), which only the page's first screen has; elsewhere it says the order.
-  const inCells = (l: LaidPage) => placesFreely(l, board) && subRef.current === 0;
+  const inCells = (l: LaidPage) => placesFreely(l, board) && !design.pages[page]?.form && subRef.current === 0;
   const findings = new Map<number, Finding>();
   const sev = { error: 3, warning: 2, info: 1 } as const;
   for (const f of [...checked, ...missing]) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
@@ -1457,6 +1457,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onSize={() => setSizeOpen(true)}
             page={page}
             onPageTitle={(title) => { if (title !== (design.pages[page]?.title ?? "")) edit((d) => ops.renamePage(d, page, title)); }}
+            onPageForm={(laid.rows ?? 0) > roomOf(board).rows ? undefined : (form) => edit((d) => ops.formPage(d, page, form))} // groups keep their headings
             pageAsked={pageAsked}
             onPageDelete={() => { const pg = page; edit((d) => ops.deletePage(d, pg), t("editor.page_deleted", { title: pageTitle(pg) })); setPage(Math.max(0, pg - 1)); setSub(0); setSel(null); toast(t("editor.page_deleted", { title: pageTitle(pg) }), { label: t("editor.undo"), run: () => keys.current.undo() }); }}
             onPanels={setPanelsFor}

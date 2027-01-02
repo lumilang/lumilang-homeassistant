@@ -21,7 +21,7 @@
     "inspector.": "The editor's side panel for the selected tile or the whole design: labels of fields, a few words each.",
     "theme.": "The theme studio, where a user builds colour themes for panels from one colour.",
     "theme.token.": "A colour role's name in a theme, shown as a swatch label.",
-    "layout.": "How a design's tiles are arranged (grid, scrolling, carousel, …): a name and a one-sentence hint.",
+    "layout.": "How a page's tiles are arranged (a grid, one under the other, keys under a clock): the choices of a select.",
     "wiring.": "How a tile's parts are wired to an entity: kinds and states of a binding.",
     "action.": "What tapping a tile does: a short verb phrase.",
     "look.": "How a tile looks in a state; the part after the colon says what changes.",

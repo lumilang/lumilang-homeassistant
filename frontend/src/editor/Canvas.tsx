@@ -198,7 +198,7 @@ export function Canvas(p: CanvasProps) {
     measure();
     return () => ro.disconnect();
   }, []);
-  const g = gridFor(p.board, p.drawn?.laid ?? p.laid, headerOf(p.design)), free = placesFreely(p.drawn?.laid ?? p.laid, p.board);
+  const g = gridFor(p.board, p.drawn?.laid ?? p.laid, headerOf(p.design)), free = !p.design.pages[p.page]?.form && placesFreely(p.drawn?.laid ?? p.laid, p.board);
   const paper = isPaper(p.board);
   // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
   const small = room.w < PAGER_SMALL, turns = p.pages > 1 || p.pager.at > 0, keys = pagerRoom(small, turns, true);

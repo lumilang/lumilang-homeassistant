@@ -246,11 +246,15 @@ TILE_SCHEMA = vol.Any(
 )
 # Its tiles grow over the cells it leaves free; "columns": in the glass's columns, as up to 0.4.12.  @req HA-311
 FILL = vol.Any(bool, "columns")
+# How a page's tiles stand where not in the grid (document.py `arrange`): the first one across the page or as high as
+# it, one tile in a line, or one a page.  @req HA-311
+FORMS = ("wide", "tall", "list", "one")
 PAGE_SCHEMA = vol.Schema(
     {
         vol.Optional("title"): cv.string,
         vol.Optional("layout"): cv.string,
         vol.Optional("fill"): FILL,
+        vol.Optional("form"): vol.In(FORMS),
         vol.Optional("keys"): bool,  # its 1x1 tiles are keys in a row, as under a bedside page's clock
         vol.Required("tiles"): [TILE_SCHEMA],
     }
@@ -268,7 +272,14 @@ PART_SCHEMA = vol.Schema(
         vol.Required("mark"): cv.string,
     }
 )
-SCREEN_SCHEMA = vol.Schema({vol.Optional("title"): cv.string, vol.Optional("fill"): FILL, vol.Optional("keys"): bool})
+SCREEN_SCHEMA = vol.Schema(
+    {
+        vol.Optional("title"): cv.string,
+        vol.Optional("fill"): FILL,
+        vol.Optional("keys"): bool,
+        vol.Optional("form"): vol.In(FORMS),
+    }
+)
 
 
 def _one_source(spec: dict[str, Any]) -> dict[str, Any]:

@@ -158,7 +158,8 @@ def test_every_tile_stands_in_cells_of_its_own_on_one_page(shape: str) -> None:
             sizes.insert(k, (1, 0, 0))  # a heading
         headed = not all(rows for _, rows, _ in sizes)  # then in order, in half rows; else a tile may fill a gap
         cells = None if headed else [rng.choice([None, [rng.randint(0, 5), rng.randint(0, 5)]]) for _ in sizes]
-        places = documents.arrange(sizes, shape, cells, fill := rng.random() < 0.3)
+        form = rng.choice([None, "wide", "tall", "list", "one"])
+        places = documents.arrange(sizes, shape, cells, fill := rng.random() < 0.3, form=form)
         most = max(p.page for p in places)
         assert {p.page for p in places} - {documents.GONE} == {*range(most + 1)}
         headed = headed and lines > 2  # two rows are for two tiles, not for a heading
@@ -205,11 +206,16 @@ def test_the_editor_arranges_as_the_document() -> None:
         for n in (0, 1, 2, 3, 5, 8, 13, 20):
             sizes = [rng.choice(KINDS) for _ in range(n)]
             cells = [rng.choice([None, None, [rng.randint(0, 3), rng.randint(0, 3)]]) for _ in sizes]
-            places = documents.arrange(sizes, shape, cells, fill := n % 2 == 1)
-            said = [[p.page, p.col, p.row, p.span, p.rows, p.cols, p.of, *p.seat] for p in places]
-            cases.append(
-                {"mm": mm, "round": shape == "round", "sizes": sizes, "at": cells, "fill": fill, "places": said}
-            )
+            for how in ({"fill": n % 2 == 1}, {"form": "wide"}, {"form": "tall"}, {"form": "list"}, {"form": "one"}):
+                places = documents.arrange(sizes, shape, cells, **how)
+                said = [[p.page, p.col, p.row, p.span, p.rows, p.cols, p.of, *p.seat] for p in places]
+                cases.append({"mm": mm, "round": shape == "round", "sizes": sizes, "at": cells, **how, "places": said})
+            if n:
+                keyed = [(2, 2, 0), *[(1, 1, 0)] * n]
+                places = documents.arrange(keyed, shape, keys=True)
+                said = [[p.page, p.col, p.row, p.span, p.rows, p.cols, p.of, *p.seat] for p in places]
+                case = {"mm": mm, "round": shape == "round", "sizes": keyed, "at": [None] * (n + 1)}
+                cases.append({**case, "keys": True, "places": said})
     said = json.dumps(cases) + "\n"
     path = Path(__file__).parent / "fixtures/arranged.json"
     if os.environ.get("WRITE"):

@@ -2004,7 +2004,8 @@ STILL = "_still"
 COMPONENTS |= {f"{n}{STILL}": _unopened(COMPONENTS[n]) for n in ("camera_card", "camera_chip", "camera_wide")}
 
 # Every one-row tile as such a key, `<name>_key`.
-COMPONENTS["clock_large_key"] = {"params": {}, "root": {**COMPONENTS["clock_large"]["root"], **_FRAMELESS}}
+_BARE = {**COMPONENTS["clock_large"]["root"], **_FRAMELESS, "when": {"round": {"padding": 0}}}
+COMPONENTS["clock_large_key"] = {"params": {}, "root": _BARE}
 KEYS: dict[str, str] = {"clock_large": "clock_large_key"}
 for _name, _c in list(COMPONENTS.items()):
     if (_k := _under(_c)) is not None:

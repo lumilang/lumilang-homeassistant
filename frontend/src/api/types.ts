@@ -61,10 +61,13 @@ export interface Tile {
 
 export type Header = "status" | "title" | "none";
 
+export type Form = "wide" | "tall" | "list" | "one";
 export interface Page {
   title?: string;
   /** Its tiles grow over the cells it leaves free. */
   fill?: boolean | "columns";
+  /** How its tiles stand where not in the grid: the first across the page or as high as it, one in a line, or one a page. */
+  form?: Form;
   /** Its 1x1 tiles are keys in a row, as under a bedside page's clock (HA-47). */
   keys?: boolean;
   tiles: Tile[];

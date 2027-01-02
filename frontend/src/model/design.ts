@@ -1,4 +1,4 @@
-import type { Design, Page, Size, Tile } from "../api/types";
+import type { Design, Form, Page, Size, Tile } from "../api/types";
 import { clone } from "../util";
 
 /* Every edit is a pure function of the design. Undo keeps only what the user edits (Content): the server owns
@@ -96,6 +96,21 @@ export const replaceEntity = (d: Design, at: Place, entity: string): Design => u
 /** A page more, filled by its tiles where the page before it is: a lone tile is then as large on every page. */
 export const addPage = (d: Design, title: string): Design => withPages(d, (p) => p.push({ title, tiles: [], ...(p.at(-1)?.fill ? { fill: true } : {}) }));
 export const renamePage = (d: Design, page: number, title: string): Design => withPages(d, (p) => (p[page].title = title));
+
+/** How a page's tiles stand (HA-311): in the grid, in one of the forms, or as keys under a large clock, which it then gets. */
+export type PageForm = Form | "grid" | "keys";
+export const formOf = (p: Page): PageForm => (p.keys ? "keys" : p.form ?? "grid");
+export const formPage = (d: Design, page: number, form: PageForm): Design =>
+  withPages(d, (p) => {
+    const at = p[page];
+    delete at.form; delete at.keys;
+    if (form !== "grid" && form !== "keys") at.form = form;
+    if ((form === "wide" || form === "tall") && at.tiles[0] && !at.tiles[0].node) at.tiles[0] = { ...at.tiles[0], size: "2x2" };
+    if (form !== "keys") return;
+    at.keys = true;
+    at.tiles = at.tiles.map((t) => (t.entity ? { ...t, size: "1x1" } : t));
+    if (!at.tiles.some((t) => t.tile === "clock")) at.tiles.unshift({ tile: "clock", size: "2x2" });
+  });
 export const deletePage = (d: Design, page: number): Design =>
   withPages(d, (p) => {
     p.splice(page, 1);
@@ -128,7 +143,7 @@ export function partPage(d: Design, page: number, screens: number[][]): { design
   const first = d.pages.slice(0, page).reduce((n, p) => n + p.tiles.length, 0), order = screens.map((s) => [...s].sort((a, b) => a - b));
   const design = withPages(d, (pages) => {
     const own = pages[page];
-    pages.splice(page, 1, ...order.map((s, k) => ({ ...own, tiles: s.map((i) => (k ? { ...own.tiles[i], at: undefined } : own.tiles[i])) })));
+    pages.splice(page, 1, ...order.map((s, k) => ({ ...(k && (own.form === "wide" || own.form === "tall") ? { ...own, form: undefined } : own), tiles: s.map((i) => (k ? { ...own.tiles[i], at: undefined } : own.tiles[i])) })));
     relink(pages, (n) => (n > page ? n + screens.length - 1 : n));
   });
   const now = order.flat();

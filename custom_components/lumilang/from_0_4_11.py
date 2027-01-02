@@ -27,7 +27,8 @@ from .versions import Kept, Versions, VersionsDamaged
 TO = 5  # the format (designs.FORMAT) it takes a design to
 # What a spec said of how its tiles were laid out before every design was one document; `flow` says that it is.
 LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
-ALIKE = ("grid", "flow")  # whose tiles stand as they stood
+ALIKE = ("grid", "flow", "hero", "split")  # whose tiles stand as they stood
+FORM_OF = {"hero": "wide", "split": "tall", "list": "list", "focus": "one", "carousel": "one"}  # a page's `form` now
 BEDSIDE = {"tile": "clock", "size": "2x2"}
 NAME = re.compile(r"[A-Za-z_./][A-Za-z0-9_.]*")
 NAME_MAX = 63
@@ -59,8 +60,8 @@ def _in_columns(spec: dict[str, Any]) -> dict[str, Any]:
 
 def one_form(spec: dict[str, Any]) -> dict[str, Any]:
     """A spec from before every screen was one document: its tiles and pages stay, a bedside page gets the large clock
-    that made it one, a design all in groups keeps their headings, and a grid page its tiles' cells and whether it is
-    filled. Any other comes back as it is."""
+    that made it one, a design all in groups keeps their headings, a page its form, and a grid page its tiles' cells and
+    whether it is filled. Any other comes back as it is."""
     were = spec.get("pages", [spec] if "tiles" in spec else [])
     if not {spec.get("layout", "grid"), *(page.get("layout", "flow") for page in were)} <= {*LAYOUTS}:
         return spec  # a word no release knew
@@ -79,11 +80,16 @@ def one_form(spec: dict[str, Any]) -> dict[str, Any]:
             page, tiles = {**page, "keys": True}, [dict(BEDSIDE), *tiles]
         if kind == "focus" and len(tiles) == 1:  # one tile a screen: it fills it
             page, kind = {**page, "fill": True}, "grid"
+        if kind in ("hero", "split") and tiles and "node" not in tiles[0]:  # the first was drawn in its largest size
+            tiles = [{**tiles[0], "size": "2x2"}, *tiles[1:]]
+        if kind in FORM_OF:
+            page = {**page, "form": FORM_OF[kind]}
         gone = {"layout"} if kind in (None, "grid", "flow") else {"layout", "fill", "at"}
         tiles = [{k: v for k, v in t.items() if k not in gone} for t in tiles]
         pages.append({**{k: v for k, v in page.items() if k not in gone}, "tiles": tiles})
-    if "pages" in spec or (pages and pages[0].keys() & {"fill", "keys"}):  # only a page holds those
-        now = {"pages": [{k: v for k, v in page.items() if k in ("title", "fill", "keys", "tiles")} for page in pages]}
+    if "pages" in spec or (pages and pages[0].keys() & {"fill", "keys", "form"}):  # only a page holds those
+        own = ("title", "fill", "keys", "form", "tiles")
+        now = {"pages": [{k: v for k, v in page.items() if k in own} for page in pages]}
         spec = {k: v for k, v in spec.items() if k != "tiles"}
     else:
         now = {"tiles": pages[0]["tiles"]} if pages else {}

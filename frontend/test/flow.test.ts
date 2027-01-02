@@ -9,6 +9,7 @@ import { fitScale } from "../src/editor/Glass";
 import { boardById, FALLBACK_BOARDS } from "../src/model/boards";
 import * as ops from "../src/model/design";
 import { arrange, gridFor, headerOf, localCompile, sizeClass } from "../src/model/layout";
+import { formOf, formPage } from "../src/model/design";
 import { shape } from "../src/model/tiles";
 import { fakeHass } from "./fixtures";
 import { readFileSync } from "node:fs";
@@ -37,14 +38,25 @@ describe("a design that is one document", () => {
     }
   });
   it("gives each tile the cells the integration does, on every size of screen", () => {
-    for (const { mm: [w, h], round, sizes, at, fill, places } of ARRANGED) {
+    for (const { mm: [w, h], round, sizes, at, fill, keys, form, places } of ARRANGED) {
       const shape = sizeClass({ w: 10 * w, h: 10 * h, dpi: 254, shape: round ? "round" : "rect" });
-      const seats = arrange(sizes.map(([span, rows, low]: number[], i: number) => ({ span, rows, low, at: at[i] ?? undefined })), shape, fill);
+      const seats = arrange(sizes.map(([span, rows, low]: number[], i: number) => ({ span, rows, low, at: at[i] ?? undefined })), shape, fill, keys, form);
       expect(seats.map((p) => [p.page, p.col, p.row, p.span, p.rows, p.cols, p.of, ...p.seat])).toEqual(places);
     }
     const many = { ...design(), pages: [{ title: "K", tiles: Array(14).fill({ entity: "switch.coffee" }) }] };
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.columns, l.tiles.length])))
       .toEqual([[[2, 6], [2, 6], [2, 2]], [[4, 14]]]);
+  });
+  it("gives a page another form, and back (HA-311)", () => {
+    const sizes = (d: Design) => d.pages[0].tiles.map((t) => t.size), at = (d: Design) => localCompile(d, B("esp32_8048s070c"), hass).layout.map((l) => l.tiles.map((t) => [t.page_index, t.col, t.row, t.span, t.rows]));
+    const tall = formPage(design(), 0, "tall"), keys = formPage(design(), 0, "keys");
+    expect([formOf(design().pages[0]), formOf(tall.pages[0]), formOf(keys.pages[0])]).toEqual(["grid", "tall", "keys"]);
+    expect(at(tall)[0][0]).toEqual([0, 0, 0, 2, 6]);
+    expect(at(formPage(design(), 0, "one"))).toEqual([0, 1, 2].map((n) => [[n, 0, 0, 1, 1]]));
+    expect(keys.pages[0].tiles[0]).toEqual({ tile: "clock", size: "2x2" });
+    expect(sizes(keys)).toEqual(["2x2", "1x1", "1x1", "1x1"]);
+    expect(formPage(keys, 0, "grid").pages[0]).not.toHaveProperty("keys");
+    expect(formPage(tall, 0, "grid").pages[0]).not.toHaveProperty("form");
   });
   it("takes the rows the integration gives each device of the example house, before it answers (HA-315)", () => {
     const read = (name: string) => JSON.parse(readFileSync(new URL(`../../tests/fixtures/${name}.json`, import.meta.url), "utf8"));

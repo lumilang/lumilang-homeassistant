@@ -1,9 +1,12 @@
 - A design now fits every screen size: the same tiles fill a small screen on several pages and a large one on fewer. Your
-  saved designs are drawn this way too. The choice of a layout (big first, list, carousel, split and so on) is gone: the
-  tiles stand in the grid where you put them, in your order elsewhere, and the headings of a design with sections stay.
-- After the update a design from an older version may look a little different: each tile stays on its page, but its place
-  and size follow the screen now. A page that needed two screens on a panel may fit on one, and a long page that
-  scrolled is turned through instead: a list, a carousel, and sections, which keep their headings on several pages. The editor says so when you open such a design.
+  saved designs are drawn this way too.
+- Each page's layout is now a setting of that page in the editor: a grid, a large or tall first tile, one tile under the
+  other, one at a time, or a large clock over round keys.
+- After the update your pages keep their layout, and in a grid each tile keeps its place. These look different: a list, a
+  scrolling grid and sections with headings are turned through, as they no longer scroll; a carousel shows one tile at a
+  time, as large as the screen; on a round screen a tile uses the whole glass; on a low dashboard card, and where a large
+  or tall first tile's page has more tiles than fit, a tile may move to another screen. The editor says so when you open
+  such a design.
 - On a large screen with few tiles, icons, names, values and keys are drawn larger, as far as the tile has the room.
 - Something changed by hand in a design's document is kept where it can be; where it cannot, the editor says so before you
   save, and the version before stays in the history.

@@ -1,4 +1,4 @@
-import type { Board, Compiled, Design, Finding, Header, LaidPage, LaidTile } from "../api/types";
+import type { Board, Compiled, Design, Finding, Form, Header, LaidPage, LaidTile } from "../api/types";
 import { isDrawing } from "./drawing";
 import type { Hass } from "../hass";
 import { D } from "../compile/data";
@@ -65,19 +65,27 @@ interface Sized { span: number; rows: number; low?: number; at?: [number, number
 /** document.py `arrange`, for a page without headings: a tile with a cell of its own (`at`) keeps it where that is free,
  * each other one takes the first free cells in reading order, so none is on a later page while an earlier one has room; a filled page is divided into the columns and rows that
  * give its tiles the best shape, and they grow over the cells left free. @req HA-50 */
-export function arrange(sizes: Sized[], shape: string, fill: boolean | "columns" = false, keys = false): Seat[] {
+export function arrange(sizes: Sized[], shape: string, fill: boolean | "columns" = false, keys = false, form?: Form): Seat[] {
   let [most, lines] = SHAPES[shape];
-  keys = keys && most * lines > 1;
+  if (form === "one" && lines > 1) sizes = sizes.map((t) => ({ ...t, low: 0 }));
+  if (form === "list" || form === "one") { most = 1; if (form === "one") lines = 1; }
+  const lead = form === "tall" && most > 1 ? Math.floor(most / 2) : 0, rest = most - lead; // the columns beside a tall tile
+  if (lead && sizes.length) sizes = [{ span: lead, rows: lines }, ...sizes.slice(1).map((t) => ({ ...t, span: Math.min(t.span, rest) }))];
+  if (form === "wide" && most > 1 && sizes.length) sizes = [{ span: most, rows: sizes[0].rows }, ...sizes.slice(1)];
+  keys = keys && (most * lines > 1 || shape === "round");
   if (keys) { // up to three tiles of 1x1 in a row under the large one (HA-47)
     const small = (t: Sized) => t.span * t.rows === 1;
     most = Math.max(1, Math.min(3, sizes.filter(small).length)); lines = 5;
     sizes = sizes.map((t) => ({ span: small(t) ? 1 : 3, rows: small(t) ? 2 : 3, at: t.at }));
   }
-  const out = seats(sizes, most, lines, SHAPES[shape][0], sizes.map((t) => (most * lines > 1 ? t.at : undefined))); // one cell is an order
+  const own = sizes.map((t) => (!form && most * lines > 1 ? t.at : undefined)); // one cell is an order
+  const laid = (ordered: boolean) => seats(sizes, most, lines, keys ? most : most - lead, own, ordered), last = (s: Seat[]) => Math.max(0, ...s.map((p) => p.page));
+  let out = laid(form === "list");
+  if (form === "wide" || form === "tall") { const inOrder = laid(true); if (last(inOrder) === last(out)) out = inOrder; }
   if (!fill && !keys) return out;
   for (let page = Math.max(-1, ...out.map((p) => p.page)); page >= 0; page--) {
     const ids = out.flatMap((p, i) => (p.page === page ? [i] : [])), here = ids.map((i) => out[i]);
-    const own = ids.map((i) => { const { at } = sizes[i], p = out[i]; return page === 0 && at && at[0] === p.col && at[1] === p.row ? at : undefined; });
+    const own = ids.map((i) => { const { at } = sizes[i], p = out[i]; return !form && page === 0 && at && at[0] === p.col && at[1] === p.row ? at : undefined; });
     grow(here, lines);
     let best = shapely(here, shape);
     for (let columns = most - 1; most > 2 && fill !== "columns" && !keys && columns > 0; columns--) {
@@ -99,8 +107,9 @@ function claim(taken: Set<number>, { page, col, row, span, rows, cols }: Seat, l
   return true;
 }
 
-function seats(sizes: Sized[], columns: number, lines: number, most: number, own: ([number, number] | undefined)[]): Seat[] {
+function seats(sizes: Sized[], columns: number, lines: number, most: number, own: ([number, number] | undefined)[], ordered = false): Seat[] {
   const taken = new Set<number>(), out: Seat[] = [];
+  let first = 0; // the page the tiles before stand on, where they are to stay in order
   const take = (i: number, page: number, col: number, row: number): boolean => {
     const { span, rows, low } = sizes[i], seat: [number, number] = [Math.min(span, columns), Math.min((low! > 0 && (most === 2 || lines === 1) ? low! : rows), lines)];
     const p = { page, col, row, span: seat[0], rows: seat[1], cols: columns, of: lines, seat };
@@ -109,7 +118,7 @@ function seats(sizes: Sized[], columns: number, lines: number, most: number, own
     return true;
   };
   own.forEach((at, i) => at && take(i, 0, ...at));
-  sizes.forEach((_, i) => { for (let k = 0; !out[i]; k++) take(i, Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines); });
+  sizes.forEach((_, i) => { for (let k = 0; !out[i]; k++) take(i, first + Math.floor(k / (columns * lines)), k % columns, Math.floor(k / columns) % lines); if (ordered) first = out[i].page; });
   return out;
 }
 
@@ -160,7 +169,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
       if (t.entity && hass && !st) findings.push({ severity: "warning", code: "missing_entity", index, page: pi, message: t.entity });
       return { index: index++, page: pi, page_index: ti, entity: t.entity, span: sizeSpan(size)[0], rows, low: size === "2x1" && low ? 1 : 0, at: t.at, size };
     });
-    const placed = arrange(tiles, key, page.fill, page.keys), first = layout.length;
+    const placed = arrange(tiles, key, page.fill, page.keys, page.form), first = layout.length;
     for (let n = Math.max(0, ...placed.map((p) => p.page)); n >= 0; n--) layout[first + n] = { page: first + n, title: page.title, shape: key, columns, tiles: [] };
     placed.forEach(({ page: n, of, cols, ...at }, i) => {
       const { index, page, page_index, entity, size } = tiles[i], laid = layout[first + n];

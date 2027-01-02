@@ -124,6 +124,7 @@ CLEAR = {
 }
 # What the tiles are made for, whatever the screen: touch, and what a panel needs to draw the document.
 CAPS = frozenset({"mdi", "tint_state", WHILE_CAP})
+UNDER = {*KEYS.values()} - {"clock_large_key"}  # the keys under a bedside page's clock
 MADE_ON = Display(800, 480, 160, nodes=32767, caps=CAPS)
 
 
@@ -200,30 +201,50 @@ def arrange(
     cells: list[Any] | None = None,
     fill: bool | str = False,
     keys: bool = False,
+    form: str | None = None,
 ) -> list[Place]:
     """The places of a design page's tiles on one size class, from each tile's columns, rows (none: a heading) and
     the rows two columns hold it in. A tile with a cell of its own keeps it where that is free; each other one takes
     the first free cells in reading order, so none is on a later page while an earlier one has room. `fill`: a page
     is divided into the rows its tiles take, and where there are more than two columns, into as many as give the tiles
     the best shape ("columns": none fewer, as up to 0.4.12); each tile grows right, then down, over the cells left free.
-    `keys`: up to three tiles of 1x1 in a row under the large one."""
+    `keys`: up to three tiles of 1x1 in a row under the large one. `form`: the first tile across the page ("wide") or as
+    high as it ("tall"), one column ("list"), or a tile a page ("one"); then no tile has a cell of its own, and
+    one goes to an earlier page than a tile before it only where that saves a page, in a list never."""
     # @req HA-50 @req HA-47
     most, lines = _grid(shape)
-    if keys := keys and most * lines > 1:
+    if not all(rows for _, rows, _ in sizes):
+        form = None  # a page of groups keeps its headings
+    if form == "one" and lines > 1:  # there is room for its controls under its name
+        sizes = [(span, rows, 0) for span, rows, _ in sizes]
+    if form in ("list", "one"):
+        most, lines = 1, 1 if form == "one" else lines
+    rest = most  # the columns beside a tall tile
+    if form == "wide" and most > 1 and sizes:
+        sizes = [(most, sizes[0][1], 0), *sizes[1:]]
+    elif form == "tall" and most > 1 and sizes:
+        rest = most - most // 2
+        sizes = [
+            (most // 2, lines, 0),
+            *((min(span, rest) if rows else span, rows, low) for span, rows, low in sizes[1:]),
+        ]
+    if keys := keys and (most * lines > 1 or shape == "round"):
         small = sum(size == (1, 1, 0) for size in sizes)
         most, lines, fill = max(1, min(3, small)), 5, True
         sizes = [(1, 2, 0) if size == (1, 1, 0) else (3, 3, 0) for size in sizes]
     headed = lines > 2 and not all(rows for _, rows, _ in sizes)  # two rows are for two tiles, not for a heading
     unit = 2 if headed else 1
     lines *= unit
-    own = {i: tuple(cell) for i, cell in enumerate(cells or []) if cell and (most, lines) != (1, 1)}  # else an order
+    own = {i: tuple(cell) for i, cell in enumerate(cells or []) if cell and not form and most * lines > 1}
 
     def tall(i: int) -> tuple[int, bool]:
         _, rows, low = sizes[i]
-        beside = low > 0 and (most == 2 or lines == unit)
+        beside = low > 0 and (rest == 2 or lines == unit)
         return min((low if beside else rows) * unit, lines - headed) or 1, beside
 
-    def seat(ids: Iterable[int], columns: int, own: dict[int, Any]) -> tuple[dict[int, Place], set[Any]]:
+    def seat(
+        ids: Iterable[int], columns: int, own: dict[int, Any], ordered: bool = False
+    ) -> tuple[dict[int, Place], set[Any]]:
         taken: set[tuple[int, int, int]] = set()
         out: dict[int, Place] = {}
 
@@ -250,9 +271,14 @@ def arrange(
                 first = (page, row) if row + 1 + tall(i + 1)[0] <= lines else (page + 1, 0)
             free = ((p, c, r) for p in count(first[0]) for r in range(lines) for c in range(columns) if (p, r) >= first)
             next(at for at in free if take(i, *at))
+            first = (out[i].page, 0) if ordered else first
         return out, taken
 
-    out, taken = seat(range(len(sizes)), most, own)
+    out, taken = seat(range(len(sizes)), most, own, form == "list")
+    if form in ("wide", "tall"):
+        in_order = seat(range(len(sizes)), most, own, True)
+        if max((p.page for p in in_order[0].values()), default=0) == max((p.page for p in out.values()), default=0):
+            out, taken = in_order
     best_shape = most > 2 and fill != "columns" and not headed and not keys
     for page in sorted({p.page for p in out.values()} - {GONE}) if fill else ():
         here = {i: p for i, p in out.items() if p.page == page}
@@ -553,7 +579,7 @@ def settle(
             if (goto := tiles[k].goto) is not None:
                 to = {"device_id": "{{ device_id }}", "page": goto - 1}
                 tiles[k].actions = {f"{tiles[k].node['id']}.tap": [{"action": f"{specs.DOMAIN}.page", "data": to}]}
-        more = {k: v for k, v in (("title", title), *((k, page.get(k)) for k in ("fill", "keys"))) if v}
+        more = {k: v for k, v in (("title", title), *((k, page.get(k)) for k in ("fill", "keys", "form"))) if v}
         screens.append((more, tiles))
     every = [t for _, ts in screens for t in ts]
     for t in every:
@@ -612,7 +638,8 @@ def _arranged(
         own = [parts.get(k.get("id")) for k in page]
         sizes = [(p["span"], p["rows"], p["low"]) if p else (1, 0, 0) for p in own]
         cells = None if None in own else [p["tile"].get("at") for p in own if p]  # none where headings part the tiles
-        places.append(arrange(sizes, shape, cells, screen.get("fill", False), bool(screen.get("keys"))))
+        fill, keys, form = (screen.get(k) for k in ("fill", "keys", "form"))
+        places.append(arrange(sizes, shape, cells, fill or False, bool(keys), form))
         ends.append(ends[-1] + max((p.page + 1 for p in places[-1]), default=1))
     return places, ends
 
@@ -624,6 +651,9 @@ def _place(
     for node, place in zip(nodes, places, strict=True):
         off = specs._on_page(first + place.page) if paged else False
         at = _box(place, shape) | {"hidden": off if place.page != GONE else True}
+        if shape == "round" and place.of > 1:  # a clock over its keys, the outer ones where the circle is wide
+            x, y, width, height = (50, 34, 94, 56) if place.rows > 2 else (round(5 + 0.9 * at["at"][0], 2), 74, 28, 44)
+            at |= {"at": [x, y], "width": f"{width}%", "height": f"{height}%"}
         if shape == "round" and node.get("id") in drawn:
             at |= {"width": "78%", "height": "87%"}  # `room`'s square
         if place.low > 0:
@@ -686,8 +716,9 @@ def _controls(v: dict[str, Any]) -> list[dict[str, Any]]:
     return [k for k in (v, *(v.get("children") or [])) if k.get("class") in ("feature", "rail")]
 
 
-def _round(component: dict[str, Any]) -> dict[str, Any]:
-    """A component with its parts where a round glass has the most room for each."""  # @req HA-99
+def _round(component: dict[str, Any], under: bool) -> dict[str, Any]:
+    """A component with its parts where a round glass has the most room for each. `under`: a key under a clock, which
+    has room for its icon or its reading."""  # @req HA-99 @req HA-47
     how, kids = seated(component), component["root"].get("children") or []
 
     def on(node: dict[str, Any], **at: Any) -> None:
@@ -702,6 +733,11 @@ def _round(component: dict[str, Any]) -> dict[str, Any]:
                     on(line, **({"text-align": "center"} if line["type"] == "label" else {"justify": "center"}))
         return component
     on(component["root"], type="box", padding=0)
+    if under:
+        reads = kids[1]["children"][0].get("class") == "big"
+        on(kids[reads], at=[50, 50], **({} if reads else {"width": "7.5mm", "height": "7.5mm"}))
+        on(kids[not reads], hidden=True)
+        return component
     chip, texts = (kids[0]["children"] if how == "control" else kids)[:2]
     lines = texts["children"]
     for line in lines:
@@ -844,7 +880,7 @@ def _document(
         doc["globals"] = dict(CLOCK_GLOBALS)
     doc = as_mdi(marked(doc, ctx.texts["decimal"]))
     made = doc.get("components") or {}
-    doc["components"] = {k: _centred(_round(c), tiles[0].low < 0) for k, c in _smaller(made).items()}
+    doc["components"] = {k: _centred(_round(c, k in UNDER), tiles[0].low < 0) for k, c in _smaller(made).items()}
     _keep_components(doc, old, kept)
     if layers := list(_layers(tiles)):
         doc["layers"] = as_mdi({"layers": layers})["layers"]

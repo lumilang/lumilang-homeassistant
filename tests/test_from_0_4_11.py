@@ -220,6 +220,7 @@ async def test_an_older_designs_layout_is_read_and_drawn_as_every_design_is(hass
         {"title": "B", "layout": "carousel", "tiles": [{"entity": "light.kitchen"}]},
     ]
     plain = [{k: v for k, v in page.items() if k != "layout"} for page in pages]
+    plain[1]["form"] = "one"
     made = await ok(ws, type=f"{T}/create", name="L", board="dlc35010r", pages=pages, layout="scroll")
     assert made["pages"] == plain
     old, new = [
@@ -242,6 +243,29 @@ def test_an_old_bedside_page_is_a_large_clock_over_its_keys(board):  # @req HA-4
     new, small = {"layout": "flow"}, [{"entity": e, "size": "1x1"} for e in keys]
     new["pages"] = [{"keys": True, "tiles": [{"tile": "clock", "size": "2x2"}, *small]}]
     assert compile_spec(new, displays.BOARDS[board], CTX)["document"] == screen["document"]
+
+
+@pytest.mark.parametrize(
+    ("layout", "form", "cells"),  # of each tile: page, column, row, columns, rows
+    [
+        ("hero", "wide", [(0, 0, 0, 4, 2), (0, 0, 2, 1, 1), (0, 1, 2, 2, 1), (0, 3, 2, 1, 1)]),
+        ("split", "tall", [(0, 0, 0, 2, 6), (0, 2, 0, 1, 1), (0, 2, 1, 2, 1), (0, 3, 0, 1, 1)]),
+        ("list", "list", [(0, 0, 0, 1, 2), (0, 0, 2, 1, 1), (0, 0, 3, 1, 1), (0, 0, 4, 1, 1)]),
+        ("focus", "one", [(n, 0, 0, 1, 1) for n in range(4)]),
+        ("carousel", "one", [(n, 0, 0, 1, 1) for n in range(4)]),
+    ],
+)
+def test_an_older_page_keeps_its_form(layout, form, cells):  # @req HA-311
+    tiles = [{"entity": e} for e in ("light.sofa", "switch.coffee", "cover.blind", "sensor.outside")]
+    tiles[0]["size"] = tiles[2]["size"] = "2x1"
+    kept = {"spec": {"layout": layout, "pages": [{"fill": True, "tiles": tiles}]}}
+    design_from_before(kept)
+    (page,) = kept["spec"]["pages"]
+    assert page["form"] == form and "fill" not in page
+    assert page["tiles"][0]["size"] == ("2x2" if form in ("wide", "tall") else "2x1")
+    placed = compile_spec(kept["spec"], GLASSES["800x480"], CTX)["placed"]
+    at = {t["index"]: (n, t["col"], t["row"], t["span"], t["rows"]) for n, p in enumerate(placed) for t in p}
+    assert [at[k] for k in range(4)] == cells
 
 
 @pytest.mark.parametrize("old", [1, 2, 3, 4])

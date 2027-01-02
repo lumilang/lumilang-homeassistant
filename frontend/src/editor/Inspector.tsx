@@ -8,7 +8,7 @@ import { lookOf } from "../compile/looks";
 import { check } from "../compile/value";
 import { useApp } from "../context";
 import type { Key } from "../i18n";
-import type { Content } from "../model/design";
+import { formOf, type Content, type PageForm } from "../model/design";
 import { friendlyName } from "../hass";
 import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
@@ -216,6 +216,8 @@ export interface InspectorProps {
   /** The page shown is the glass's (HA-60): its title and its deletion are here, not on a tab. */
   onPageTitle?: (title: string) => void;
   onPageDelete?: () => void;
+  /** How the page's tiles stand. */
+  onPageForm?: (form: PageForm) => void;
   /** Counts the presses on the page's name under the panel: each brings the page's settings into view. */
   pageAsked?: number;
   onPanels: (ids: string[]) => void;
@@ -312,6 +314,14 @@ export function Inspector(p: InspectorProps) {
                 <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.shown.n })}</label>
                 <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.shown.n })}
                   onChange={(e) => p.onPageTitle!((e.target as HTMLInputElement).value.trim())} />
+              </div>
+            )}
+            {p.onPageForm && (
+              <div class="fld">
+                <label for="df-p-form">{t("layout.title")}</label>
+                <select id="df-p-form" value={formOf(p.design.pages[p.page])} onChange={(e) => p.onPageForm!((e.target as HTMLSelectElement).value as PageForm)}>
+                  {(["grid", "wide", "tall", "list", "one", "keys"] as const).map((x) => <option value={x}>{t(`layout.${x}`)}</option>)}
+                </select>
               </div>
             )}
             {p.onPageDelete && p.design.pages.length > 1 && (
