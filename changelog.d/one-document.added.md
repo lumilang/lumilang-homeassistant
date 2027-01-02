@@ -2,8 +2,9 @@
   saved designs are drawn this way too.
 - Each page's layout is now a setting of that page in the editor: a grid, a large or tall first tile, one tile under the
   other, one at a time, or a large clock over round keys.
-- After the update your pages keep their layout, and in a grid each tile keeps its place. These look different: a list, a
-  scrolling grid and sections with headings are turned through, as they no longer scroll; a carousel shows one tile at a
+- After the update your pages keep their layout, and in a grid each tile keeps its place. A list, a
+  scrolling grid and sections with headings turn pages for now and do not scroll; scrolling comes back in the next
+  version, for lists first. These look different too: a carousel shows one tile at a
   time, as large as the screen; on a round screen a tile uses the whole glass; on a low dashboard card, and where a large
   or tall first tile's page has more tiles than fit, a tile may move to another screen. The editor says so when you open
   such a design.
