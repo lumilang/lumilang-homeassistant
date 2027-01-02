@@ -337,17 +337,17 @@ def test_no_old_layout_loses_a_tile_that_does_not_fit(glass: str) -> None:  # @r
 
 
 async def test_a_large_old_design_is_shown_and_saved_but_does_not_grow(hass):  # @req HA-311
-    tiles = [{"entity": f"light.l{n}", "size": "2x1"} for n in range(80)]
+    tiles = [{"entity": f"light.l{n}", "size": "2x1"} for n in range(150)]
     for tile in tiles:
         hass.states.async_set(tile["entity"], "on", {"supported_color_modes": ["brightness"], "brightness": 9})
     old = {"spec": {"layout": "grid", "pages": [{"title": "All", "tiles": tiles}]}}
     design_from_before(old)
     saved = await async_settled(hass, old["spec"], old["spec"])
-    assert len(saved["parts"]) == 80
+    assert len(saved["parts"]) == 150
     assert await async_settled(hass, saved, saved) == saved  # a device changed: its tiles are made again
-    less = {"pages": [{"title": "All", "tiles": tiles[:79]}]}
-    assert len((await async_settled(hass, less, saved))["parts"]) == 79
-    more = {"pages": [{"title": "All", "tiles": [*tiles, {"entity": "light.l0"}]}]}
+    less = {"layout": "flow", "pages": [{"title": "All", "tiles": tiles[:149]}]}
+    assert len((await async_settled(hass, less, saved))["parts"]) == 149
+    more = {"layout": "flow", "pages": [{"title": "All", "tiles": [*tiles, {"entity": "light.l0"}]}]}
     with pytest.raises(vol.Invalid, match="second design"):
         await async_settled(hass, more, saved)
     with pytest.raises(vol.Invalid, match="second design"):
