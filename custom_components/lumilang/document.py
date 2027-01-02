@@ -534,8 +534,6 @@ def settle(
         t = specs._tile(tile, tid, cell, ctx, titles, dpi, bool(card))
         if page.get("keys") and (t.size in (None, "1x1") or "clock" in t.node["type"]) and t.node["type"] in KEYS:
             t.node["type"] = KEYS[t.node["type"]]
-        if tile.get("tile") == "lumilang":
-            t.rows = max(t.rows, specs.drawn_cells(tile["node"], cell, dpi)[0])
         t.low = int(t.rows == 2 and t.size == "2x1" and t.node["type"] in ROWS and not card)
         kids = COMPONENTS.get(t.node["type"], {}).get("root", {}).get("children") or []
         if alone and (t.size == "1x1" or (t.rows == 1 and len(kids) == 2 and _headed(kids))):  # @req HA-46

@@ -718,16 +718,14 @@ def drawn_size(node: dict[str, Any], dpi: int, deep: int = 0) -> tuple[float, fl
     return min(w, DRAWN_FAR), min(h, DRAWN_FAR)
 
 
-def drawn_cells(node: dict[str, Any], grid: documents.Cell, dpi: int) -> tuple[int, int, bool]:
-    """The rows and columns of `grid` a drawn node needs, and whether even the whole glass is too small for it (rows
-    then past the grid's)."""  # @req HA-171
-    w, h = drawn_size(node, dpi)
+def drawn_cells(w: float, h: float, grid: documents.Cell, dpi: int) -> tuple[int, int]:
+    """The rows and columns of `grid` a drawing of this size in px needs."""  # @req HA-171
     ppm = dpi / 25.4
     span = 1 if grid.columns < 2 or w <= grid.column_mm * ppm else 2
     rows = 1
     while rows < ROWS_DRAWN and h > grid.tall(rows) * ppm:
         rows += 1
-    return rows, span, rows > grid.rows or w > (span * grid.column_mm + (span - 1) * GAP) * ppm
+    return rows, span
 
 
 def _apart(tiles: list[Tile]) -> None:
@@ -755,16 +753,18 @@ def _tile(
     kind = tile.get("tile")
     if kind == "lumilang":
         node = dict(tile["node"])
+        w, h = drawn_size(node, dpi)
+        rows, span = drawn_cells(w, h, cell, dpi)
         if not card:  # taller than the screen it is swiped to; as high as its tile where that is higher
-            least = math.ceil(drawn_size(node, dpi)[1])
-            node = {"height": "fill", **node, "min-height": least}
+            node = {"height": "fill", **node, "min-height": math.ceil(h)}
             node = {"type": "col", "width": "fill", "gap": 0, "scroll": "y", "children": [node]}
         elif "id" in node:  # its own name stays, inside the tile's
             node = {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [node]}
         node["id"] = tid  # the tile the editor selects and moves  @req HA-171
-        if tile.get("size", "1x1") != "1x1" or drawn_cells(tile["node"], cell, dpi)[1] > 1:
+        if tile.get("size", "1x1") != "1x1" or span > 1:
             node["span"] = 2
-        return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}), rows=tile.get("rows", 1))
+        rows = max(rows, tile.get("rows", 1))
+        return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}), rows=rows)
     if kind in NO_ENTITY:
         n = tile.get("page", 0)
         name = titles[n - 1] if 0 < n <= len(titles) else None
