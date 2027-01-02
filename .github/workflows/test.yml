@@ -118,6 +118,11 @@ jobs:
       - run: sh perf/bundle.sh
       # `npm run perf` builds this too; the other checks serve it.
       - run: npx vite build --config perf/vite.config.ts
+      # The integration these checks ask (tests/perf_house.py); the same environment as equivalence and parity.
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+        with:
+          python-version: "3.14"
+          requirements: tests/requirements/ha-2026.9.txt
       - run: node perf/part.mjs ${{ matrix.part }}
       # Screenshots (most of up to 27 MB), reports and logs, for a person reading a failure: one artifact a part.
       - if: failure()
