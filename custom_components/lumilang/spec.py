@@ -955,7 +955,7 @@ def compile_spec(
     screen = documents.show(spec, display, ctx, page, design_page)
     document = _dressed(screen["document"], spec, display, ctx, screen["bindings"], drawn, mode, colours)
     document = looks.apply(document, worn, colours)
-    screen["document"] = documents.enlarged(document, screen.pop("large"), display.dpi, ctx, screen["tiles"])
+    screen["document"] = documents.enlarged(document, screen.pop("large"), display.dpi)
     screen["dead"] = _dead(screen["document"], list(enumerate(screen.pop("nodes"))), screen)
     return screen
 

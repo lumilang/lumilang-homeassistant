@@ -30,12 +30,9 @@ from .tiles import (
     CHART_CLASSES,
     CHART_COMPONENTS,
     CHIP_MM,
-    CLASSES,
     CLOCK_GLOBALS,
     COMPONENTS,
     KEYS,
-    MARK,
-    MARKED,
     ROW_KEY,
     ROWS,
     SEG_CLASSES,
@@ -976,12 +973,10 @@ LINE_PX, READING_PX = 16, 26  # a line of a name or a state, and of a reading, h
 LEAD_PX = 4  # what two or three lines have free over and under their letters
 ROWS_TIGHT_MM = 35.0  # a name over two rows of controls, as far apart as they are made
 LARGER = {"caption": "label", "label": "body", "body": "title"}  # `numeral` has digits only
-LARGEST = {"caption": "body", "label": "title", "body": "title"}
 SIGNS = {
     icons.glyph(k): f"mdi:{name}"
     for k, name in (("minus", "minus"), ("plus", "plus"), ("play", "play"), ("pause", "pause"), ("house", "home"))
 }
-NUMERALS = 100_000  # a reading under this stays clear of the one with a letter in it (reading.BIG)
 
 
 def _roomy(tiles: list[tuple[dict[str, Any] | None, Place]], display: Display, shape: str) -> Iterator[tuple[int, str]]:
@@ -1051,38 +1046,13 @@ def _within(document: dict[str, Any], heights: dict[str, float], dpi: int) -> di
     return {**out, "components": {k: v for k, v in out["components"].items() if f'"{k}"' in said}}
 
 
-def _digits(node: dict[str, Any], e: specs.Entity | None) -> bool:
-    """Whether a reading's number is digits alone, as the font `numeral` has: a million and a millionth have letters."""
-    try:
-        value = abs(float(e.state)) if e and e.state else 0.0
-    except ValueError:
-        value = 0.0  # no value now: its word is in the unit's place
-    small = value == 0 or value >= 1 / NUMERALS
-    return f"{{{node['id']}.num}}" in str(node.get("say")) and small and value < NUMERALS
-
-
-def _parted(component: dict[str, Any]) -> dict[str, Any]:
-    """A reading's component with its number apart from its unit, in `numeral`."""
-    out = deepcopy(component)
-    texts = next(k["children"] for k in out["root"]["children"] if any(c.get("class") == "big" for c in k["children"]))
-    n = next(i for i, c in enumerate(texts) if c.get("class") == "big")
-    number = {"type": "label", "style": {"font": "numeral", "color": "fg"}, "text": {"param": "num"}}
-    unit = {"type": "label", "class": "big", "width": "fill", "text": {"param": "unit"}}
-    texts[n] = {"type": "row", "width": "fill", "gap": "2mm", "align": "end", "children": [number, unit]}
-    params = {k: v for k, v in out["params"].items() if k != "say"}
-    return {**out, "params": {**params, "num": "", "unit": ""}}
-
-
-def enlarged(
-    document: dict[str, Any], large: dict[str, str], dpi: int, ctx: specs.Context, tiles: dict[str, str]
-) -> dict[str, Any]:
+def enlarged(document: dict[str, Any], large: dict[str, str], dpi: int) -> dict[str, Any]:
     """The document with the tiles `large` drawn by their step of STEPS: their components and classes once more, so."""
     classes, made = document["classes"], {}
     components, used = document.get("components") or {}, {}
-    targets = ("{sp}", MARKED["{sp}"].replace(MARK, ctx.texts["decimal"]))  # digits alone, as `numeral` has
 
     def grown(v: Any, step: str) -> Any:
-        times, fonts = STEPS[step][0], LARGER if step in ("m", "l") else LARGEST
+        times = STEPS[step][0]
         glyph = max(round(24 * min(times, 1.5)), round(GLYPH_SHARE * CHIP_MM * times * dpi / 25.4))
 
         def wear(name: Any) -> Any:
@@ -1108,18 +1078,12 @@ def enlarged(
                 sign |= {"height": glyph, "fit": "contain"}
                 out = {k: x for k, x in out.items() if k != "text"} | {"type": "col", "align": "center"}
                 out |= {"justify": "center", "children": [sign]}
-            if out.get("font") in fonts:
-                out["font"] = fonts[out["font"]]
+            if out.get("font") in LARGER:
+                out["font"] = LARGER[out["font"]]
             if cls := v.get("class"):
                 out["class"] = [wear(c) for c in cls] if isinstance(cls, list) else wear(cls)
                 if "glyph" in cls and v.get("type") in ("image", "shapes"):
                     out |= {"width": glyph, "height": glyph} | ({"fit": "contain"} if v["type"] == "image" else {})
-            if fonts is LARGEST and v.get("class") == "big" and v.get("text") in targets:
-                out["style"] = {**out.get("style", {}), "font": "numeral"}
-            worn = [k.get("class") for k in v.get("children") or [] if isinstance(k, dict)]
-            if step != "m" and "name" in worn and "big" not in worn:  # no reading, which alone is as large
-                out["children"][worn.index("name")]["class"] = "big"
-                made.setdefault("big", classes.get("big", CLASSES["big"]))
             return out
 
         return more(v)
@@ -1133,13 +1097,6 @@ def enlarged(
                 grid["children"][n] = grown(node, step)
                 continue
             name = f"{node['type']}_{step}"
-            tid = node["id"]
-            reads = STEPS[step][0] >= 2 and node["type"] in specs.READING_TYPES
-            if reads and _digits(node, ctx.entities.get(tiles.get(tid, ""))):
-                name += "_n"
-                node |= {"num": f"{{{tid}.num}}", "unit": f"{{{tid}.unit}}"}
-                del node["say"]
-                used[name] = _parted(grown(components[node["type"]], step))
             used.setdefault(name, grown(components[node["type"]], step))
             node["type"] = name
     if not used and root == document["root"]:

@@ -314,6 +314,15 @@ async def test_words_and_readings_are_those_of_the_grid(hass: HomeAssistant) -> 
     assert values == old
 
 
+async def test_a_target_of_half_a_degree_is_shown_as_it_is_set(hass: HomeAssistant) -> None:  # @req HA-50
+    for target in (20.5, 21.5, 20):
+        for name, screen in (await _screens(hass, {"layout": "flow", "tiles": ["climate.living"]})).items():
+            state = hass.states.get("climate.living")
+            hass.states.async_set("climate.living", "heat", {**state.attributes, "temperature": target})
+            assert _values(hass, screen)["t0.sp"] == target, name
+            assert "round(abs(sp) * 100)" in json.dumps(screen["document"]), name
+
+
 async def test_a_reading_that_is_no_number_is_words_and_a_player_always_has_its_key(hass: HomeAssistant) -> None:
     spec = {"layout": "flow", "tiles": ["sensor.outside", {"entity": "media_player.tv", "size": "2x1"}]}
     hass.states.async_set("media_player.tv", "playing", {"supported_features": 152461})
@@ -777,26 +786,11 @@ async def test_a_large_screen_draws_few_tiles_large_and_in_a_sensible_shape(hass
             shapes = [(t["span"] * wide / t["cols"]) / (t["rows"] * high / t["of"]) for t in page]
             assert not more and all(0.7 < shape < 5 for shape in shapes), shapes
         types = {n["type"] for g in documents._grids(screen["document"]) for n in g["children"]}
-        assert all(re.search(f"_{step}(_n)?$", t) for t in types) if step else not any("_" in t for t in types), types
+        assert all(re.search(f"_{step}$", t) for t in types) if step else not any("_" in t for t in types), types
         chip = screen["document"]["classes"][f"chip_{step}" if step else "chip"]["width"]
         assert float(chip.removesuffix("mm")) == icons[step]
-        reading = next(v for k, v in screen["document"]["components"].items() if k.startswith("reading"))
-        assert ('"numeral"' in json.dumps(reading)) is (step == "xxl")  # its number in the font of digits alone
-
-
-@pytest.mark.parametrize(
-    ("state", "digits"), [("21.5", True), ("unavailable", True), ("2465000", False), ("0.000002", False)]
-)
-async def test_a_reading_with_a_letter_in_its_number_keeps_the_font_that_has_it(
-    hass: HomeAssistant, state: str, digits: bool
-) -> None:  # @req HA-50
-    spec = SPEC_SCHEMA({"layout": "flow", "pages": [{"fill": True, "tiles": ["sensor.outside", "light.desk"]}]})
-    await _screens(hass, SPEC)
-    hass.states.async_set("sensor.outside", state, {"unit_of_measurement": "lx"})
-    board = displays.Display(1280, 800, 96, nodes=32767, caps=CAPS)
-    screen = compile_spec(spec, board, await async_context(hass, spec))
-    check_document(screen["document"])
-    assert ('"numeral"' in json.dumps(screen["document"]["components"])) is digits
+        # One font family, whatever the step: the names as large as each other, a reading a step larger.
+        assert '"numeral"' not in json.dumps(screen["document"]["components"])
 
 
 def test_no_tile_starts_a_page_while_an_earlier_one_has_room_for_it() -> None:  # @req HA-50
