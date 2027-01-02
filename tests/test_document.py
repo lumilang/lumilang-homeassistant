@@ -931,6 +931,17 @@ async def test_an_import_asks_about_the_actions_in_a_tile_s_settings(hass: HomeA
         ({"tile": "lumilang", "node": node, "actions": {"go": event}}, "night"),
         ({"tile": "lumilang", "node": node, "actions": {"go": [{"scene": "scene.gone"}]}}, "scene.gone"),
         ({"entity": "light.desk", "tap": event}, "night"),
+        *(
+            ({**tile, k: {"go": [step]} if k == "actions" else [step]}, said)
+            for k, tile in (("actions", {"tile": "lumilang", "node": node}), ("tap", {"entity": "light.desk"}))
+            for step, said in (
+                ({"action": "shell_command.x"}, "shell_command.x"),
+                ({"action": "script.open_door"}, "script.open_door"),
+                ({"action": "homeassistant.restart"}, "homeassistant.restart"),
+                ({"device_id": "a", "domain": "x", "type": "press"}, "press"),
+                ({"scene": "scene.gone"}, "scene.gone"),
+            )
+        ),
         ({"entity": "light.desk", "hold": [{"action": "script.night"}]}, "script.night"),
     ):
         plain = {"layout": "flow", "tiles": [tile]}
@@ -941,3 +952,15 @@ async def test_an_import_asks_about_the_actions_in_a_tile_s_settings(hass: HomeA
             assert said in line and "delay" not in line and "sunset" not in line
             assert await store.async_import_yaml("K", yaml.safe_dump(spec), controls=True)
     assert await store.async_import_yaml("K", yaml.safe_dump({"tiles": ["light.desk", "scene.evening"]}))
+
+
+async def test_a_design_exported_in_the_run_it_was_saved_in_is_imported_again(hass: HomeAssistant) -> None:
+    """Its parts and their tiles hold the same lists, which YAML would write as aliases."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    store, steps = hass.data[DESIGNS], [{"action": "light.toggle", "target": {"entity_id": ["light.desk"]}}]
+    node = {"type": "button", "text": "{a}", "on": {"tap": {"emit": "go"}}}
+    drawn = {"tile": "lumilang", "node": node, "bindings": {"a": {"entity_id": "light.desk"}}, "actions": {"go": steps}}
+    tiles = [drawn, {"entity": "light.desk", "tap": steps}]
+    made = await store.async_create({"name": "K", "spec": {"tiles": tiles}})
+    again = await store.async_import_yaml("L", store.export_yaml(made["id"]), controls=True)
+    assert pages_of(again["spec"]) == pages_of(made["spec"])

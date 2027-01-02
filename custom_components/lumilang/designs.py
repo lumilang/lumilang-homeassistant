@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import copy
+import json
 import logging
 import re
 import secrets
@@ -181,7 +182,7 @@ class DesignStore:
         self._designs: dict[str, dict[str, Any]] = {}
         self._unread: dict[str, dict[str, Any]] = {}  # the spec that says why, for a design this release cannot read
         self._broken: dict[str, Any] = {}  # what in the store is no design: kept as it is
-        self._renames: list[tuple[str | None, str]] = []  # the entities renamed, for a design being saved meanwhile
+        self._saving: dict[int, list[tuple[str | None, str]]] = {}  # the entities renamed during each save under way
         self._seeded = False
         self._versions = Versions(hass)
         self._listeners: list[Callable[[set[str]], None]] = []
@@ -257,7 +258,8 @@ class DesignStore:
         old = data.get("old_entity_id") if data["action"] == "update" else None
         if not old and data["action"] != "create":
             return
-        self._renames.append((old, data["entity_id"]))
+        for names in self._saving.values():
+            names.append((old, data["entity_id"]))
         changed = set()
         for design_id, design in self._designs.items():
             if design_id in self._unread:
@@ -279,6 +281,16 @@ class DesignStore:
             bind(spec, self._uid_of, self._resolve)
             was = spec
         return was
+
+    async def _async_settled(self, spec: dict[str, Any], before: dict[str, Any] | None = None) -> dict[str, Any]:
+        """`spec` as it is saved, with the names its entities got while it was made."""
+        names: list[tuple[str | None, str]] = []
+        self._saving[id(names)] = names
+        try:
+            made = await documents.async_settled(self.hass, spec, before)
+        finally:
+            del self._saving[id(names)]
+        return self._followed(made, names)
 
     async def async_renew(self) -> None:
         """The tiles of saved documents whose device changed, made again (document.py)."""  # @req HA-311
@@ -325,9 +337,7 @@ class DesignStore:
         valid = DESIGN_SCHEMA({k: v for k, v in data.items() if k in FIELDS})
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
-        known = len(self._renames)
-        valid["spec"] = await documents.async_settled(self.hass, valid["spec"])
-        valid["spec"] = self._followed(valid["spec"], self._renames[known:])
+        valid["spec"] = await self._async_settled(valid["spec"])
         valid["name"] = self.free_name(valid["name"])  # with nothing awaited until it is taken
         now = dt_util.utcnow().isoformat()
         design_id = design_id or f"d{secrets.token_hex(4)}"
@@ -358,9 +368,7 @@ class DesignStore:
         valid = DESIGN_SCHEMA(merged)
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
-        known = len(self._renames)
-        valid["spec"] = await documents.async_settled(self.hass, valid["spec"], current["spec"])
-        valid["spec"] = self._followed(valid["spec"], self._renames[known:])
+        valid["spec"] = await self._async_settled(valid["spec"], current["spec"])
         if (now_rev := self._require(design_id)["rev"]) != current["rev"]:  # saved by another meanwhile
             raise DesignConflict("design_conflict", name=current["name"], rev=now_rev)
         valid["name"] = self.free_name(valid["name"], design_id)
@@ -495,7 +503,8 @@ class DesignStore:
 
     def export_yaml(self, design_id: str) -> str:
         """The design's spec as a screen file (`/config/lumilang/screens/<name>.yaml`) would say it."""
-        return dump(self._require(design_id)["spec"])
+        # Through JSON: what its parts and their tiles share is written out at each, for an import takes no YAML alias.
+        return dump(json.loads(json.dumps(self._require(design_id)["spec"])))
 
     def _require(self, design_id: str) -> dict[str, Any]:
         if design_id not in self._designs:
