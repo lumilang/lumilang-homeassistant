@@ -218,7 +218,7 @@ def test_the_editor_arranges_as_the_document() -> None:
 
 def test_the_editor_knows_a_tiles_rows_before_the_answer() -> None:
     """Its copy (frontend/src/model/tiles.ts `shape`) says the same of every device of the example house, so that a
-    design laid out in the browser does not change when Home Assistant answers.  @req HA-313"""
+    design laid out in the browser does not change when Home Assistant answers.  @req HA-315"""
     fixtures = Path(__file__).parent / "fixtures"
     house = json.loads((fixtures / "browser_compiler.json").read_text())["states"]
     ents = {s["entity_id"]: builders.Entity(s["entity_id"], "S", attributes=s["attributes"]) for s in house}

@@ -258,3 +258,19 @@ async def test_a_connected_button_runs_its_control_and_its_scale(home: HomeAssis
     assert [call.data["position"] for call in set_to] == [70]
     home.states.async_remove("cover.front")  # said by name, as any card says it
     assert (await c.until(lambda e: e.get("gone")))["gone"] == ["Front"]
+
+
+async def test_a_kept_press_is_a_tap_on_the_card_and_the_file_stays(home: HomeAssistant, hass_ws_client: Any) -> None:
+    on = async_mock_service(home, "light", "toggle")
+    document = screen({**button("light.sofa.toggle"), "on": {"press": "light.sofa.toggle"}})
+    await save(home, document, claim("light.sofa.toggle"))
+    c = Card(await hass_ws_client(home))
+    await c.open(file=NAME)
+    sent = await c.leaf("dn/lumilang/doc")
+    assert sent["root"]["children"][0]["on"] == {"tap": "light.sofa.toggle"}
+    await c.leaf("dn/lumilang/state")
+    await c.press("light.sofa.toggle")
+    await home.async_block_till_done()
+    assert len(on) == 1
+    kept = Path(home.config.path(*SCREENS_DIR)) / NAME
+    assert json.loads(await home.async_add_executor_job(kept.read_text)) == document

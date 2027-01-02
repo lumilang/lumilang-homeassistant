@@ -1358,16 +1358,18 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               {ai.line}
             </>)}
           </AiLine>
-          <div class="under">
-            {/* Over the line above, never in the column: it goes by itself after 8 s, and the design would jump under the finger (HA-13). */}
-            {noteShown && (
+          {/* A new warning comes and goes by itself: it lies over what is under the glass, and the glass never moves for it. */}
+          {noteShown && (
+            <div class="freshslot">
               <div class="alert warn fresh" role="status">
                 <Icon name="alert-circle-outline" />
                 <span class="grow">{t("editor.new_warnings", { n: news.length, text: humanFinding(news[0]) })}</span>
                 <button class="btn text" onClick={() => { setShowFindings(true); setFresh([]); }}>{t("editor.show_issues")}</button>
                 <button class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={() => setFresh([])}><Icon name="close" /></button>
               </div>
-            )}
+            </div>
+          )}
+          <div class="under">
             <div class="seg" role="group" aria-label={t("editor.mode")}>
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
               <button aria-pressed={mode === "try"} onClick={startTry}><Icon name="gesture-tap" />{t("editor.mode.try")}</button>

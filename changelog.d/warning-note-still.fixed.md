@@ -1,1 +1,0 @@
-- The design no longer jumps in the editor when the note about a new warning comes or goes, so a tile you are about to hold stays under your finger.

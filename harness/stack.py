@@ -18,10 +18,15 @@ from pathlib import Path, PurePosixPath
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 from typing import IO
 
 from ha import HA, HAError, onboard, wait_for
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import release_file
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "harness"
@@ -114,7 +119,8 @@ class Stack:
         config = HERE / ".installed" / self.workdir.name
         if not (config / "custom_components" / "lumilang").is_dir():
             config.mkdir(parents=True, exist_ok=True)
-            subprocess.run([str(ROOT / "scripts/install_into_config.sh"), self.install, str(config)], check=True)
+            source = str(release_file.kept(self.install)) if release_file.TAG.fullmatch(self.install) else self.install
+            subprocess.run([str(ROOT / "scripts/install_into_config.sh"), source, str(config)], check=True)
         return config / "custom_components" / "lumilang"
 
     def _command(self, *args: str) -> list[str]:

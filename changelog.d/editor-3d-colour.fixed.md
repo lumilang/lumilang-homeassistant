@@ -1,0 +1,1 @@
+- The code editor no longer marks a colour that follows a value on a 3D solid as an error. It now also marks a number written in quotes where it is compared, a colour or a word where a number is taken, and a label a 3D scene does not draw, so a design that was clean may show such a mark.

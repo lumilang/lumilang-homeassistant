@@ -5,7 +5,7 @@ import { DisplaysApp } from "../src/App";
 import type { Api, Design } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 
-/* @req HA-313: no picture in the editor waits for Home Assistant. For the kinds in tile_kinds.json. */
+/* @req HA-315: no picture in the editor waits for Home Assistant. For the kinds in tile_kinds.json. */
 const design: Design = {
   id: "k1", name: "Kitchen", board: "dlc35010r", area_id: "kitchen", rev: 1, panels: [],
   pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }, { entity: "sensor.hallway_temp" }] }, { title: "Two", tiles: [{ entity: "climate.kitchen", size: "2x1" }] }],
@@ -51,7 +51,7 @@ async function open(state: "here" | "slow" | "gone") {
   return { shown, drawn, soon, hold, api, back: () => { on = false; } };
 }
 
-describe("the editor shows an edit without an answer (HA-313)", () => {
+describe("the editor shows an edit without an answer (HA-315)", () => {
   for (const state of ["here", "slow", "gone"] as const) {
     it(`a tile removed and brought back: Home Assistant ${state}`, async () => {
       const { shown, soon, hold } = await open(state);

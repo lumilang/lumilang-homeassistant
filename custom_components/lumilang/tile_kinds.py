@@ -1,5 +1,5 @@
 """Tiles made from data: tile_kinds.json says what each kind draws, reads and does; the editor reads the same file
-(frontend/src/model/kinds.ts). A kind is a list of steps; each whose `if` holds adds to the tile.  @req HA-313"""
+(frontend/src/model/kinds.ts). A kind is a list of steps; each whose `if` holds adds to the tile.  @req HA-315"""
 
 from __future__ import annotations
 

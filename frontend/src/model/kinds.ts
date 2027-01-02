@@ -1,5 +1,5 @@
 /* Tiles made in the browser from tile_kinds.json, as tile_kinds.py makes them (the same file, the same steps), and the
- * state their bindings have now. @req HA-313 */
+ * state their bindings have now. @req HA-315 */
 import type { Size, Tile } from "../api/types";
 import { D } from "../compile/data";
 import type { Json, Obj } from "../compile/py";

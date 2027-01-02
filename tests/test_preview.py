@@ -150,3 +150,13 @@ async def test_the_saved_screen_waits_while_previewing(hass, mqtt_mock, saved, h
     assert json.loads(docs[-1][0]) == optimise(saved.screen["document"])[0] and saved.screen["spec"] == {
         "tiles": ["switch.fan"]
     }
+
+
+async def test_a_press_is_previewed_as_a_tap(hass, mqtt_mock, saved, hass_ws_client):
+    node = {"type": "button", "id": "b", "text": "x", "on": {"press": {"set": {"n": 1}}}}
+    tile = {"tile": "lumilang", "node": node, "bindings": {}, "actions": {}}
+    client = await hass_ws_client(hass)
+    assert (await _start(client, design={"pages": [{"layout": "focus", "tiles": [tile]}]}))["success"]
+    await hass.async_block_till_done()
+    (sent, _), *_ = published(mqtt_mock, "dn/lumilang/doc")
+    assert '"tap"' in sent and '"press"' not in sent

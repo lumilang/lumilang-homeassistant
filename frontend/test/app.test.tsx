@@ -553,7 +553,7 @@ describe("the editor", () => {
     fireEvent.click(tiles()[0]);
     await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
     // What the renderer is sent: the compiled screen, and the marks laid over it.
-    // Each tile by its name and width: the browser draws its parts itself (HA-313), this fixture's answer is shorter.
+    // Each tile by its name and width: the browser draws its parts itself (HA-315), this fixture's answer is shorter.
     const named = (doc: string) => unmarked(doc).map((k: any) => [k.children[0].text ?? k.children[0].name, k.width]);
     const base0 = () => named(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]);
     const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
@@ -1027,7 +1027,7 @@ describe("the editor", () => {
     screen.getByRole("button", { name: /Remove tile/ }).dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await drawn(1);
     await act(() => new Promise((r) => setTimeout(r, 200)));
-    // The browser's own picture at once, then the answer (HA-313): each has both changes, none goes between.
+    // The browser's own picture at once, then the answer (HA-315): each has both changes, none goes between.
     expect(docs().length - before).toBe(2);
     for (const d of docs().slice(before)) expect(d).not.toMatch(/"id":"t1"/);
   });

@@ -46,7 +46,7 @@ describe("a design that is one document", () => {
     expect(["dlc35010r", "esp32_8048s070c"].map((b) => localCompile(many, B(b), hass).layout.map((l) => [l.columns, l.tiles.length])))
       .toEqual([[[2, 6], [2, 6], [2, 2]], [[4, 14]]]);
   });
-  it("takes the rows the integration gives each device of the example house, before it answers (HA-313)", () => {
+  it("takes the rows the integration gives each device of the example house, before it answers (HA-315)", () => {
     const read = (name: string) => JSON.parse(readFileSync(new URL(`../../tests/fixtures/${name}.json`, import.meta.url), "utf8"));
     const { states } = read("browser_compiler");
     const wrong = read("rows").filter(([tile, rows, low]: any) => {
