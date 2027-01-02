@@ -54,7 +54,7 @@ export const headerOf = ({ header, pages }: Pick<Design, "header" | "pages">): H
 export function gridFor(board: Board, laid?: Pick<LaidPage, "columns" | "rows"> | null, header?: Header | null): Grid {
   const [w, h] = mm(board), round = board.shape === "round", { columns: most, rows: lines } = roomOf(board);
   const columns = laid?.columns || most, rows = laid?.rows || lines;
-  const [pad, top, bottom] = round ? [w * 0.08, h * 0.125, h * 0.125] : [PAD, header === "none" ? BARE : TOP, BOTTOM];
+  const [pad, top, bottom] = round ? [w * 0.08, h * 0.125, h * 0.125] : [PAD, header === "none" ? BARE : TOP + (most === 6 && lines > 9 ? 2.5 : 0), BOTTOM]; // 2.5: a browser window's header is large
   const room = h - top - bottom, wide = most * (COLUMN + GAP), x = (w - 2 * pad) / (wide - GAP), high = lines * (ROW_H + GAP), y = room / (high - GAP);
   return { columns, rows, columnMm: (wide / columns - GAP) * x, rowMm: (high / rows - GAP) * y, gapMm: GAP * x, gapRowMm: GAP * y, padMm: pad, topMm: top, bottomMm: bottom, roomMm: room, round, wMm: w, hMm: h };
 }

@@ -819,12 +819,25 @@ async def test_a_reading_in_a_low_row_is_drawn_inside_its_tile(hass: HomeAssista
     reading = next(n for g in documents._grids(screen["document"]) for n in g["children"] if n["id"] == "t0")
     assert reading["type"].endswith("_s") and reading.get("lines", 1) == 1
     assert '"font": "body"' in json.dumps(screen["document"]["components"][reading["type"]])
-    # A card of several rows has them high enough for a tile's icon and its large value, as 0.4.12 had.
+    # A card of several rows has as many as Home Assistant counts in its height, each holding a tile's icon.
     spec = SPEC_SCHEMA({"layout": "flow", "pages": [{"tiles": ["sensor.outside"] * 6}]})
     card = displays.Display(331, 375, 119, nodes=200, caps=CAPS, card="pages")
     screen = compile_spec(spec, card, await async_context(hass, spec))
-    assert screen["shape"] == "2x5"
-    assert {n["type"] for g in documents._grids(screen["document"]) for n in g["children"]} == {"reading"}
+    assert screen["shape"] == "card 2x6"
+    assert {n["type"] for g in documents._grids(screen["document"]) for n in g["children"]} == {"reading_s"}
+
+
+def test_a_value_with_a_long_unit_is_never_cut() -> None:  # @req HA-211
+    """ "812,0 ppm" beside its icon in one column of a browser window: smaller letters, and wide enough the large ones."""
+    ctx = copy.deepcopy(CTX)
+    ctx.entities["sensor.outside"].attributes["unit_of_measurement"] = "ppm"
+
+    def drawn(size: str) -> str:
+        spec = {"layout": "flow", "pages": [{"tiles": [{"entity": "sensor.outside", "size": size}]}]}
+        out = compile_spec(spec, displays.Display(1024, 605, 96, nodes=32767), ctx)
+        return documents._grids(out["document"])[0]["children"][0]["type"]
+
+    assert (drawn("1x1"), drawn("2x1")) == ("reading_s", "reading")
 
 
 def test_the_texts_and_keys_of_a_low_tile_stay_inside_it() -> None:  # @req HA-211

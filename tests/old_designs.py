@@ -22,6 +22,7 @@ GLASSES = {
     "320x240": Display(320, 240, 143, nodes=200),
     "round 466": Display(466, 466, 326, "round", nodes=200),
     "card": Display(331, 375, 119, nodes=200, card="pages"),
+    **{f"card {w}x{h}": Display(w, h, 119, nodes=200, card="pages") for w, h in ((331, 247), (500, 311), (331, 439))},
 }
 # A house of six designs, each device one of test_spec.py's under a name of its own.
 HOUSE = {

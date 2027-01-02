@@ -55,9 +55,14 @@ function resolveColours(glass: HTMLElement): MarkColours {
   return out;
 }
 
+/** How many CSS px beside the glass still are its edge, for a dragged tile. */
+const PAST = 48;
+
 /** Where a drag would land: before position `i` of design page `page`, or onto tile `replace`. */
 export interface DropTarget {
   page: number;
+  /** The screen of that page, where it takes several. */
+  sub?: number;
   i: number;
   over?: number;
   /** A free cell ("col,row") the drop lands in. */
@@ -294,7 +299,9 @@ export function Canvas(p: CanvasProps) {
       const k = el.getBoundingClientRect();
       if (x >= k.left && x <= k.right && y >= k.top && y <= k.bottom) return el.dataset.turn === "1" ? 1 : -1;
     }
-    return 0;
+    const r = glass.current?.getBoundingClientRect(); // just past the glass's side is as on the key there
+    if (!r || y < r.top || y > r.bottom) return 0;
+    return x < r.left && x > r.left - PAST ? -1 : x > r.right && x < r.right + PAST ? 1 : 0;
   };
   const edge = (x: number, y: number): -1 | 0 | 1 => {
     const el = glass.current;
@@ -305,7 +312,7 @@ export function Canvas(p: CanvasProps) {
     const on = key(x, y);
     if (on) return on;
     if (y < r.top || y > r.bottom) return 0;
-    return x < r.left + strip && x > r.left - 48 ? -1 : x > r.right - strip && x < r.right + 48 ? 1 : 0;
+    return x < r.left + strip && x > r.left - PAST ? -1 : x > r.right - strip && x < r.right + PAST ? 1 : 0;
   };
   const cellPx = () => ({ w: g.columnMm * s, h: g.rowMm * s, gap: g.gapMm * s });
   useLayoutEffect(() => {

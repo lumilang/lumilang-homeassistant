@@ -214,7 +214,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const tryTurn = useRef<((step: 1 | -1) => boolean) | null>(null);
   const turnRef = useRef<(step: 1 | -1) => boolean>(() => false);
   /** The place a tile dropped on a page key takes: after the last tile of the page shown there. */
-  const besideRef = useRef<(step: 1 | -1) => Spot | null>(() => null);
+  const besideRef = useRef<(step: 1 | -1) => { page: number; sub: number } | null>(() => null);
   const [live, setLive] = useState("");
   const canvasApi = useRef<CanvasApi | null>(null);
   const [pictureFaults, setPictureFaults] = useState<PictureState[]>([]); // the glass says a picture did not load (HA-170)
@@ -579,12 +579,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     return true;
   };
   turnRef.current = turn;
-  besideRef.current = (step) => {
-    const to = screens[atScreen + step];
-    if (!to) return null;
-    const tiles = to.page === page ? pagesOf(compiled, design, page)[to.sub].tiles : null; // a screen on or back of one page
-    return { page: to.page, i: tiles ? Math.max(...tiles.map((x) => x.page_index)) + 1 : design.pages[to.page]?.tiles.length ?? 0 };
-  };
+  besideRef.current = (step) => screens[atScreen + step] ?? null;
   /** Shows design page `at` from its start: the page a selected key opens (HA-60). No edit. */
   const goTo = (at: number) => {
     setSel(null);
@@ -801,6 +796,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (from.page === to.page && (to.i === from.i || to.i === from.i + 1)) return;
     // The last page's only tile onto the trailing new page would leave an empty page behind, and move nothing.
     if (to.page >= d.pages.length && from.page === d.pages.length - 1 && d.pages[from.page].tiles.length === 1) return;
+    if (from.page !== to.page && !to.cell) { // as if it was dropped on that page
+      const r = dropDesign(d, { from: index }, { page: to.page, i: to.i }), at = r && fromFlat(r.design, r.index);
+      if (!r || !at) return;
+      edit(() => r.design, t("editor.moved", { name: nameOf(flat[index]), n: at.i + 1 }), () => r.index);
+      select(r.index, true, index);
+      setKeyMove((k) => (k == null ? null : r.index));
+      return;
+    }
     const held = withPage(d, to.page), moved = ops.moveTile(to.past == null ? held : ops.placeTile(held, { page: to.page, i: to.past }, undefined), from, to);
     const i = from.page === to.page && from.i < to.i ? to.i - 1 : Math.min(to.i, moved.pages[to.page].tiles.length - 1);
     // Onto a cell it keeps that cell; anywhere else it takes the first free one.
@@ -840,10 +843,28 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
    * the tiles there make room (dropInCell); elsewhere it takes that place in the page's order. The same answer is drawn while the tile is dragged and made on release (HA-61).
    */
   const dropDesign = (d: Design, what: { entity?: string; from?: number }, target: DropTarget): { design: Design; index: number } | null => {
+    const c = localCompile(d, board, hass), from = what.from ?? -1, moving = fromFlat(d, from), before = screensOf(c, d, target.page);
+    if (target.sub && before.length > 1 && !before[target.sub]?.tiles.some((x) => x.index === from)) return inParts(d, c, what, target, target.page);
+    const r = dropOn(d, what, target, shownLaid.current);
+    // No other screen goes, or takes tiles of the one after it, because this tile left.
+    const alone = c.layout.some((l) => l.tiles.length === 1 && l.tiles[0].index === from);
+    if (!r || !moving || alone || localCompile(r.design, board, hass).layout.length >= c.layout.length) return r;
+    return inParts(d, c, what, target, screensOf(c, d, moving.page).length > 1 ? moving.page : target.page);
+  };
+  const screensOf = (c: Compiled, d: Design, page: number) => (page < d.pages.length ? pagesOf(c, d, page) : []);
+  /** The same drop with design page `page` in as many pages as it takes screens, so that each of them stays. */
+  const inParts = (d: Design, c: Compiled, what: { entity?: string; from?: number }, target: DropTarget, page: number) => {
+    const on = screensOf(c, d, page), own = on.map((l) => l.tiles.map((x) => x.page_index)), { design: parts, at } = ops.partPage(d, page, own);
+    const here = target.page === page, sub = here ? Math.min(target.sub ?? 0, on.length - 1) : 0;
+    const to = { ...target, sub: 0, page: here ? page + sub : target.page > page ? target.page + on.length - 1 : target.page, i: here ? own[sub].filter((i) => i < target.i).length : target.i };
+    const laidThere = to.page < parts.pages.length ? pagesOf(localCompile(parts, board, hass), parts, to.page)[0] : null;
+    return dropOn(parts, what.from != null ? { from: at(what.from) } : what, to, laidThere);
+  };
+  const dropOn = (d: Design, what: { entity?: string; from?: number }, target: DropTarget, base: LaidPage | null): { design: Design; index: number } | null => {
     const tile = what.entity ? newTile(what.entity, hass.states[what.entity]) : null;
     const moving = what.from != null ? fromFlat(d, what.from) : null;
     if (!tile && !moving) return null;
-    const withTarget = withPage(d, target.page), base = shownLaid.current;
+    const withTarget = withPage(d, target.page);
     if (target.cell && base && inCells(base)) {
       const from = moving && d.pages[moving.page].tiles[moving.i], held = from && seated(base).tiles.find((x) => x.index === what.from);
       const span: [number, number] = held && isDrawing(from) ? [held.span, held.rows] : sizeSpan(tile ? tile.size ?? "1x1" : tileSize(from!, hass.states[from!.entity ?? ""])); // a drawing's cells are its own
@@ -936,21 +957,21 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       const k = ghost?.k ?? 1;
       return ghost && c ? [x - ghost.ox / k + Math.min(ghost.w / k, c.w) / 2, y - ghost.oy / k + Math.min(ghost.h / k, c.h) / 2] : [x, y];
     };
-    const steady = new Steady<DropTarget>((t) => JSON.stringify(t && [t.page, t.i, t.cell, t.over]));
+    const steady = new Steady<DropTarget>((t) => JSON.stringify(t && [t.page, t.sub, t.i, t.cell, t.over]));
     /** A tile over a page key goes to the end of the page the key turns to (P053). */
     const beside = (x: number, y: number): DropTarget | null => {
       if (turnedAt && Math.hypot(x - turnedAt[0], y - turnedAt[1]) > 30) turnedAt = null;
-      if (turnedAt) return { page: pageRef.current, i: cur.current!.pages[pageRef.current]?.tiles.length ?? 0 };
-      const step = canvasApi.current?.key(x, y) || null;
-      const to = step && besideRef.current(step);
-      return to ? { page: to.page, i: to.i } : null;
+      const step = turnedAt ? 0 : canvasApi.current?.key(x, y) ?? 0;
+      const to = turnedAt ? { page: pageRef.current, sub: subRef.current } : step ? besideRef.current(step) : null;
+      return to && { ...to, i: cur.current!.pages[to.page]?.tiles.length ?? 0 };
     };
     const held = (x: number, y: number) => {
       now = [x, y];
       const next = beside(x, y);
       if (next) { steady.reset(); return next; }
       const [ax, ay] = aim(x, y);
-      return steady.feed(canvasApi.current?.hit(ax, ay) ?? null, ax, ay, holdMargin(canvasApi.current?.cellPx()));
+      const on = canvasApi.current?.hit(ax, ay) ?? null;
+      return steady.feed(on && { ...on, sub: on.page === pageRef.current ? subRef.current : 0 }, ax, ay, holdMargin(canvasApi.current?.cellPx()));
     };
     beginDrag(e, {
       onStart: (x, y) => { setKeyMove(null); ghost = ghostOf(e, what); setDrag({ ...what, x, y, target: null, ghost }); },
@@ -967,7 +988,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           hold = over == null ? null : { over, timer: window.setTimeout(() => { armed = over; setReplacing(over); }, 600) };
         }
         // Where it would land is worked out when the place changes, not on every move; the glass stays as it is (HA-61).
-        const key = JSON.stringify(target && [target.page, target.i, target.cell]);
+        const key = JSON.stringify(target && [target.page, target.sub, target.i, target.cell]);
         if (key !== aimed) {
           aimed = key;
           note = target && over == null ? landing(dropDesign(cur.current!, what, target), what.from) : null;

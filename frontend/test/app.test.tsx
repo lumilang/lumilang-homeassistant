@@ -470,6 +470,49 @@ describe("the editor", () => {
     await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual(want));
   });
 
+  it.each([["on the key of the next page", [[920, 320]]], ["just past the glass's side", [[780, 320]]], ["on the screen the key turned to", [[920, 320], "held"]]])("a tile dropped %s goes to the next screen of its page, and no other tile moves", async (_, way) => {
+    const e = (entity: string, size?: string) => ({ entity, ...(size ? { size } : {}) });
+    const five = ["light.kitchen_ceiling", "switch.coffee", "sensor.hallway_temp", "lock.front_door", "light.living_floor"];
+    const room = [...five.map((x) => e(x)), e("climate.kitchen", "2x1"), e("binary_sensor.window")]; // the last one fits before the wide one
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: room }, { title: "L", tiles: [e("light.living_floor")] }] } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: K"));
+    await drawn(6);
+    const on = document.querySelector('.stage .page-key[data-turn="1"]')!;
+    for (const k of document.querySelectorAll(".stage .page-key")) {
+      const left = k === on ? 900 : 20;
+      k.getBoundingClientRect = () => ({ left, top: 300, right: left + 48, bottom: 348, width: 48, height: 48, x: left, y: 300, toJSON() {} }) as DOMRect;
+    }
+    const glass = document.querySelector<HTMLElement>(".stage .glass")!;
+    glass.getBoundingClientRect = () => ({ left: 100, top: 100, right: 770, bottom: 500, width: 670, height: 400, x: 100, y: 100, toJSON() {} }) as DOMRect;
+    const [x, y] = way[0] as number[];
+    await act(async () => {
+      fireEvent.pointerDown(tiles()[3], { pointerId: 1, button: 0, pointerType: "mouse", clientX: 110, clientY: 130 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400, clientY: 400 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: x, clientY: y });
+      if (way[1]) await new Promise((r) => setTimeout(r, 600));
+    });
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, clientX: x, clientY: y }); });
+    expect(pageAt()).toBe("Page 2 of 3: K");
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    const moved = room[3].entity, wide = "climate.kitchen";
+    await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual(
+      [room.map((x) => x.entity).filter((x) => ![moved, wide].includes(x)), [wide, moved], ["light.living_floor"]]));
+  });
+
+  it("a page's second screen stays when a tile of the first one goes to another page", async () => {
+    const e = (entity: string) => ({ entity }), five = ["light.kitchen_ceiling", "switch.coffee", "sensor.hallway_temp", "lock.front_door", "light.living_floor", "binary_sensor.window"];
+    const pages = [{ title: "K", tiles: [...five, "switch.coffee"].map(e) }, { title: "L", tiles: [e("light.living_floor")] }];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: K"));
+    await drawn(6);
+    fireEvent.click(tiles()[0]);
+    await act(async () => { fireEvent.change(await screen.findByLabelText("On page"), { target: { value: "1" } }); });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual([five.slice(1), ["switch.coffee"], ["light.living_floor", five[0]]]));
+  });
+
   it("moves a tile to another page from its settings, and back", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -492,6 +535,8 @@ describe("the editor", () => {
       const t = tiles()[i].style;
       return { clientX: 100 + parseFloat(t.left) + parseFloat(t.width) * part, clientY: 100 + parseFloat(t.top) + parseFloat(t.height) / 2 };
     };
+    const glass = document.querySelector<HTMLElement>(".stage .glass")!; // as large as its tiles here
+    glass.getBoundingClientRect = () => ({ left: 100, top: 100, right: 1300, bottom: 900, width: 1200, height: 800, x: 100, y: 100, toJSON() {} }) as DOMRect;
     const held = tiles()[from], [l, t, width, height] = (["left", "top", "width", "height"] as const).map((k) => parseFloat(held.style[k]));
     vi.spyOn(held, "getBoundingClientRect").mockReturnValue({ left: 100 + l, top: 100 + t, right: 100 + l + width, bottom: 100 + t + height, width, height, x: 100 + l, y: 100 + t, toJSON() {} } as DOMRect);
     const to = at(onto, share);

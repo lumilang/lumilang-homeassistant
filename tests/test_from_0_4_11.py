@@ -260,7 +260,13 @@ def test_an_update_keeps_the_pages_tiles_order_header_and_functions(name: str, g
     if name == "night and day":
         old = [[0, *(i + 1 for i in old[0])], *([i + 1 for i in page] for page in old[1:])]
     assert sorted(itertools.chain(*pages)) == sorted(itertools.chain(*old)), "a device is gone"
-    if DESIGNS[name].get("layout") == "sections" or "round" in glass:  # one long page is turned through now
+    if "card" in glass:  # smaller than what the design is for: none is on a page before the one it follows
+        tiles = list(itertools.chain(*(p["tiles"] for p in pages_of(DESIGNS[name]))))
+        moved = {k for k, t in enumerate(tiles) if isinstance(t, dict) and t.get("at")}  # where the person put it, if the card has that cell
+        rest = [[k for k in page if k not in moved] for page in pages]
+        assert all(max(a) < min(b) for a, b in itertools.pairwise(filter(None, rest)))
+        assert glass != "card" or len(pages) <= len(old) or DESIGNS[name].get("layout") == "sections"
+    elif DESIGNS[name].get("layout") == "sections" or "round" in glass:  # one long page is turned through now
         firsts = [p[0] for p in pages if p]
         assert firsts == sorted(firsts)
     elif not big or len(pages) >= len(old):

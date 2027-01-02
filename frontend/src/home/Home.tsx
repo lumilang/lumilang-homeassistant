@@ -5,7 +5,7 @@ import type { Board, ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile
 import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById, boardOfPanel, boardOfScreen, hasGlass, shownOn } from "../model/boards";
+import { boardById, boardOfPanel, boardOfScreen, hasGlass, shownOn, viewedOn } from "../model/boards";
 import { localCompile } from "../model/layout";
 import { RenderedThumb } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
@@ -259,7 +259,7 @@ function DesignCard({ design: d, panels, onInstall, onShowOn, onDashboard, onDel
   const { off: shareOff } = useSharing();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
   const mine = panels.filter((p) => p.design_id === d.id);
-  const b = shownOn(boardById(boards, d.board), panels, d.id); // as the editor draws it
+  const made = boardById(boards, d.board), b = shownOn(made, panels, d.id, viewedOn(made, panels, d.id)); // as the editor draws it
   const key = drawKey(d, hass);
   // A panel on another board shows the design reflowed: say so when that splits it into pages.
   const adapted = useMemo(() => mine

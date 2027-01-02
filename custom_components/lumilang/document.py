@@ -55,19 +55,22 @@ MOST_VALUES = 5_100  # a document's, parsed: what a C3 and a 3.5" board without 
 # The grid of a page by size class: its columns and rows, as many as the screen has room for. LumiLang's own classes
 # first, which a node names in its `when`; what differs on another stands beside the document.
 SHAPES = {"compact": (1, 2), "regular": (2, 3), "wide": (3, 4), "portrait": (1, 4)}
+DESK = ((6, 11), (6, 13), (6, 16))  # a browser window's: its rows stay low, and its header is large
 ROOMY = {
     f"{c}x{r}": (c, r)
-    for c, r in ((1, 1), (1, 3), (1, 6), (1, 7), (2, 1), (2, 2), (2, 4), (2, 10), (3, 15), (4, 6), (4, 7), (6, 9))
+    for c, r in ((1, 1), (1, 3), (1, 6), (1, 7), (2, 1), (2, 2), (2, 4), (2, 10), (3, 15), (4, 6), (4, 7), (6, 9), *DESK)
 }
 ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, and with no room for the bands
 SHAPES |= ROOMY
 COLUMN_MM, ROW_MM, GAP_MM = 34, 12.0, 2.0  # a 3.5" or 7" screen's column, and a row
 CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
 CARD_ROW = CHIP_MM + 2 * TILE_PAD_MM  # mm: a card's row holds a tile's icon, as high as its two lines of text
+CARD_GAP = 1.0  # mm between a card's rows, so that as many fit as Home Assistant counts in its height
 READS = 8  # the most state keys LumiLang reads in one value; past it a layer's `hidden` would say that it is open
 # What a panel's parsed document may hold of a design's pages: on one of few nodes (no extra memory) about a page of a
 # design, so that its settings and an update still have room beside it (HA-311.md, "measured").
 TREE_VALUES = {True: 1_600, False: 550}
+CARD = "card "  # before the name of a dashboard card's class
 PLACE = ("at", "width", "height", "hidden", "when")  # a tile's keys that are its place
 
 
@@ -75,12 +78,13 @@ PAGED = "floor(page)"  # in a document that pages on some size class
 LAST = "last"  # the state key with the number of the last page, which differs by size class
 ASIDE = {"margin-left": "2.5mm", "margin-right": "2.5mm"}  # clear of the edge a swipe starts at
 BANDS = {"head": "4.5mm", "dots": "3.5mm"}
+DESK_HEAD = 2.5  # mm: how much higher the header of a browser window is
 BARE = 2.5  # the edge over the tiles where the header is nothing
 
 
 def _bands(card: Display, header: str | None) -> dict[str, float]:
     """The mm over and under a dashboard card's tiles: its header and its dots where it has them, else its edge."""
-    return {"head": CARD_PAD if header == "none" else 5.5, "dots": CARD_PAD if card.card == "one" else 4.8}
+    return {"head": CARD_PAD if header == "none" else 5.6, "dots": CARD_PAD if card.card == "one" else 4.8}
 
 
 PAGE_DOTS = {
@@ -102,8 +106,13 @@ MADE_ON = Display(800, 480, 160, nodes=32767, caps=CAPS)
 
 def _grid(shape: str) -> tuple[int, int]:
     """A class's columns and rows: a dashboard card's are its name."""
-    columns, rows = SHAPES.get(shape) or map(int, shape.split("x"))
+    columns, rows = SHAPES.get(shape) or map(int, shape.removeprefix(CARD).split("x"))
     return columns, rows
+
+
+def _row(shape: str) -> tuple[float, float]:
+    """The mm a class's row is high, and the gap under it."""
+    return (CARD_ROW, CARD_GAP) if shape.startswith(CARD) else (ROW_MM, GAP_MM)
 
 
 def header_of(spec: dict[str, Any]) -> str:
@@ -118,7 +127,8 @@ def size_class(display: Display, header: str | None = None) -> str:
     wide, high = display.mm
     if display.card:
         room = high - sum(_bands(display, header).values())
-        return f"{1 + (wide >= 53)}x{max(1, min((display.h + 16) // 64, int((room + GAP_MM) // (CARD_ROW + GAP_MM))))}"
+        rows = min((display.h + 16) // 64, int((room + CARD_GAP) // (CARD_ROW + CARD_GAP)))
+        return f"{CARD}{1 + (wide >= 53)}x{max(1, rows)}"
     if display.shape == "round":
         return "round"
     line = 381 / display.dpi + 1.5  # mm: a line of text over the tiles, and the dots under them as high
@@ -137,7 +147,8 @@ def room(display: Display, header: str | None = None) -> tuple[float, float]:
         return (wide - 2 * CARD_PAD, high - sum(_bands(display, header).values()))
     if display.shape == "round":
         return ((wide - 2) * 0.7, (high - 2) * 0.7)  # the square inside the circle, clear of its edge
-    return (wide - 5.0, high - bands - 0.5)
+    desk = DESK_HEAD if header != "none" and _grid(size_class(display, header)) in DESK else 0
+    return (wide - 5.0, high - bands - 0.5 - desk)
 
 
 GONE = -1  # the page of a heading that a screen has no room for
@@ -168,7 +179,8 @@ def arrange(
 ) -> list[Place]:
     """The places of a design page's tiles on one size class, from each tile's columns, rows (none: a heading) and
     the rows two columns hold it in. A tile with a cell of its own keeps it where that is free; each other one takes
-    the first free cells in reading order, so none is on a later page while an earlier one has room. `fill`: a page is
+    the first free cells in reading order, so none is on a later page while an earlier one has room; on a dashboard
+    card, smaller than what the design was made for, none goes before the one it follows. `fill`: a page is
     divided into the rows its tiles take, and where there are more than two columns, into as many as give the tiles the
     best shape; each tile grows right, then down, over the cells left free.
     `keys`: up to three tiles of 1x1 in a row under the large one."""
@@ -214,7 +226,9 @@ def arrange(
                 row = max((r + 1 for p, _, r in taken if p == page), default=0)
                 first = (page, row) if row + 1 + tall(i + 1)[0] <= lines else (page + 1, 0)
             free = ((p, c, r) for p in count(first[0]) for r in range(lines) for c in range(columns) if (p, r) >= first)
-            next(at for at in free if take(i, *at))
+            at = next(at for at in free if take(i, *at))
+            if shape.startswith(CARD):
+                first = (at[0], 0 if own else at[2])  # beside one with a cell of its own, still on this page
         return out, taken
 
     out, taken = seat(range(len(sizes)), most, own)
@@ -258,16 +272,18 @@ def _grow(page: dict[int, Place], taken: set[tuple[int, int, int]]) -> None:
 
 def _shapely(page: dict[int, Place], shape: str) -> float:
     """How far a page's tiles are from twice as wide as high, the shape their texts and controls fill best."""
-    wide, high = (n * (mm + GAP_MM) for n, mm in zip(_grid(shape), (COLUMN_MM, ROW_MM), strict=True))
-    sides = [(p.span * wide / p.cols - GAP_MM, p.rows * high / p.of - GAP_MM) for p in page.values()]
+    (columns, rows), (row, gap) = _grid(shape), _row(shape)
+    wide, high = columns * (COLUMN_MM + GAP_MM), rows * (row + gap)
+    sides = [(p.span * wide / p.cols - GAP_MM, p.rows * high / p.of - gap) for p in page.values()]
     return round(sum(abs(math.log(w / h / 2)) for w, h in sides), 6)
 
 
 def _box(p: Place, shape: str) -> dict[str, Any]:
     """A place in % of its page, as if its class's columns were COLUMN_MM wide and its rows ROW_MM high."""
-    wide, high = (n * (mm + GAP_MM) - GAP_MM for n, mm in zip(_grid(shape), (COLUMN_MM, ROW_MM), strict=True))
-    column, row = (wide + GAP_MM) / p.cols, (high + GAP_MM) / p.of
-    w, h = p.span * column - GAP_MM, p.rows * row - GAP_MM
+    (columns, rows), (row, gap) = _grid(shape), _row(shape)
+    wide, high = columns * (COLUMN_MM + GAP_MM) - GAP_MM, rows * (row + gap) - gap
+    column, row = (wide + GAP_MM) / p.cols, (high + gap) / p.of
+    w, h = p.span * column - GAP_MM, p.rows * row - gap
     # The outer columns and rows end inside the page, however their pixels round: else the edge of a tile is cut.
     edge = 0.1 if p.rows < p.of else 0
     left, top = p.col * column + (0 if p.col else 0.2), p.row * row + (0 if p.row else edge)
@@ -734,7 +750,8 @@ def _document(
             k["height"] = f"{high:g}mm"
     if head.get("children"):
         kids[0]["min-height"] = 22  # px: its line of text on a browser panel's 96 dpi
-        kids[0]["when"] = CLEAR["head"]
+        desk = {f"{c}x{r}": {"height": f"{float(BANDS['head'][:-2]) + DESK_HEAD:g}mm"} for c, r in DESK}
+        kids[0]["when"] = CLEAR["head"] | ({} if card else desk)
     elif not card:
         kids[0]["height"] = f"{BARE:g}mm"
     kids[-1]["when"] = CLEAR["dots"]
@@ -767,8 +784,9 @@ def _document(
     if layers := list(_layers(tiles)):
         doc["layers"] = as_mdi({"layers": layers})["layers"]
     said = json.dumps([doc["root"], doc.get("components"), doc.get("layers")])
-    status = {shape: {"font": "title"} for shape in ("compact", "regular")}  # a band with room for it
-    classes = {**doc["classes"], "status": {"font": "body", "color": "fg", "when": status}}
+    status = {shape: {"font": "title"} for shape in ("compact", "regular", *(f"{c}x{r}" for c, r in DESK))}
+    status = {"font": "title"} if card else {"font": "body", "when": status}  # the largest its band has room for
+    classes = {**doc["classes"], "status": {"color": "fg", **status}}
     classes["open"] = {"background-opacity": 0}  # a tile on a round glass, where a frame would lose its corners
     classes |= {k: {**classes[k], "border-radius": "12mm"} for k in ("chip", "feature")}  # round at either size
     classes["feature"] |= dict.fromkeys(("width", "height"), ROW_KEY)  # whole in a line of one row
@@ -970,6 +988,8 @@ STEPS = {"m": (1.25, 215, 315, 84), "l": (1.5, 260, 380, 96), "xl": (2.0, 330, 4
 LARGE_MM = 15.0  # an icon beside two lines of text, with the tile's edges
 GLYPH_SHARE = 0.6  # of an icon's circle, as Home Assistant's
 LINE_PX, READING_PX = 16, 26  # a line of a name or a state, and of a reading, half a mm apart (tiles.py `_texts`)
+LABEL_AT_MM = CHIP_MM + 2 * TILE_PAD_MM + 2 * GAP_MM  # what a tile has beside its texts, and the gap after it
+DIGIT_PX = 12.5  # a letter of a reading
 LEAD_PX = 4  # what two or three lines have free over and under their letters
 ROWS_TIGHT_MM = 35.0  # a name over two rows of controls, as far apart as they are made
 LARGER = {"caption": "label", "label": "body", "body": "title"}  # `numeral` has digits only
@@ -1005,9 +1025,14 @@ def _control_rows(component: dict[str, Any] | None) -> int:
     return sum('"rail"' in row or '"feature"' in row for row in rows)
 
 
-def _within(document: dict[str, Any], heights: dict[str, float], dpi: int) -> dict[str, Any]:
+def _unit(ctx: specs.Context, tile: dict[str, Any]) -> str:
+    entity = ctx.entities.get(tile.get("entity", ""))
+    return str(entity.attributes.get("unit_of_measurement") or "") if entity else ""
+
+
+def _within(document: dict[str, Any], heights: dict[str, float], narrow: set[str], dpi: int) -> dict[str, Any]:
     """The document with the texts of its low tiles, by their px of height, inside them: a name on one line where two
-    do not fit over what follows, and a reading in the font of a text where its own is too high; and two
+    do not fit over what follows, and a reading in the font of a text where its own is too high or too wide; and two
     rows of controls closer together."""  # @req HA-211
     out, components = None, document.get("components") or {}
     for k, grid in enumerate(_grids(document)):
@@ -1017,7 +1042,7 @@ def _within(document: dict[str, Any], heights: dict[str, float], dpi: int) -> di
             last = READING_PX if reads else LINE_PX
             spare = high - (2 * TILE_PAD_MM + 0.5) * dpi / 25.4 - 2 - LINE_PX - last  # 2: its edge
             long = node.get("lines") == 2 and spare < LINE_PX - LEAD_PX
-            low = reads and spare < -LEAD_PX
+            low = reads and (spare < -LEAD_PX or node["id"] in narrow)
             tight = high < ROWS_TIGHT_MM * dpi / 25.4 and _control_rows(components.get(node.get("type"))) > 1
             tight = tight and not node["type"].startswith("card_")  # Home Assistant's rows, as high as their controls
             if not (long or low or tight):
@@ -1073,7 +1098,7 @@ def enlarged(document: dict[str, Any], large: dict[str, str], dpi: int) -> dict[
             if not isinstance(v, dict):
                 return v
             out = {k: more(x) for k, x in v.items()}
-            if v.get("type") == "button" and v.get("text") in SIGNS:  # a button's own sign is a font's, of one size
+            if v.get("type") == "button" and str(v.get("text")) in SIGNS:  # a button's own sign is a font's, of one size
                 sign = {"type": "image", "src": SIGNS[v["text"]], "alt": "icon", "tint": "fg", "width": glyph}
                 sign |= {"height": glyph, "fit": "contain"}
                 out = {k: x for k, x in out.items() if k != "text"} | {"type": "col", "align": "center"}
@@ -1215,14 +1240,24 @@ def show(
         out["state"] = {k: v for k, v in out["state"].items() if k in read}
         out |= {"rotate": specs.ROTATE_S} if n > 1 else {}
     if display.shape != "round":
-        high, px = room(display, header_of(spec))[1] + GAP_MM, display.dpi / 25.4
+        gap, px = _row(shape)[1], display.dpi / 25.4
+        high = room(display, header_of(spec))[1] + gap
         heights = {
-            node["id"]: (high * p.rows / p.of - GAP_MM) * px
+            node["id"]: (high * p.rows / p.of - gap) * px
             for kids, places in zip(nodes, arranged, strict=True)
             for node, p in zip(kids, places, strict=True)
             if node.get("id") in parts
         }
-        document = _within(document, heights, display.dpi)
+        wide = (room(display, header_of(spec))[0] + GAP_MM) * px
+        narrow = {
+            node["id"]
+            for kids, places in zip(nodes, arranged, strict=True)
+            for node, p in zip(kids, places, strict=True)
+            if node.get("id") in parts
+            and len(unit := _unit(ctx, parts[node["id"]]["tile"])) > 2
+            and wide * p.span / p.cols - LABEL_AT_MM * px < (7 + len(unit)) * DIGIT_PX  # as "1234,5 kWh"
+        }
+        document = _within(document, heights, narrow, display.dpi)
     index = {tid: k for k, tid in enumerate(parts)}
     placed: list[list[dict[str, Any]]] = [[] for _ in range(n)]
     titles: list[str | None] = [None] * n

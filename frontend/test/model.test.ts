@@ -231,6 +231,18 @@ describe("resize fate", () => {
   });
 });
 
+describe("partPage", () => {
+  it("makes a page for each screen of one, and what points at a later page follows it", () => {
+    const tiles = (...n: number[]) => n.map((k) => ({ entity: `light.l${k}`, at: [k, 0] as [number, number] }));
+    const d: any = { pages: [{ title: "A", fill: true, tiles: tiles(0, 1, 2) }, { title: "B", tiles: [{ tile: "page", page: 1 }, { entity: "light.x", hold: { page: 2 } }] }] };
+    const { design, at } = ops.partPage(d, 0, [[2, 0], [1]]);
+    expect(design.pages.map((p) => [p.title, !!p.fill, p.tiles.map((t) => t.entity)])).toEqual([["A", true, ["light.l0", "light.l2"]], ["A", true, ["light.l1"]], ["B", false, [undefined, "light.x"]]]);
+    expect(design.pages[1].tiles[0].at).toBeUndefined();
+    expect(design.pages[2].tiles).toMatchObject([{ page: 1 }, { hold: { page: 3 } }]);
+    expect([0, 1, 2, 3].map(at)).toEqual([0, 2, 1, 3]);
+  });
+});
+
 describe("dropEmptyPages (HA-60)", () => {
   const d = (pages: Page[]): Design => ({ id: "x", name: "X", board: "dlc35010r", rev: 1, panels: [], pages });
   const to = (page: number) => [{ action: "lumilang.page", data: { device_id: "{{ device_id }}", page } }];
