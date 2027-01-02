@@ -147,6 +147,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   const { t, api, toast, hass, boards } = useApp();
   const title = t("panel.pick_title", { panel: panel.name });
   const [files, setFiles] = useState<ScreenFile[]>([]);
+  const [pages, setPages] = useState<Record<string, number>>({}); // as Home Assistant lays each out on this panel
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [room, setRoom] = useState(panel.area_id ?? "");
@@ -221,8 +222,8 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
         {designs.map((d) => (
           <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
             {mark(design === d.id, d.id)}
-            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass, board && localCompile(d, board, hass).pages)}</small></span>
-            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} px={thumbScale(board, 96)} /></span>}
+            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass, pages[d.id] ?? (board && localCompile(d, board, hass).pages))}</small></span>
+            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} px={thumbScale(board, 96)} onPages={(n) => setPages((p) => (p[d.id] === n ? p : { ...p, [d.id]: n }))} /></span>}
           </button>
         ))}
         {files.map(({ file, origin, code }) => {

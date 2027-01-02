@@ -6,13 +6,14 @@ import { ChangeDesign, PanelRow } from "../src/home/PanelRow";
 import { DisplaysApp } from "../src/App";
 import { fakeHass, nativeApi } from "./fixtures";
 import { translator } from "../src/i18n";
+import { FALLBACK_BOARDS } from "../src/model/boards";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const PANEL: Panel = { panel_id: "p1", name: "Hall", status: "online", board: null, design_id: null, file: "blinds.lumi.json" };
 const DESIGNS: any[] = [{ id: "d1", name: "Kitchen", pages: [{ tiles: [{ entity: "light.hall" }, { tile: "clock" }] }], panels: [] }];
 
-function mount(panel: Panel, extra: Record<string, unknown> = {}) {
+function mount(panel: Panel, extra: Record<string, unknown> = {}, boards: unknown[] = []) {
   const api: any = {
     listScreens: vi.fn(async () => [{ file: "blinds.lumi.json", origin: "assistant" }, { file: "dial.lumi.json", origin: "store" }]),
     assignScreen: vi.fn(async () => [panel]),
@@ -21,7 +22,7 @@ function mount(panel: Panel, extra: Record<string, unknown> = {}) {
     subscribeThemes: vi.fn(async () => () => {}),
     ...extra,
   };
-  const ctx: any = { api, t: translator("en"), toast: vi.fn(), boards: [], hass: { language: "en", states: { "light.hall": { attributes: { friendly_name: "Hall light" } } }, areas: { hall: { area_id: "hall", name: "Hall" } }, callWS: vi.fn(async () => ({})) } };
+  const ctx: any = { api, t: translator("en"), toast: vi.fn(), boards, hass: { language: "en", states: { "light.hall": { attributes: { friendly_name: "Hall light" } } }, areas: { hall: { area_id: "hall", name: "Hall" } }, callWS: vi.fn(async () => ({})) } };
   const onClose = vi.fn();
   render(<App.Provider value={ctx}><ChangeDesign panel={panel} designs={DESIGNS} onClose={onClose} /><PanelRow p={panel} designs={DESIGNS} onChange={() => {}} /></App.Provider>);
   return { api, ctx, onClose };
@@ -57,6 +58,13 @@ describe("Change design says what each choice is (HA-121)", () => {
     mount({ ...PANEL, file: null, area_id: "hall", device_id: "dev1" });
     expect(await option(/The devices of Hall/)).toBeTruthy();
     expect(await option(/Kitchen.*Shows: Hall light, Clock/)).toBeTruthy();
+  });
+
+  it("counts a design's pages as Home Assistant lays it out on that panel, as its picture shows them", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined); // its picture is in view
+    const board = FALLBACK_BOARDS[0], compile = vi.fn(async () => ({ pages: 5, layout: [], findings: [], screen: null }));
+    mount({ ...PANEL, file: null, board: board.id }, { compile }, [board]);
+    expect(await option(/Kitchen.*5 pages: Hall light, Clock/)).toBeTruthy();
   });
 
   it("asks for a room where the panel has none, sets it on its device, then shows the room", async () => {

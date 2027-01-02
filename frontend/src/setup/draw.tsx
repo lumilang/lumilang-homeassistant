@@ -29,7 +29,7 @@ const told = (s: Screen, known?: (binding: Obj) => Json | undefined): Screen => 
   return { ...s, values: { ...s.values, ...Object.fromEntries(values) } } as Screen;
 };
 
-export function compilerOf(api: Api, board: Board, hass: Hass, known?: (binding: Obj) => Json | undefined, sample?: Sample): Compiler {
+export function compilerOf(api: Api, board: Board, hass: Hass, known?: (binding: Obj) => Json | undefined, sample?: Sample, onPages?: (n: number) => void): Compiler {
   // A colour picked anew recompiles nothing: each card's design is the same, only the colours it is worn in differ.
   const kept = new Map<string, Promise<Screen | null>>();
   const more = { ...(sample ? { sample } : {}), ...(board.caps?.length ? { caps: board.caps } : {}) };
@@ -40,7 +40,7 @@ export function compilerOf(api: Api, board: Board, hass: Hass, known?: (binding:
       let p = kept.get(key);
       if (!p) {
         if (kept.size >= 600) kept.clear();
-        p = api.compile(d, board.id, { page, preview: true, ...more }).then(({ screen }) => (screen ? told(screen, known) : null));
+        p = api.compile(d, board.id, { page, preview: true, ...more }).then(({ screen, pages }) => { onPages?.(pages); return screen ? told(screen, known) : null; });
         // A screen that can't be compiled (an energy tile without an Energy setup) is asked again with the next states.
         p = p.catch(() => null);
         kept.set(key, p);
@@ -156,12 +156,12 @@ export function GlassShot({ board, px, drawn, label, light }: { board: Board; px
  * Displays cards, the board picker's samples and Compare. Drawn once it is near the view, again when what it shows
  * changes. An empty design is drawn too: the panel's own "nothing to show yet" is what its glass shows.
  */
-export function RenderedThumb({ api, board, design, hass, px, label, light, page = 0, sample }: {
-  api: Api; board: Board; design: Design; hass: Hass; px: number; label?: string; light?: boolean; page?: number; /** Devices Home Assistant does not have. */ sample?: Sample;
+export function RenderedThumb({ api, board, design, hass, px, label, light, page = 0, sample, onPages }: {
+  api: Api; board: Board; design: Design; hass: Hass; px: number; label?: string; light?: boolean; page?: number; /** Devices Home Assistant does not have. */ sample?: Sample; /** How many pages Home Assistant laid it out on. */ onPages?: (n: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const compiler = useMemo(() => compilerOf(api, board, hass, undefined, sample), [api, board.id, board.w, board.h, board.dpi, board.shape]);
+  const compiler = useMemo(() => compilerOf(api, board, hass, undefined, sample, onPages), [api, board.id, board.w, board.h, board.dpi, board.shape]);
   const key = JSON.stringify([design.pages, design.theme, design.look, design.header, design.title, board.id, page]);
   const [shot, setShot] = useState<{ key: string; s: Shot | null } | null>(null);
   useLayoutEffect(() => {
