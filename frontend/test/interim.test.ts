@@ -24,7 +24,7 @@ describe("an edit on the glass before Home Assistant answers (HA-1)", () => {
     const moved = after(design(c, a, b), laid([0, 0, 0], [1, 1, 0], [2, 0, 1]));
     expect(moved.state).toMatchObject({ "t0.name": "C" });
     const sized = after(design(a, tile("light.b", "2x2"), c), laid([0, 0, 0], [1, 0, 1, 2, 2], [2, 1, 0]));
-    expect(kids(sized).map((n: any) => [n.id, n.at, n.height])).toEqual([["t0", [24.29, 15], "30.00%"], ["t1", [50, 67.5], "65.00%"], ["t2", [75.71, 15], "30.00%"]]);
+    expect(kids(sized).map((n: any) => [n.id, n.at, n.height])).toEqual([["t0", [24.43, 15.13], "29.75%"], ["t1", [49.93, 67.38], "64.75%"], ["t2", [75.5, 15.13], "29.75%"]]);
     expect(kids(sized)[0].hidden).toBeUndefined();
   });
   it("a new tile of a component the browser does not hold is its frame too, never nothing", () => {

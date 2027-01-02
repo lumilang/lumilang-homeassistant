@@ -141,7 +141,10 @@ export function tileBox(g: Grid, t: Pick<LaidTile, "col" | "row" | "span" | "row
 /** document.py `_box`: where a tile or a cell stands in its page's box, in %. */
 export function placeOf(g: Grid, t: Pick<LaidTile, "col" | "row" | "span" | "rows">): { at: [number, number]; width: string; height: string } {
   const b = tileBox(g, t), wide = 100 / (g.wMm - 2 * g.padMm), high = 100 / g.roomMm;
-  return { at: [+((b.x - g.padMm + b.w / 2) * wide).toFixed(2), +((b.y - g.topMm + b.h / 2) * high).toFixed(2)], width: `${(b.w * wide).toFixed(2)}%`, height: `${(b.h * high).toFixed(2)}%` };
+  // The outer columns and rows end inside the page, as there: else the picture moves by a hair once the answer comes.
+  const [x, y] = [g.gapMm / GAP, t.rows < g.rows ? (0.1 * g.gapRowMm) / GAP : 0], left = t.col ? 0 : 0.2 * x, top = t.row ? 0 : y;
+  const w = b.w - left - (t.col + t.span === g.columns ? 0.3 * x : 0), h = b.h - (!t.row || t.row + t.rows === g.rows ? y : 0);
+  return { at: [+((b.x - g.padMm + left + w / 2) * wide).toFixed(2), +((b.y - g.topMm + top + h / 2) * high).toFixed(2)], width: `${(w * wide).toFixed(2)}%`, height: `${(h * high).toFixed(2)}%` };
 }
 
 /** spec.py `SECTIONS`: a tile's group, by its entity's domain. */

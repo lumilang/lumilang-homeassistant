@@ -84,6 +84,10 @@ describe("a design that is one document", () => {
     const spec = { grid: gridFor(b, laid), free: true, first: 0, n: 3, cells: true, selected: 0, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours: {} } as unknown as MarkSpec;
     const kids = (marked(doc, laid, spec, 0) as any).root.children;
     expect(kids.map((k: any) => k.id)).toEqual(["grid"]);
-    expect(kids[0].children.map(({ id, at, height }: any) => [id, at, height])).toEqual([["w2", [50, 31.67], "63.33%"], ["c0_2", [24.29, 85], "30.00%"], ["c1_2", [75.71, 85], "30.00%"]]);
+    expect(kids[0].children.map(({ id, at, height }: any) => [id, at, height])).toEqual([["w2", [50, 31.67], "63.33%"], ["c0_2", [24.43, 84.88], "29.75%"], ["c1_2", [75.5, 84.88], "29.75%"]]);
+    // Only what this page is made of goes to the renderer: no component of another page, no option sheet.
+    const components = { reading: { root: { type: "row" } }, climate: { root: { type: "col", children: [{ type: "keys" }] } }, keys: { root: { type: "row" } } };
+    const sent = marked({ ...doc, components, layers: [{ id: "sheets" }] }, laid, spec, 0);
+    expect([Object.keys(sent.components).sort(), sent.layers]).toEqual([["climate", "keys"], undefined]);
   });
 });

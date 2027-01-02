@@ -1,0 +1,1 @@
+- An edit in the editor is drawn faster: only the page shown is sent, and the picture no longer moves by a hair when Home Assistant answers.

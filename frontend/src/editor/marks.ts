@@ -126,6 +126,20 @@ export function onePage(doc: Obj, page: number, shape = ""): Obj {
   return doc?.root ? { ...doc, root: walk(doc.root)[0] } : doc;
 }
 
+/** The components `root` is made of, those they are made of included: what other pages and the option sheets need is only
+ * read and laid out again at every edit. @req HA-1 */
+function needed(root: Obj, all: Obj = {}): Obj {
+  const used: Obj = {};
+  const take = (v: any): void => {
+    if (!v || typeof v !== "object") return;
+    const own = typeof v.type === "string" && !used[v.type] && all[v.type];
+    if (own) take(used[v.type] = own);
+    Object.values(v).forEach(take);
+  };
+  take(root);
+  return used;
+}
+
 /**
  * The document `doc` (compiled for `laid`) with the editor's marks over it, as far as `level` allows: 0 all, 1 without
  * the extras (badges, tags, bars), 2 the tiles' outlines only, 3 none. A document that isn't a compiled screen's
@@ -190,7 +204,8 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
   });
   if (s.cells && level < 2 && (empty || s.free)) wrapped.push(...freeCells(laid, g.columns, g.rows).map(cellMark));
   const radius = g.round ? mm(g.rowMm / 2) : doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink), ...(g.round ? ON_EDGE : {}) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
+  const { layers: _, components, ...page } = doc; // no finger opens a sheet here
+  return { ...page, components: needed(root, components), classes: { ...doc.classes, ...classes(s.colours, radius, s.ink), ...(g.round ? ON_EDGE : {}) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
 }
 
 /** The state a marked document is sent with: the pointer's marks. */
