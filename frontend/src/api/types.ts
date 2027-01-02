@@ -64,7 +64,7 @@ export type Header = "status" | "title" | "none";
 export interface Page {
   title?: string;
   /** Its tiles grow over the cells it leaves free. */
-  fill?: boolean;
+  fill?: boolean | "columns";
   /** Its 1x1 tiles are keys in a row, as under a bedside page's clock (HA-47). */
   keys?: boolean;
   tiles: Tile[];

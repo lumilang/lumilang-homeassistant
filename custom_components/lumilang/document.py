@@ -67,9 +67,16 @@ ROOMY = {
         (2, 2),
         (2, 4),
         (2, 10),
+        (3, 11),
         (3, 15),
+        (4, 5),
         (4, 6),
         (4, 7),
+        (4, 13),
+        (5, 8),
+        (5, 10),
+        (6, 4),
+        (6, 8),
         (6, 9),
         *DESK,
     )
@@ -138,20 +145,21 @@ def header_of(spec: dict[str, Any]) -> str:
 
 
 def size_class(display: Display, header: str | None = None) -> str:
-    """The class of a screen: the largest grid it has room for. A dashboard card has one of its own: its rows are as low
-    as Home Assistant's, but never so low that a tile's icon and texts are cut."""  # @req HA-50 @req HA-110
+    """The class of a screen: the grid with the most columns it has room for, then the most rows. A dashboard card
+    has one of its own: its rows are as low as Home Assistant's, but never so low that a tile's icon and texts are
+    cut."""  # @req HA-50 @req HA-110
     wide, high = display.mm
     if display.card:
         room = high - sum(_bands(display, header).values())
         rows = min((display.h + 16) // 64, int((room + CARD_GAP) // (CARD_ROW + CARD_GAP)))
-        return f"{CARD}{1 + (wide >= 53)}x{max(1, rows)}"
+        return f"{CARD}{1 + (wide >= 50)}x{max(1, rows)}"
     if display.shape == "round":
         return "round"
     line = 381 / display.dpi + 1.5  # mm: a line of text over the tiles, and the dots under them as high
     columns, rows = int((wide - 3) // 34), int((high - 2 * max(line, 2.5) + GAP_MM) // (ROW_MM + GAP_MM))
     if high < 20:
         return "tiny"
-    fits = {k: c * r for k, (c, r) in SHAPES.items() if c <= max(1, columns) and r <= max(1, rows)}
+    fits = {k: (c, r) for k, (c, r) in SHAPES.items() if c <= max(1, columns) and r <= max(1, rows)}
     return max(fits, key=lambda k: fits[k])
 
 
@@ -190,15 +198,14 @@ def arrange(
     sizes: list[tuple[int, int, int]],
     shape: str,
     cells: list[Any] | None = None,
-    fill: bool = False,
+    fill: bool | str = False,
     keys: bool = False,
 ) -> list[Place]:
     """The places of a design page's tiles on one size class, from each tile's columns, rows (none: a heading) and
     the rows two columns hold it in. A tile with a cell of its own keeps it where that is free; each other one takes
-    the first free cells in reading order, so none is on a later page while an earlier one has room; on a dashboard
-    card, smaller than what the design was made for, none goes before the one it follows. `fill`: a page is
-    divided into the rows its tiles take, and where there are more than two columns, into as many as give the tiles the
-    best shape; each tile grows right, then down, over the cells left free.
+    the first free cells in reading order, so none is on a later page while an earlier one has room. `fill`: a page
+    is divided into the rows its tiles take, and where there are more than two columns, into as many as give the tiles
+    the best shape ("columns": none fewer, as up to 0.4.12); each tile grows right, then down, over the cells left free.
     `keys`: up to three tiles of 1x1 in a row under the large one."""
     # @req HA-50 @req HA-47
     most, lines = _grid(shape)
@@ -209,7 +216,7 @@ def arrange(
     headed = lines > 2 and not all(rows for _, rows, _ in sizes)  # two rows are for two tiles, not for a heading
     unit = 2 if headed else 1
     lines *= unit
-    own = {i: tuple(cell) for i, cell in enumerate(cells or []) if cell}
+    own = {i: tuple(cell) for i, cell in enumerate(cells or []) if cell and (most, lines) != (1, 1)}  # else an order
 
     def tall(i: int) -> tuple[int, bool]:
         _, rows, low = sizes[i]
@@ -242,12 +249,11 @@ def arrange(
                 row = max((r + 1 for p, _, r in taken if p == page), default=0)
                 first = (page, row) if row + 1 + tall(i + 1)[0] <= lines else (page + 1, 0)
             free = ((p, c, r) for p in count(first[0]) for r in range(lines) for c in range(columns) if (p, r) >= first)
-            at = next(at for at in free if take(i, *at))
-            if shape.startswith(CARD):
-                first = (at[0], 0 if own else at[2])  # beside one with a cell of its own, still on this page
+            next(at for at in free if take(i, *at))
         return out, taken
 
     out, taken = seat(range(len(sizes)), most, own)
+    best_shape = most > 2 and fill != "columns" and not headed and not keys
     for page in sorted({p.page for p in out.values()} - {GONE}) if fill else ():
         here = {i: p for i, p in out.items() if p.page == page}
         _grow(here, taken)
@@ -257,7 +263,7 @@ def arrange(
             if page == 0
             else {}
         )
-        for columns in range(most - 1, 0, -1) if most > 2 and not headed and not keys else ():
+        for columns in range(most - 1, 0, -1) if best_shape else ():
             tried, cells_taken = seat(sorted(here), columns, kept)
             if all(p.page == 0 for p in tried.values()) and all(
                 (tried[i].col, tried[i].row) == cell for i, cell in kept.items()
@@ -606,7 +612,7 @@ def _arranged(
         own = [parts.get(k.get("id")) for k in page]
         sizes = [(p["span"], p["rows"], p["low"]) if p else (1, 0, 0) for p in own]
         cells = None if None in own else [p["tile"].get("at") for p in own if p]  # none where headings part the tiles
-        places.append(arrange(sizes, shape, cells, bool(screen.get("fill")), bool(screen.get("keys"))))
+        places.append(arrange(sizes, shape, cells, screen.get("fill", False), bool(screen.get("keys"))))
         ends.append(ends[-1] + max((p.page + 1 for p in places[-1]), default=1))
     return places, ends
 

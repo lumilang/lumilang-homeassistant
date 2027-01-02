@@ -35,8 +35,8 @@ export function sizeClass(board: Pick<Board, "w" | "h" | "dpi" | "mm" | "shape">
   if (h < 20) return "tiny";
   const line = 381 / board.dpi + 1.5; // a line of text over the tiles, and the dots under them as high
   const columns = Math.max(1, Math.floor((w - 3) / COLUMN)), rows = Math.max(1, Math.floor((h - 2 * Math.max(line, 2.5) + GAP) / (ROW_H + GAP)));
-  let best = "", most = 0;
-  for (const [k, [c, r]] of Object.entries(SHAPES)) if (c <= columns && r <= rows && c * r > most) [best, most] = [k, c * r];
+  let best = "", most = 0; // the most columns, then the most rows
+  for (const [k, [c, r]] of Object.entries(SHAPES)) if (c <= columns && r <= rows && c * 100 + r > most) [best, most] = [k, c * 100 + r];
   return best;
 }
 
@@ -65,7 +65,7 @@ interface Sized { span: number; rows: number; low?: number; at?: [number, number
 /** document.py `arrange`, for a page without headings: a tile with a cell of its own (`at`) keeps it where that is free,
  * each other one takes the first free cells in reading order, so none is on a later page while an earlier one has room; a filled page is divided into the columns and rows that
  * give its tiles the best shape, and they grow over the cells left free. @req HA-50 */
-export function arrange(sizes: Sized[], shape: string, fill = false, keys = false): Seat[] {
+export function arrange(sizes: Sized[], shape: string, fill: boolean | "columns" = false, keys = false): Seat[] {
   let [most, lines] = SHAPES[shape];
   keys = keys && most * lines > 1;
   if (keys) { // up to three tiles of 1x1 in a row under the large one (HA-47)
@@ -73,14 +73,14 @@ export function arrange(sizes: Sized[], shape: string, fill = false, keys = fals
     most = Math.max(1, Math.min(3, sizes.filter(small).length)); lines = 5;
     sizes = sizes.map((t) => ({ span: small(t) ? 1 : 3, rows: small(t) ? 2 : 3, at: t.at }));
   }
-  const out = seats(sizes, most, lines, SHAPES[shape][0], sizes.map((t) => t.at));
+  const out = seats(sizes, most, lines, SHAPES[shape][0], sizes.map((t) => (most * lines > 1 ? t.at : undefined))); // one cell is an order
   if (!fill && !keys) return out;
   for (let page = Math.max(-1, ...out.map((p) => p.page)); page >= 0; page--) {
     const ids = out.flatMap((p, i) => (p.page === page ? [i] : [])), here = ids.map((i) => out[i]);
     const own = ids.map((i) => { const { at } = sizes[i], p = out[i]; return page === 0 && at && at[0] === p.col && at[1] === p.row ? at : undefined; });
     grow(here, lines);
     let best = shapely(here, shape);
-    for (let columns = most - 1; most > 2 && !keys && columns > 0; columns--) {
+    for (let columns = most - 1; most > 2 && fill !== "columns" && !keys && columns > 0; columns--) {
       const tried = seats(ids.map((i) => sizes[i]), columns, lines, most, own);
       if (tried.some((p, k) => p.page || (own[k] && (own[k]![0] !== p.col || own[k]![1] !== p.row)))) continue;
       grow(tried, lines);

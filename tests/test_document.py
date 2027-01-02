@@ -117,7 +117,8 @@ async def _drawn_from(hass: HomeAssistant, out: str) -> None:
 PAGES = {  # the tiles of each page, by their place in the design
     **{name: [[0], [1, 2], [3], [4], [5, 6], [7]] for name in ("c3", "small")},
     "three": [[0, 1, 2, 3], [4], [5, 6, 7]],
-    **{name: [[0, 1, 2, 3, 4], [5, 6, 7]] for name in ("seven", "tab5", "upright", "wall")},
+    **{name: [[0, 1, 2, 3, 4], [5, 6, 7]] for name in ("seven", "tab5", "upright")},
+    "wall": [[0, 1, 2, 4, 3], [5, 6, 7]],  # the lamp is beside the heating
 }
 
 

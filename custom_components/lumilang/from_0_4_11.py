@@ -46,7 +46,15 @@ def design(kept: dict[str, Any]) -> None:
     board = from_dict(made) if isinstance(made, dict) else BOARDS.get(made or "")
     if kinds - {*ALIKE} or (board and board.shape == "round"):
         kept["looks_new"] = True  # until it is saved: the editor says that its tiles stand elsewhere now
-    kept |= {"spec": one_form(spec), "format": TO}
+    kept |= {"spec": one_form(_in_columns(spec)), "format": TO}
+
+
+def _in_columns(spec: dict[str, Any]) -> dict[str, Any]:
+    """A saved spec whose filled pages keep the columns their tiles stood in."""
+    if "pages" not in spec or spec.get("layout") == "flow":
+        return spec
+    fill = lambda page: {"fill": "columns"} if page.get("fill") is True and len(page["tiles"]) > 1 else {}  # noqa: E731
+    return {**spec, "pages": [{**page, **fill(page)} for page in spec["pages"]]}
 
 
 def one_form(spec: dict[str, Any]) -> dict[str, Any]:
@@ -124,7 +132,7 @@ def panel_screen(stored: dict[str, Any]) -> dict[str, Any]:
     if out.get("before_ai"):
         out["before_ai"] = panel_screen(out["before_ai"])
     if out.get("spec"):
-        return out | {"spec": one_form(out["spec"])}
+        return out | {"spec": one_form(_in_columns(out["spec"]))}
     if not out.get("document"):
         return out
     bindings, actions = out.get("bindings") or {}, out.get("actions") or {}

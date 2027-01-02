@@ -33,7 +33,7 @@ from custom_components.lumilang.from_0_4_11 import design as design_from_before,
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
 
 from .conftest import fire, published
-from .old_designs import DESIGNS, GLASSES, context, seen
+from .old_designs import DESIGNS, GLASSES, PLACED, context, placed, seen
 from .test_assistant_document import ACT, BUTTON, CLAIM, EVIL, page, picture
 from .test_clock_tile import CLOCK_GLOBALS, CTX, _ok
 from .test_design_bindings import KEY, V1, _registry
@@ -269,13 +269,7 @@ def test_an_update_keeps_the_pages_tiles_order_header_and_functions(name: str, g
     if name == "night and day":
         old = [[0, *(i + 1 for i in old[0])], *([i + 1 for i in page] for page in old[1:])]
     assert sorted(itertools.chain(*pages)) == sorted(itertools.chain(*old)), "a device is gone"
-    if "card" in glass:  # smaller than what the design is for: none is on a page before the one it follows
-        tiles = list(itertools.chain(*(p["tiles"] for p in pages_of(DESIGNS[name]))))
-        moved = {
-            k for k, t in enumerate(tiles) if isinstance(t, dict) and t.get("at")
-        }  # where the person put it, if the card has that cell
-        rest = [[k for k in page if k not in moved] for page in pages]
-        assert all(max(a) < min(b) for a, b in itertools.pairwise(filter(None, rest)))
+    if "card" in glass:  # a low one has fewer rows than in 0.4.12: the next test has its cells
         assert glass != "card" or len(pages) <= len(old) or DESIGNS[name].get("layout") == "sections"
     elif DESIGNS[name].get("layout") == "sections" or "round" in glass:  # one long page is turned through now
         firsts = [p[0] for p in pages if p]
@@ -289,6 +283,20 @@ def test_an_update_keeps_the_pages_tiles_order_header_and_functions(name: str, g
         assert {*now["over"]} == {*was["over"]}
     for entity, calls in was["does"].items():
         assert {*calls} <= {*now["does"].get(entity, [])}, entity
+
+
+CELLS = json.loads((Path(__file__).parent / "fixtures/cells_v0.4.11.json").read_text("utf-8"))  # 0.4.11 wrote it
+
+
+@pytest.mark.parametrize("glass", PLACED)
+def test_an_update_leaves_every_tile_in_its_cell(glass: str) -> None:  # @req HA-311
+    """The page, the cell and the size of every tile of a design in the grid, on panels and cards of many sizes."""
+    for n, old in enumerate(placed()):
+        kept = {"spec": copy.deepcopy(old)}
+        design_from_before(kept)
+        seats = compile_spec(kept["spec"], PLACED[glass][0], context())["placed"]
+        now = {t["index"]: [k, t["col"], t["row"], t["span"], t["rows"]] for k, page in enumerate(seats) for t in page}
+        assert [now[k] for k in sorted(now)] == CELLS[glass][n], old
 
 
 @pytest.mark.parametrize(("second", "headed"), [("sections", True), ("list", False)])

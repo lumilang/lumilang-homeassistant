@@ -3,10 +3,11 @@ writing what 0.4.12 showed of them (fixtures/pages_v0.4.12.json)."""  # @req HA-
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 import json
 from pathlib import Path
+import random
 import re
 from typing import Any
 
@@ -89,6 +90,43 @@ DESIGNS: dict[str, dict[str, Any]] = {
 def context() -> Any:
     more = {new: replace(CTX.entities[was], entity_id=new, name=new) for new, was in HOUSE.items()}
     return replace(CTX, entities=CTX.entities | more)
+
+
+# Glasses and cards of many sizes, by name, and the rows of a low card, which since 0.4.12 are fewer and high enough for
+# a tile's icon and texts: with its header and without (None: as many as in 0.4.11).
+PLACED: dict[str, tuple[Display, tuple[int, int] | None]] = {
+    name: (Display(w, h, dpi, nodes=32767), None)
+    for name, w, h, dpi in (
+        ("2.4 in", 320, 240, 167), ("3.5 in", 480, 320, 165), ("4 in", 480, 480, 170), ("4.3 in", 800, 480, 217),
+        ("5 in", 1280, 720, 294), ("7 in", 800, 480, 133), ("7 in upright", 480, 800, 133), ("7 in HD", 1280, 720, 210),
+        ("8 in", 1280, 800, 189), ("8 in upright", 800, 1280, 189), ("10 in", 1280, 800, 149), ("bar", 1280, 400, 154),
+        ("10 in low", 1024, 600, 118), ("10 in upright", 800, 1280, 149), ("tablet", 1024, 768, 132),
+    )
+} | {
+    f"card {w}x{h} {pages}": (Display(w, h, 119, nodes=32767, card=pages), rows)
+    for w in (240, 331, 500, 700)
+    for h, pages, rows in (
+        (247, "one", None), (375, "one", None), (247, "pages", (3, 4)), (311, "pages", (4, 5)), (375, "pages", None),
+        (439, "pages", None),
+    )
+}  # fmt: skip
+
+
+def placed() -> Iterator[dict[str, Any]]:
+    """Designs in the grid, the most common layout: tiles of every size, some in a cell of their own, on one to three
+    pages. What 0.4.11 made of them is fixtures/cells_v0.4.11.json: [page, column, row, columns, rows] of each tile,
+    without its limits of a page's parts: past three dimmers or heatings it put the next on a screen of its own."""
+    sizes, r = (None, None, "1x1", "2x1", "2x1", "2x2"), random.Random(11)
+    small = [_t("sensor.lounge"), _t("switch.machine")]
+    yield {"pages": [{"tiles": [_t("light.ceiling"), _t("climate.lounge", "2x1"), *small]}]}  # the sensor fills a gap
+    for n in range(23):
+        names, pages = r.sample(list(HOUSE), len(HOUSE)), []
+        for _ in range(r.choice((1, 1, 2, 3))):
+            tiles = [_t(names.pop(), r.choice(sizes)) for _ in range(min(len(names), r.randint(1, 7)))]
+            for t in tiles if n % 3 == 2 else ():
+                t |= {"at": [r.randint(0, 3), r.randint(0, 3)]} if r.random() < 0.4 else {}
+            pages.append({"tiles": tiles} | ({"fill": True} if n % 4 == 3 and len(tiles) > 1 else {}))
+        yield {"pages": pages, "header": ("status", "title", "none")[n % 3]}
 
 
 def _over(document: dict[str, Any], page: int) -> str:
