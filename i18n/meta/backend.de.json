@@ -1474,6 +1474,11 @@
     "by": "claude-opus-5-6",
     "date": "2027-01-01"
   },
+  "exceptions.design_damaged.message": {
+    "sha": "37caab30a580",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "exceptions.design_newer.message": {
     "sha": "80f55d2997a5",
     "review": "machine",

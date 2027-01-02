@@ -19,7 +19,15 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.lumilang import display as displays, legacy
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS as STORE, FIELDS, FORMAT, DesignStore, migrate, pages_of
+from custom_components.lumilang.designs import (
+    DESIGNS as STORE,
+    FIELDS,
+    FORMAT,
+    DesignError,
+    DesignStore,
+    migrate,
+    pages_of,
+)
 from custom_components.lumilang.files import FILES
 from custom_components.lumilang.from_0_4_11 import design as design_from_before, lower, panel_screen
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
@@ -354,3 +362,42 @@ def test_the_editor_says_a_design_looks_new_only_where_it_does() -> None:
     assert [told(), told(layout="grid"), told("dlc35010r", layout="flow")] == [False] * 3
     assert told(layout="sections") and told("amoled_143")
     assert told(pages=[{"layout": "list", "tiles": ["light.a"]}])
+
+
+async def test_one_damaged_design_takes_no_other_with_it(hass, hass_storage, caplog) -> None:
+    stored = json.loads(CORPUS[-1].read_text("utf-8"))
+    good = stored["data"]["designs"][DESIGN]
+    specs = {
+        "none": {"pages": [{"title": "A"}]},
+        "null": {"pages": [{"title": "A", "tiles": None}]},
+        "text": {"pages": "light.a"},
+        "odd": {"pages": [{"tiles": [5]}]},
+        "gone": None,
+    }
+    every = {k: {**copy.deepcopy(good), "id": k, "name": k, "spec": v} for k, v in specs.items()}
+    every |= {"bare": {"id": "bare"}, "word": "x", DESIGN: good}
+    hass_storage[stored["key"]] = copy.deepcopy(stored | {"data": {**stored["data"], "designs": every}})
+    version = {"rev": 1, "saved": "2026-01-01T00:00:00+00:00", **{k: good[k] for k in FIELDS}, "name": "First"}
+    bad = {**version, "rev": 2, "spec": {"pages": 5}}
+    key = f"{DOMAIN}.design_history"
+    history = {"designs": {DESIGN: {"versions": [version, bad], "saves": 2}}}
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": copy.deepcopy(history)}
+    store = DesignStore(hass)
+    await store.async_load()
+    shown = {d["id"]: d for d in store.list()}
+    assert shown.keys() == {*specs, DESIGN} and _raw(shown[DESIGN]["spec"])
+    assert [pages_of(shown[k]["spec"]) for k in ("none", "null")] == [[{"title": "A", "tiles": []}]] * 2
+    for k in ("text", "odd", "gone"):  # kept, and its screen says so
+        assert "damaged" in shown[k]["spec"]["empty"] and f"{k}: left as it is" in caplog.text
+        with pytest.raises(DesignError):
+            await store.async_update(k, {"name": "B"})
+    assert "bare is damaged" in caplog.text
+    await store.async_update(DESIGN, {"name": "C"})
+    await store._store.async_save(store._data())
+    kept = hass_storage[stored["key"]]["data"]["designs"]
+    assert {k: kept[k] for k in ("text", "odd", "gone", "bare", "word")} == {
+        k: every[k] for k in ("text", "odd", "gone", "bare", "word")
+    }
+    assert [v["rev"] for v in (await store.async_history(DESIGN))["versions"]][-1] == 1
+    assert hass_storage[key]["data"] == history  # the damaged version is still there
+    await store.async_renew()

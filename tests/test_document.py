@@ -696,7 +696,9 @@ async def test_a_file_s_own_marks_do_not_count(hass: HomeAssistant) -> None:
     assert asked(await documents.async_read(hass, read)) == [] and read == saved
     read["parts"]["t1"]["actions"] = {"t1.tap": [{"action": "script.night"}]}
     whole = documents._joined(read["document"], read["places"])
-    read["parts"]["t1"]["mark"] = documents._mark(documents._taken(whole, "t1", read["parts"]["t1"]), "sensor.outside")
+    read["parts"]["t1"]["mark"] = documents._mark(
+        documents._taken(whole, "t1", read["parts"]["t1"]), read["parts"]["t1"]
+    )
     assert not documents.by_hand(read)
     store, text = hass.data[DESIGNS], yaml.safe_dump(json.loads(json.dumps(read)))
     assert asked(await documents.async_read(hass, read)) == ["script.night"] and documents.by_hand(read) == {"t1"}
@@ -854,3 +856,67 @@ def test_the_texts_and_keys_of_a_low_tile_stay_inside_it() -> None:  # @req HA-2
         "sensor.outside": ("reading", 1),
         "binary_sensor.window": ("info", 1),
     }
+
+
+async def test_a_tile_that_moves_changes_no_name_text_or_template(hass: HomeAssistant) -> None:
+    """Only what LumiLang itself named by the tile's place changes with it."""  # @req HA-311
+    hass.states.async_set("sensor.pump", "3", {"friendly_name": "Pumpe t2.1", "t2_max": 7})
+    drawn = {
+        "tile": "lumilang",
+        "node": {"type": "col", "children": [{"type": "label", "id": "t2_x", "text": "t2.max {peak} t2_max"}]},
+        "bindings": {"peak": {"template": "{{ state_attr('sensor.pump','t2_max') }} {{ 't1.max' }}"}},
+        "actions": {"t2_go": [{"action": "notify.notify", "data": {"message": "t2.go t1_go"}}]},
+    }
+    tiles = ["light.desk", {"entity": "sensor.pump", "size": "2x1"}, drawn, "climate.living"]
+    was = await _settled(hass, {"layout": "flow", "tiles": tiles})
+    now = await _settled(hass, {"layout": "flow", "tiles": tiles[1:]}, was)
+    fresh = await _settled(hass, {"layout": "flow", "tiles": tiles[1:]})
+    assert _nodes(now)["t0"]["name"] == "Pumpe t2.1"
+    assert now["parts"]["t1"]["bindings"] == drawn["bindings"] and now["parts"]["t1"]["actions"] == drawn["actions"]
+    assert '"t2.max {peak} t2_max"' in json.dumps(now["document"]) and '"t2_x"' in json.dumps(now["document"])
+    assert now["parts"] == fresh["parts"]  # as if it had always stood there
+    assert json.loads(json.dumps(now["document"])) == json.loads(json.dumps(fresh["document"]))
+    assert not documents.by_hand(now)
+
+
+async def test_every_step_a_file_adds_is_asked_about(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    store = hass.data[DESIGNS]
+    saved = json.loads(json.dumps(await _settled(hass, {"layout": "flow", "tiles": ["sensor.outside", "light.desk"]})))
+    for step, said in (
+        ({"event": "night"}, "night"),
+        ({"scene": "scene.gone"}, r"scene\.gone"),
+        ({"device_id": "a", "domain": "x", "type": "press"}, "press"),
+        ({"action": "light.turn_on", "target": {"entity_id": "light.other"}}, r"light\.other"),
+        ({"if": [], "then": [{"choose": [{"conditions": [], "sequence": [{"event": "deep"}]}]}]}, "deep"),
+        ({"repeat": {"count": 2, "sequence": [{"event": "again"}]}}, "again"),
+        ({"parallel": [{"sequence": [{"event": "beside"}]}]}, "beside"),
+    ):
+        spec = copy.deepcopy(saved)
+        spec["parts"]["t1"]["actions"]["t1.tap"] = [step]
+        with pytest.raises(ControlsAsked, match=said):
+            await store.async_import_yaml("K", yaml.safe_dump(spec))
+    assert await store.async_import_yaml("K", yaml.safe_dump(saved))  # its settings say what it does
+
+
+async def test_an_entity_renamed_while_its_design_is_saved_keeps_its_new_name(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    registry, store = er.async_get(hass), hass.data[DESIGNS]
+    registry.async_get_or_create("light", "x", "1", suggested_object_id="hall")
+    hass.states.async_set("light.hall", "on", {"friendly_name": "Hall"})
+    made = await store.async_create({"name": "K", "spec": {"tiles": ["light.hall"]}})
+    settled = documents.async_settled
+
+    async def meanwhile(*args: Any) -> Any:
+        spec = await settled(*args)
+        if registry.async_get("light.hall"):
+            registry.async_update_entity("light.hall", new_entity_id="light.floor")
+            await asyncio.sleep(0)
+        return spec
+
+    with patch.object(documents, "async_settled", meanwhile):
+        await store.async_update(made["id"], {"spec": {"tiles": ["light.hall"], "title": "T"}})
+    await hass.async_block_till_done()
+    spec = store.get(made["id"])["spec"]
+    assert "light.hall" not in json.dumps(spec) and "light.floor" in json.dumps(spec["parts"]["t0"]["bindings"])
+    assert not documents.by_hand(spec)

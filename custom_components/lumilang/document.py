@@ -374,18 +374,63 @@ def _sheet(child: dict[str, Any]) -> dict[str, Any]:
     return {"id": child["id"], "hidden": child["hidden"], "root": root}
 
 
-def _renamed(what: Any, ids: dict[str, str]) -> Any:
-    """`what` with each tile's id, its sheet's and the keys that start with it, as `ids` says: a tile is named by its
-    place."""
-    said = re.sub(r'(?<![\w.])t\d+(?=[._])|(?<="id": ")t\d+(?=\D)', lambda m: ids.get(m[0], m[0]), json.dumps(what))
-    return json.loads(said)
+def _drawn(part: dict[str, Any]) -> bool:
+    return part["tile"].get("tile") == "lumilang"
 
 
-def _mark(tile: Tile, entity: str | None) -> str:
+def _renamed(tile: Tile, new: str, drawn: bool) -> list[Any]:
+    """A tile's node, sheets, bindings, actions and state under the name of another place. Only its own ids and keys
+    change: never a name, a text, an entity or a template of a person, and of a drawing nothing but the tile's id."""
+    tid, parts = tile.node["id"], [tile.node, tile.layers, tile.bindings, tile.actions, tile.state]
+    if drawn:
+        return [{**tile.node, "id": new}, *parts[1:]]
+    key = re.compile(rf"(?<![\w.]){tid}(?=\.[a-z])")
+    own = re.compile(rf"{tid}(?=$|[a-z_])")  # its id, its sheet's and those of what is in them
+
+    def named(d: dict[str, Any]) -> dict[str, Any]:
+        return {re.sub(rf"^{tid}(?=\.)", new, k): v for k, v in d.items()}
+
+    def said(text: str) -> str:
+        """In the expressions of a text, which stand in braces."""
+        depth, out = 0, []
+        for bit in re.split(r"([{}])", text):
+            depth += (bit == "{") - (bit == "}")
+            out.append(key.sub(new, bit) if depth > 0 else bit)
+        return "".join(out)
+
+    def walk(v: Any, field: str = "") -> Any:
+        if isinstance(v, dict):
+            return {k: walk(x, k) for k, x in named(v).items()}
+        if isinstance(v, list):
+            return [walk(x, field) for x in v]
+        if not isinstance(v, str):
+            return v
+        if field in ("id", "from", "to") and own.match(v):
+            return new + v[len(tid) :]
+        if field not in ("name", "text", "label") and re.fullmatch(rf"{tid}\.[a-z]\w*", v):
+            return new + v[len(tid) :]
+        return said(v)
+
+    return [walk(tile.node), walk(tile.layers), named(tile.bindings), _acts(tile.actions, tid, new), named(tile.state)]
+
+
+def _acts(actions: dict[str, Any], tid: str, new: str) -> dict[str, Any]:
+    """A tile's actions under another name: their verbs, and where a template reads the tile's own state."""
+
+    def reads(v: Any) -> Any:
+        if isinstance(v, dict):
+            return {k: reads(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [reads(x) for x in v]
+        return v.replace(f"state.get('{tid}.", f"state.get('{new}.") if isinstance(v, str) else v
+
+    return {re.sub(rf"^{tid}(?=\.)", new, verb): reads(steps) for verb, steps in actions.items()}
+
+
+def _mark(tile: Tile, part: dict[str, Any]) -> str:
     """What a tile is now, to see later whether a person changed it; its place and its entity left out, for they may
     change."""
-    now = [tile.node, tile.layers, tile.bindings, tile.actions, tile.state]
-    return _digest(_renamed(now, {tile.node["id"]: "t"}), entity or "\0")
+    return _digest(_renamed(tile, "t", _drawn(part)), part["tile"].get("entity") or "\0")
 
 
 def _digest(what: Any, without: str = "\0") -> str:
@@ -404,7 +449,7 @@ def _frame(document: dict[str, Any], parts: dict[str, Any]) -> str:
 def by_hand(spec: dict[str, Any]) -> set[str]:
     """What a person changed in a saved document: the ids of its tiles, and "" for what is around them."""
     whole, parts = _joined(spec["document"], spec["places"]) or {}, spec["parts"]
-    hand = {t for t, p in parts.items() if _mark(_taken(whole, t, p), p["tile"].get("entity")) != p["mark"]}
+    hand = {t for t, p in parts.items() if _mark(_taken(whole, t, p), p) != p["mark"]}
     return hand | ({""} if "frame" in spec and _frame(whole, parts) != spec["frame"] else set())
 
 
@@ -412,7 +457,7 @@ def remark(spec: dict[str, Any], hand: set[str]) -> None:
     """Marks a saved document anew after entities in it got other names; `hand` is what was changed by hand before."""
     whole, parts = _joined(spec["document"], spec["places"]) or {}, spec["parts"]
     for tid in parts.keys() - hand:
-        parts[tid]["mark"] = _mark(_taken(whole, tid, parts[tid]), parts[tid]["tile"].get("entity"))
+        parts[tid]["mark"] = _mark(_taken(whole, tid, parts[tid]), parts[tid])
     if "" not in hand:
         spec["frame"] = _frame(whole, parts)
 
@@ -511,9 +556,7 @@ def settle(
             part["facts"] = [named]  # the page got its title after this tile was made
             t.node |= {} if part["tile"].get("name") else {"name": named}
         if id(t) in kept:
-            t.node, t.layers, t.bindings, t.actions, t.state = _renamed(
-                [t.node, t.layers, t.bindings, t.actions, t.state], moved
-            )
+            t.node, t.layers, t.bindings, t.actions, t.state = _renamed(t, moved[t.node["id"]], _drawn(part))
     if lost is not None:
         lost += [_named(left[k]["tile"], ctx) if k else k for k in sorted(hand - moved.keys())]
     specs._apart(every)
@@ -528,7 +571,7 @@ def settle(
             "size": t.size or "1x1",
         }
         was = kept.get(id(t))
-        part["mark"] = was["mark"] if was else _mark(_taken(document, tid, part), part["tile"].get("entity"))
+        part["mark"] = was["mark"] if was else _mark(_taken(document, tid, part), part)
     frame = _frame(document, parts)
     places = _beside(document)
     if (values := specs._values(document)) > MOST_VALUES and not card:
@@ -951,19 +994,40 @@ async def async_read(hass: HomeAssistant, spec: dict[str, Any]) -> dict[str, Any
     made = await async_settled(hass, plain)
     grids = [{k.get("id") for k in g["children"]} for g in _grids(spec["document"])]
     more = dict(spec["parts"])  # one on no page too, whole
-    for (tid, part), mine in zip(
-        [(t, p) for here in grids for t, p in spec["parts"].items() if t in here], made["parts"].values(), strict=True
+    for (tid, part), (own, mine) in zip(
+        [(t, p) for here in grids for t, p in spec["parts"].items() if t in here], made["parts"].items(), strict=True
     ):
         part |= {"mark": mine["mark"], "facts": mine["facts"]}
-        ours = _renamed(mine["actions"], dict.fromkeys(made["parts"], tid))
+        ours = mine["actions"] if _drawn(part) else _acts(mine["actions"], own, tid)
         extra = {verb: steps for verb, steps in part["actions"].items() if steps != ours.get(verb)}
         more[tid] = {**part, "actions": extra}
     spec["frame"] = made["frame"]
     return {**spec, "parts": more}
 
 
-def calls(steps: Any) -> set[str]:
-    return set(re.findall(r'"(?:action|service)": "([^"]+)"', json.dumps(steps)))
+NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")  # what of a step holds more steps
+AROUND = ("alias", "enabled", "continue_on_error", "if", "conditions", "count", "while", "until", "for_each")
+
+
+def calls(actions: dict[str, Any]) -> set[str]:
+    """Every step these actions can take, of whatever kind, as a person reads it: the name of a service with what it is
+    for, and any other step as it is written."""
+    return {name for steps in actions.values() for name in _steps(steps)}
+
+
+def _steps(steps: Any) -> set[str]:
+    if isinstance(steps, list):
+        return {name for step in steps for name in _steps(step)}
+    if not isinstance(steps, dict):
+        return {str(steps)}
+    inner = {name for k in NESTED if k in steps for name in _steps(steps[k])}
+    own = {k: v for k, v in steps.items() if k not in (*NESTED, *AROUND)}
+    if not own:
+        return inner
+    if not (service := own.get("action", own.get("service"))):
+        return inner | {json.dumps(own, ensure_ascii=False)}
+    where = [own.get("target"), own.get("data"), own.get("entity_id")]
+    return inner | {f"{service} {json.dumps(w, ensure_ascii=False)}" if (w := [x for x in where if x]) else service}
 
 
 def resolved(

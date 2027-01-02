@@ -63,7 +63,7 @@ def one_form(spec: dict[str, Any]) -> dict[str, Any]:
         spec = {**spec, "grouped": True}
     for page in were:
         kind = page.get("layout") or spec.get("layout")
-        tiles = [{"entity": t} if isinstance(t, str) else t for t in page["tiles"]]
+        tiles = [{"entity": t} if isinstance(t, str) else t for t in page.get("tiles") or []]
         if kind != "flow":  # a clock was as large as its words until then
             tiles = [{**t, "size": "2x1"} if t.get("tile") == "clock" and t.get("size") == "2x2" else t for t in tiles]
         if kind == "bedside":
@@ -92,14 +92,18 @@ async def async_take_over(hass: HomeAssistant, versions: Versions, designs: dict
     def take(was: Kept, kept: Kept) -> None:
         have = {v["rev"] for v in kept["versions"]}
         more = [v for v in was["versions"] if v["rev"] not in have]
-        for version in more:
-            design(version)
+        for version in list(more):
+            try:
+                design(version)
+            except Exception:  # a damaged one stays in the old store, and takes no other with it
+                more.remove(version)
+                whole.clear()
         before = 0 if kept.get("taken") else max(0, was["saves"] - len(was["versions"]))
         kept["taken"] = True  # those of the old store are in it
         kept["versions"] = sorted([*kept["versions"], *more], key=lambda v: v["rev"])
         kept["saves"] += before + len(more)
 
-    done = True
+    done, whole = True, [True]
     for key, was in history.get("designs", {}).items():
         if key in designs:
             try:
@@ -107,7 +111,7 @@ async def async_take_over(hass: HomeAssistant, versions: Versions, designs: dict
                 await versions.async_read(key)
             except VersionsDamaged:
                 done = False
-    if done:
+    if done and whole:
         await store.async_remove()
 
 

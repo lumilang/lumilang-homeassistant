@@ -57,6 +57,7 @@ MAX_PAGES, MAX_TILES = 20, 240  # well past any glass; they bound what one save 
 # room, title or look.
 LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty", *documents.KEPT)
 # The spec keys the editor shows beside `pages` and passes back unchanged.
+WHOLE = {"id", "name", "spec", "rev", "created", "updated"}  # what every stored design has
 SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to", "library", "pictures")
 
 
@@ -179,6 +180,8 @@ class DesignStore:
         self._store = _Store(hass, STORE_VERSION, f"{DOMAIN}.designs", minor_version=STORE_MINOR)
         self._designs: dict[str, dict[str, Any]] = {}
         self._unread: dict[str, dict[str, Any]] = {}  # the spec that says why, for a design this release cannot read
+        self._broken: dict[str, Any] = {}  # what in the store is no design: kept as it is
+        self._renames: list[tuple[str | None, str]] = []  # the entities renamed, for a design being saved meanwhile
         self._seeded = False
         self._versions = Versions(hass)
         self._listeners: list[Callable[[set[str]], None]] = []
@@ -186,17 +189,24 @@ class DesignStore:
     async def async_load(self) -> None:
         """The stored designs, each migrated to FORMAT and its tiles bound; then renames are followed."""
         stored = await self._store.async_load() or {}
-        self._designs = stored.get("designs", {})
-        self._seeded = bool(stored.get("seeded")) or bool(self._designs)
+        every = stored.get("designs", {})
+        self._designs = {k: d for k, d in every.items() if isinstance(d, dict) and d.keys() >= WHOLE}
+        self._broken = {k: d for k, d in every.items() if k not in self._designs}
+        for design_id in self._broken:
+            _LOGGER.error("The stored design %s is damaged: it is kept as it is and not shown", design_id)
+        self._seeded = bool(stored.get("seeded")) or bool(every)
         await old_store(self.hass, self._versions, self._designs)  # MIGRATION(from 0.4.11, remove after 2027-07-01)
         changed = set()
-        for design_id, design in self._designs.items():
+        for design_id, design in list(self._designs.items()):
             before = copy.deepcopy(design)
             try:
                 migrate(design, self._uid_of, self._resolve)
-            except DesignError as err:
-                _LOGGER.warning("%s: left as it is", err)
-                self._unread[design_id] = await unread(self.hass, err)
+                [len(page["tiles"]) for page in pages_of(design["spec"])]
+            except Exception as err:  # one that cannot be read takes no other with it
+                _LOGGER.warning("%s: left as it is: %r", design["name"], err)
+                self._designs[design_id] = design = before
+                why = err if isinstance(err, DesignError) else DesignError("design_damaged", name=design["name"])
+                self._unread[design_id] = await unread(self.hass, why)
             if design != before:
                 changed.add(design_id)
         if changed:
@@ -217,7 +227,7 @@ class DesignStore:
         return await self.async_create({"name": name, "board": displays.RECOMMENDED, "spec": spec})
 
     def _data(self) -> dict[str, Any]:
-        return {"designs": self._designs, "seeded": self._seeded}
+        return {"designs": {**self._broken, **self._designs}, "seeded": self._seeded}
 
     def _pin(self, spec: dict[str, Any]) -> None:
         """A design saved without a library pin is pinned to the one in use: it compiles with that copy from then on,
@@ -247,28 +257,38 @@ class DesignStore:
         old = data.get("old_entity_id") if data["action"] == "update" else None
         if not old and data["action"] != "create":
             return
+        self._renames.append((old, data["entity_id"]))
         changed = set()
         for design_id, design in self._designs.items():
-            # A rename reaches its actions, a raw tile's bindings and templates too.
-            spec = renamed(design["spec"], old, data["entity_id"]) if old else copy.deepcopy(design["spec"])
-            if "document" in spec and spec != design["spec"]:
-                documents.remark(spec, documents.by_hand(design["spec"]))
-            bind(spec, self._uid_of, self._resolve)
+            if design_id in self._unread:
+                continue
+            spec = self._followed(design["spec"], [(old, data["entity_id"])])
             if spec != design["spec"]:
                 self._designs[design_id] = {**design, "spec": spec}
                 changed.add(design_id)
         if changed:
             self.hass.async_create_task(self._async_changed(changed), eager_start=True)
 
+    def _followed(self, was: dict[str, Any], names: list[tuple[str | None, str]]) -> dict[str, Any]:
+        """A spec after entities got other names: its tiles by their uid, and its actions, a raw tile's bindings and
+        templates by the name."""
+        for old, new in names:
+            spec = renamed(was, old, new) if old else copy.deepcopy(was)
+            if "document" in spec and spec != was:
+                documents.remark(spec, documents.by_hand(was))
+            bind(spec, self._uid_of, self._resolve)
+            was = spec
+        return was
+
     async def async_renew(self) -> None:
         """The tiles of saved documents whose device changed, made again (document.py)."""  # @req HA-311
         changed = set()
         for design_id, design in list(self._designs.items()):
-            if "document" not in design["spec"]:
+            if design_id in self._unread or "document" not in design["spec"]:
                 continue
             try:
                 spec = await documents.async_settled(self.hass, design["spec"])
-            except vol.Invalid as err:
+            except Exception as err:  # one design never stops the others
                 _LOGGER.warning("%s: its tiles stay as they are: %s", design["name"], err)
                 continue
             if spec != design["spec"] and self._designs.get(design_id) is design:
@@ -305,7 +325,9 @@ class DesignStore:
         valid = DESIGN_SCHEMA({k: v for k, v in data.items() if k in FIELDS})
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
+        known = len(self._renames)
         valid["spec"] = await documents.async_settled(self.hass, valid["spec"])
+        valid["spec"] = self._followed(valid["spec"], self._renames[known:])
         valid["name"] = self.free_name(valid["name"])  # with nothing awaited until it is taken
         now = dt_util.utcnow().isoformat()
         design_id = design_id or f"d{secrets.token_hex(4)}"
@@ -336,7 +358,9 @@ class DesignStore:
         valid = DESIGN_SCHEMA(merged)
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
+        known = len(self._renames)
         valid["spec"] = await documents.async_settled(self.hass, valid["spec"], current["spec"])
+        valid["spec"] = self._followed(valid["spec"], self._renames[known:])
         if (now_rev := self._require(design_id)["rev"]) != current["rev"]:  # saved by another meanwhile
             raise DesignConflict("design_conflict", name=current["name"], rev=now_rev)
         valid["name"] = self.free_name(valid["name"], design_id)
@@ -475,7 +499,11 @@ class DesignStore:
         return self._designs[design_id]
 
     def _readable(self, design_id: str) -> dict[str, Any]:
-        return current_form(self._require(design_id))
+        design = self._require(design_id)
+        if design_id in self._unread:
+            current_form(copy.deepcopy(design))  # says why, where its format does
+            raise DesignError("design_damaged", name=design["name"])
+        return current_form(design)
 
     def _taken(self, name: str, own_id: str | None = None) -> bool:
         """Whether `name` is another design's, a screen file's or a built-in screen's: a panel's Active screen select
@@ -558,7 +586,11 @@ def current_form(kept: dict[str, Any]) -> dict[str, Any]:
     """A design or a version of one, in place, in the format this release reads; DesignError says what to do about one
     that is not, for good."""
     if kept.get("format", 1) < FORMAT:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
-        older_design(kept)  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+        try:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+            older_design(kept)  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+        except (KeyError, TypeError, AttributeError) as err:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+            name = kept.get("name")  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+            raise DesignError("design_damaged", name=name) from err  # MIGRATION(from 0.4.11, remove after 2027-07-01)
     if (is_in := kept.get("format", 1)) != FORMAT:
         key = "design_newer" if is_in > FORMAT else "design_older"
         raise DesignError(key, name=kept.get("name"), format=is_in, version=READS_OLDER)

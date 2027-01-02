@@ -712,6 +712,9 @@
     "design_older": {
       "message": "„{name}“ wurde von einer älteren Version gespeichert. Aktualisiere LumiLang zuerst auf Version {version}, dann auf diese: Es geht nichts verloren."
     },
+    "design_damaged": {
+      "message": "„{name}“ ist im Speicher von Home Assistant beschädigt und kann nicht angezeigt werden. Es bleibt unverändert erhalten. Mit einem Backup stellst du es wieder her."
+    },
     "design_newer": {
       "message": "„{name}“ wurde von einer neueren Version gespeichert (Format {format}). Aktualisiere die Integration, um es zu öffnen."
     },
