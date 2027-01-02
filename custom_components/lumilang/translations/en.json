@@ -1017,6 +1017,12 @@
     },
     "studio_design_refused": {
       "message": "This Home Assistant cannot show the design. Open it in the studio, save it again and send it."
+    },
+    "panel_outdated": {
+      "message": "{panel} needs an update before it can show a screen from here. Settings → Repairs says more."
+    },
+    "integration_outdated": {
+      "message": "{panel} needs a newer LumiLang in Home Assistant before it can show a screen from here. Settings → Repairs says more."
     }
   },
   "issues": {
@@ -1061,6 +1067,56 @@
     "screen_refused": {
       "title": "{panel} refused its screen",
       "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+    },
+    "panel_outdated": {
+      "title": "{panel} needs an update",
+      "fix_flow": {
+        "step": {
+          "update": {
+            "title": "Update {panel}",
+            "description": "**Why:** the firmware on {panel} is too old for this version of LumiLang in Home Assistant. The panel keeps its last screen until it is updated. Home Assistant has already asked it to update.\n\n**Fix:** press *Submit* to ask again. The panel downloads the update from lumilang.ai and restarts."
+          }
+        },
+        "abort": {
+          "updating": "{panel} is installing an update. It restarts by itself, and this repair goes away when it is solved.",
+          "newest": "There is no newer firmware for {panel} yet. Panels look for one every hour.",
+          "off": "Updates are switched off on {panel}. Switch them on in the panel's own settings, then press again.",
+          "offline": "{panel} can't reach lumilang.ai, where panels get their updates. Check that it has internet access, then press again.",
+          "battery": "The battery of {panel} is too low for an update. Charge it, then press again.",
+          "failed": "{panel} did not install the update and keeps the firmware it runs. Its settings say why, under *Update*.",
+          "no_answer": "{panel} did not answer. It may be installing the update already: wait two minutes. If this repair is still there, check the panel's power and Wi-Fi, then press again.",
+          "panel_not_loaded": "The panel is not loaded. Check it under Settings → Devices & services."
+        }
+      }
+    },
+    "integration_outdated": {
+      "title": "{panel} needs a newer LumiLang in Home Assistant",
+      "description": "**Why:** {panel} has updated itself, and its firmware no longer works with this version of LumiLang. The panel keeps its last screen.\n\n**Fix:** update LumiLang, for example in HACS, and restart Home Assistant. You don't have to add the panel again. This repair goes away then."
+    },
+    "screen_drawn_partly": {
+      "title": "{panel} can't show all of its screen",
+      "fix_flow": {
+        "step": {
+          "update": {
+            "title": "Update {panel}",
+            "description": "**Why:** the screen uses something the firmware on {panel} doesn't know yet, so that part is missing. The rest works.\n\n**Fix:** press *Submit* to update the panel. It downloads the update from lumilang.ai and restarts."
+          }
+        },
+        "abort": {
+          "updating": "{panel} is installing an update. It restarts by itself, and this repair goes away when it is solved.",
+          "newest": "{panel} already runs the newest firmware, so an update does not help. Change the design instead: it uses something the panel doesn't know yet.",
+          "off": "Updates are switched off on {panel}. Switch them on in the panel's own settings, then press again.",
+          "offline": "{panel} can't reach lumilang.ai, where panels get their updates. Check that it has internet access, then press again.",
+          "battery": "The battery of {panel} is too low for an update. Charge it, then press again.",
+          "failed": "{panel} did not install the update and keeps the firmware it runs. Its settings say why, under *Update*.",
+          "no_answer": "{panel} did not answer. It may be installing the update already: wait two minutes. If this repair is still there, check the panel's power and Wi-Fi, then press again.",
+          "panel_not_loaded": "The panel is not loaded. Check it under Settings → Devices & services."
+        }
+      }
+    },
+    "screen_unknown_part": {
+      "title": "{panel} can't show a part of its screen",
+      "description": "**Why:** the screen uses something that even the newest firmware for {panel} doesn't know yet. The rest works.\n\n**Fix:** open the screen's design and change or remove that part. Or wait: {panel} installs newer firmware by itself. This repair goes away when the panel shows the whole screen."
     },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",

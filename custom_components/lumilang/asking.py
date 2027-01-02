@@ -51,7 +51,7 @@ from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
 from jinja2 import Environment, TemplateError, nodes
 
-from . import icons, messages, wake as screen_wake
+from . import compatible, icons, messages, wake as screen_wake
 from .const import CONF_ASK, DN_DOC, DOMAIN
 from .display import Display
 from .values import literal
@@ -1019,6 +1019,8 @@ class Asks:
         """The question on the glass until it is answered or its time is up, then the panel's own screen again."""
         panel, loop = self._panel, self._real.loop
         if panel.preview is not None:  # the editor took the glass while the words were looked up
+            return False
+        if compatible.outdated(panel.data.announce):  # it would not read the question: nothing is allowed by silence
             return False
         question = self._open = Question(secrets.token_hex(8), loop.time(), loop.create_future(), not words.yes)
         cancel = async_call_later(self._real, ASK_FOR, callback(lambda _now: self.end()))

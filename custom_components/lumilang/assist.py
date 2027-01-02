@@ -28,6 +28,7 @@ from . import (
     asking,
     assistant_document,
     catalog,
+    compatible,
     controls,
     display as displays,
     drawn_for,
@@ -535,6 +536,9 @@ async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     panel = _panel(hass, msg["panel_id"])
     if panel is None:
         messages.send_error(connection, msg["id"], "not_loaded", "panel_not_set_up", panel_id=msg["panel_id"])
+        return
+    if (side := compatible.outdated(panel.data.announce)) is not None:
+        messages.send_error(connection, msg["id"], "outdated", side, panel=panel.config_entry.title)
         return
     if not msg["force"] and (why := in_use(hass, panel, msg["mine"])):
         connection.send_error(msg["id"], "in_use", why)
