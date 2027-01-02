@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 from pathlib import Path
 
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 import pytest
 
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import FORMAT, DesignStore, bind, migrate, pages_of
+from custom_components.lumilang.designs import DESIGNS, FORMAT, DesignStore, bind, migrate, pages_of
+from custom_components.lumilang.repairs import ENTITY_MISSING, BindingsFlow
 
 KEY = f"{DOMAIN}.designs"
 # A designs store as the release before HA-5 wrote it: no `format`, tiles by entity id alone.
@@ -52,6 +54,73 @@ async def test_a_renamed_entity_keeps_its_binding(hass):
     tiles = pages_of(store.get(made["id"])["spec"])[0]["tiles"]
     assert tiles[0] == {"entity": "light.island", "uid": "hue:k1"}
     assert tiles[1]["tap"][0]["target"] == {"entity_id": "light.island"}
+
+
+async def test_a_panel_keeps_its_design_when_an_entity_is_renamed(
+    hass, mqtt_mock, panel_entry, hass_ws_client, monkeypatch
+):
+    """The page goes on naming the design, its tick stays, and the panel takes what is saved later; also where the
+    panel has shown the new name before the design is written to the disk."""
+    reg = _registry(hass)
+    panel, designs = panel_entry.runtime_data, hass.data[DESIGNS]
+    made = await designs.async_create({"name": "Hall", "spec": {"tiles": ["light.kitchen", "switch.coffee"]}})
+    await panel.async_show_design(made["id"])
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def linked() -> tuple[str | None, list[str]]:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+        shown = (await client.receive_json())["result"]["panels"][0]["design_id"]
+        await client.send_json_auto_id({"type": f"{DOMAIN}/designs/get", "design_id": made["id"]})
+        return shown, (await client.receive_json())["result"]["panels"]
+
+    def shown() -> list[str]:
+        return [tile["entity"] for tile in pages_of(panel.screen["spec"])[0]["tiles"]]
+
+    before = await linked()
+    assert before[0] == made["id"] and len(before[1]) == 1
+
+    on_disk, save = asyncio.Event(), designs._store.async_save
+
+    async def slow(data) -> None:
+        await on_disk.wait()
+        await save(data)
+
+    monkeypatch.setattr(designs._store, "async_save", slow)
+    reg.async_update_entity("light.kitchen", new_entity_id="light.island")
+    for _ in range(500):
+        if shown()[0] == "light.island":
+            break
+        await asyncio.sleep(0.01)
+    on_disk.set()
+    await hass.async_block_till_done()
+    assert await linked() == before
+    assert shown() == ["light.island", "switch.coffee"]
+
+    await designs.async_update(made["id"], {"spec": {"tiles": ["light.island", "sensor.outside"]}})
+    await hass.async_block_till_done()
+    assert shown() == ["light.island", "sensor.outside"]
+
+
+async def test_a_device_replaced_by_its_repair_keeps_the_panel_on_its_design(hass, mqtt_mock, panel_entry):
+    """A design's gone device is picked anew in the design, never on one panel alone."""
+    reg = _registry(hass)
+    panel, designs = panel_entry.runtime_data, hass.data[DESIGNS]
+    made = await designs.async_create({"name": "Hall", "spec": {"tiles": ["light.kitchen", "switch.coffee"]}})
+    await panel.async_show_design(made["id"])
+    reg.async_remove("light.kitchen")
+    hass.states.async_remove("light.kitchen")
+    await hass.async_block_till_done()
+    issues = [issue for domain, issue in ir.async_get(hass).issues if domain == DOMAIN]
+    assert not [issue for issue in issues if issue.startswith(f"{ENTITY_MISSING}.")]
+    flow = BindingsFlow(made["id"])
+    flow.hass = hass
+    asked = await flow.async_step_init()
+    assert asked["type"] == "form", asked
+    await getattr(flow, f"async_step_{asked['step_id']}")({"entity_id": "light.pantry"})
+    await hass.async_block_till_done()
+    assert panel.design == made["id"]
+    assert [tile["entity"] for tile in pages_of(panel.screen["spec"])[0]["tiles"]] == ["light.pantry", "switch.coffee"]
 
 
 async def test_an_entity_back_under_a_new_id_is_followed(hass):

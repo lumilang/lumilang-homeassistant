@@ -661,6 +661,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen.get("page", 0),
                 previous=self.screen["document"],
                 file=self.file,
+                design=None if picked else self.design,  # a pick changes this panel's screen, not the design
                 unconfirmed=self._unconfirmed,
                 refresh=True,
             )
@@ -686,6 +687,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._store.async_delay_save(self._save_data, SEEN_SAVE_EVERY)
         self._settle()
         back, self._back = self._back, False
+        if back:  # it has subscribed: told now, after _settle, for a panel still counted as offline gets no time
+            self.hass.async_create_task(self._async_send_clock(), eager_start=True)
         if self.overlay is not None:
             self.overlay.heard(back)  # after _settle: a DISPLAY ON goes to an online panel only
 
@@ -800,7 +803,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._back = True
             self.asks.end()  # it reads its retained screen: a question is off its glass
             self._catch_up()  # a panel back on the broker reads its retained copy: it must be the current one
-            self.hass.async_create_task(self._async_send_clock(), eager_start=True)  # it has subscribed: told now
         if status == "online" and self._status != "online":
             self.table.clear()  # a restarted panel counts from HA's clock again: its old stamps mean nothing
         was_asleep = self.sleeping
