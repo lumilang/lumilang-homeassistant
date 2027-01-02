@@ -643,6 +643,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen.get("page", 0),
                 previous=self.screen["document"],
                 file=self.file,
+                design=None if picked else self.design,  # a pick changes this panel's screen, not the design
                 unconfirmed=self._unconfirmed,
                 refresh=True,
             )
