@@ -879,7 +879,7 @@ async def test_a_tile_that_moves_changes_no_name_text_or_template(hass: HomeAssi
     assert not documents.by_hand(now)
 
 
-async def test_every_step_a_file_adds_is_asked_about(hass: HomeAssistant) -> None:
+async def test_an_import_asks_about_every_kind_of_action(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, DOMAIN, {})
     store = hass.data[DESIGNS]
     saved = json.loads(json.dumps(await _settled(hass, {"layout": "flow", "tiles": ["sensor.outside", "light.desk"]})))
@@ -920,3 +920,24 @@ async def test_an_entity_renamed_while_its_design_is_saved_keeps_its_new_name(ha
     spec = store.get(made["id"])["spec"]
     assert "light.hall" not in json.dumps(spec) and "light.floor" in json.dumps(spec["parts"]["t0"]["bindings"])
     assert not documents.by_hand(spec)
+
+
+async def test_an_import_asks_about_the_actions_in_a_tile_s_settings(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    store = hass.data[DESIGNS]
+    node = {"type": "button", "text": "Go", "on": {"tap": {"emit": "go"}}}
+    event = [{"delay": 1}, {"condition": "sun", "after": "sunset"}, {"event": "night"}]
+    for tile, said in (
+        ({"tile": "lumilang", "node": node, "actions": {"go": event}}, "night"),
+        ({"tile": "lumilang", "node": node, "actions": {"go": [{"scene": "scene.gone"}]}}, "scene.gone"),
+        ({"entity": "light.desk", "tap": event}, "night"),
+        ({"entity": "light.desk", "hold": [{"action": "script.night"}]}, "script.night"),
+    ):
+        plain = {"layout": "flow", "tiles": [tile]}
+        for spec in (plain, json.loads(json.dumps(await _settled(hass, plain)))):
+            with pytest.raises(ControlsAsked) as asked_about:
+                await store.async_import_yaml("K", yaml.safe_dump(spec))
+            (line,) = str(asked_about.value).split("\n")
+            assert said in line and "delay" not in line and "sunset" not in line
+            assert await store.async_import_yaml("K", yaml.safe_dump(spec), controls=True)
+    assert await store.async_import_yaml("K", yaml.safe_dump({"tiles": ["light.desk", "scene.evening"]}))

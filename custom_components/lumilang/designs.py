@@ -396,8 +396,8 @@ class DesignStore:
     ) -> dict[str, Any]:
         """A design from a screen file's YAML (schema/screen.schema.json). Addresses written into its drawn tiles are
         asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them. A panel loads no other.
-        ControlsAsked until `controls`, for a file that controls a security device, or whose document has actions that
-        its tiles' settings do not show."""
+        ControlsAsked until `controls`, for a file that controls a security device, or that holds steps of its own, in
+        its tiles' settings or in its document."""
         if len(text.encode()) > MAX_YAML:
             raise vol.Invalid(f"a screen file is at most {MAX_YAML // 1024} KB")
         # Plain YAML: HA's loader would honour !include, !secret and !env_var, and put files into a design.
@@ -407,11 +407,15 @@ class DesignStore:
             raise vol.Invalid(f"not YAML: {err}") from err
         from .asking import guarded  # asking reads modules that read this one
 
+        read = DESIGN_SCHEMA({"name": name, "spec": copy.deepcopy(spec)})["spec"]
         asked, more = spec, set[str]()
-        if isinstance(spec, dict) and "document" in spec:
-            spec = DESIGN_SCHEMA({"name": name, "spec": spec})["spec"]
+        if "document" in read:
+            spec = read
             asked = await documents.async_read(self.hass, spec)
             more = {step for part in asked["parts"].values() for step in documents.calls(part["actions"])}
+        tiles = [part["tile"] for part in read.get("parts", {}).values()]
+        for tile in (*tiles, *(t for page in pages_of(read) for t in page["tiles"])):
+            more |= documents.calls(documents.written(tile))
         if not controls and (devices := sorted({*guarded(self.hass, asked), *more})):
             raise ControlsAsked(devices)
         found, without = picture_sources.written_in(spec, bool(pictures))

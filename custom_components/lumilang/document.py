@@ -1006,6 +1006,8 @@ async def async_read(hass: HomeAssistant, spec: dict[str, Any]) -> dict[str, Any
 
 
 NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")  # what of a step holds more steps
+WAITS = {"delay", "wait_template", "wait_for_trigger", "stop", "variables", "condition"}  # steps that only wait or read
+ACTS = {"action", "service", "service_template", "event", "scene", "device_id"}
 AROUND = ("alias", "enabled", "continue_on_error", "if", "conditions", "count", "while", "until", "for_each")
 
 
@@ -1015,14 +1017,19 @@ def calls(actions: dict[str, Any]) -> set[str]:
     return {name for steps in actions.values() for name in _steps(steps)}
 
 
+def written(tile: dict[str, Any]) -> dict[str, Any]:
+    """The actions a tile's settings hold step by step, beside those LumiLang makes for its device."""
+    return {**(tile.get("actions") or {}), **{k: tile[k] for k in ("tap", "hold") if isinstance(tile.get(k), list)}}
+
+
 def _steps(steps: Any) -> set[str]:
     if isinstance(steps, list):
         return {name for step in steps for name in _steps(step)}
     if not isinstance(steps, dict):
-        return {str(steps)}
+        return set()  # a condition written as a template
     inner = {name for k in NESTED if k in steps for name in _steps(steps[k])}
     own = {k: v for k, v in steps.items() if k not in (*NESTED, *AROUND)}
-    if not own:
+    if not own or (own.keys() & WAITS and not own.keys() & ACTS):
         return inner
     if not (service := own.get("action", own.get("service"))):
         return inner | {json.dumps(own, ensure_ascii=False)}
