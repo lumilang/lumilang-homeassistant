@@ -540,7 +540,6 @@ export class CardView {
     }
 }
 
-/* What a finger acts on, of the engine's tree: a mouse's pointer is a hand over it. */
 /* Under the question's title: while the card is edited, that this is no preview
  * (HA-174); then the action where the title does not say it, and what else the press reaches. */
 export function askText(say, editing, { what, name, also, opens }) {
@@ -548,12 +547,14 @@ export function askText(say, editing, { what, name, also, opens }) {
     return [real, what, also.length && say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ");
 }
 
-export const pressable = (tree) => tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0 && (n.emit || n.emit_change || n.clickable));
+/* What a finger acts on, of the engine's tree: a mouse's pointer is a hand over it. A drawing's tile ("t1") is only swiped. */
+const acts = (n) => n.emit || n.emit_change || (n.clickable && !/^t\d+$/.test(n.name || ""));
+export const pressable = (tree) => tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0 && acts(n));
 
 /* How many of the grid's rows a drawn screen needs: what it draws and 16 px above and below. The page's own nodes lie
  * above depth 4: its head, its dots, the tile and the drawing's root. */
 export function rowsOf(tree) {
-    const ends = tree.filter((n, i) => !n.hidden && n.depth > 3 && n.w > 0 && n.h > 0 && (n.emit || n.emit_change || n.clickable || !(tree[i + 1]?.depth > n.depth)));
+    const ends = tree.filter((n, i) => !n.hidden && n.depth > 3 && n.w > 0 && n.h > 0 && (acts(n) || !(tree[i + 1]?.depth > n.depth)));
     if (!ends.length) return 2;
     const high = Math.max(...ends.map((n) => n.y + n.h)) - Math.min(...ends.map((n) => n.y));
     return Math.min(10, Math.max(2, Math.ceil((high + 40) / 64)));
@@ -575,7 +576,7 @@ export function faultsOf(all, w, h, least = 42) {
     // A key and a row carry their label's text too: only what holds nothing further is a text on the glass.
     const leaf = (n) => { const next = tree[tree.indexOf(n) + 1]; return !(next && next.depth > n.depth); };
     const name = (n) => n.name || n.emit || n.emit_change || "";
-    const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
+    const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter(acts);
     for (const n of texts) {
         if (n.text.startsWith("{") || /\{[^{}]*(==|!=|\?|\|\||&&|\()/.test(n.text)) add("the text [0] shows its own expression: the panel cannot read it. Choices are \"a ? 'x' : 'y'\" with single quotes, at most 5 in a row and at most 8 comparisons", n.text);
         if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the ${edge} ${at}`, n.text);
