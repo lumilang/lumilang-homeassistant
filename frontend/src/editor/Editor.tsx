@@ -694,7 +694,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         at = flatIndex(next, pg, Math.min(top.index - flatIndex(prev, pg, 0), len - 1));
       }
     }
-    const place = at != null && at >= 0 ? fromFlat(next, at) : null;
+    if (at != null && at >= 0) show(next, at);
+  };
+  /** Turns the glass to the screen of `next` the tile `at` is on. */
+  const show = (next: Design, at: number) => {
+    const place = fromFlat(next, at);
     if (!place) return;
     const b = boardOf(next);
     const subs = pagesOf(localCompile(next, b, hass), next, place.page);
@@ -725,6 +729,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setOffer(null); // the places may be others now
     // An undone page takes its tab with it: stay on a page that is there (the trailing new page at most).
     if (pageRef.current > c.pages.length) { setPage(c.pages.length); setSub(0); }
+    // The settings stay those of the tile they were of, wherever it stands now, and the glass shows it.
+    if (sel != null && flat[sel]) {
+      const all = c.pages.flatMap((p) => p.tiles), same = (x: Tile, ...but: (keyof Tile)[]) => JSON.stringify({ ...x, ...Object.fromEntries(but.map((k) => [k, undefined])) });
+      const to = [[], ["at"], ["at", "size", "name", "icon"]].map((but) => all.findIndex((x) => same(x, ...(but as (keyof Tile)[])) === same(flat[sel], ...(but as (keyof Tile)[])))).find((i) => i >= 0);
+      setSel(to ?? null);
+      if (to != null) show(ops.withContent(cur.current!, c), to);
+    }
     bump((n) => n + 1);
   };
   const undo = () => { editedOver.current = undefined; endName.current?.(); step(hist.current.undo(cur.current!)); };

@@ -8,6 +8,7 @@ import itertools
 import json
 from pathlib import Path
 import re
+from typing import Any
 from unittest.mock import patch
 
 from homeassistant.helpers import issue_registry as ir
@@ -262,7 +263,9 @@ def test_an_update_keeps_the_pages_tiles_order_header_and_functions(name: str, g
     assert sorted(itertools.chain(*pages)) == sorted(itertools.chain(*old)), "a device is gone"
     if "card" in glass:  # smaller than what the design is for: none is on a page before the one it follows
         tiles = list(itertools.chain(*(p["tiles"] for p in pages_of(DESIGNS[name]))))
-        moved = {k for k, t in enumerate(tiles) if isinstance(t, dict) and t.get("at")}  # where the person put it, if the card has that cell
+        moved = {
+            k for k, t in enumerate(tiles) if isinstance(t, dict) and t.get("at")
+        }  # where the person put it, if the card has that cell
         rest = [[k for k in page if k not in moved] for page in pages]
         assert all(max(a) < min(b) for a, b in itertools.pairwise(filter(None, rest)))
         assert glass != "card" or len(pages) <= len(old) or DESIGNS[name].get("layout") == "sections"
@@ -340,3 +343,14 @@ async def test_a_stored_screen_of_an_earlier_release_whose_file_is_gone_shows_no
     await _settle(hass)
     state = sent()
     assert (state["view"], state["goal"], state["blind"]) == (2, None, None)
+
+
+def test_the_editor_says_a_design_looks_new_only_where_it_does() -> None:
+    def told(board: str | None = None, **spec: Any) -> bool:
+        kept = {"board": board, "spec": {"pages": [{"tiles": ["light.a"]}], **spec}}
+        design_from_before(kept)
+        return bool(kept.get("looks_new"))
+
+    assert [told(), told(layout="grid"), told("dlc35010r", layout="flow")] == [False] * 3
+    assert told(layout="sections") and told("amoled_143")
+    assert told(pages=[{"layout": "list", "tiles": ["light.a"]}])

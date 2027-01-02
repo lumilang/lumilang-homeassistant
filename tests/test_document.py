@@ -828,7 +828,7 @@ async def test_a_reading_in_a_low_row_is_drawn_inside_its_tile(hass: HomeAssista
 
 
 def test_a_value_with_a_long_unit_is_never_cut() -> None:  # @req HA-211
-    """ "812,0 ppm" beside its icon in one column of a browser window: smaller letters, and wide enough the large ones."""
+    """ "812,0 ppm" beside its icon in one column of a browser window: smaller letters; where it has room, the large."""
     ctx = copy.deepcopy(CTX)
     ctx.entities["sensor.outside"].attributes["unit_of_measurement"] = "ppm"
 

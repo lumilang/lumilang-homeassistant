@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .display import BOARDS, from_dict
 from .legacy import COMPARE, FORMS, KEPT, WRITE_BACK, old as is_old
 from .lumilang import state_keys
 from .values import decimals, literal, quote
@@ -26,6 +27,7 @@ from .versions import Kept, Versions, VersionsDamaged
 TO = 5  # the format (designs.FORMAT) it takes a design to
 # What a spec said of how its tiles were laid out before every design was one document; `flow` says that it is.
 LAYOUTS = ("grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside", "flow")
+ALIKE = ("grid", "flow")  # whose tiles stand as they stood
 BEDSIDE = {"tile": "clock", "size": "2x2"}
 NAME = re.compile(r"[A-Za-z_./][A-Za-z0-9_.]*")
 NAME_MAX = 63
@@ -39,6 +41,11 @@ def design(kept: dict[str, Any]) -> None:
         for tile in page.get("tiles") or []:
             if isinstance(tile, dict) and tile.get("tile") == "lumilang" and isinstance(tile.get("node"), dict):
                 tile["node"] = lower(tile["node"])
+    kinds = {page.get("layout") or spec.get("layout", "grid") for page in spec.get("pages") or [spec]}
+    made = kept.get("board")
+    board = from_dict(made) if isinstance(made, dict) else BOARDS.get(made or "")
+    if kinds - {*ALIKE} or (board and board.shape == "round"):
+        kept["looks_new"] = True  # until it is saved: the editor says that its tiles stand elsewhere now
     kept |= {"spec": one_form(spec), "format": TO}
 
 

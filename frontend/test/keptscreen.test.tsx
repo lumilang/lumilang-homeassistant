@@ -87,6 +87,8 @@ describe("what a choice says, and what an answer means (HA-121)", () => {
     const tiles = (n: number) => Array.from({ length: n }, (_, i) => ({ entity: `light.l${i}` }));
     expect(contents({ pages: [{ tiles: tiles(5) }] } as any, t, hass)).toBe("Shows: light.l0, light.l1, light.l2 and 2 more");
     expect(contents({ pages: [{ tiles: tiles(1) }, { tiles: [{ tile: "energy" }] }] } as any, t, hass)).toBe("2 pages: light.l0, Energy flow");
+    expect(contents({ pages: [{ tiles: tiles(1) }] } as any, t, hass, 3)).toBe("3 pages: light.l0"); // on that panel
+    expect(contents({ pages: [{ tiles: [{ tile: "lumilang", bindings: { level: { entity: "light.l0" }, on: { entity: "light.l0" } } }] }] } as any, t, hass)).toBe("Shows: light.l0");
     expect(contents({ pages: [{ tiles: [] }] } as any, t, hass)).toBe("Empty: no tiles yet");
   });
 

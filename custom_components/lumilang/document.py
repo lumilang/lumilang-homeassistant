@@ -58,14 +58,30 @@ SHAPES = {"compact": (1, 2), "regular": (2, 3), "wide": (3, 4), "portrait": (1, 
 DESK = ((6, 11), (6, 13), (6, 16))  # a browser window's: its rows stay low, and its header is large
 ROOMY = {
     f"{c}x{r}": (c, r)
-    for c, r in ((1, 1), (1, 3), (1, 6), (1, 7), (2, 1), (2, 2), (2, 4), (2, 10), (3, 15), (4, 6), (4, 7), (6, 9), *DESK)
+    for c, r in (
+        (1, 1),
+        (1, 3),
+        (1, 6),
+        (1, 7),
+        (2, 1),
+        (2, 2),
+        (2, 4),
+        (2, 10),
+        (3, 15),
+        (4, 6),
+        (4, 7),
+        (6, 9),
+        *DESK,
+    )
 }
 ROOMY |= {"round": (1, 1), "tiny": (1, 1)}  # a tile a page: inside a circle, and with no room for the bands
 SHAPES |= ROOMY
 COLUMN_MM, ROW_MM, GAP_MM = 34, 12.0, 2.0  # a 3.5" or 7" screen's column, and a row
 CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
-CARD_ROW = CHIP_MM + 2 * TILE_PAD_MM  # mm: a card's row holds a tile's icon, as high as its two lines of text
-CARD_GAP = 1.0  # mm between a card's rows, so that as many fit as Home Assistant counts in its height
+CARD_ROW = (
+    CHIP_MM + 2 * TILE_PAD_MM + 0.4
+)  # mm: a card's row holds a tile's icon, as high as its two lines, and its edge
+CARD_GAP = 0.8  # mm between a card's rows, so that as many fit as Home Assistant counts in its height
 READS = 8  # the most state keys LumiLang reads in one value; past it a layer's `hidden` would say that it is open
 # What a panel's parsed document may hold of a design's pages: on one of few nodes (no extra memory) about a page of a
 # design, so that its settings and an update still have room beside it (HA-311.md, "measured").
@@ -985,6 +1001,7 @@ def resolved(
 # step, its least px (the fonts are px, and the largest text font is `title`) for a tile of one column, of two, and
 # of height. Past 2.5 an icon is 19 mm: no larger on a wall.  @req HA-50
 STEPS = {"m": (1.25, 215, 315, 84), "l": (1.5, 260, 380, 96), "xl": (2.0, 330, 440, 130), "xxl": (2.5, 360, 480, 130)}
+PRESS_MM = 9  # the height of what is pressed beside a card's name (tiles.py: its icon, its switch)
 LARGE_MM = 15.0  # an icon beside two lines of text, with the tile's edges
 GLYPH_SHARE = 0.6  # of an icon's circle, as Home Assistant's
 LINE_PX, READING_PX = 16, 26  # a line of a name or a state, and of a reading, half a mm apart (tiles.py `_texts`)
@@ -1033,7 +1050,7 @@ def _unit(ctx: specs.Context, tile: dict[str, Any]) -> str:
 def _within(document: dict[str, Any], heights: dict[str, float], narrow: set[str], dpi: int) -> dict[str, Any]:
     """The document with the texts of its low tiles, by their px of height, inside them: a name on one line where two
     do not fit over what follows, and a reading in the font of a text where its own is too high or too wide; and two
-    rows of controls closer together."""  # @req HA-211
+    rows of controls closer together; what is pressed in a card's low tile no higher than its icon."""  # @req HA-211
     out, components = None, document.get("components") or {}
     for k, grid in enumerate(_grids(document)):
         for n, node in enumerate(grid["children"]):
@@ -1045,7 +1062,8 @@ def _within(document: dict[str, Any], heights: dict[str, float], narrow: set[str
             low = reads and (spare < -LEAD_PX or node["id"] in narrow)
             tight = high < ROWS_TIGHT_MM * dpi / 25.4 and _control_rows(components.get(node.get("type"))) > 1
             tight = tight and not node["type"].startswith("card_")  # Home Assistant's rows, as high as their controls
-            if not (long or low or tight):
+            flat = node["type"].startswith("card_") and high < (PRESS_MM + 2 * TILE_PAD_MM) * dpi / 25.4
+            if not (long or low or tight or flat):
                 continue
             if out is None:
                 out = {**document, "root": deepcopy(document["root"]), "components": dict(components)}
@@ -1057,6 +1075,13 @@ def _within(document: dict[str, Any], heights: dict[str, float], narrow: set[str
                 component["root"]["gap"] = "0.7mm"
                 node["type"] += "_s"
                 out["components"][node["type"]] = component
+            if flat:
+                lower = json.dumps(components[node["type"]]).replace(
+                    f'"height": "{PRESS_MM}mm"', f'"height": "{CHIP_MM}mm"'
+                )
+                node["type"] += "_s"
+                out["components"][node["type"]] = part = json.loads(lower)
+                part["root"]["padding"] = f"{TILE_PAD_MM - 0.3:g}mm"  # its icon is whole, however its row rounds
             if low:
                 small = json.dumps(components[node["type"]])
                 small = small.replace('"class": "big"', '"class": "big", "style": {"font": "body"}')
@@ -1098,7 +1123,9 @@ def enlarged(document: dict[str, Any], large: dict[str, str], dpi: int) -> dict[
             if not isinstance(v, dict):
                 return v
             out = {k: more(x) for k, x in v.items()}
-            if v.get("type") == "button" and str(v.get("text")) in SIGNS:  # a button's own sign is a font's, of one size
+            if (
+                v.get("type") == "button" and str(v.get("text")) in SIGNS
+            ):  # a button's own sign is a font's, of one size
                 sign = {"type": "image", "src": SIGNS[v["text"]], "alt": "icon", "tint": "fg", "width": glyph}
                 sign |= {"height": glyph, "fit": "contain"}
                 out = {k: x for k, x in out.items() if k != "text"} | {"type": "col", "align": "center"}

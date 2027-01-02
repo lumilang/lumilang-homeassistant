@@ -8,6 +8,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
 import { boardById, boardOfPanel } from "../model/boards";
+import { localCompile } from "../model/layout";
 import { reachable } from "../model/panels";
 import { RenderedThumb } from "../setup/draw";
 
@@ -121,15 +122,18 @@ const FROM = { assistant: "panel.pick_kept", store: "panel.pick_store", file: "p
 /** A panel may be removed while it isn't online; a browser's (virtual) panel always may (seen.py `removal_refusal`). */
 export const removable = (p: Panel) => Boolean(p.virtual) || p.status !== "online";
 
-/** What a design holds, in words: its first few tiles by name (an entity's own name, a widget's kind). */
-export function contents(d: Design, t: T, hass: { states: Record<string, { attributes?: { friendly_name?: string } }> }): string {
+/** What a design holds, in words: its first few tiles by name (an entity's own name, a widget's kind; of a drawing, what it
+ * reads) and, where it has several, its `pages` on the panel. */
+export function contents(d: Design, t: T, hass: { states: Record<string, { attributes?: { friendly_name?: string } }> }, pages = d.pages.length): string {
   const tiles = d.pages.flatMap((p) => p.tiles);
   if (!tiles.length) return t("panel.pick_empty");
   const widget = (k?: string) => k && (PROPOSED as readonly string[]).includes(k);
-  const name = (x: Tile) => x.name || (x.entity ? hass.states[x.entity]?.attributes?.friendly_name ?? x.entity : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile === "lumilang" ? t("drawing.name") : x.tile ?? "?");
+  const called = (id: string) => hass.states[id]?.attributes?.friendly_name ?? id;
+  const read = (x: Tile) => [...new Set(Object.values(x.bindings ?? {}).flatMap((b: any) => (typeof b?.entity === "string" ? [called(b.entity)] : [])))].join(", ");
+  const name = (x: Tile) => x.name || (x.entity ? called(x.entity) : x.tile === "lumilang" && read(x) ? read(x) : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile === "lumilang" ? t("drawing.name") : x.tile ?? "?");
   const shown = tiles.slice(0, 3).map(name).join(", ");
   const more = tiles.length - 3;
-  return t(d.pages.length > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages: d.pages.length });
+  return t(pages > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages });
 }
 
 /**
@@ -216,7 +220,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
         {designs.map((d) => (
           <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
             {mark(design === d.id, d.id)}
-            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass)}</small></span>
+            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass, board && localCompile(d, board, hass).pages)}</small></span>
             {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}

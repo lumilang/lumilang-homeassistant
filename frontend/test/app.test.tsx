@@ -525,6 +525,11 @@ describe("the editor", () => {
     expect(pageAt()).toBe("Page 2 of 2: Page 2");
     await to("0");
     expect(pageAt()).toBe("Page 1 of 2: Kitchen");
+    const named = () => document.querySelector(".glass .tile.sel")?.getAttribute("aria-label");
+    await waitFor(() => expect(named()).toContain("Ceiling"));
+    await act(async () => { fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)")); }); // to where it was before, its settings with it
+    expect(pageAt()).toBe("Page 2 of 2: Page 2");
+    await waitFor(() => expect(named()).toContain("Ceiling"));
   });
 
   it.each([["the tile beside it", 0, 1, 0.25], ["the tile before it", 1, 0, 0.75]])("a tile dropped on %s takes its place, on either half of it", async (_, from, onto, share) => {

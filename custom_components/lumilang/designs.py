@@ -606,7 +606,7 @@ def view(design: dict[str, Any], panels: list[str]) -> dict[str, Any]:
         "updated": design["updated"],
         "panels": panels,
     }
-    if "area" not in spec and "document" not in spec:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+    if design.get("looks_new") and "document" not in spec:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
         out["older"] = True  # MIGRATION(from 0.4.11, remove after 2027-07-01)
     if "area" in spec:
         out["area"] = spec["area"]  # a room screen: its tiles are the room's, read at each compile
