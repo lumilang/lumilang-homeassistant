@@ -1,9 +1,9 @@
-"""The picture of a drawn screen, handed to the person's AI for one call (HA-257).
+"""The picture of a drawn screen (HA-257) or a person's photo (HA-320), handed to the person's AI for one call.
 
 A media source is how Home Assistant's AI Task takes an attachment. This one is not browsable, serves nothing over HTTP
-and knows only the pictures `draft_look` made a moment ago, each under a random 24-byte id; the file is the
+and knows only the files `draft_look.Picture` made a moment ago, each under a random 24-byte id; the file is the
 integration's, private to its user, and gone when the call ends.
-"""  # @req HA-257
+"""  # @req HA-257 HA-320
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class LumiLangSource(MediaSource):
         path = looks(self.hass).files.get(item.identifier)
         if path is None:
             raise Unresolvable("no such picture")
-        return PlayMedia(NO_URL, "image/png", path=path)
+        return PlayMedia(NO_URL, f"image/{path.suffix[1:]}", path=path)
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMedia:
         return BrowseMedia(

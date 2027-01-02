@@ -24,8 +24,9 @@ import { AiSheet, headerForDevice, openIds, opensSaid, withDraft, placedOn, besi
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
+import { TalkDialog, type Version, useTalk } from "./Talk";
 import { DraftNote } from "./DraftNote";
-import { changedPage, madeOf, withScreenPage } from "../model/screens";
+import { changedPage, madeOf, withDrawing, withScreenPage } from "../model/screens";
 import { AssistHistory } from "./AssistHistory";
 import { AiHandoff } from "./AiHandoff";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -209,6 +210,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const had = openIds(before.pages, hass.states);
     setAsks([...new Set([...asksRef.current, ...openIds(pages, hass.states).filter((id) => !had.includes(id))])]);
   };
+  /** The conversation with the AI about this design, and its window.  @req HA-321 */
+  const talk = useTalk(designId);
+  const [talking, setTalking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const beforeDraft = useRef({ page: 0, pages: 1 });  // where the person was, and how many pages there were, before a draft was added
   const [assist, setAssist] = useState(false);
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
@@ -1245,6 +1250,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
           { label: t("screens.title"), icon: "creation", run: () => setScreensOpen(true) },
+          ...(talk.turns.length ? [{ label: t("talk.title"), icon: "forum-outline", run: () => setTalking(true) }] : []),
           ...(api.history ? [{ label: t("history.open"), icon: "history", run: () => setHistory(true) }] : []),
           { label: t("theme.title"), icon: "palette", run: () => setStudio(true) },
           ...(api.linkStatus ? [{ label: t("handoff.title"), icon: "account", run: () => showOwnAi() }] : []),
@@ -1288,10 +1294,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
                 setDrafted(ops.serialize(next)); askFor(now, pages);
                 if (!beside) { setPage(added ? now.pages.length : 0); setSub(0); }
                 setSel(null);
+                return next;
               }}
               onKeep={() => { setDrafted(null); setAsks([]); }}
               onUndo={() => { setDrafted(null); undo(); setPage(Math.max(0, Math.min(beforeDraft.current.page, beforeDraft.current.pages - 1))); setSub(0); setSel(null); }}
-              onOwn={api.linkStatus ? showOwnAi : undefined}>
+              onOwn={api.linkStatus ? showOwnAi : undefined} talk={talk} onTalk={() => setTalking(true)} onAsking={setAsking}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
             <DraftNote said={draftedTold} limit={draftedLimit} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
@@ -1558,13 +1565,15 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         </Dialog>
       )}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
-      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} present={design.pages} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
+      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} present={design.pages} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} talk={talk} onTalk={() => { setAi(false); setTalking(true); }} onDraft={(drafted, replace, saw) => {
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
-        const said = [t(added ? "ai.added" : "ai.drafted"), opensSaid(openIds(drafted, hass.states), hass.states, t)].filter(Boolean).join(" ");
-        askFor(cur.current ?? design, drafted);
-        edit((d) => ({ ...d, ...(headerForDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace) }) }), said, undefined, false);
+        const said = [t(added ? "ai.added" : "ai.drafted"), opensSaid(openIds(drafted, hass.states), hass.states, t), saw].filter(Boolean).join(" ");
+        const now = cur.current ?? design, next: Design = { ...now, ...(headerForDevice(now, drafted, hass) ?? { pages: withDraft(now.pages, drafted, replace) }) };
+        askFor(now, drafted);
+        edit(() => next, said, undefined, false);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
+        return next;
       }} />}
       {screensOpen && <SavedScreens current={designId} onClose={() => setScreensOpen(false)} onAdd={(drawn, name) => {
         const at = design.pages.some((p) => p.tiles.length) ? design.pages.length : 0;
@@ -1572,13 +1581,23 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said, undefined, false);
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
-      {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, looked, limited) => {
+      {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} talk={talk} onTalk={() => { setChanging(null); setTalking(true); }} onDraft={(drawn, looked, limited) => {
         const told = [opensSaid(openIds([drawn], hass.states), hass.states, t), t("change.drafted"), looked].filter(Boolean).join(" ");  // what it opens first: a phone's strip shows three lines
         endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, told, undefined, false);
         setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told); setDraftedLimit(limited);
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
+        return next;
+      }} />}
+      {talking && <TalkDialog talk={talk} design={design} board={board} light={light} asking={asking} onClose={() => setTalking(false)} onUse={(version: Version, n) => {
+        // An edit like any other, to undo, and a turn of its own: the versions after it stay in the list.
+        const now = cur.current!, next: Design = version.draft ? { ...now, pages: withDrawing(now.pages, version.pages[0]) } : { ...now, pages: version.pages, header: version.header ?? undefined };
+        const told = t("talk.used", { n });
+        askFor(now, next.pages);
+        edit(() => next, told, undefined, false);
+        setDrafted(null); setPage(0); setSub(0); setSel(null); toast(told);
+        talk.back(n);
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       {sharing && <ShareSheet source={{ kind: "design", id: design.id }} board={board} unsaved={dirty} onClose={() => setSharing(false)} />}

@@ -628,6 +628,29 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .alert { margin: 0; height: 40px; box-sizing: border-box; padding: 0 8px; align-items: center; overflow: auto; font-size: 13px; line-height: 1.25; }
 .addslot .alert .grow { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .addslot .alert .btn { min-height: 32px; padding: 0 12px; flex: none; }
+/* Photos beside a request to the AI (HA-320), and the conversation with it (HA-321). */
+.photos { display: grid; gap: 8px; min-width: 0; }
+.photos ul { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; margin: 0; padding: 8px 8px 0 0; }
+.photos li { position: relative; }
+.photos img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--divider-color); background: var(--secondary-background-color); }
+.photos li button { position: absolute; top: -20px; right: -20px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; }
+.photos li button .i { width: 16px; height: 16px; padding: 4px; border-radius: 50%; background: var(--card-background-color); color: var(--primary-text-color); box-shadow: 0 0 0 1px var(--divider-color), var(--df-shadow); }
+.photos li button:hover .i { color: var(--error-color); } .photos li button[disabled] { visibility: hidden; }
+.photos .alert.alert { margin: 0; padding: 8px 10px; flex-wrap: wrap; align-items: center; gap: 8px; } .photos .alert.alert > .grow { flex: 1 1 calc(100% - 40px); min-width: 0; } .photos .alert a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.photos .fine { margin: 0; }
+.photo-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+.dlg.wide:has(.talk, .talk-shot) { max-width: 680px; }
+.talk { list-style: none; margin: 0; padding: 0 0 16px; display: grid; gap: 20px; }
+.talk > li { display: grid; gap: 8px; min-width: 0; }
+.talk .me, .talk .ai { max-width: 85%; padding: 10px 14px; border-radius: 16px; box-sizing: border-box; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.talk .me { justify-self: end; background: var(--df-sel); border-bottom-right-radius: 4px; }
+.talk .ai { justify-self: start; justify-items: start; background: var(--secondary-background-color); border-bottom-left-radius: 4px; }
+.talk .ai.bad { box-shadow: inset 3px 0 0 var(--warning-color); }
+.talk p { margin: 0; white-space: pre-wrap; } .talk small { color: var(--secondary-text-color); font-size: 12px; } .talk .me small { justify-self: end; }
+.talk .pics { display: flex; flex-wrap: wrap; gap: 6px; } .talk .pics img { width: 88px; height: 88px; object-fit: cover; border-radius: 10px; }
+.talk .talk-back { text-align: center; }
+.talk-wish { margin: 0 0 12px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; outline: none; }
+.talk-shot { display: grid; place-items: center; } .talk-pages { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
 .ailine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 640px); margin: 0 auto; padding: 4px 16px 6px; box-sizing: border-box; }
 .ailine .row { display: flex; gap: 8px; align-items: center; }
 .ailine .row > svg { flex: none; color: var(--primary-color); width: 22px; }
@@ -635,6 +658,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine input[type="text"]:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }
 .ailine select { max-width: 30%; height: 44px; }
 .ailine .btn { min-height: 44px; flex: none; }
+.ailine .row .icb { width: 44px; height: 44px; margin: 0 -4px; }
+@media (max-width: 600px) { .ailine .row > .btn[type="submit"] { width: 48px; padding: 0; justify-content: center; } .ailine .row > .btn[type="submit"] span { display: none; } .ailine .row > svg { display: none; } }
+/* Several AIs and a conversation on a phone: the field keeps a line of its own, or it would hold two words. */
+@media (max-width: 600px) { .ailine .row:has(select):has(.talk-key) { flex-wrap: wrap; } .ailine .row:has(select):has(.talk-key) input[type="text"] { flex: 1 1 100%; } .ailine .row:has(select):has(.talk-key) select { flex: 1; max-width: none; } }
 .ailine .own-ai, .ailine .alert { margin: 0; min-height: 36px; height: 36px; box-sizing: border-box; padding: 0 4px 0 0; font-size: 13px; line-height: 1.25; display: flex; align-items: center; gap: 0 6px; overflow: hidden; }
 .ailine .alert { padding: 4px 4px 4px 8px; height: auto; overflow: visible; } /* the notice that no AI is set up: its words are never cut; it stands for the whole visit, so nothing moves under it */
 .ailine .own-ai > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

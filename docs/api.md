@@ -210,11 +210,23 @@ define is left out, one of its own is sent as the theme gives it. `panels/list` 
 | `card/press` | `session`, and `payload` (the engine's emit) or `confirm` or `decline` (the question's id) | |
 | `card/printers` | | `{printers: [{entity, name, camera}]}`: for the card's editor, administrators only: the home's 3D printers; `entity` is what `card/open` takes with `ready: printer`, `camera` whether it has one |
 | `draft/agents` | | `{agents: [{id, name}], preferred}`: the AI Task entities that generate data |
-| `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, missing, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
+| `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction, `photos` (HA-320): up to three JPEGs as base64, each at most 1600 px and 900,000 bytes | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, missing, seconds, mended}}`, with photos also `seen` (what the AI says they show; `null` where it does not say), or `{failed, with}`; unsubscribing stops it |
+| `draft/readers` | `agents`: ids | `{id: {id, name}}`: the AI Task that reads photos for each (HA-320): itself, or for a conversation agent one of the same account; `null` where none can |
+| `draft/ask` | `text`, `agent_id`, `language`, `photos` as above | the agent's answer in Home Assistant's own form; with photos the AI Task's in the same form, and `photos: {seen, blind}` (`blind`: it says it can see none) |
 | `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; going back to the ready card it was made from: `{ready: {ready, entities, grid_options}}`; `null` for a screen made otherwise |
 | `draft/devices` | `wish`, `used` (the entities on the page shown) | an administrator only: `{devices: [{entity, name, room?, state?, unit?}], more, fits, everything}`: what the AI is told of for this wish. Devices the wish can mean that Assist may not see come first and without a state; `more` of them did not fit. `fits` (`{kind: [entity]}`, for the page and not for the AI): what each kind the wish names can be. `everything`: the setting `ai_everything` is on |
 | `draft/page` | `draft` | a drawn screen as one page of a design (HA-174): `{page: {title, layout?, fill?, tiles}}`, each tile with `made: {draft, at}` so "Change with AI" can go on from it, and `pages: {key, values, total}` where the drawing has several: the value that chooses, up to four of its numbers and how many there are; `{faults}` where a device it needs is gone or no longer shared; `null` where there is no such screen |
 | `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
+
+`lumilang/talk/*` is the conversation with the AI about a design or a drawn screen (HA-321), for administrators only:
+
+| command | takes | answers |
+|---|---|---|
+| `talk/get` | `of` (a design's or a drawn screen's id) or `talk` | `{talk, turns, dropped}`: `talk` its id, `dropped` how many of the oldest turns are gone. A turn: `{id, at, wish, ai, photos, state, said, seen, n, kind, lost, back}`; `state` is `asked`, `made`, `failed`, `stopped` or `back`, `n` the version's number, `kind` `page` or `drawn`, absent where the version is no longer kept |
+| `talk/ask` | `of`, `talk`, `wish`, `ai`, `photos` (up to three JPEGs of at most 240 px and 20,000 bytes), or `back`: the version gone back to | `{talk, turn}` |
+| `talk/done` | `talk`, `turn`, `state`, `said`, `seen`, and the version: `pages` with `header`, or `draft` | `{kept}`: false where the conversation was deleted meanwhile |
+| `talk/open` | `talk`, `turn`, `draft`: the drawn screen the card shows now | `{pages, header}`, and for a drawing the `draft` it is again; `null` where it is no longer kept |
+| `talk/clear` | `talk` | |
 
 The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.
 

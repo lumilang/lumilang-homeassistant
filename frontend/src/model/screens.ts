@@ -14,6 +14,12 @@ export function withScreenPage(pages: Page[], page: Page): Page[] {
   return pages.some((p) => p.tiles.length) ? [...pages, page] : [page];
 }
 
+/** An earlier version of a drawing in place of the page that holds one now; where there is none, as a page of its own.  @req HA-321 */
+export function withDrawing(pages: Page[], drawn: Page): Page[] {
+  const at = pages.findIndex((p) => p.tiles.some((t) => madeOf(t)));
+  return at < 0 ? withScreenPage(pages, drawn) : pages.map((p, n) => (n === at ? drawn : p));
+}
+
 /** Where the selected drawing's tiles are: the page it stands on and the place of the first tile on it made from the same
  * drawn screen. The same saved screen can be added more than once, each time as a page of its own, so the place is the
  * selection's page and never the first page that holds the drawn screen. */

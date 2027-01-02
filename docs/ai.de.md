@@ -75,6 +75,29 @@ Assist (die Sprechblasen-Schaltfläche oder die Taste `a`) und wähle oben den A
 *Displays → Einstellungen → Design mit Assist* einen LumiLang-MCP-Server ein, etwa `https://lumilang.ai/mcp/anonymous`;
 das ist eine Einstellung für alle Panels.
 
+### Fotos und frühere Anfragen
+
+<!-- @req HA-320 HA-321 -->
+
+Zu einer Anfrage passen bis zu drei Fotos: eine Skizze des Bildschirms, die Bedienung eines Geräts, ein Raum oder ein
+Bildschirm, dessen Aussehen dir gefällt. Tippe auf die Bildtaste neben dem Feld (am Handy bietet sie Kamera und Bilder
+an), füge ein Bild ein oder zieh eines auf das Feld. Die KI nimmt ein Foto als Vorlage; das Foto selbst kommt nicht ins
+Design. Im Editor wählt und ordnet die KI fertige Kacheln, ein Foto bestimmt dort also, was wo steht; eine gezeichnete
+Karte und *Mit KI ändern* können auch dem Aussehen eines Bildschirms auf einem Foto folgen.
+
+Home Assistant gibt Fotos nur an einen KI-Task weiter. Mit Fotos antwortet deshalb der KI-Task desselben Kontos statt des
+Konversationsagenten. LumiLang sagt dir vor dem Senden, wenn eine KI keine Fotos annimmt, und danach, wenn die KI sie
+nicht sehen konnte oder nicht sagt, was sie gesehen hat.
+
+**Gespräch mit deiner KI** (die Taste mit den Sprechblasen) zeigt jede Anfrage zu einem Design oder einer gezeichneten
+Karte, die Antworten, auch die Anfragen, aus denen nichts wurde, und jede Version. Du kannst sie ansehen und zu ihr
+zurückgehen. Lesen kann es, wer dieses Home Assistant verwaltet.
+
+Fotos gehen nur an die KI, die du eingerichtet hast. Sie werden in deinem Browser verkleinert, ohne Ort und Kameradaten;
+Home Assistant löscht seine Datei, sobald die KI geantwortet hat, oder beim nächsten Start, wenn es unterbrochen wurde.
+Das Gespräch behält kleine Bilder davon, bis du es oder das Design löschst oder LumiLang aus Home Assistant entfernst. Es gehört nicht zu einem Design, das du teilst, exportierst oder veröffentlichst, steht aber in den
+Backups von Home Assistant.
+
 ## 4. Einen Tarif nutzen, den du schon zahlst
 
 Mit einem Claude-Tarif kann ein Assistent, der einen MCP-Server (einen Konnektor) hinzufügen kann, über den MCP-Server

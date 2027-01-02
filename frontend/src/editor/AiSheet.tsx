@@ -16,6 +16,8 @@ import type { Hass } from "../hass";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { PhotoKey, PhotoRow, type Photo, seenSaid, usePhotos } from "./Photos";
+import type { Talk } from "./Talk";
 
 interface Agent { id: string; name: string }
 /** What goes to the AI for a wish (`draft/devices`); `fits` stays on the page. */
@@ -433,6 +435,15 @@ export function ontoOf(devices: Device[], placed: string[], free: number, hass: 
   return [t("ai.only_new", { shown: shown.join(", ") }), parts.length && t("ai.same_device", { parts: parts.join(", ") }), free > 0 && t("ai.free", { n: free })].filter(Boolean).map((x) => ` ${x}`).join("");
 }
 
+/** What goes along with a wish, and what came back beside the pages: the AI's own sentence, what it saw in the photos (null:
+ * it did not say), and why there are no pages; none of them where the person stopped waiting.  @req HA-320 HA-321 */
+export interface Along { photos?: Photo[]; note?: string; seen?: string | null; why?: string }
+/** The sentence an answer says of itself; the last of them, as it is asked for at the end. */
+const noteOf = (answer: string): string | undefined => {
+  const found = [...answer.matchAll(/"note"\s*:\s*("(?:[^"\\]|\\.)*")/g)].pop();
+  try { return found && String(JSON.parse(found[1])).trim().slice(0, 300); } catch { return undefined; }
+};
+
 /** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
 export function useAsk(name: string, board: Board, agent: string, placed: string[] = [], free?: () => number, filled = false) {
   const { hass, t, toast } = useApp();
@@ -450,43 +461,49 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
     return () => clearInterval(tick);
   }, [busy]);
   const run = useRef(0);  // each question has a number; Cancel moves on, and the answer of an earlier number is thrown away
-  const ask = async (what: string, present?: Page[], onto = false): Promise<Page[] | null> => {
+  const ask = async (what: string, present?: Page[], onto = false, along: Along = {}): Promise<Page[] | null> => {
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
     setBad(null);
-    const tell = (text: string, kind: Bad) => { setBad(kind); setSaid(text); };
+    const tell = (text: string, kind: Bad | null) => { along.why = text; setBad(kind); setSaid(text); };
     const none = () => tell(t("ai.nothing"), "poor");
     const refused = (no: Refusal) => (no.why === "cut" ? tell(t("ai.cut_off"), "cut") : tell(refusalSaid(no, t), "service"));
     facts.current = noFacts();
     const short = (key: "ai.cut_off" | "ai.unfinished") => { facts.current.cut_off = true; tell(t(key), "cut"); };
     // The design's pages go along on Replace; a design too large for that is said, not asked about unchanged.
-    if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { setSaid(t("ai.too_big")); return null; }
+    if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { tell(t("ai.too_big"), null); return null; }
     setBusy(true);
     // "Replace": the design's own pages go along, so "make the thermostat bigger" changes what is there instead of drawing anew.
     const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(asSaid(present!)) })}` : "";
-    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING, clock: CLOCK })}`;
+    const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline", { tile: MISSING, clock: CLOCK })} ${t("ai.note")}`;
     const has = [...new Set((present ?? []).flatMap((p) => p.tiles.flatMap((x) => x.entity ?? [])))].map((entity) => ({ entity, name: entity }));  // stay allowed, shared or not
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
       // What the page shows already, of the devices the AI is told of: a wish to add brings what is new alone.
       const only = onto ? ontoOf(devices, placed, free?.() ?? 0, hass, t) : "";
       // Asked through the integration, which keeps the provider's keys, addresses and account data out of an error (draft_refused.py).
-      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string } & Refusal; speech?: { plain?: { speech?: string } } } }>({ type: "lumilang/draft/ask", text: requestOf(head + only, onto ? partsFirst(devices, placed, hass) : devices, before), agent_id: agent, language: hass.language });
+      const shots = along.photos?.length ? { photos: along.photos.map((p) => p.full) } : {};
+      const r = await hass.callWS<{ photos?: { seen: string | null; blind: boolean }; response?: { response_type?: string; data?: { code?: string } & Refusal; speech?: { plain?: { speech?: string } } } }>({ type: "lumilang/draft/ask", text: requestOf(head + only, onto ? partsFirst(devices, placed, hass) : devices, before), agent_id: agent, language: hass.language, ...shots });
       const answer = r?.response?.speech?.plain?.speech ?? "";
+      if (along.photos?.length) along.seen = r?.photos?.seen ?? along.seen ?? null;
+      // It got the photos and cannot look at them: nothing it would draw came from them.
+      const blind = !!r?.photos?.blind;
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
-      if (r?.response?.response_type === "error") return { answer, failed: true, empty: false, no: r.response.data ?? {}, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[], read: null as Page[] | null, same: false };
+      if (blind || r?.response?.response_type === "error") return { answer, blind: blind || (!!along.photos?.length && r?.response?.data?.why === "pictures"), failed: true, empty: false, no: r?.response?.data ?? {}, intent: r?.response?.data?.code, pages: null as Page[] | null, faults: [] as string[], read: null as Page[] | null, same: false };
       if (alive()) setStep("checking");
       const read = readDraft(answer, hass.states, [...devices, ...has], t);
       // To a page only something new can be added: an answer that repeats it is asked again, and is no page of its own.
       const same = onto && !!read.pages && !OWN_PAGE.test(what) && !freshOf(read.pages, new Set(placed)).length;
-      return { answer, failed: false, no: {}, intent: r?.response?.data?.code, ...read, read: read.pages, same, ...(same ? { pages: null, faults: ["every device of the answer is on the page already: bring other ones of the list"] } : {}) };
+      if (read.pages) along.note = noteOf(answer);
+      return { answer, blind: false, failed: false, no: {}, intent: r?.response?.data?.code, ...read, read: read.pages, same, ...(same ? { pages: null, faults: ["every device of the answer is on the page already: bring other ones of the list"] } : {}) };
     };
     try {
       const { devices, more, fits = {} } = await hass.callWS<Sent>({ type: "lumilang/draft/devices", wish: what.trim().slice(0, 1000), used: placed });
-      if (!devices.length) { setSaid(t("ai.nothing_shared")); return null; }
+      if (!devices.length) { tell(t("ai.nothing_shared"), null); return null; }
       if (more) toast(t("ai.named_more", { n: more }));
       setStep("asked");
       const first = await talk(devices);
       if (!alive()) return null;
+      if (first.blind) { tell(t("photos.blind"), "service"); return null; }
       // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), never quoted;
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
       if (!first.failed && wasWords(first.answer)) {
@@ -520,6 +537,7 @@ export function useAsk(name: string, board: Board, agent: string, placed: string
     } catch (e) {
       console.warn("LumiLang: the AI could not be asked:", (await apiError(hass, e)).message);
       if (alive()) tell(t("ai.failed"), "service");
+      along.why ??= t("ai.failed");
       return null;
     } finally {
       if (alive()) { setBusy(false); setStep(null); }
@@ -573,7 +591,7 @@ export function OwnAi({ onOpen }: { onOpen: () => void }) {
   return <p class="muted own-ai"><span>{t("ai.own_ask")}</span> <button type="button" class="btn text" onClick={onOpen}>{t("ai.own_connect")}</button></p>;
 }
 
-export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink }: { name: string; board: Board; /** The design has tiles of its own: the person says where the draft goes. */ filled?: boolean; /** The design's pages, sent along when the person replaces them. */ present?: Page[]; onDraft: (pages: Page[], replace: boolean) => void; onClose: () => void; onLink?: () => void }) {
+export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink, talk, onTalk }: { name: string; board: Board; /** The design has tiles of its own: the person says where the draft goes. */ filled?: boolean; /** The design's pages, sent along when the person replaces them. */ present?: Page[]; /** Gives the design as it is with the draft in it. */ onDraft: (pages: Page[], replace: boolean, saw?: string) => Design | void; onClose: () => void; onLink?: () => void; /** Keeps the request and its answer. */ talk?: Talk; onTalk?: () => void }) {
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
@@ -581,18 +599,24 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const placed = placedOn(present ?? []);
   const { ask: wish, busy, said, bad, waited, clear } = useAsk(name, board, agent, placed, undefined, filled);
   const [steps, setSteps] = useState<boolean | "held">(false);  // the steps to longer answers; "held": opened by a wish that was not sent
-  const limit = useLimit(agent, bad === "cut" || !!steps);
+  const photos = usePhotos(agent, agents);
+  const limit = useLimit(photos.asked, bad === "cut" || !!steps);
   const field = useRef<HTMLTextAreaElement>(null);
   const ask = async () => {
+    if (!photos.ready) return;
     if (limit?.small) return setSteps("held");
-    const pages = await wish(text, replace ? present : undefined);
-    if (pages) { onDraft(pages, replace); onClose(); }
+    const along: Along = { photos: photos.list }, done = talk?.begin(text, agents?.find((a) => a.id === agent)?.name ?? "", photos.list);
+    const pages = await wish(text, replace ? present : undefined, false, along);
+    if (!pages) { void done?.(along.why ? "failed" : "stopped", { said: along.why }); if (photos.list.length) photos.again(); return; }
+    const now = onDraft(pages, replace, photos.list.length ? seenSaid(along.seen, t) : undefined);
+    void done?.("made", { said: along.note, seen: along.seen, ...(now ? { pages: now.pages, header: now.header } : {}) });
+    onClose();
   };
   const none = agents !== null && agents.length === 0;
   return <>
     <Dialog title={t("ai.title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t(busy ? "ai.cancel" : "ai.later")}</button>
-      <button class="btn" disabled={busy || none || !text.trim() || !agent} onClick={ask}>{busy ? t("ai.drafting") : t("ai.draft")}</button>
+      <button class="btn" disabled={busy || none || !text.trim() || !agent || !photos.ready} onClick={ask}>{busy ? t("ai.drafting") : t("ai.draft")}</button>
     </>}>
       <p class="muted" style={{ marginTop: 0 }}>{t("ai.body")}</p>
       {none && broken ? (
@@ -623,9 +647,14 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
             </div>
           )}
           {!said && <LimitWarning limit={limit} onOpen={() => setSteps(true)} />}
-          <div class="fld">
+          <div class="fld" onPaste={photos.onPaste} onDragOver={photos.onDragOver} onDrop={photos.onDrop}>
             <label for="df-ai-text">{t("ai.what")}</label>
             <textarea id="df-ai-text" ref={field} rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+            <PhotoRow photos={photos} agent={agent} agents={agents} onAgent={setAgent} busy={busy} />
+            <div class="photo-keys">
+              <PhotoKey photos={photos} disabled={busy} />
+              {!!talk?.turns.length && onTalk && <button type="button" class="btn text" disabled={busy} onClick={onTalk}><Icon name="forum-outline" />{t("talk.title")}</button>}
+            </div>
           </div>
           {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
           {said && <BadAnswer key={agent} said={said} bad={bad} limit={limit} onOpen={() => setSteps(true)} onClose={clear} />}

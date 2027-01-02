@@ -20,7 +20,8 @@
 ## Removing the integration
 
 *Settings → Devices & services → LumiLang*: remove each panel (its broker login made by *Add a panel* goes with
-it, and a WebSocket link's secret is forgotten), and the account link if there is one, which revokes the grant. Then
+it, and a WebSocket link's secret is forgotten), the account link if there is one, which revokes the grant, and last the
+entry that is left. Removing the last entry deletes your conversations with the AI, with the photos in them. Then
 remove the integration in HACS, or delete `custom_components/lumilang`, and restart Home Assistant. What the
 panels show stays retained on their broker until something else is sent; designs and assistant history stay in
 `.storage/lumilang*` until you delete those files.

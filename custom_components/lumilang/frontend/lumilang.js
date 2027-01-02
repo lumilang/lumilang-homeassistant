@@ -1255,8 +1255,8 @@ class LumiLangCard extends Screen {
     static texts() { return TEXT; }
 
     static async getConfigElement() {
-        const { defineEditor } = await import(beside("card-editor.js"));
-        defineEditor(await CARD, LumiLangCard);
+        const [{ defineEditor }, photos, talk] = await Promise.all(["card-editor.js", "photos.js", "talk.js"].map((file) => import(beside(file))));
+        defineEditor(await CARD, LumiLangCard, { photos, talk });
         return document.createElement("lumilang-card-editor");
     }
 }

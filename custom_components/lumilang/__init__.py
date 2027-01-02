@@ -53,6 +53,7 @@ from . import (
     store_install,
     store_publish,
     store_shares,
+    talks,
     trying,
     virtual,
     wake,
@@ -216,6 +217,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.data[FILES].async_start()
     hass.data[DESIGNS] = DesignStore(hass)
     await hass.data[DESIGNS].async_load()
+    await talks.async_setup(hass)
     hass.data[THEMES] = ThemeStore(
         hass,
         lambda look: (
@@ -511,6 +513,17 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """What the entry could reach is revoked first. With the last entry LumiLang is gone, and so is what was said to
+    the AI (HA-321); neither of the two keeps the other from happening."""
+    try:
+        await _async_revoke_entry(hass, entry)
+    finally:
+        others = hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        if all(other.entry_id == entry.entry_id for other in others):
+            await talks.async_wipe(hass)
+
+
+async def _async_revoke_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """A removed panel's broker login goes with it, at once, its adoption claim and stored screen are forgotten;
     unlinking revokes."""
     if is_hub(entry):

@@ -72,7 +72,15 @@ def _card_files() -> bytes:
     """What every page loads for the card, and what those files load by the same `?v=`."""
     return b"".join(
         (HERE / name).read_bytes()
-        for name in ("lumilang.js", "card.js", "card-editor.js", "picture_links.js", "text.json")
+        for name in (
+            "lumilang.js",
+            "card.js",
+            "card-editor.js",
+            "picture_links.js",
+            "photos.js",
+            "talk.js",
+            "text.json",
+        )
     )
 
 
