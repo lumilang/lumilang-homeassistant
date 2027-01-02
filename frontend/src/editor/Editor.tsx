@@ -732,7 +732,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     // The settings stay those of the tile they were of, wherever it stands now, and the glass shows it.
     if (sel != null && flat[sel]) {
       const all = c.pages.flatMap((p) => p.tiles), same = (x: Tile, ...but: (keyof Tile)[]) => JSON.stringify({ ...x, ...Object.fromEntries(but.map((k) => [k, undefined])) });
-      const to = [[], ["at"], ["at", "size", "name", "icon"]].map((but) => all.findIndex((x) => same(x, ...(but as (keyof Tile)[])) === same(flat[sel], ...(but as (keyof Tile)[])))).find((i) => i >= 0);
+      const is = (x: Tile | undefined, but: (keyof Tile)[]) => !!x && same(x, ...but) === same(flat[sel], ...but), look: (keyof Tile)[] = ["at", "size", "name", "icon"];
+      // Its own place first: a design may have the same device twice.
+      const to = is(all[sel], look) ? sel : [[], ["at"] as (keyof Tile)[], look].map((but) => all.findIndex((x) => is(x, but))).find((i) => i >= 0);
       setSel(to ?? null);
       if (to != null) show(ops.withContent(cur.current!, c), to);
     }

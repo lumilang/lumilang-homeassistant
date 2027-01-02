@@ -571,6 +571,17 @@ describe("the editor", () => {
     expect((screen.getByRole("button", { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("an undo keeps the tile it took back selected, also where the design has the same device again in that size", async () => {
+    const twice = { ...kitchen, pages: [{ title: "K", tiles: [{ entity: "light.kitchen_ceiling", size: "1x1" as const }] }, { title: "L", tiles: [{ entity: "light.kitchen_ceiling", size: "2x1" as const }] }] };
+    render(<Harness api={nativeApi({ designs: [twice] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(1);
+    fireEvent.click(tiles()[0]);
+    fireEvent.click(within(document.querySelector(".sizes") as HTMLElement).getByRole("button", { name: /2×1/ }));
+    await act(async () => { fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)")); });
+    expect(pageAt()).toBe("Page 1 of 2: K");
+    await waitFor(() => expect(document.querySelector<HTMLElement>(".glass .tile.sel")?.dataset.index).toBe("0"));
+  });
+
   it("a tile held over the glass says which page it lands on, and the glass stays as it was (HA-61)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);

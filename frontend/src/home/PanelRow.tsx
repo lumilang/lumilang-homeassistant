@@ -7,6 +7,7 @@ import { PROPOSED } from "../setup/model";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
+import { devicesOf } from "../model/drawing";
 import { boardById, boardOfPanel } from "../model/boards";
 import { localCompile } from "../model/layout";
 import { reachable } from "../model/panels";
@@ -129,7 +130,7 @@ export function contents(d: Design, t: T, hass: { states: Record<string, { attri
   if (!tiles.length) return t("panel.pick_empty");
   const widget = (k?: string) => k && (PROPOSED as readonly string[]).includes(k);
   const called = (id: string) => hass.states[id]?.attributes?.friendly_name ?? id;
-  const read = (x: Tile) => [...new Set(Object.values(x.bindings ?? {}).flatMap((b: any) => (typeof b?.entity === "string" ? [called(b.entity)] : [])))].join(", ");
+  const read = (x: Tile) => devicesOf(x, hass.states).map((v) => called(v.entity)).join(", ");
   const name = (x: Tile) => x.name || (x.entity ? called(x.entity) : x.tile === "lumilang" && read(x) ? read(x) : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile === "lumilang" ? t("drawing.name") : x.tile ?? "?");
   const shown = tiles.slice(0, 3).map(name).join(", ");
   const more = tiles.length - 3;
