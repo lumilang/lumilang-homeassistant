@@ -385,7 +385,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 }
 .pager.keys-under { min-width: 0; }
 .pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 44px / 44px 1fr 44px; column-gap: 0; row-gap: 6px; }
-.pager.keys-under > .pager-at { margin-top: -34px; margin-bottom: 10px; }
+.pager.keys-under > .pager-at { margin-top: -34px; margin-bottom: 10px; } .pager.keys-under.small.adds > .pager-at { margin-top: -40px; }
 .pager.keys-under .pager-line { max-width: calc(100% - 104px); }
 .pager.lone > .pager-in { grid-template-columns: 0 auto 0; column-gap: 0; }
 .icb.sm { width: 32px; height: 32px; }
