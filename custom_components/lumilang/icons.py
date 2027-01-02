@@ -451,11 +451,6 @@ def pick_mdi(icon: str | None, domain: str, device_class: str | None = None, dra
     return f"mdi:{DOMAIN_MDI.get(domain, 'information-outline')}"
 
 
-def mdi_capable(caps: frozenset[str]) -> bool:
-    """A panel that draws `mdi:` built-ins and tints them by state (display-fleet UI-63, UI-60)."""
-    return {"mdi", "tint_state"} <= caps
-
-
 # The subscript and superscript digits (models write CO₂, H₂O) are the plain digits: dropped, they would read "CO".
 _DIGITS = {chr(0x2080 + n): str(n) for n in range(10)} | {
     chr(c): str(n) for c, n in ((0x2070, 0), *((0x2074 + k, 4 + k) for k in range(6)))

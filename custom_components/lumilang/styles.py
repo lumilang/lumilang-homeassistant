@@ -25,8 +25,6 @@ STYLES = (STANDARD, "material", "glass")
 DIRECTIONS = {"material": "enamel", "glass": "lumen"}
 GLASS = "glass"
 SOFT_CAP = "fill_ramp"  # what a panel announces to draw a soft light (LumiLang `fill-glow`)
-# The backdrop's widgets: the box under the page, the wall, its three glows (spec.py keeps them out of the budget).
-BACKDROP_NODES = 5
 RADIUS = "4mm"  # a card's corners in Material and Glass: a tile's, and every sheet's (#194)
 _PILL = "4.5mm"  # a 9 mm key's
 

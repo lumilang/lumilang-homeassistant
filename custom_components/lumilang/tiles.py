@@ -279,7 +279,6 @@ class Tile:
     goto: int | None = None  # a page tile: the spec page it shows
     size: str | None = None  # the size the spec asked for (or the entity's default), before a grid clamps it
     short: bool = False  # made smaller than asked: as asked it was taller than the glass shows at once
-    fitted: str | None = None  # the size it's shown at when `short`
     low: int = 0  # its rows where a page has two columns, its slider or keys beside its name; 0: always as many
     cut: bool = False  # its name is longer than the room it is given: the glass would end it in an ellipsis (HA-211)
 
@@ -1955,9 +1954,6 @@ for _name, _c in list(COMPONENTS.items()):
         _head, *_features = _root["children"]
         COMPONENTS[f"{_name}_row"] = {**_c, "root": _tile(_head, *(_narrow(f) for f in _features))}
         ROWS[_name] = f"{_name}_row"
-# The width a row's keys take beside the name (9 mm keys, 2 mm apart, `_SP` 12 mm); a slider takes 45 % of the tile.
-BESIDE_MM = {"climate": 34.0, "media": 35.0, "vacuum": 35.0, "timer": 22.0}
-NAME_MIN_MM = 10.0  # beside its keys, a name narrower than this is cut to a letter or two: the tile goes plain
 CHIP_MM = float(CLASSES["chip"]["width"].removesuffix("mm"))
 TILE_PAD_MM = float(CLASSES["tile"]["padding"].removesuffix("mm"))
 # Two sliders can't sit beside a name: a blind keeps its feature row below it; nor can a week.

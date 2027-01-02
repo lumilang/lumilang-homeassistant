@@ -164,7 +164,6 @@ SECTIONS = {
     **dict.fromkeys(("sensor", "binary_sensor", "weather", "person", "device_tracker", "camera"), "sensors"),
 }
 SECTION_H = 5.0  # mm: a section's heading line
-GRID_ROWS = 16  # display-fleet lumilang/SPEC.md: a `columns` grid of more rows is laid out as one row
 # A room's screen: these domains, in this order; the rest of a room stays off it.
 ROOM_ORDER = (
     "light",
