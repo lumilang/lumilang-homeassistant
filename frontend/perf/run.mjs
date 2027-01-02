@@ -33,7 +33,7 @@ const CASES = [
   { design: "stress30", board: "esp32_8048s070c", label: '7" stress30' },
   { design: "kitchen", board: "dlc35010r", label: '3.5" Kitchen' },
 ];
-const BOARDS = JSON.parse(readFileSync(join(HERE, "../src/compile/data.json"), "utf8")).boards;
+const BOARDS = Object.fromEntries(JSON.parse(readFileSync(join(HERE, "../../tests/fixtures/board_catalogue.json"), "utf8")).map((b) => [b.id, b]));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css" };
 
 function serve() {
@@ -112,7 +112,7 @@ async function runCase(browser, base, c, idleFrom = null) {
   await page.addInitScript(instrument);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${base}/?design=${c.design}`);
+  await page.goto(`${base}/?design=${c.design}${arg("query", "")}`);
   await page.locator(shadow(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(1500);
   // HA-15: a baseline is a 1x figure; frame times of a glass drawn at 2x describe no panel.
@@ -137,7 +137,7 @@ async function runCase(browser, base, c, idleFrom = null) {
     const prev = await lastDoc();
     // The tile edited: the second the screen shows (else its first); an add can push a tile onto the next screen.
     const shownTiles = await page.evaluate(() => [...document.querySelector("lumilang-displays").shadowRoot.querySelectorAll(".glass .tile.hit")].map((t) => Number(t.dataset.index)).sort((a, b) => a - b));
-    const k = shownTiles[1] ?? shownTiles[0] ?? 0;
+    let k = shownTiles[1] ?? shownTiles[0] ?? 0;
     // Select tile k (a click that changes no document).
     const sel = async () => {
       const b = await tileBox(page, k);
@@ -160,8 +160,10 @@ async function runCase(browser, base, c, idleFrom = null) {
       await arm();
       await btn.first().click();
     } else if (kind === "move") {
+      // The screen's second tile one place left, and back next time: always a move, and the design stays as it was. Second
+      // as it is read, not by its place in the design: a tile at the screen's start has nothing to its left.
+      k = await page.evaluate(() => Number([...document.querySelector("lumilang-displays").shadowRoot.querySelectorAll(".glass .tile.hit")].map((t) => [t.getBoundingClientRect(), t.dataset.index]).sort(([a], [b]) => a.top - b.top || a.left - b.left)[1]?.[1] ?? 0));
       if (!(await sel())) { skip(); continue; }
-      // The screen's second tile one place left, and back next time: always a move, and the design stays as it was.
       await arm();
       await page.keyboard.press("ArrowLeft");
     } else if (kind === "add") {

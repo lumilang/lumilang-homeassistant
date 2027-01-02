@@ -1,35 +1,18 @@
-/* How the setup compiles and draws a card: the browser's compiler where the integration offers it (no round trip per
- * card), else designs/compile; the drawing is the hidden renderer's (Snapshots), asked once the card is in view. */
+/* How the setup compiles and draws a card: designs/compile, asked once the card is in view; the drawing is the hidden renderer's (Snapshots). */
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Api, Board, Compiled, CustomTheme, Design, Screen, Tile } from "../api/types";
-import { compileDesign, type CompilerInfo } from "../compile/index";
+import type { Api, Board, Compiled, Design, Sample, Screen, Tile } from "../api/types";
 import type { Hass } from "../hass";
 import { Glass } from "../editor/Glass";
 import type { Json, Obj } from "../compile/py";
 import { mmScale } from "../editor/paper";
 import { localCompile } from "../model/layout";
-import { byMode } from "../theme/custom";
-import { useSubscription } from "../util";
 import type { Live } from "./remix";
 import type { TileSheets } from "./sheet";
 import { drawOnBoard, holdRenderer, takeSpare, type Crop, type Shot, type Signal, type Snapshots } from "./Snapshots";
 
-/** designs/compiler, asked once, wearing the person's own themes as the integration does: undefined while asked, null
- * where the integration has none. */
-export function useCompilerInfo(api: Api, themes: CustomTheme[]): CompilerInfo | null | undefined {
-  const [info, setInfo] = useState<CompilerInfo | null | undefined>(api.compiler ? undefined : null);
-  useEffect(() => {
-    let gone = false;
-    api.compiler?.().then((i) => !gone && setInfo(i)).catch(() => !gone && setInfo(null));
-    return () => { gone = true; };
-  }, [api]);
-  // One object per answer and themes: the compiler keeps its context per info object.
-  return useMemo(() => info && { ...info, themes: { ...info.themes, custom: themes.length ? byMode(themes) : info.themes.custom } }, [info, themes]);
-}
-
 export interface Compiler {
-  /** Where every tile goes, at once (the browser's compile, else the editor's own layout). */
+  /** Where every tile goes, at once: the editor's own layout. */
   layout(d: Design): Compiled;
   /** Compiled page `page`'s screen as a panel is sent it; the same design is compiled once. */
   screen(d: Design, page: number): Promise<Screen | null>;
@@ -39,25 +22,25 @@ export interface Compiler {
 export type LiveScreen = Screen & { shown?: Record<string, string> };
 export const worn = (s: Screen | null, live: Live | null): LiveScreen | null => (s && live ? { ...s, theme: live.message, shown: live.shown } : s);
 
-export function compilerOf(api: Api, board: Board, hass: Hass, info: CompilerInfo | null | undefined, known?: (binding: Obj) => Json | undefined): Compiler {
-  const own = (d: Design, page: number) => {
-    if (!info) return null;
-    try { return compileDesign(d, board, info, hass, page, undefined, known).compiled; } catch { return null; }
-  };
+/** A screen with what only Home Assistant would know taken from the demo. */
+const told = (s: Screen, known?: (binding: Obj) => Json | undefined): Screen => {
+  if (!known) return s;
+  const values = Object.entries((s as { bindings?: Record<string, Obj> }).bindings ?? {}).flatMap(([k, b]) => { const v = known(b); return v === undefined ? [] : [[k, v] as const]; });
+  return { ...s, values: { ...s.values, ...Object.fromEntries(values) } } as Screen;
+};
+
+export function compilerOf(api: Api, board: Board, hass: Hass, known?: (binding: Obj) => Json | undefined, sample?: Sample, onPages?: (n: number) => void): Compiler {
   // A colour picked anew recompiles nothing: each card's design is the same, only the colours it is worn in differ.
   const kept = new Map<string, Promise<Screen | null>>();
+  const more = { ...(sample ? { sample } : {}), ...(board.caps?.length ? { caps: board.caps } : {}) };
   return {
-    layout: (d) => own(d, 0) ?? localCompile(d, board, hass),
+    layout: (d) => localCompile(d, board, hass),
     screen: (d, page) => {
       const key = JSON.stringify([d, page]);
       let p = kept.get(key);
       if (!p) {
         if (kept.size >= 600) kept.clear();
-        p = (async () => {
-          const t0 = performance.now(), c = own(d, page);
-          (globalThis as { __dfSetupPerf?: { compiled?(ms: number): void } }).__dfSetupPerf?.compiled?.(performance.now() - t0); // perf/setup.mjs
-          return c?.screen ?? (await api.compile(d, board.id, { page, preview: true })).screen ?? null;
-        })();
+        p = api.compile(d, board.id, { page, preview: true, ...more }).then(({ screen, pages }) => { onPages?.(pages); return screen ? told(screen, known) : null; });
         // A screen that can't be compiled (an energy tile without an Energy setup) is asked again with the next states.
         p = p.catch(() => null);
         kept.set(key, p);
@@ -69,7 +52,7 @@ export function compilerOf(api: Api, board: Board, hass: Hass, info: CompilerInf
 
 /** `d` compiled in the panel's look while the page is idle: the first colour picked (S8) then compiles nothing either. */
 export function useWarmPanelLook(compiler: Compiler, d: Design, page: number, on: boolean) {
-  const key = on && d.theme !== "panel" ? JSON.stringify([d.pages, d.layout, d.look, page]) : null;
+  const key = on && d.theme !== "panel" ? JSON.stringify([d.pages, d.look, page]) : null;
   useEffect(() => {
     if (!key) return;
     const idle = (globalThis as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 50));
@@ -173,13 +156,13 @@ export function GlassShot({ board, px, drawn, label, light }: { board: Board; px
  * Displays cards, the board picker's samples and Compare. Drawn once it is near the view, again when what it shows
  * changes. An empty design is drawn too: the panel's own "nothing to show yet" is what its glass shows.
  */
-export function RenderedThumb({ api, board, design, hass, info, px, label, light, page = 0 }: {
-  api: Api; board: Board; design: Design; hass: Hass; info: CompilerInfo | null | undefined; px: number; label?: string; light?: boolean; page?: number;
+export function RenderedThumb({ api, board, design, hass, px, label, light, page = 0, sample, onPages }: {
+  api: Api; board: Board; design: Design; hass: Hass; px: number; label?: string; light?: boolean; page?: number; /** Devices Home Assistant does not have. */ sample?: Sample; /** How many pages Home Assistant laid it out on. */ onPages?: (n: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const compiler = useMemo(() => compilerOf(api, board, hass, info), [api, board.id, board.w, board.h, board.dpi, board.shape, info]);
-  const key = JSON.stringify([design.pages, design.layout, design.theme, design.look, design.header, design.title, board.id, page, info ? 1 : 0]);
+  const compiler = useMemo(() => compilerOf(api, board, hass, undefined, sample, onPages), [api, board.id, board.w, board.h, board.dpi, board.shape]);
+  const key = JSON.stringify([design.pages, design.theme, design.look, design.header, design.title, board.id, page]);
   const [shot, setShot] = useState<{ key: string; s: Shot | null } | null>(null);
   useLayoutEffect(() => {
     if (!visible || shot?.key === key) return;
@@ -188,11 +171,4 @@ export function RenderedThumb({ api, board, design, hass, info, px, label, light
     return () => { signal.gone = true; };
   }, [key, visible]);
   return <div ref={ref}><GlassShot board={board} px={px} drawn={{ shot: shot ? shot.s : undefined, fresh: shot?.key === key }} label={label} light={light} /></div>;
-}
-
-/** What a page of thumbnails compiles with: the integration's compiler context, with the house's own themes. */
-export function useDrawInfo(api: Api): CompilerInfo | null | undefined {
-  const [themes, setThemes] = useState<CustomTheme[]>([]);
-  useSubscription(() => api.subscribeThemes(setThemes), null, [api]);
-  return useCompilerInfo(api, themes);
 }

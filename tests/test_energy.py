@@ -95,14 +95,12 @@ async def test_every_source_is_a_circle_with_its_power_and_a_flowing_link_to_hom
 
 async def test_the_devices_drawing_the_most_come_first_and_rank_again_as_they_change(hass):
     _set(hass)
-    screen = _screen(ALL, {"layout": "focus", "tiles": [{"tile": "energy"}]})
+    screen = _screen(ALL, {"tiles": [{"tile": "energy"}]})
     got = _values(hass, screen)
-    assert (got["t0.d0_n"], got["t0.d0_w"], got["t0.d1_n"]) == ("Heat pump", 1450, "Fridge")
+    assert (got["t0.d0"], got["t0.d0_w"], got["t0.d1"]) == ("1.4 kW · Heat pump", 1450, "120 W · Fridge")
     _set(hass, fridge_power=("2", "kW"))
     got = _values(hass, screen)
-    assert (got["t0.d0_n"], got["t0.d0"], got["t0.d1_n"]) == ("Fridge", "2.0 kW", "Heat pump")
-    small = _values(hass, _screen(ALL))  # a circle too small for its reading: it goes by the name
-    assert small["t0.d0"] == "2.0 kW · Fridge" and "t0.d0_n" not in small
+    assert (got["t0.d0"], got["t0.d1"]) == ("2.0 kW · Fridge", "1.4 kW · Heat pump")
 
 
 async def test_a_home_without_a_battery_has_no_battery_circle(hass):
@@ -140,28 +138,12 @@ def test_an_energy_dashboard_without_power_sensors_says_so():
 
 @pytest.mark.parametrize(("size", "rows"), [("2x2", 2), ("3x3", 3)])
 def test_it_is_2x2_or_3x3_in_a_grid(size: str, rows: int):
-    screen = _screen(ALL, {"tiles": [{"tile": "energy", "size": size}]})
-    assert screen["placed"][0][0]["rows"] == rows and screen["placed"][0][0]["span"] == int(size[0])
+    screen = _screen(ALL, {"tiles": [{"tile": "energy", "size": size}, "light.kitchen"]})
+    assert screen["placed"][0][0]["rows"] == rows
     with pytest.raises(vol.Invalid):
         SPEC_SCHEMA({"tiles": [{"entity": "light.kitchen", "size": "3x3"}]})
     with pytest.raises(vol.Invalid):
         SPEC_SCHEMA({"tiles": [{"tile": "energy", "size": "1x1"}]})
-
-
-def test_it_fills_a_focus_page_and_stands_upright_on_portrait_glass():
-    page = {"layout": "focus", "tiles": [{"tile": "energy"}]}
-    wide = _screen(ALL, page)
-    upright = _screen(ALL, page, displays.Display(320, 480, 165, nodes=200))
-    for s in (wide, upright):
-        check_document(s["document"])
-        assert next(n for n in _nodes(s["document"]["root"]) if n.get("id") == "t0")["height"] == "fill"
-
-    def at(screen: dict[str, Any], part: str) -> dict[str, float]:
-        return next(n["at"] for n in _nodes(screen["document"]["root"]) if n.get("id") == f"t0e_{part}")
-
-    assert at(wide, "solar")["x"] == at(wide, "battery")["x"] and at(wide, "solar")["y"] < at(wide, "battery")["y"]
-    assert at(upright, "grid")["y"] == at(upright, "home")["y"] == at(upright, "battery")["y"]
-    assert at(upright, "solar")["y"] < at(upright, "home")["y"]
 
 
 def _history_service(hass, calls: list[ServiceCall]) -> None:
@@ -202,7 +184,7 @@ async def test_a_devices_tap_asks_for_the_history_of_the_device_drawing_the_most
     _history_service(hass, calls)
     manager = type("Manager", (), {"data": ALL})()
     with patch("custom_components.lumilang.energy.async_get_manager", return_value=manager):
-        await panel_entry.runtime_data.async_show_spec({"layout": "focus", "tiles": [{"tile": "energy"}]})
+        await panel_entry.runtime_data.async_show_spec({"tiles": [{"tile": "energy"}]})
     await _idle(hass)
     _set(hass, fridge_power=("3", "kW"))  # the fridge overtakes the heat pump after the screen was sent
     fire(hass, "up/lumilang/emit", {"doc": "ha_screen", "v": "t0.h4", "from": "", "value": 1})  # the first device

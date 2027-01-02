@@ -1,10 +1,9 @@
 /* A new design's setup (docs/ux/journey.md §2, display-fleet HA-48): what it chooses, the defaults it starts from, and the
  * design those choices make. Nothing here is sent anywhere before Finish. */
-import type { Board, Compiled, Design, Layout, Page, Shown, Size, Tile } from "../api/types";
-import { SCROLLING } from "../api/types";
+import type { Board, Compiled, Design, Page, Shown, Size, Tile } from "../api/types";
 import type { Hass } from "../hass";
 import { areaOf, friendlyName } from "../hass";
-import { gridFor, typedTitled, localCompile, MAX_SHEETS, pagesOf, pickLayout, seated, sectionOf } from "../model/layout";
+import { localCompile, pagesOf, roomOf, seated, sectionOf } from "../model/layout";
 import { features, newTile, sizeSpan } from "../model/tiles";
 import { ALL_FEATURED, readyFor } from "./featured";
 import type { Remix } from "./remix";
@@ -19,10 +18,10 @@ export interface Start { name: string; board: string; area_id: string | null; pa
   /** The name of that panel, which the devices step is then all there is to. */
   panel_name?: string }
 
-/** What the setup has chosen: the board step's answers, a layout, a style (a look: spec.py's or `custom:<id>`), the
+/** What the setup has chosen: the board step's answers, a style (a look: spec.py's or `custom:<id>`), the
  * devices in the order they were added, and the style's colours remixed into a theme (made on Finish, worn instead). */
 export interface Choice extends Start {
-  layout: Layout; theme: string; picked: string[]; remix?: Remix | null; look?: string;
+  theme: string; picked: string[]; remix?: Remix | null; look?: string;
   /** A promoted design to start from (featured.ts), or `ai`: the editor's AI sheet makes it (HA-58). */
   start?: string | null;
 }
@@ -38,16 +37,12 @@ export const TILE = "tile:";
 export const tileKind = (id: string): string | null => (id.startsWith(TILE) ? id.slice(TILE.length) : null);
 export const BUILTIN_STYLES = ["ha", "ha_light", "ha_dark", "panel"] as const;
 
-/** The layout a new design starts on: the grid, which a round or narrow glass shows one tile a screen by itself (one tile
- * at a time is no choice any more, HA-58). */
-export const naturalLayout = (_board: Board): Layout => "grid";
-
 /** The style a new design starts on: the one in Home Assistant's light or dark mode, else the one that follows it. */
 export const styleFor = (hass: Pick<Hass, "themes">): string =>
   hass.themes?.darkMode === true ? "ha_dark" : hass.themes?.darkMode === false ? "ha_light" : DEFAULT_STYLE;
 
-export const initialChoice = (s: Start, board: Board, theme: string = DEFAULT_STYLE): Choice => ({
-  ...s, layout: s.from?.layout ?? naturalLayout(board), theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
+export const initialChoice = (s: Start, theme: string = DEFAULT_STYLE): Choice => ({
+  ...s, theme: s.from?.theme ?? theme, picked: [...new Set((s.from?.pages ?? []).flatMap((p) => p.tiles.flatMap((x) => pickOf(x) ?? [])))],
   ...(s.from?.look ? { look: s.from.look } : {}),
 });
 
@@ -112,26 +107,22 @@ export function pagesFrom(c: Pick<Choice, "name" | "area_id" | "picked">, hass: 
   return out[0].tiles.length || out.length === 1 ? out : out.slice(1);
 }
 
-/** The layouts whose pages hold more than one small room: not those that give a page's first tile the glass. */
-const SHARED: Layout[] = ["grid", "scroll", "carousel", "list", "sections"];
-
-/** A page with this few tiles has room for a light's slider: more sliders leave a finger little to swipe a page by. */
+/** A page has room for this many sliders of its lights, one of two columns for as many tiles: more leave a finger little
+ * to swipe a page by, and no cell for the next device. */
 const FEW = 3;
 
 /**
- * A room's page as the glass is best used: neighbouring rooms that each take at most half a screen share one while they
- * fit it ("Pantry · Study"), and a grid page fills the glass: its few lights with their slider where that costs no screen, its
+ * A room's page as the screen is best used: neighbouring rooms that each take at most half a page share one while they
+ * fit it ("Pantry · Study"), and the tiles fill it: its few lights with their slider where that costs no page, its
  * biggest tiles lower where that saves one.
  */
-export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, layout: Layout): Page[] {
-  const grid = gridFor(board, base.header, undefined, typedTitled(base));
-  if (grid.focus || !SHARED.includes(layout)) return pages;
-  // Beside another page, so its dots take their band.
-  const others = pages.length > 1 ? [{ tiles: [] }] : [];
-  const screens = (tiles: Tile[]) => localCompile({ ...base, layout: "grid", pages: [{ tiles, fill: true }, ...others] }, board, hass).layout.filter((s) => s.tiles.length);
+export function arrange(pages: Page[], base: Design, hass: Hass, board: Board): Page[] {
+  const { columns, rows } = roomOf(board);
+  if (columns * rows === 1) return pages;
+  const screens = (tiles: Tile[]) => localCompile({ ...base, pages: [{ tiles, fill: true }] }, board, hass).layout.filter((s) => s.tiles.length);
   const small = (tiles: Tile[]) => {
     const [first, ...more] = screens(tiles);
-    return !more.length && 2 * seated(first).tiles.reduce((cells, t) => cells + t.span * t.rows, 0) <= grid.columns * grid.rows;
+    return !more.length && 2 * seated(first).tiles.reduce((cells, t) => cells + t.span * t.rows, 0) <= columns * rows;
   };
   const out: (Page & { shares: boolean })[] = [];
   for (const page of pages) {
@@ -140,42 +131,29 @@ export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, l
       out[out.length - 1] = { ...last, title: `${last.title} · ${page.title}`, tiles: [...last.tiles, ...page.tiles] };
     } else out.push({ ...page, shares });
   }
-  const sheets = (all: { tiles: Tile[] }[]) => localCompile({ ...base, layout: "grid", pages: all.map((p) => ({ tiles: p.tiles })) }, board, hass).sheets ?? 0;
-  const done: Page[] = out.map(({ shares: _, ...page }) => page);
-  // The panel turns its pages itself while they bring no more sheets than one document takes.
-  const turns = (k: number, tiles: Tile[]) => sheets(done.map((p, i) => (i === k ? { tiles } : p))) <= Math.max(MAX_SHEETS, sheets(done));
-  const holes = (tiles: Tile[]) => screens(tiles).some((s) => s.tiles.reduce((cells, t) => cells + t.span * t.rows, 0) < (s.rows ?? 1) * grid.columns);
-  done.forEach((page, k) => {
-    if (pickLayout(layout, board, grid)[0] !== "grid") return;
+  const holes = (tiles: Tile[]) => screens(tiles).some((s) => s.tiles.reduce((cells, t) => cells + t.span * t.rows, 0) < s.rows! * s.columns!);
+  return out.map(({ shares: _, ...page }) => {
     const sized = (from: Size, when: (t: Tile) => boolean) => page.tiles.map((t): Tile => (t.size === from && when(t) ? { ...t, size: "2x1" } : t));
     const now = screens(page.tiles).length;
     const wide = sized("1x1", (t) => features(hass.states[t.entity ?? ""]).some((f) => f.key === "brightness")), low = sized("2x2", () => true);
-    const tiles = screens(low).length < now && turns(k, low) ? low
-      : grid.columns > 1 && page.tiles.length <= FEW && screens(wide).length === now && turns(k, wide) ? wide : page.tiles;
+    const tiles = screens(low).length < now ? low : columns > 1 && (columns > 2 ? wide.filter((t, i) => t !== page.tiles[i]) : wide).length <= FEW && screens(wide).length === now ? wide : page.tiles;
     // Big tiles a row apart can close a cell in that no tile reaches: seated first, they start in the same rows.
     const big = [...tiles].sort((a, b) => sizeSpan(b.size ?? "1x1")[1] - sizeSpan(a.size ?? "1x1")[1]);
-    done[k] = { ...page, fill: true, tiles: holes(tiles) && !holes(big) && screens(big).length <= screens(tiles).length ? big : tiles };
+    return { ...page, fill: true, tiles: holes(tiles) && !holes(big) && screens(big).length <= screens(tiles).length ? big : tiles };
   });
-  return done;
 }
 
-/** The design the choices stand for (`base`: the one designs/create made, or a stand-in for drawing). A layout the board
- * shows anyway is left unset, as a design that chooses nothing; HA's look is the default and is left as created. */
+/** The design the choices stand for (`base`: the one designs/create made, or a stand-in for drawing). HA's look is the default and is left as created. */
 export function designOf(c: Choice, base: Design, hass: Hass, board: Board, devices: string[] = c.picked): Design {
-  const rooms = (d: Design) => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), d, hass, board, c.layout));
-  const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, pages: devices.length || c.from ? rooms(base) : base.pages };
+  const f = ALL_FEATURED.find((x) => x.id === c.start && readyFor(x, hass));
+  const rooms = () => (c.from ? pagesKept(c.from.pages, { ...c, picked: devices }, hass) : arrange(pagesFrom({ ...c, picked: devices }, hass), base, hass, board));
+  const d: Design = { ...base, name: c.name, board: c.board, area_id: c.area_id, layout: "flow", pages: devices.length || c.from ? rooms() : base.pages };
   if (c.from?.header) d.header = c.from.header;
   if (c.from?.pictures) d.pictures = c.from.pictures; // none allowed ([]) goes along too (HA-287)
-  // A promoted design: its pages first, each in its own layout, then the devices added on pages of their own.
-  const f = ALL_FEATURED.find((x) => x.id === c.start && readyFor(x, hass));
-  if (f?.pages) {
-    const own = f.pages(hass, c.area_id, Object.keys(hass.states)).map((p) => (f.layout ? { ...p, layout: f.layout } : p));
-    d.pages = [...own, ...(devices.length ? rooms(base) : [])];
-  }
+  // A promoted design: its pages first, then the devices added on pages of their own.
+  if (f) d.pages = [...f.pages(hass, c.area_id, Object.keys(hass.states)), ...(devices.length ? rooms() : [])];
   // A Clock tile shows the time: the line over the grid shows the page's title instead, so the time is not there twice.
   if (!base.header && !c.from && d.pages.some((p) => p.tiles.some((x) => x.tile === "clock"))) d.header = "title";
-  if (c.layout !== naturalLayout(board)) d.layout = c.layout;
-  else delete d.layout;
   if (c.theme !== DEFAULT_STYLE || base.theme) d.theme = c.theme;
   if (c.look && c.look !== STANDARD) d.look = c.look;
   else delete d.look;
@@ -205,8 +183,5 @@ export function fillOf(design: Design, compile: (d: Design) => Compiled): PageFi
     return { page: i, title: p.title ?? "", tiles: p.tiles.length, screens, full };
   });
 }
-
-/** Whether a page in `layout` scrolls (its screens are cut only by the widget budget). */
-export const scrolls = (layout: Layout | undefined) => !!layout && SCROLLING.includes(layout);
 
 export const nameOf = (hass: Hass, id: string) => friendlyName(hass, id);

@@ -25,8 +25,6 @@ STYLES = (STANDARD, "material", "glass")
 DIRECTIONS = {"material": "enamel", "glass": "lumen"}
 GLASS = "glass"
 SOFT_CAP = "fill_ramp"  # what a panel announces to draw a soft light (LumiLang `fill-glow`)
-# The backdrop's widgets: the box under the page, the wall, its three glows (spec.py keeps them out of the budget).
-BACKDROP_NODES = 5
 RADIUS = "4mm"  # a card's corners in Material and Glass: a tile's, and every sheet's (#194)
 _PILL = "4.5mm"  # a 9 mm key's
 
@@ -56,6 +54,8 @@ def _material() -> dict[str, Any]:
         "name": {"states": lit},
         "state": {"states": lit},
         "big": {"states": lit},
+        "count": {"states": lit},
+        "unit": {"states": lit},
         "head": {"border-radius": "3mm", "states": {"pressed": {"background-color": "surface-3"}}},
         "feature": {"background-color": "surface-3", "states": pressed},
         "step": {"background-color": "surface-3", "states": pressed},
@@ -306,7 +306,9 @@ def _mirror_lit(node: Any) -> Any:
     out = {k: _mirror_lit(v) for k, v in node.items()}
     cls = node.get("class")
     if cls == "tile" and "checked" in node:
-        out["children"] = _lit_text(out.get("children") or [], node["checked"], ("name", "state", "big"))
+        out["children"] = _lit_text(
+            out.get("children") or [], node["checked"], ("name", "state", "big", "count", "unit")
+        )
     elif cls == "ha_tile" and "checked" not in node:
         ico = next((c for c in node.get("children") or [] if isinstance(c, dict) and c.get("class") == "ha_ico"), None)
         if ico and "checked" in ico:
@@ -391,32 +393,3 @@ def apply(
         if not soft:
             doc["components"] = {**(doc.get("components") or {}), GLOW_COMPONENT: GLOW_DEF}
     return doc
-
-
-def tables() -> dict[str, Any]:
-    """What the editor's compiler reads of this module (scripts/browser_compiler.py): every look's patches, the
-    compiler's own classes as patched, the inline rules and the backdrop."""
-    looks = {}
-    for style, modes in (("material", ("dark",)), (GLASS, ("dark", "light"))):
-        for mode in modes:
-            looks[variant(style, mode)] = {
-                "patches": patches(style, mode),
-                "own": {"states": own(style, mode, False), "while": own(style, mode, True)},
-                "inline": [list(r) for r in _inline(style, mode)],
-                "backdrop": backdrop(mode),
-                "soft_backdrop": backdrop(mode, True),
-            }
-    return {
-        "STANDARD": STANDARD,
-        "GLASS": GLASS,
-        "STYLES": STYLES,
-        "DIRECTIONS": DIRECTIONS,
-        "BACKDROP_NODES": BACKDROP_NODES,
-        "LOOKS": looks,
-        "WALL_CLASSES": WALL_CLASSES,
-        "SOFT_WALL_CLASSES": SOFT_WALL_CLASSES,
-        "GLOW_COMPONENT": GLOW_COMPONENT,
-        "GLOW_DEF": GLOW_DEF,
-        "SOFT_CAP": SOFT_CAP,
-        "WEIGHT": _WEIGHT,
-    }

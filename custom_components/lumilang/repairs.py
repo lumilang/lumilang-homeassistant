@@ -11,6 +11,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import issue_registry as ir, selector
 import voluptuous as vol
 
+from . import document as documents
 from .const import DOMAIN
 from .designs import DESIGNS
 from .health import HEALTH, REPAIRED, UNFIT, candidates, kept, tile_at, with_tile
@@ -55,7 +56,6 @@ REFUSAL_KIND = {
     "too_deep": "limit",
     "slots": "limit",
     "no_memory": "memory",
-    "render": "memory",
     "parse": "unreadable",
     "dropped": "incomplete",
     "resubscribe": "incomplete",
@@ -73,11 +73,16 @@ def own_screen(report: dict[str, Any]) -> bool:
     return report.get("why") == "no_memory" and what not in SENT and not what.startswith("state/")
 
 
+def no_memory(report: dict[str, Any]) -> bool:
+    """Whether memory was short: the panel's own code for it, or what its renderer gave up with."""
+    return report.get("why") == "no_memory" or (report.get("why"), report.get("err")) == ("render", "ESP_ERR_NO_MEM")
+
+
 def refusal_key(report: dict[str, Any]) -> str:
     """The translation key for a refusal: a camera picture first, then a screen of the panel's own, then the code's
     kind."""
     what, why = report.get("what"), report.get("why")
-    kind = "image" if what == "image" else REFUSAL_KIND.get(str(why))
+    kind = "image" if what == "image" else REFUSAL_KIND.get("no_memory" if no_memory(report) else str(why))
     if own_screen(report):
         kind = "settings" if what == "settings" else "app"
     return f"{SCREEN_REFUSED}_{kind}" if kind else SCREEN_REFUSED
@@ -266,6 +271,7 @@ class BindingsFlow(RepairsFlow):
         self.design_id = design_id
         self.index: int | None = None
         self.rev: int | None = None  # the design's version the form named a tile of
+        self.told = False  # that a change by hand goes with the next answer
 
     async def _broken(self) -> dict[int, dict[str, Any]]:
         """Each broken tile's index and what is wrong with it: its own entity before a page or an action it goes to."""
@@ -339,9 +345,12 @@ class BindingsFlow(RepairsFlow):
             elif keep and answer.get("keep"):
                 fixed = kept(tile, Entity.of(st))
             if fixed or answer.get("remove"):
-                await store.async_update(self.design_id, {"spec": with_tile(design["spec"], self.index, fixed)})
-                return self.async_create_entry(data={})
-            errors = {"base": "pick_one"}
+                spec = with_tile(design["spec"], self.index, fixed)
+                if self.told or not await documents.async_lost(self.hass, spec):
+                    await store.async_update(self.design_id, {"spec": spec})
+                    return self.async_create_entry(data={})
+                self.told = True  # the next answer is a yes
+            errors = {"base": "by_hand" if self.told else "pick_one"}
         return self.async_show_form(
             step_id="broken" if not own else "gone" if why.get("gone") else "replace",
             data_schema=self._schema(tile, own, keep),

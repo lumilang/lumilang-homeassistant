@@ -1,0 +1,1 @@
+- A panel that still has older software keeps its screen working after Home Assistant restarts, and shows your design as soon as the panel is updated.

@@ -29,7 +29,7 @@ HISTORY_BYTES = 32 * 1024 * 1024
 # Looks back over the version before also where one is large: with the preset's own 256 KB a design of 1 MB took 15 MB.
 PACK = [{"id": lzma.FILTER_LZMA2, "preset": 0, "dict_size": 4 * 1024 * 1024}]
 FOLDER = (".storage", f"{DOMAIN}.design_versions")
-# {"versions": [{rev, saved, ...}], oldest first, "saves": all there were, "taken": those of the old store are in it}
+# {"versions": [{rev, saved, ...}], oldest first, "saves": all there were}
 type Kept = dict[str, Any]
 
 
@@ -114,34 +114,15 @@ class Versions:
                 kept["versions"] = [have[rev] for rev in sorted(have)]
                 kept["saves"] += not same  # one that takes another's place drops none
 
+        await self.async_change(key, change)
+
+    async def async_change(self, key: str, change: Callable[[Kept], None]) -> bool:
+        """`change` what is kept of a design. Whether the disk took it."""
         async with self._lock:
             try:
                 await self._hass.async_add_executor_job(self._change, key, change)
             except (WriteError, OSError) as err:
                 _LOGGER.error("A version of design %s could not be kept: %s", key, err)
-
-    async def async_take_over(self, old: dict[str, Kept]) -> bool:
-        """The versions of the one store all designs shared (up to 0.4.12), before those kept since. Whether every one
-        is on the disk now, so that store may go."""
-
-        def take(kept: Kept, was: Kept) -> None:
-            have = {v["rev"] for v in kept["versions"]}
-            more = [v for v in was["versions"] if v["rev"] not in have]
-            before = 0 if kept.get("taken") else max(0, was["saves"] - len(was["versions"]))
-            kept["taken"] = True
-            kept["versions"] = sorted([*kept["versions"], *more], key=lambda v: v["rev"])
-            kept["saves"] += before + len(more)
-
-        def run() -> None:
-            for key, was in old.items():
-                self._change(key, lambda kept, was=was: take(kept, was))  # type: ignore[misc]
-                self._read(key)
-
-        async with self._lock:
-            try:
-                await self._hass.async_add_executor_job(run)
-            except (WriteError, OSError, VersionsDamaged) as err:
-                _LOGGER.error("The designs' saved versions could not be taken over, tried again on a restart: %s", err)
                 return False
         return True
 

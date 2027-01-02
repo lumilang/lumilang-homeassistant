@@ -64,15 +64,29 @@ export function boardById(all: Board[], id: string | null | undefined): Board {
   return all.find((b) => b.id === id) ?? all.find((b) => b.id === recommended(all)) ?? all[0];
 }
 
-/** `board` as a panel showing design `designId` announces it: a catalogue board names no features, the panel does (mdi
- * icons, themes), and its glass (size, dpi, shape) is the one it draws on: the editor draws on that glass too. The
- * catalogue board is the fallback for a design no panel shows. */
-export function shownOn(board: Board, panels: Panel[], designId: string | undefined): Board {
-  const d = designId ? panels.find((p) => p.design_id === designId && p.display?.w && p.display.h)?.display : undefined;
+/** The panels that show design `designId` on a glass of another size than `board`, the one it was designed for. */
+export const otherSizes = (board: Board, panels: Panel[], designId: string | undefined): Panel[] =>
+  panels.filter((p) => designId && p.design_id === designId && p.display?.w && p.display.h && !sameGlass(p.display, board));
+
+/** Which panel a design is looked at on: the one picked, else, where no panel showing it has the size it was designed for, the first that shows it, so the
+ * editor counts the pages that hang on the wall. "": the size it was designed for. */
+export function viewedOn(board: Board, panels: Panel[], designId: string | undefined, picked?: string): string {
+  const others = otherSizes(board, panels, designId);
+  if (picked === "" || others.some((p) => p.panel_id === picked)) return picked!;
+  const own = panels.some((p) => p.design_id === designId && p.display?.w && p.display.h && sameGlass(p.display, board));
+  return own ? "" : others[0]?.panel_id ?? "";
+}
+
+/** `board`, the one a design was made for, as a panel of that size showing it announces it: a catalogue board names no
+ * features, the panel does (mdi icons, themes), and the dpi it draws at. `view`: a panel of another size to see it on. */
+export function shownOn(board: Board, panels: Panel[], designId: string | undefined, view?: string): Board {
+  const on = designId ? panels.filter((p) => p.design_id === designId && p.display?.w && p.display.h) : [];
+  const d = (on.find((p) => p.panel_id === view) ?? on.find((p) => sameGlass(p.display!, board)))?.display;
   return d ? onGlass(board, d) : board;
 }
 
-/** `board` with the glass a panel announced: its own size, dpi and shape, under the board's name. */
+/** `board` with the glass a panel announced: its own size, dpi and shape, under the board's name while it is that
+ * board's size, else named by its own: a model's name beside another size names two panels. */
 export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const caps = [...new Set([...(board.caps ?? []), ...(d.caps ?? [])])].sort();
   const shape = d.shape === "round" ? "round" : "rect";
@@ -80,7 +94,7 @@ export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const nodes = Math.max(d.nodes ?? 0, board.nodes); // a browser panel takes more widgets than a size alone says (HA-306)
   if (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && shape === board.shape && nodes === board.nodes) return caps.length ? { ...board, caps } : board;
   const glass: Glass = { w: d.w, h: d.h, dpi: d.dpi ?? board.dpi, shape, touch: board.touch, color: board.color, nodes, ...(caps.length ? { caps } : {}) };
-  return { ...customBoard(customId(glass), glass), name: board.name };
+  return { ...customBoard(customId(glass), glass), name: d.w === board.w && d.h === board.h ? board.name : customBoard("", glass).name };
 }
 
 /** The glass a screen file is drawn on: that of a panel showing it, as the panel announced it, else the one it was drawn
@@ -97,15 +111,17 @@ export function boardOfScreen(boards: Board[], panels: Panel[], screen: { file: 
 const sameGlass = (a: { w: number; h: number; shape?: string }, b: { w: number; h: number; shape?: string }) =>
   a.w === b.w && a.h === b.h && (a.shape === "round") === (b.shape === "round");
 
-/** The panels a design is shown on whose announced glass differs from `board`'s, when that is every one of them. */
-export function panelsOffGlass(design: { panels: string[] }, board: Board, panels: Panel[]): (Panel & { display: NonNullable<Panel["display"]> })[] {
-  const shown = panels.filter((p) => design.panels.includes(p.panel_id) && p.display?.w && p.display.h) as (Panel & { display: NonNullable<Panel["display"]> })[];
-  return shown.length && !shown.some((p) => sameGlass(p.display, board)) ? shown : [];
-}
 /** A panel's glass in words: `480 × 320 px`, then `round` (in the reader's language) where it is round. */
 export const glassWords = (d: { w: number; h: number; shape?: string }, round: string) => `${d.w} × ${d.h} px${d.shape === "round" ? `, ${round}` : ""}`;
+/** What a browser panel nobody has opened yet is taken for until it says its size: a tablet on the wall. */
+const TABLET: Glass = { w: 1280, h: 800, dpi: 96, shape: "rect" };
+
+/** Whether a panel's glass is known, or as good as. */
+export const hasGlass = (p: Panel): boolean => p.sized === false || !!(p.display?.w && p.display.h);
+
 /** The board a panel draws on: its own where the catalogue has it, else a custom glass of what it announced. */
 export function boardOfPanel(p: Panel, boards: Board[]): string {
+  if (p.virtual && p.sized === false) return customId(TABLET);
   const d = p.display!;
   const own = boards.find((b) => b.id === p.board);
   // Its catalogue board only where that is the glass it announced (not a rotated or overridden one).

@@ -1,7 +1,7 @@
 """builder_pairwise.py [--seed N]: the builder matrix, every pair of two axes' values at least once.
 
 Greedy: each round tries 400 random cases seeded with one uncovered pair and keeps the one covering most pairs. Seed 1
-gives 46 cases (the lower bound is 45, layouts times glasses); every fourth runs at phone width with touch.
+gives 28 cases (the lower bound is 25, glasses times themes); every fourth runs at phone width with touch.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import random
 import sys
 
 AXES = {
-    "layout": ["grid", "scroll", "carousel", "hero", "list", "split", "sections", "bedside", "focus"],
     "board": ["esp32_2432s024", "dlc35010r", "square480", "esp32_8048s070c", "amoled_143"],
     "pages": [1, 2, 3],
     "mix": ["lights", "mixed", "sensors", "big", "actions"],

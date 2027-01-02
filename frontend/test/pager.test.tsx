@@ -15,12 +15,12 @@ const names = () => screen.queryAllByRole("button").map((b) => b.getAttribute("a
 describe("the page keys", () => {
   it("are there only where a page is, and say which page is shown", () => {
     const view = render(pager({}));
-    expect(names()).toEqual(["Next screen"]);
+    expect(names()).toEqual(["Next page"]);
     view.rerender(pager({ at: 1, names: ["A", "Lights"] }));
-    expect(names()).toEqual(["Previous screen", "Next screen"]);
+    expect(names()).toEqual(["Previous page", "Next page"]);
     expect(screen.getByRole("status").textContent).toBe("Page 2 of 3: Lights");
     view.rerender(pager({ at: 2 }));
-    expect(names()).toEqual(["Previous screen"]);
+    expect(names()).toEqual(["Previous page"]);
     expect(screen.getByRole("status").textContent).toBe("Page 3 of 3");
     view.rerender(pager({ count: 1 }));
     expect(names()).toEqual([]);
@@ -29,15 +29,15 @@ describe("the page keys", () => {
   it("stand under the design where the room is narrow, so that it keeps the whole width", () => {
     const { container } = render(pager({ at: 1, under: true }));
     expect(container.querySelector(".pager")!.className).toContain("keys-under");
-    expect(names()).toEqual(["Previous screen", "Next screen"]);
+    expect(names()).toEqual(["Previous page", "Next page"]);
   });
 
   it("offer a new page on every page, once, and in the right key's place at the last", () => {
     const onPress = vi.fn(), add = { label: "Add page", onPress };
     const view = render(pager({ add }));
-    expect(names()).toEqual(["Next screen", "Add page"]);
+    expect(names()).toEqual(["Next page", "Add page"]);
     view.rerender(pager({ add, at: 2 }));
-    expect(names()).toEqual(["Previous screen", "Add page"]);
+    expect(names()).toEqual(["Previous page", "Add page"]);
     expect(screen.getByRole("button", { name: "Add page" }).className).toContain("page-key on");
     fireEvent.click(screen.getByRole("button", { name: "Add page" }));
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -52,12 +52,12 @@ describe("the page keys", () => {
   it("hand the focus to the other key when the one pressed goes at an end", () => {
     const turns: number[] = [];
     const view = render(pager({ at: 1, onTurn: (s) => turns.push(s) }));
-    const on = screen.getByRole("button", { name: "Next screen" });
+    const on = screen.getByRole("button", { name: "Next page" });
     on.focus();
     fireEvent.click(on);
     view.rerender(pager({ at: 2 }));
     expect(turns).toEqual([1]);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Previous screen" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Previous page" }));
   });
 });
 

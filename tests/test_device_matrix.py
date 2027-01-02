@@ -14,6 +14,7 @@ from custom_components.lumilang import icons
 from custom_components.lumilang.const import DN_DOC
 
 from .conftest import fire
+from .value_text import said
 
 pytestmark = pytest.mark.usefixtures("confirmed", "instant_setpoints")  # what asks first is test_asking.py's
 
@@ -25,7 +26,7 @@ ROWS = [
         "on",
         {"brightness": 128, "supported_color_modes": ["brightness"]},
         "50%",
-        ("t0.lvl", 80, "light.turn_on", {"brightness_pct": 80}),
+        ("t0.lvl", 204, "light.turn_on", {"brightness": 204}),
         "off",
     ),
     (
@@ -114,7 +115,7 @@ ROWS = [
         "number.volume",
         "30",
         {"min": 0, "max": 100, "step": 1},
-        30,
+        "30",
         ("t0.lvl", 40, "number.set_value", {"value": 40.0}),
         "35",
     ),
@@ -174,7 +175,7 @@ async def _change(hass, entity_id, state, attrs):
 @pytest.mark.parametrize(("entity_id", "state", "attrs", "says", "control", "later"), ROWS, ids=IDS)
 async def test_the_tile_says_what_ha_has(hass, mqtt_mock, panel_entry, entity_id, state, attrs, says, control, later):
     panel = await _show(hass, panel_entry, entity_id, state, attrs)
-    assert panel._state.get("t0.txt") == says
+    assert said(panel.screen["document"], panel._state) == (says or "")
 
 
 @pytest.mark.parametrize(
@@ -203,7 +204,7 @@ async def test_the_tile_follows_a_change_in_ha(
 ):
     panel = await _show(hass, panel_entry, entity_id, state, attrs)
     await _change(hass, entity_id, later, attrs)
-    assert panel._state.get("t0.txt") not in (None, says)
+    assert said(panel.screen["document"], panel._state) not in ("", says)
 
 
 @pytest.mark.parametrize(
@@ -217,7 +218,7 @@ async def test_unavailable_and_unknown_read_as_ha_says_them(
 ):
     panel = await _show(hass, panel_entry, entity_id, state, attrs)
     await _change(hass, entity_id, gone, attrs)
-    assert panel._state.get("t0.txt") == word
+    assert word in said(panel.screen["document"], panel._state)
 
 
 def _nodes(node):

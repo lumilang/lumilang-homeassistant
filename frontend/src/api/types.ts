@@ -1,7 +1,6 @@
 /* The editor's websocket contract with the integration: docs/api.md §1. */
-import type { CompilerInfo } from "../compile/index";
 import type { Wired, Wiring } from "../model/wiring";
-import type { Json } from "../compile/py";
+import type { Json, Obj } from "../compile/py";
 
 export type Size = "1x1" | "2x1" | "2x2";
 export const SIZES: Size[] = ["1x1", "2x1", "2x2"];
@@ -25,7 +24,7 @@ export interface Tile {
   entity?: string;
   tile?: string;
   size?: Size;
-  /** Its cell on a grid page, [column, row] from the top left (HA-50); unset, or taken, the first free one. */
+  /** Its cell, [column, row] from the top left of its page's first screen (HA-50); unset, or taken, the first free one. */
   at?: [number, number];
   name?: string;
   icon?: string;
@@ -60,26 +59,17 @@ export interface Tile {
   made?: { draft: string; at?: string };
 }
 
-/** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
- * strip, one tile a screen, a grid under its first tile drawn across the glass (hero), one scrolling column (list), the
- * first tile as tall as the page beside a grid (split), or one scrolling grid in groups under headings (sections). */
-export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside";
-export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside"];
-/** The layouts a person is offered ("one tile per page" read as one huge tile): `focus` is
- * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
- * glass still shows one tile a screen by itself (HA-58). */
-export const OFFERED: Layout[] = LAYOUTS.filter((l) => l !== "focus");
-/** The layouts that keep every tile on one screen and scroll it. */
-export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections"];
-
 export type Header = "status" | "title" | "none";
 
+export type Form = "wide" | "tall" | "list" | "one";
 export interface Page {
   title?: string;
-  /** Overrides the design's layout for this page. */
-  layout?: Layout;
-  /** A grid page's tiles grow over the cells it leaves free. */
-  fill?: boolean;
+  /** Its tiles grow over the cells it leaves free. */
+  fill?: boolean | "columns";
+  /** How its tiles stand where not in the grid: the first across the page or as high as it, one in a line, or one a page. */
+  form?: Form;
+  /** Its 1x1 tiles are keys in a row, as under a bedside page's clock (HA-47). */
+  keys?: boolean;
   tiles: Tile[];
 }
 
@@ -91,8 +81,9 @@ export interface Design {
   theme?: string;
   /** How every tile, sheet and alert is drawn: Standard, Material or Glass (styles.py); absent is Standard. */
   look?: string;
-  /** Unset: a grid (a round or narrow glass shows one tile a screen). */
-  layout?: Layout;
+  /** "flow", one document for every screen. */
+  layout?: string;
+  older?: boolean; // made by an older version and not saved since: MIGRATION(from 0.4.11, remove after 2027-07-01)
   /** The line over the grid: the panel's time (unset), the page's title, or nothing (HA-50). */
   header?: Header;
   area_id?: string | null;
@@ -141,16 +132,8 @@ export interface Finding {
   /** The tile's position in the design's flat order (all pages, in order). */
   index?: number;
   page?: number;
-  /** `layout_fallback` / `layout_budget`: the layout asked, what the board shows instead, and why. */
-  layout?: Layout | null;
-  to?: Layout;
-  why?: "touch" | "round" | "narrow";
-  /** `layout_budget`: the screens the page was cut into, and the tiles the first holds. */
-  pages?: number;
-  tiles?: number;
-  /** `shortened`: the size asked, and the size it's shown at. */
-  size?: Size;
-  fitted?: Size;
+  /** `by_hand`: the tile changed by hand; empty: what is around the tiles. */
+  name?: string;
   /** `binding_*`: the tile's input the check is about (wiring.py KIND_INPUTS' name: setpoint, brightness…). */
   binding?: string;
   /** `binding_missing`: the entity, its attribute or the action Home Assistant lacks. */
@@ -172,26 +155,22 @@ export interface LaidTile {
   rows: number;
   size: Size;
   shown_size: Size;
-  /** Shown smaller than asked, at `fitted`: as asked it's taller than the glass. */
-  short?: boolean;
-  fitted?: Size;
-  /** A split page's first tile: it holds the left of every row, as tall as the page. */
-  lead?: boolean;
-  /** On a filled screen: the columns and rows the tile holds of its own, before it grew over free cells. */
+  /** The columns and rows it holds of its own, before it grew over free cells. */
   seat?: [number, number];
+  /** Its slider or keys stand beside its name (the editor's own layout only). */
+  low?: boolean;
 }
 
 export interface LaidPage {
   page: number;
   title?: string;
-  /** The layout this screen is laid out in; absent when it is the glass's own (a grid, or focus on a round one). */
-  layout?: Layout;
-  /** A filled screen's rows, sharing the glass's height; absent: the glass's own. */
+  /** The columns this page has on this board, and the rows it is divided into (half rows where it has headings). */
+  columns?: number;
   rows?: number;
+  /** The board's size class: which of a node's `when` places it takes. */
+  shape?: string;
   tiles: LaidTile[];
 }
-
-export type Verdict = "fits" | "split" | "focus" | "scrolls";
 
 export interface Compiled {
   ok?: boolean;
@@ -200,23 +179,17 @@ export interface Compiled {
   pages: number;
   layout: LaidPage[];
   findings: Finding[];
-  verdict?: Verdict;
-  /** A touch glass that pages draws its dots under the grid: their strip, mm (`dots`), and whether it does. */
-  dots?: number | null;
-  dotted?: boolean;
-  /** A page of the screen has a title: the grid keeps air around it (HA-212). */
-  titled?: boolean;
-  /** The sheets its tiles bring, over every page (the editor's own layout only). */
-  sheets?: number;
-  /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */
-  rows_fit?: number;
-  tall?: Record<string, Partial<Record<Size, number>>>;
-  /** By tile index, the least rows and columns a drawn tile (`tile: lumilang`) is drawn whole in (HA-171). */
-  drawn?: Record<string, { rows: number; span: number }>;
   screen?: Screen | null;
   /** Each binding's type check, by tile (designs/compile; the integration's only). */
   wiring?: Wired[];
 }
+
+/** Devices for a picture that Home Assistant need not have (samples.py), and the Energy setup of it. */
+export interface EnergySetup { solar: string[]; grid: string[]; battery: string[]; devices: [string, string][] }
+/** What the editor reads of `designs/compiler`: the tile library in use (HA-10), each script's own service and fields (HA-25), and the
+ * glass's words in the house's language, its decimal mark and percent sign among them. */
+export interface CompilerInfo { texts?: Record<string, string>; library: { version: string; sha256: string } | null; scripts?: Record<string, Obj> }
+export interface Sample { states: Record<string, { state: string; attributes: object }>; energy?: EnergySetup }
 
 /** A compiled page as a panel is sent it: `values` are its bindings as they are now, `theme` its dn/lumilang/theme. */
 export interface Screen {
@@ -269,7 +242,9 @@ export interface SaveResult {
 }
 
 /** A design's saved versions (designs/history, lumilang-ha issue 247): newest first, the last `max` kept, `dropped` older saves gone. */
-export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean }
+export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean;
+  /** What it changed against the version before (design_changes.py); absent for the oldest kept. */
+  changes?: { what: "added" | "removed" | "renamed" | "moved" | "changed" | "pages" | "design_name" | "size" | "layout" | "colours" | "other"; n?: number; name?: string }[] }
 export interface DesignHistory { versions: DesignVersion[]; kept: number; saves: number; dropped: number; max: number }
 
 /** unknown: not heard for 3 minutes after saying online (the broker kept its "online"), or not heard at all yet. */
@@ -523,6 +498,8 @@ export interface ClaimReview {
   claim_id: string;
   source: "entry" | "link" | "token";
   name: string;
+  /** The name as the person wrote it, where a design gives `name`. */
+  title?: string | null;
   pads: ClaimPad[];
   /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
   existing: string[];
@@ -952,11 +929,12 @@ export interface Api {
   deleteTheme(id: string): Promise<void>;
   /**
    * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
-   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
+   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given. `sample`: devices
+   * drawn as if Home Assistant had them.
    */
   /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
   subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
-  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
+  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[]; sample?: Sample }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
   assign(designId: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
@@ -1047,11 +1025,8 @@ export interface Api {
   panelWake?(panelId: string): Promise<PanelWake>;
   setPanelWake?(panelId: string, sensors: string[], delay: number): Promise<void>;
   previewBundle(board: string): Promise<PreviewBundle>;
-  /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
-   * integration. */
+  /** Absent: no library to compare, no scripts to offer. */
   compiler?(): Promise<CompilerInfo>;
-  /** The outlines of icons `compiler` did not send, by name without `mdi:` (HA-280). */
-  outlines?(names: string[]): Promise<Record<string, string>>;
   /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
   wiring?(): Promise<Wiring>;
   /**

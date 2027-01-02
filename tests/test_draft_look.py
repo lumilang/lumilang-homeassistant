@@ -119,7 +119,7 @@ async def test_a_good_drawing_is_looked_at_and_left_as_it_is(looking, home):  # 
     assert said[-1]["looked"] == {"screen": made["screen"], "rounds": 1, "improved": False}
     assert ai.attachments[0]["media_content_id"].startswith(f"media-source://{DOMAIN}/")
     assert ai.attachments[0]["media_content_type"] == "image/png"
-    assert "twice" in ai.asked[1] and "447 x 266" in ai.asked[1] and "Sofa lamp" in ai.asked[1]
+    assert "twice" in ai.asked[1] and "447 x 264" in ai.asked[1] and "Sofa lamp" in ai.asked[1]
 
 
 async def test_a_change_replaces_the_screen_and_a_step_back_leads_to_before_the_wish(looking, home):  # noqa: F811

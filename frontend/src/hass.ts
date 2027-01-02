@@ -17,6 +17,8 @@ export interface HassEntityEntry {
   hidden?: boolean;
   entity_category?: string | null;
   translation_key?: string | null;
+  /** The decimals Home Assistant shows of it, where it or a person set them. */
+  display_precision?: number | null;
   /** The integration that made it. */
   platform?: string;
 }

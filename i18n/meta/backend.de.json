@@ -1468,6 +1468,17 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-06"
   },
+  "exceptions.design_older.message": {
+    "sha": "11bbd6f856fa",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
+  },
+  "exceptions.design_damaged.message": {
+    "sha": "37caab30a580",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "exceptions.design_newer.message": {
     "sha": "80f55d2997a5",
     "review": "machine",
@@ -2671,6 +2682,12 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-08"
   },
+  "config_panel.text.panel_too_old": {
+    "sha": "f95035f7bf5a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
+  },
   "config_panel.text.first_display": {
     "sha": "77343603b0dc",
     "review": "machine",
@@ -3147,5 +3164,17 @@
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-31"
+  },
+  "issues.bindings_broken.fix_flow.error.by_hand": {
+    "sha": "416b33f68c8a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
+  },
+  "config_panel.panel.too_much": {
+    "sha": "e9d531a02445",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2027-01-01"
   }
 }

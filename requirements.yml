@@ -46,10 +46,11 @@ requirements:
 
   - id: HA-7
     title: "A screen is composed from a layout template filled with widgets"
-    status: next
+    status: obsolete
     kind: capability
     projects: [ha]
     depends_on: [HA-5, HA-10]
+    superseded_by: [HA-311]
     text: requirements/HA-7.md
 
   - id: HA-8
@@ -165,10 +166,11 @@ requirements:
 
   - id: HA-24
     title: "A design chooses how its pages are laid out (grid, scroll, carousel, focus) in the editor, and a board that cannot have the choice says so"
-    status: done
+    status: obsolete
     kind: capability
     projects: [ha]
     depends_on: [HA-3, HA-4, HA-22]
+    superseded_by: [HA-311]
     text: requirements/HA-24.md
 
   - id: HA-25
@@ -261,14 +263,15 @@ requirements:
 
   - id: HA-46
     title: "Any tile can take a whole page: a switch is one key the size of the glass, a thermostat its room temperature with its modes"
-    status: next
+    status: obsolete
     kind: capability
     projects: [ha]
     depends_on: [HA-7]
+    superseded_by: [HA-311]
     text: requirements/HA-46.md
 
   - id: HA-47
-    title: "A bedside page shows the panel's own time as large as the glass allows, with up to three round keys under it"
+    title: "A bedside page shows the panel's own time as large as the glass allows, over its tiles"
     status: next
     kind: capability
     projects: [ha]
@@ -276,7 +279,7 @@ requirements:
     text: requirements/HA-47.md
 
   - id: HA-48
-    title: "A new design is set up in two guided steps, layout and style then devices, each drawn by the panel's renderer"
+    title: "A new design is set up in two guided steps, style then devices, each drawn by the panel's renderer"
     status: obsolete
     kind: capability
     projects: [ha]
@@ -293,11 +296,11 @@ requirements:
     text: requirements/HA-49.md
 
   - id: HA-50
-    title: "A page is a fixed grid sized to the glass, its tiles placed in cells, under a one-line header that takes no row"
+    title: "A page's tiles find their places on each screen under a one-line header that takes no row"
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-7, HA-22, HA-40, UI-57, UI-89]
+    depends_on: [HA-22, HA-40, UI-57, UI-89]
     text: requirements/HA-50.md
 
   - id: HA-51
@@ -341,7 +344,7 @@ requirements:
     text: requirements/HA-57.md
 
   - id: HA-58
-    title: "A new design's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on its glass"
+    title: "A new design's first step offers promoted store designs, creating one with AI, and the person's own devices, each drawn on its glass"
     status: next
     kind: capability
     projects: [ha]
@@ -365,7 +368,7 @@ requirements:
     text: requirements/HA-60.md
 
   - id: HA-61
-    title: "A tile dragged on the glass is drawn whole under the pointer, the place under it is marked and held, and it may land on cells it covers"
+    title: "A tile dragged on the glass is drawn whole under the pointer, the place under it is marked and held"
     status: next
     kind: capability
     projects: [ha]
@@ -792,7 +795,7 @@ requirements:
     text: requirements/HA-121.md
 
   - id: HA-122
-    title: "In the editor a selected tile has a visible remove control, the layout is never folded away, and a widget is named as one"
+    title: "In the editor a selected tile has a visible remove control, and a widget is named as one"
     status: next
     kind: capability
     projects: [ha]
@@ -844,9 +847,10 @@ requirements:
 
   - id: HA-137
     title: "A size choice the layout does not allow is disabled, with the reason given once above the choices"
-    status: next
+    status: obsolete
     kind: capability
     projects: [ha]
+    superseded_by: [HA-311]
     text: requirements/HA-137.md
 
   - id: HA-138
@@ -1195,10 +1199,11 @@ requirements:
 
   - id: HA-212
     title: "A page title has air around it, taken from what the rows leave over, and the rows stay"
-    status: done
+    status: obsolete
     kind: capability
     projects: [ha]
     depends_on: [HA-211]
+    superseded_by: [HA-311]
     text: requirements/HA-212.md
 
   - id: HA-213
@@ -1465,6 +1470,22 @@ requirements:
     depends_on: [HA-46, HA-110]
     text: requirements/HA-310.md
 
+  - id: HA-311
+    title: "A design is one document that every screen draws"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1, HA-50, HA-110, HA-310]
+    text: requirements/HA-311.md
+
+  - id: HA-312
+    title: "The editor says what changed, finds a device by its kind, and draws on the panel that was ticked"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-17, HA-211]
+    text: requirements/HA-312.md
+
   - id: HA-313
     title: "A change is tried with the last released version of the other side before it is merged, from nothing and over an update"
     status: done
@@ -1472,6 +1493,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-109]
     text: requirements/HA-313.md
+
+  - id: HA-315
+    title: "The editor never waits for Home Assistant"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1, HA-311]
+    text: requirements/HA-315.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

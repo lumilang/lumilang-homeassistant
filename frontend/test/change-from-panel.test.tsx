@@ -37,7 +37,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const PANEL: Panel = { panel_id: "p1", device_id: "dev1", name: "Wall", area_id: "kitchen", status: "online", board: "dlc35010r", design_id: null, display: { w: 480, h: 320, dpi: 165, shape: "rect" } as any };
 const ROOM: Shown = { theme: "ha_dark", look: "standard", pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }, { entity: "switch.coffee" }, { entity: "cover.kitchen_blind" }] }] };
-const OWN: Shown = { theme: "ha_dark", layout: "list", pages: [
+const OWN: Shown = { theme: "ha_dark", pages: [
   { title: "Work", tiles: [{ entity: "light.kitchen_ceiling", size: "2x2", name: "Main" }, { tile: "clock" }, { tile: "page", page: 1 }] },
   { title: "Evening", tiles: [{ entity: "light.living_floor", size: "2x1" }] },
 ] };
@@ -92,7 +92,7 @@ describe("a new design for a panel starts from what is on it (HA-299)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Living room TV" }));
     fireEvent.click(screen.getByRole("button", { name: "Add Front door" }));
     const d = await finish(api);
-    expect(d.layout).toBe("list");
+    expect(d.layout).toBe("flow");
     expect(d.pages.map((p) => [p.title, p.tiles.map((x) => x.entity ?? x.tile)])).toEqual([
       ["Work", ["clock", "page"]], ["Evening", ["light.living_floor", "media_player.living_tv"]], ["Hallway", ["lock.front_door"]],
     ]);

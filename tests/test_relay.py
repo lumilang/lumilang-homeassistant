@@ -1045,7 +1045,7 @@ async def test_hello_names_the_installation_without_its_id_and_the_hub_says_a_li
     assert unnamed["error"]["code"] == "unknown_link"
 
 
-async def test_every_page_goes_up_as_a_document_of_its_own(ws, hass, cloud):
+async def test_every_page_goes_up_in_one_document(ws, hass, cloud):
     tiles = [{"entity": f"light.l{n}"} for n in range(40)]
     design = await hass.data[DESIGNS].async_create(
         {
@@ -1058,8 +1058,7 @@ async def test_every_page_goes_up_as_a_document_of_its_own(ws, hass, cloud):
     await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind="trial", design_id=design["id"])
     sent = asked(cloud, proto.LINK_CREATE)["pad"]
     assert pad_problem(sent) is None
-    assert shown["pad"]["documents"] == len(sent["documents"]) > 1
-    assert [d["slug"] for d in sent["documents"]] == [f"page-{n}" for n in range(1, len(sent["documents"]) + 1)]
+    assert shown["pad"]["documents"] == len(sent["documents"]) == 1
     ids = json.dumps(sent["sidecar"]["bindings"])
     assert all(f"light.l{n}" in ids for n in range(40))
 

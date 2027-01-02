@@ -138,9 +138,6 @@ def test_a_robots_2x2_tile_is_two_texts_and_a_tone_with_a_key_each_on_a_touch_gl
     eid, entities = _robot(domain, 7 if domain == "lawn_mower" else VACUUM_ALL)
     screen = _compile(eid, entities, glass)
     _ok(screen)
-    if glass.shape == "round":  # three 9 mm keys and their gaps are wider than either round face's tile: the 1x1 tile
-        assert "t0.battery" not in screen["bindings"]
-        return
     assert set(screen["bindings"]) == {"t0.state", "t0.battery", "t0.tone"}
     assert set(screen["actions"]) == ({"t0.go", "t0.stop", "t0.dock"} if glass.touch else set())
 

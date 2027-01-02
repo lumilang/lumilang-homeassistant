@@ -5,6 +5,8 @@ import { Icon } from "./Icon";
 
 /** What the keys beside a design take of the width and the row under it of the height, in px (styles.ts `.pager`): in a narrow room both are smaller. */
 export const pagerRoom = (small: boolean, turns: boolean, adds = false) => ({ w: turns ? 2 * (small ? 46 : 56) : 0, h: small && adds ? 48 : 32 });
+/** What the row with the keys at its ends takes of the height (`under`, small keys, with the key to add a page). */
+export const UNDER_ROOM = 74;
 /** Below this width of the room it stands in the keys are small (styles.ts: the same number). */
 export const PAGER_SMALL = 560;
 

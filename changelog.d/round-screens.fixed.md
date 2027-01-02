@@ -1,0 +1,1 @@
+- Round panels: nothing is cut off by the edge any more. The name stands over the control in the middle, and at most five page dots show where you are.

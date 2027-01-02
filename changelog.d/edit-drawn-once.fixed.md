@@ -1,0 +1,1 @@
+- After an edit in the editor, the picture no longer moves by a hair when Home Assistant answers.

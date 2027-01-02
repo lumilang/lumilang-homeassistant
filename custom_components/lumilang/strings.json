@@ -712,6 +712,12 @@
     "design_conflict": {
       "message": "“{name}” was saved elsewhere (version {rev})."
     },
+    "design_older": {
+      "message": "“{name}” was saved by an older release. Update LumiLang to version {version} first, then to this one: nothing is lost."
+    },
+    "design_damaged": {
+      "message": "“{name}” is damaged in Home Assistant's storage and cannot be shown. It is kept as it is. Restore a backup to get it back."
+    },
     "design_newer": {
       "message": "“{name}” was saved by a newer release (format {format}). Update the integration to open it."
     },
@@ -1001,7 +1007,7 @@
       "message": "The list of what the design needs is not valid: {reason}. Correct it in the file and paste it again."
     },
     "connect_bad_mapping": {
-      "message": "The devices cannot be connected like this: {reason}. Choose the devices once more in the sheet."
+      "message": "The devices cannot be connected like this: {reason}. Choose the devices once more."
     },
     "timers_overlap": {
       "message": "Dim after ({dim} min) has to be shorter than Off after ({off} min): the panel turns the screen off first and would drop the dim. Set Off after to 0 (never) or to a later time."
@@ -1060,7 +1066,7 @@
     },
     "screen_refused": {
       "title": "{panel} refused its screen",
-      "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** {panel} could not show its screen as Home Assistant sent it. It keeps its previous screen, or it says \"This screen could not be shown\".\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",
@@ -1139,7 +1145,8 @@
           }
         },
         "error": {
-          "pick_one": "Pick one of these."
+          "pick_one": "Pick one of these.",
+          "by_hand": "This tile was changed by hand in the design's file, and that change goes when the repair makes the tile again. The version before stays in the design's history. Submit again to go on."
         },
         "abort": {
           "fixed": "Nothing on this design is broken any more."
@@ -1152,11 +1159,11 @@
     },
     "screen_refused_limit": {
       "title": "{panel} refused a screen too large for it",
-      "description": "**Why:** the screen is larger or nests deeper than {panel} accepts, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen is larger or nests deeper than {panel} accepts. It keeps its previous screen, or it says \"This screen could not be shown\".\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
     "screen_refused_memory": {
       "title": "{panel} has too little memory free for its screen",
-      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This notice goes away by itself once the panel shows a design again or restarts."
+      "description": "**Why:** the screen needs more memory than {panel} has free. It keeps its previous screen, or it says \"This screen could not be shown\".\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This notice goes away by itself once the panel shows a design again or restarts."
     },
     "screen_refused_settings": {
       "title": "{panel} could not open Settings: too little memory free",
@@ -1168,7 +1175,7 @@
     },
     "screen_refused_unreadable": {
       "title": "{panel} could not read its screen",
-      "description": "**Why:** the screen reached {panel} in a form it cannot read, so it keeps its previous screen.\n\n**Fix:** update LumiLang and the panel's firmware so their versions match. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen reached {panel} in a form it cannot read. It keeps its previous screen, or it says \"This screen could not be shown\".\n\n**Fix:** update LumiLang and the panel's firmware so their versions match. This repair closes itself when the panel reports a screen built."
     },
     "screen_refused_incomplete": {
       "title": "{panel} received its screen incomplete",
@@ -1227,6 +1234,7 @@
   "config_panel": {
     "panel": {
       "empty": "Nothing to show yet",
+      "too_much": "This design needs {percent} % of what a panel can hold. Put some of its tiles into a second design.",
       "no_room": "Pick a room for this panel on its device page in Home Assistant, or a design under Displays.",
       "empty_room": "{area} has no devices yet. Add some to the room in Home Assistant, or pick a design for this panel under Displays.",
       "position": "Position",
@@ -1323,6 +1331,7 @@
       "fp_deleted": "{deleted} setup records this Home Assistant sent were deleted.",
       "fp_deleted_pending": "{deleted} setup records this Home Assistant sent were deleted; {failed} could not be reached yet and are deleted as soon as the service answers (Home Assistant tries every hour).",
       "first_display": "Clock (sample)",
+      "panel_too_old": "{panel} needs newer software to show this design. It updates itself when it is connected to the internet, usually within an hour; \"Install update\" in LumiLang does it at once. Until then it shows what it showed before.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang panel",
       "panel_in_room": "{area} panel",

@@ -103,24 +103,6 @@ try {
   });
   await page.context().close();
 
-  const strip = await open("stress30&layout=scroll");
-  await check("Edit layout: a finger on the grip of a scrolling page resizes the tile, seen whole, and scrolls nothing", async () => {
-    const tile = strip.page.locator(S('.glass .tile.hit[data-index="3"]'));
-    await strip.touch.tap(await centre(tile));
-    await settle(strip.page);
-    const grip = await centre(strip.page.locator(S(".glass .tile.hit.sel .handle"))), touches = () => strip.page.evaluate(() => window.__touched);
-    await strip.page.evaluate(() => {
-      const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render"), was = c._panel.touch;
-      window.__touched = 0;
-      c._panel.touch = (...a) => { window.__touched++; return was.apply(c._panel, a); };
-    });
-    await strip.touch.drag(grip, [grip[0], grip[1] + 90], { hold: 0, steps: 14 });
-    await settle(strip.page, 600);
-    assert.equal(await touches(), 0, "the renderer was given no finger");
-    assert.match(await tile.getAttribute("aria-label"), /2×2/);
-  });
-  await strip.page.context().close();
-
   const paged = await open("layout_pages");
   const spot = (dx, dy) => paged.page.evaluate(([dx, dy]) => { const r = document.querySelector("lumilang-displays").shadowRoot, d = [...r.querySelectorAll(".glass .page-dots button")].map((b) => b.getBoundingClientRect()); const at = dx < 0 ? d[0] : dx > 9 ? d[d.length - 1] : d[dx]; return [at.x + at.width / 2 + (dx < 0 || dx > 9 ? dx : 0), at.y + at.height / 2 + dy]; }, [dx, dy]);
   const screen = () => paged.page.evaluate(() => { const r = document.querySelector("lumilang-displays").shadowRoot; return [r.querySelector("[data-screen]").dataset.screen, r.querySelector('.page-dots [aria-current="page"]').getAttribute("aria-label").replace(/:.*/, ""), !!r.querySelector('button[aria-label="Undo"]:not([disabled])')].join(" | "); });
@@ -142,7 +124,7 @@ try {
       await settle(paged.page, 500);
       assert.ok((await screen()).startsWith(`${to} | `), `${key}: ${await screen()}`);
     }
-    assert.match(await screen(), /Page 1 of 4/);
+    assert.match(await screen(), /[Pp]age 1 of 5/);
   });
   await check("a design of one page keeps the glass's size from Edit layout to Try it, and a press beside the glass selects nothing", async () => {
     const one = await open("kitchen");
@@ -169,21 +151,21 @@ try {
       if (mode === "Try it") { await paged.page.locator(S('button:has-text("Try it")')).click(); await settle(paged.page, 1800); }
       let s = await at();
       beside(s);
-      assert.match(s.say, /Page 1 of 4/, mode);
+      assert.match(s.say, /[Pp]age 1 of 5/, mode);
       assert.equal(s.back, undefined, "no way back from the first");
       await tap(s.on);
       s = await at();
       beside(s);
-      assert.match(s.say, /Page 2 of 4/, mode);
+      assert.match(s.say, /[Pp]age 2 of 5/, mode);
       await tap(s.back);
-      assert.match((await at()).say, /Page 1 of 4/, mode);
+      assert.match((await at()).say, /[Pp]age 1 of 5/, mode);
     }
     await paged.page.evaluate(() => { window.__old = window.__trySend; });
     await paged.page.evaluate(() => window.__trySend("dn/lumilang/patch", JSON.stringify({ page: 2 }))); // a page tile was tapped: the session turns
     await settle(paged.page, 700);
-    assert.match((await at()).say, /Page 3 of 4/, "the row follows the session");
+    assert.match((await at()).say, /[Pp]age 3 of 5/, "the row follows the session");
     await tap((await at()).on);
-    assert.match((await at()).say, /Page 4 of 4/, "and the key goes on from there");
+    assert.match((await at()).say, /[Pp]age 4 of 5/, "and the key goes on from there");
     await paged.page.locator(S('button:has-text("Edit layout")')).click();
     await settle(paged.page, 700);
     await paged.page.locator(S('button:has-text("Try it")')).click();
@@ -197,7 +179,7 @@ try {
 
   const big = await open("stress30");
   await check("Edit layout: a finger keeps the grip while its tile goes to another row, and the size it showed is the one made", async () => {
-    const tile = big.page.locator(S('.glass .tile.hit[data-index="2"]')), y = async () => Math.round((await tile.boundingBox()).y);
+    const tile = big.page.locator(S('.glass .tile.hit[data-index="3"]')), y = async () => Math.round((await tile.boundingBox()).y);
     await big.touch.tap(await centre(tile));
     await settle(big.page);
     const at = await y(), b = await tile.boundingBox(), grip = await centre(big.page.locator(S(".glass .tile.hit.sel .handle")));

@@ -24,6 +24,7 @@ ANNOUNCE = {
     "remote": True,
     "virtual": True,
     "plugins": [],
+    "caps": ["mdi", "tint_state", "while"],  # as the browser's renderer announces
     "display": {"w": 800, "h": 480, "dpi": 133, "shape": "rect", "touch": True, "color": "rgb565"},
 }
 

@@ -1,6 +1,6 @@
 """The builder as a person uses it: a display made through the wizard and the editor in Chrome, saved, then
 checked on an emulated panel of each glass. Smoke cases on every run; E2E_BUILDER=full runs the pairwise matrix
-of layout, glass, pages, devices, style and language (tests/e2e/builder_pairwise.py, seed 1: 46 cases).
+of glass, pages, devices, style and language (tests/e2e/builder_pairwise.py, seed 1: 28 cases).
 
 Each case: no console error or failed request; the saved design reopens the same; the editor asks HA for the
 document with the features its panel announces (what the glass then draws); HA's compile finds no error; the panel
@@ -31,7 +31,7 @@ from panel_emulator import find_node
 STATIC = "/lumilang_static/"  # frontend.py STATIC: where the editor, the renderer and their files are served
 
 I18N = ROOT / "frontend" / "src" / "i18n"
-CAPS = "mdi,tint_state,theme,state_stamp"
+CAPS = "mdi,tint_state,theme,state_stamp,while"
 GLASS = {  # the case's board: the display its emulated panel announces, and its id when the catalogue has one
     "esp32_2432s024": ("320x240@167", "esp32_2432s024"),
     "dlc35010r": ("480x320@165", "dlc35010r"),
@@ -50,7 +50,6 @@ TOGGLE = ("light", "switch", "input_boolean", "fan")
 SMOKE = [
     {
         "case": "s1",
-        "layout": "grid",
         "board": "dlc35010r",
         "pages": 2,
         "mix": "mixed",
@@ -60,7 +59,6 @@ SMOKE = [
     },
     {
         "case": "s2",
-        "layout": "scroll",
         "board": "esp32_2432s024",
         "pages": 1,
         "mix": "lights",
@@ -70,7 +68,6 @@ SMOKE = [
     },
     {
         "case": "s3",
-        "layout": "sections",
         "board": "amoled_143",
         "pages": 1,
         "mix": "sensors",
@@ -216,10 +213,6 @@ class Person:
                 for field, value in zip(("w", "h", "dpi"), (*size.split("x"), dpi.split(":")[0]), strict=False):
                     self.page.locator(f"#df-c-{field}").fill(value)
         self.press(self.button(self.t("setup.next")), 1500)
-        if self.case["layout"] != "focus":
-            self.press(
-                self.page.get_by_role("radio", name=self.t(f"layout.{self.case['layout']}"), exact=True).first, 300
-            )
         style = "ha" if self.case["theme"] == "custom" else self.case["theme"]
         self.press(self.page.get_by_role("radio", name=self.t(f"inspector.theme.{style}"), exact=True).first, 300)
         self.press(self.button(self.t("setup.next")), 1500)
@@ -279,7 +272,7 @@ def _design(ha, design_id: str) -> dict[str, Any]:
     return {k: v for k, v in d.get("design", d).items() if k not in ("rev", "updated", "updated_at")}
 
 
-@pytest.mark.parametrize("case", cases(), ids=lambda c: f"{c['case']}-{c['layout']}-{c['board']}-{c['lang']}")
+@pytest.mark.parametrize("case", cases(), ids=lambda c: f"{c['case']}-{c['board']}-{c['lang']}")
 def test_a_display_made_in_the_builder_works_on_its_panel(stack, ha, chrome, glasses, case):  # noqa: F811
     panel = glasses[case["board"]]
     person = Person(chrome, stack, ha, case)

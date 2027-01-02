@@ -20,7 +20,7 @@ function open(tile: Tile, lang = "en") {
   const design = { id: "d", name: "n", board: "dlc35010r", rev: 1, panels: [], pages: [{ tiles: [tile] }] } as unknown as Design;
   render(<Ctx.Provider value={{ t: translator(lang), hass, boards: FALLBACK_BOARDS } as unknown as AppCtx}>
     <Inspector design={design} board={boardById(FALLBACK_BOARDS, "dlc35010r")} compiled={compiled} panels={[]} selected={{ index: 0, tile }}
-      onTile={onTile} onChangeEntity={() => {}} onRemove={() => {}} onDesign={() => {}} page={0} onPageLayout={() => {}} onPanels={() => {}} />
+      onTile={onTile} onChangeEntity={() => {}} onRemove={() => {}} onDesign={() => {}} page={0} pageNo={(at) => at + 1} shown={{ n: 1, of: 1 }} onPanels={() => {}} />
   </Ctx.Provider>);
   return onTile;
 }

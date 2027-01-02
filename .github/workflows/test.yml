@@ -73,8 +73,8 @@ jobs:
           path: |
             ${{ runner.temp }}/equiv/result.json
             ${{ runner.temp }}/board/result.json
-  # The editor's own compiler (frontend/src/compile) against designs/compile: every fixture design on every board, the
-  # document byte for byte (scripts/browser_compiler.py; display-fleet HA-1's drift guard).
+  # What the editor takes from the integration is the integration's: the tables its layout and its tiles are made from
+  # (scripts/browser_compiler.py; display-fleet HA-1's drift guard), the themes and the weather screen.
   parity:
     runs-on: *runner
     timeout-minutes: 8
@@ -89,20 +89,8 @@ jobs:
       # The vendored lumilang-theme (the editor's custom themes) is lumilang-tools' at the pinned commit, unchanged.
       - run: python scripts/lumilang_theme.py --check
       - run: python scripts/weather_screen.py --check
-      - run: python scripts/browser_compiler.py --parity "$RUNNER_TEMP/parity"
       # Every document the integration builds holds no old value form: built once here, not in each pytest job.
       - run: python -m pytest -q -p no:cacheprovider -m documents tests/test_leftovers.py
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --include=dev
-        working-directory: frontend
-      - run: npm run parity
-        working-directory: frontend
-        env:
-          PARITY: ${{ runner.temp }}/parity
   # display-fleet HA-1: an edit to the glass and its outlines in headless Chromium, on the pinned renderer (frontend/perf).
   # The checks of the old single job in five parts on a machine each (frontend/perf/parts.json, balanced by the measured seconds;
   # part.mjs runs one part's commands in order; tests/test_perf_split.py holds every check to a part). Checks that time
@@ -130,6 +118,11 @@ jobs:
       - run: sh perf/bundle.sh
       # `npm run perf` builds this too; the other checks serve it.
       - run: npx vite build --config perf/vite.config.ts
+      # The integration these checks ask (tests/perf_house.py); the same environment as equivalence and parity.
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+        with:
+          python-version: "3.14"
+          requirements: tests/requirements/ha-2026.9.txt
       - run: node perf/part.mjs ${{ matrix.part }}
       # Screenshots (most of up to 27 MB), reports and logs, for a person reading a failure: one artifact a part.
       - if: failure()

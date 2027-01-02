@@ -16,7 +16,7 @@ import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { Dialog } from "../ui/Dialog";
 import { groupOf as pageGroup, inOrder, pageNames, pageShown, namedBy, pagesOf, placesOf, stateShowing, tagged, toldApart, wayTo, type Off } from "./connectPlaces";
 import { OffArrow, PartsOverlay, points } from "./ConnectParts";
-import { Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, shownValue, valueChoices, words, toLine } from "./ConnectPickers";
+import { nameFrom, Pick, ReadPicker, ShareOf, buttonChoices, controlLabel, saidOf, shownValue, valueChoices, words, toLine } from "./ConnectPickers";
 import { Icon } from "../ui/Icon";
 import { Pager, pagerRoom } from "../ui/Pager";
 import { useAskPictures } from "../ui/AskPictures";
@@ -139,6 +139,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
 
   const allowed = Object.keys(mapping?.controls ?? {});
   const docId = typeof (check?.document as any)?.id === "string" ? (check!.document as any).id as string : "";
+  const suggested = nameFrom(docId || "screen");
   const newFile = pasted || (!source?.file && !panels.find((p) => p.panel_id === source?.panel_id)?.file);
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
@@ -193,7 +194,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     setBusy(true);
     setNote(null);
     try {
-      const r = await ask((pictures) => api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || docId || "screen", mapping, allow: allowed, pictures }));
+      const r = await ask((pictures) => api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || suggested, mapping, allow: allowed, pictures }));
       if (!r) return;
       const where = { panel: target?.name ?? panel, file: r.file };
       onDone?.();
@@ -321,8 +322,8 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
     const spec = mapping?.values[n.key];
     const fit = fitText(spec);
     const shows = check?.values[n.key];
-    const title = needTitle(n), entity = entityOf(spec), have = hass?.states[entity]?.attributes?.unit_of_measurement;
-    const value = shows === undefined || shows === null ? "" : `${shownValue(shows, hass?.language).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
+    const title = needTitle(n), entity = entityOf(spec), st = hass?.states[entity], have = st?.attributes?.unit_of_measurement;
+    const value = shows === undefined || shows === null ? "" : `${(st && shows === st.state ? saidOf(hass!, st) : shownValue(shows, hass?.language)).slice(0, 24)}${n.unit ? ` ${n.unit}` : ""}`;
     const share = have === "%" && n.unit && n.unit !== "%" && typeof spec === "object" && spec.scale?.length === 4;
     return row(n.key, title, entity ? nameOf(entity) : n.own_source ? t("connect.own_source") : "", value, () => (
       <div class="crow-body" data-port={n.key}>
@@ -477,7 +478,7 @@ export function ConnectSheet({ source, board, panels, onClose, onDone }: { sourc
                 </select>
               </label>}
               {newFile && <label class="fld grow"><span class="lbl">{t("adopt.name")}</span>
-                <input value={name} placeholder={docId || "screen"} maxLength={80} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} /></label>}
+                <input value={name} placeholder={suggested} maxLength={80} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} /></label>}
             </div>
           )}
           {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}

@@ -114,6 +114,7 @@ class BindingHealth:
             return
         from .websocket import _loaded
 
+        await self.hass.data[DESIGNS].async_renew()
         designs = self.hass.data[DESIGNS].list()
         broken = {d["id"]: found for d in designs if (found := await self.async_check(d))}
         shown = {p.design for p in _loaded(self.hass) if p.design}
@@ -163,6 +164,8 @@ def _offer(st: Any) -> Any:
         st.state == STATE_UNAVAILABLE,
         a.get("supported_features"),
         str(a.get("supported_color_modes")),
+        a.get("friendly_name"),
+        a.get("icon"),
         frozenset(a),
     )
 
@@ -186,6 +189,8 @@ def tile_at(spec: dict[str, Any], index: int) -> dict[str, Any] | None:
 def with_tile(spec: dict[str, Any], index: int, tile: dict[str, Any] | None) -> dict[str, Any]:
     """`spec` with its flat `index`th tile replaced by `tile`, or without it."""
     spec = copy.deepcopy(spec)
+    if "document" in spec:
+        spec["pages"] = pages_of(spec)  # put into its document when it is saved
     n = 0
     for page in pages_of(spec):
         tiles = page.get("tiles") or []

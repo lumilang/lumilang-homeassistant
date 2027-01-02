@@ -10,6 +10,12 @@
   ]
  },
  "bindings": {
+  "t0.lvl": {
+   "as": "number",
+   "attribute": "brightness",
+   "default": 0,
+   "entity_id": "light.kitchen"
+  },
   "t0.on": {
    "as": "number",
    "default": 0,
@@ -26,94 +32,50 @@
     "on": 1
    }
   },
-  "t0.txt": {
-   "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "light.kitchen",
+   "map": {
+    "on": "On",
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
   "classes": {
-   "big": {
-    "color": "fg",
-    "font": "title"
-   },
    "chip": {
     "background-color": "surface-2",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
-   },
-   "dot": {
-    "background-color": "fg",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
-   },
-   "feature": {
-    "background-color": "surface-2",
-    "border-radius": "4.5mm",
-    "color": "fg",
-    "font": "icon",
-    "height": "9mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "9mm"
    },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
    },
-   "fill_light": {
-    "background-color": "light",
-    "border-radius": "2mm"
-   },
-   "fill_shade": {
-    "background-color": "shade",
-    "border-radius": "2mm"
-   },
    "glyph": {
     "color": "muted",
-    "font": "icon"
-   },
-   "glyph_key": {
-    "font": "icon"
+    "font": "icon",
+    "tint": "muted"
    },
    "head": {
     "border-radius": "2mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "key": {
-    "background-color": "surface-2",
-    "border-radius": "1.5mm",
-    "color": "fg",
-    "font": "label",
-    "height": "7mm",
-    "states": {
-     "checked": {
-      "background-color": "accent",
-      "background-opacity": 20
-     },
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    }
+    ]
    },
    "lit": {
-    "color": "bg"
+    "color": "bg",
+    "tint": "bg"
    },
    "name": {
     "color": "fg",
     "font": "label"
-   },
-   "rail": {
-    "background-color": "surface-2",
-    "border-radius": "2mm"
    },
    "state": {
     "color": "muted",
@@ -123,34 +85,18 @@
     "color": "fg",
     "font": "title"
    },
-   "step": {
-    "background-color": "surface-2",
-    "border-radius": "3.5mm",
-    "color": "fg",
-    "font": "icon",
-    "height": "7mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "7mm"
-   },
    "tile": {
     "background-color": "surface-1",
     "border-color": "outline",
     "border-radius": "2.5mm",
     "border-width": 1,
     "padding": "1.5mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "title": {
-    "color": "fg",
-    "font": "title"
+    ]
    },
    "tone_cool": {
     "background-color": "cool"
@@ -175,10 +121,6 @@
    },
    "tone_water": {
     "background-color": "water"
-   },
-   "trace": {
-    "stroke-color": "accent",
-    "stroke-width": 2
    }
   },
   "components": {
@@ -186,7 +128,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "align": "center",
@@ -196,14 +139,15 @@
        "align": "center",
        "children": [
         {
+         "alt": "icon",
          "class": [
           "glyph",
           "{tone > 0 ? 'lit' : ''}"
          ],
-         "text": {
+         "src": {
           "param": "icon"
          },
-         "type": "label"
+         "type": "image"
         }
        ],
        "class": [
@@ -211,7 +155,21 @@
         "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
        ],
        "justify": "center",
-       "type": "col"
+       "type": "col",
+       "while": [
+        {
+         "background-color": "accent",
+         "duration": 700,
+         "repeat": -1,
+         "state": "{busy == 1}",
+         "timing-function": "ease-in-out"
+        },
+        {
+         "background-color": "danger",
+         "duration": 150,
+         "state": "{busy == 2}"
+        }
+       ]
       },
       {
        "children": [
@@ -229,7 +187,9 @@
         },
         {
          "class": "state",
-         "text": "{txt}",
+         "text": {
+          "param": "say"
+         },
          "type": "label",
          "width": "fill"
         }
@@ -297,37 +257,47 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "4.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
+     "min-height": 22,
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
        "at": [
-        24.27,
-        15.04
+        24.43,
+        15.12
        ],
-       "height": "12.1mm",
-       "icon": "",
+       "height": "29.75%",
+       "hidden": false,
+       "icon": "mdi:lightbulb",
        "id": "t0",
        "lines": 2,
        "name": "Kitchen",
+       "say": "{t0.on == 1 && t0.lvl > 0 ? '{round(t0.lvl / 2.55)}%' : ''}{t0.on == 1 && t0.lvl > 0 ? '' : t0.word}",
        "type": "tile",
-       "width": "33.2mm"
+       "width": "48.29%"
       }
      ],
      "height": "fill",
-     "id": "grid",
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "box",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

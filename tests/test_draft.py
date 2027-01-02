@@ -13,7 +13,7 @@ import pytest
 
 from custom_components.lumilang import draft, draft_read
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang.designs import DESIGNS, pages_of
 
 LABEL = {"type": "label", "text": "{level} %", "font": "body", "color": "fg"}
 KEY = {"type": "row", "id": "k", "height": 44, "width": "fill", "on": {"tap": {"emit": "go"}}, "children": []}
@@ -500,6 +500,7 @@ async def test_a_change_starts_from_the_screen_as_edited(home, asking):
     await home.data[draft.DRAFTS].async_keep()
     designs = home.data[DESIGNS]
     spec = json.loads(json.dumps(designs.get(kept)["spec"]))
+    spec = {"layout": "flow", "pages": pages_of(spec)}
     tile_of(spec)["node"]["children"][0]["text"] = "EDITED {level}"
     await designs.async_update(kept, {"spec": spec})
     ai = Ai(answer())

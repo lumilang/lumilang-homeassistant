@@ -10,6 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.lumilang.const import DOMAIN
 
 from .conftest import fire, published
+from .value_text import said
 
 SPEC = {"tiles": ["sensor.outside", "light.kitchen"]}
 
@@ -30,7 +31,7 @@ async def test_a_change_while_ha_was_down_is_in_the_first_publish(hass, hass_sto
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     first = json.loads(published(mqtt_mock, "dn/lumilang/state")[0][0])
-    assert first["t0.txt"] == "17 °C"
+    assert said(entry.runtime_data.screen["document"], first) == "17 °C"
 
 
 async def test_a_panel_back_online_gets_what_changed_while_it_was_away(hass, mqtt_mock, panel_entry, freezer):
@@ -43,7 +44,7 @@ async def test_a_panel_back_online_gets_what_changed_while_it_was_away(hass, mqt
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     # What a reconnecting panel reads first is the retained state, and it is current.
-    assert _last_state(mqtt_mock)["t0.txt"] == "9 °C"
+    assert said(panel_entry.runtime_data.screen["document"], _last_state(mqtt_mock)) == "9 °C"
     assert published(mqtt_mock, "dn/lumilang/state")[-1][1] is True
 
 

@@ -186,15 +186,14 @@ async def test_a_reading_tile_is_not_called_unlinked(ws, hass, cloud, home):
 
 
 async def test_a_reading_tiles_template_keys_are_named_and_its_marks_declared(ws, hass, cloud, home):
-    """R101: a sensor's reading is a template Home Assistant fills: the answer names its key (`formatted`, never the
-    template), so an assistant does not say the tile is unlinked; each `busy` and `sheet` a document draws is
+    """R101: a sensor's reading follows its sensor: the answer names it (`shows`), so an assistant does not say the tile
+    is unlinked; each `busy` and `sheet` a document draws is
     declared."""
     hass.states.async_set("sensor.hall", "21.5", {"device_class": "temperature", "unit_of_measurement": "°C"})
     spec = {"pages": [{"tiles": [{"entity": "sensor.hall"}, {"entity": "lock.front_1"}]}]}
     await hass.data[DESIGNS].async_create({"name": "Hall", "board": "dlc35010r", "spec": spec})
     got = await read(cloud, await connect(ws), name="Hall")
-    assert "t0.txt" in got["formatted"] and "t0.txt" not in got["shows"]
-    assert "{{" not in json.dumps(got["formatted"]) and "sensor.hall" not in json.dumps(got["formatted"])
+    assert "sensor.hall" in got["shows"]["t0.num"] and "{{" not in json.dumps(got)
     assert "lock.front_1" in json.dumps(got["shows"])
     marks = {k for k in state_keys(got["documents"][0]) if k.endswith((".busy", ".sheet"))}
     assert "t0.busy" in marks and marks <= set(got["state"])

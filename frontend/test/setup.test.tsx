@@ -4,7 +4,6 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import { ApiError, type Api, type Panel } from "../src/api/types";
-import { OFFERED } from "../src/api/types";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -53,13 +52,11 @@ async function toLook(api: Api, opts: { board?: string; room?: string; name?: st
 const allDrawn = () => waitFor(() => expect(document.querySelectorAll('.thumbs [data-drawn="true"]').length).toBe(document.querySelectorAll(".thumbs .shotwrap").length), { timeout: 5000 });
 
 describe("the setup's layout and style (S1-S3)", () => {
-  it("offers every layout but one tile at a time, with a line on what it is for, grid and Home Assistant's look chosen", async () => {
+  it("offers no older layout: the one that fits every screen, and Home Assistant's look", async () => {
     await toLook(nativeApi(), { room: "kitchen" });
     expect(screen.getByText("Step 2 of 3: Layout and style")).toBeTruthy();
-    expect(radios("Layout").map((r) => r.dataset.value)).toEqual(OFFERED);
-    expect(radios("Layout").some((r) => r.dataset.value === "focus")).toBe(false);
-    expect(checked("Layout").dataset.value).toBe("grid");
-    expect(checked("Layout").textContent).toContain("Pages of tiles, one room or theme a page.");
+    expect(radios("Layout")).toHaveLength(1);
+    expect(checked("Layout")).toBeTruthy();
     expect(radios("Style").map((r) => r.dataset.value)).toEqual(["ha", "ha_light", "ha_dark", "panel"]);
     expect(checked("Style").dataset.value).toBe("ha");
   });
@@ -77,13 +74,6 @@ describe("the setup's layout and style (S1-S3)", () => {
     expect((await api.listDesigns())[0].theme).toBe("custom:harbour");
   });
 
-  it("starts a round board on the grid, which it shows a tile at a time, and says what each other layout shows there", async () => {
-    await toLook(nativeApi(), { board: "gc9a01" });
-    expect(checked("Layout").dataset.value).toBe("grid");
-    const scroll = radios("Layout").find((r) => r.dataset.value === "scroll")!;
-    expect(scroll.textContent).toContain("Shown as One tile at a time");
-  });
-
   it("draws every card on the board through one renderer, and draws nothing again on a second open", async () => {
     await toLook(nativeApi(), { room: "kitchen" });
     await allDrawn();
@@ -98,11 +88,10 @@ describe("the setup's layout and style (S1-S3)", () => {
   });
 
   it("draws a card only once it is in view", async () => {
-    onScreen = (el) => !el.closest('[data-value="sections"], [data-value="panel"]');
+    onScreen = (el) => !el.closest('[data-value="panel"]');
     await toLook(nativeApi(), { room: "kitchen" });
-    await waitFor(() => expect(document.querySelector('[data-value="grid"] [data-drawn="true"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="df-setup-layout"] [data-drawn="true"]')).toBeTruthy());
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    expect(document.querySelector('[data-value="sections"] [data-drawn]')!.getAttribute("data-drawn")).toBe("false");
     expect(document.querySelector('[data-value="panel"] [data-drawn]')!.getAttribute("data-drawn")).toBe("false");
   });
 
@@ -160,25 +149,23 @@ describe("finishing the setup (S7)", () => {
   it("Finish saves the layout and style chosen and opens the editor", async () => {
     const api = nativeApi();
     await toLook(api, { room: "kitchen" });
-    fireEvent.click(radios("Layout").find((r) => r.dataset.value === "scroll")!);
     fireEvent.click(radios("Style").find((r) => r.dataset.value === "ha_dark")!);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.getByTestId("path").textContent).toMatch(/^\/design\//));
     const [d] = await api.listDesigns();
-    expect([d.name, d.board, d.area_id, d.layout, d.theme]).toEqual(["Kitchen", "dlc35010r", "kitchen", "scroll", "ha_dark"]);
+    expect([d.name, d.board, d.area_id, d.layout, d.theme]).toEqual(["Kitchen", "dlc35010r", "kitchen", "flow", "ha_dark"]);
   });
 
   it("Skip keeps the defaults: a design that chooses nothing", async () => {
     const api = nativeApi();
     await toLook(api, { board: "gc9a01" });
-    fireEvent.click(radios("Layout").find((r) => r.dataset.value === "grid")!);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(await screen.findByText("Step 3 of 3: Devices")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.getByTestId("path").textContent).toMatch(/^\/design\//));
     const [d] = await api.listDesigns();
-    expect(d.layout).toBeUndefined();
+    expect(d.layout).toBe("flow");
     expect(d.theme ?? "ha").toBe("ha");
   });
 
@@ -280,14 +267,14 @@ describe("the setup's devices (S4-S6)", () => {
     for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning", "Blind", "Movie night"]) add(n);
     const dlg = screen.getByRole("dialog");
     expect(dlg.querySelectorAll('[draggable="true"], .cell, .handle, .ghost').length).toBe(0);
-    expect(screen.getByText("Screen 2 of 2 · Kitchen")).toBeTruthy();
+    expect(screen.getByText("Page 2 of 2: Kitchen")).toBeTruthy();
     const glass = document.querySelector(".pvglass")!;
     fireEvent.pointerDown(glass, { clientX: 200 });
     fireEvent.pointerUp(glass, { clientX: 260 }); // a swipe to the right: the screen before
-    expect(screen.getByText("Screen 1 of 2 · Kitchen")).toBeTruthy();
+    expect(screen.getByText("Page 1 of 2: Kitchen")).toBeTruthy();
     fireEvent.pointerDown(glass, { clientX: 200 });
     fireEvent.pointerUp(glass, { clientX: 190 }); // too short to be a swipe
-    expect(screen.getByText("Screen 1 of 2 · Kitchen")).toBeTruthy();
+    expect(screen.getByText("Page 1 of 2: Kitchen")).toBeTruthy();
   });
 
   it("Add all puts a whole room on its page; again takes it off", async () => {
@@ -301,14 +288,14 @@ describe("the setup's devices (S4-S6)", () => {
   it("says when a screen is full and that the next device continues on the next screen (3.5\" grid, 6 a screen)", async () => {
     await toDevices(nativeApi(), { room: "kitchen" });
     for (const n of ["Ceiling", "Counter strip", "Coffee machine", "Good morning"]) add(n);
-    expect(fill()).toBe("Kitchen: 4 devices on one screen.");
+    expect(fill()).toBe("Kitchen: 4 devices on one page.");
     add("Blind"); // two cells wide: the third row
-    expect(fill()).toContain("Screen 1 of Kitchen is full: the next device starts screen 2.");
+    expect(fill()).toContain("Page 1 is full: the next device for Kitchen starts page 2.");
     add("Movie night");
     const status = fill()!;
-    expect(status).toContain("Kitchen: 6 devices on 2 screens; swipe to the next.");
-    expect(status).toContain("Movie night goes on screen 2 of Kitchen, because screen 1 is full.");
-    expect(screen.getByText("Screen 2 of 2 · Kitchen")).toBeTruthy(); // the preview follows the device added
+    expect(status).toContain("Kitchen: 6 devices on 2 pages; swipe to the next.");
+    expect(status).toContain("Movie night goes on page 2, because page 1 is full.");
+    expect(screen.getByText("Page 2 of 2: Kitchen")).toBeTruthy(); // the preview follows the device added
   });
 
   it("draws a card only while it is in view, and the preview of the page added to", async () => {

@@ -146,7 +146,8 @@ export function heard(session, leaf, text) {
         session.iconsHeld = links?.iconsHeld(v);
         session.hold?.pictures?.();
     }
-    else if (typeof v?.page === "number") {
+    else if (typeof v?.last === "number") screen.last = v.last;
+    if (leaf !== "lumilang/doc" && typeof v?.page === "number") {
         // A whole page and nothing else is a board without stamps turning itself (virtual.py `turned`): HA never sent it.
         const turned = leaf === "lumilang/patch" && v.page % 1 === 0 && Object.keys(v).length === 1;
         if (!turned && v.page === screen.sent) return [[leaf, JSON.stringify({ ...v, page: screen.page })]];
@@ -205,7 +206,7 @@ export function swipeEnd(s, x, at) {
 export function swipeTurn(session, panel, dir, emit) {
     const screen = session.screen, act = screen.doc.on.swipe[dir];
     const verb = typeof act === "string" ? act : act?.emit;
-    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec(act?.set?.page ?? "");
+    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec((act?.set?.page ?? "").replaceAll("last", screen.last));
     let said = {};
     if (m) {
         const k = Math.floor(screen.page);
@@ -568,8 +569,9 @@ class Screen extends HTMLElement {
         this._noteTimer = setTimeout(() => { this._scaled.hidden = true; }, NOTE_MS);
     }
 
-    /* The bars beside a screen of another shape take the colour of its corner. */
+    /* The bars beside a screen of another shape take the colour of its corner; a round one's corners are not there. */
     _bars(ctx) {
+        if (this._canvas.style.borderRadius) return;
         try {
             const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
             if (a) this._stage.style.background = `rgb(${r}, ${g}, ${b})`;
@@ -818,6 +820,7 @@ class Screen extends HTMLElement {
             await new Promise(requestAnimationFrame);   // laid out, so size() measures the page
             if (gen !== this._gen) return;
             const display = this.mirrorOf ? info.display : this.size();
+            this._canvas.style.borderRadius = display?.shape === "round" ? "50%" : "";   // what a round glass does not show
             this._stage.style.background = "";
             const type = this.mirrorOf ? WS.mirror : WS.connect;
             const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null, pictures: () => this._showStatus(gen) };

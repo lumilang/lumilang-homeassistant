@@ -30,6 +30,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("history", () => {
+  it("says in words what each version changed against the one before", async () => {  // @req HA-312
+    const api = nativeApi({ designs: [kitchen] });
+    const v = { saved: "2027-01-01T04:40:00Z", name: "Kitchen", pages: 1, tiles: 5 };
+    api.history = async () => ({ kept: 3, saves: 3, dropped: 0, max: 100, versions: [
+      { ...v, rev: 3, changes: [{ what: "moved", n: 2, name: "Lamp" }, { what: "layout" }] }, { ...v, rev: 2, changes: [{ what: "renamed", n: 1, name: "Lamp" }] }, { ...v, rev: 1 }] });
+    render(<Harness api={api} start="/design/k1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "History" }));
+    await screen.findByText(/2 tiles moved, Layout changed/);
+    expect(screen.getByText(/Tile Lamp renamed/)).toBeTruthy();
+    expect(screen.getAllByText(/1 page, 5 tiles/)).toHaveLength(1);
+  });
+
   it("the mock keeps the last 100 saves and says how many it dropped, as versions.py does", async () => {
     const api = mockApi({ designs: [kitchen] });
     let d = await api.getDesign("k1");

@@ -21,7 +21,6 @@ export interface HitTileProps {
   moved?: string;
   title?: string;
   /** A scroller's tile that is partly scrolled out: its corner is not on the glass, so it has no resize handle. */
-  clipped?: boolean;
   /** A drawing: no resize handle, its size is the inspector's (HA-171). */
   fixed?: boolean;
   onPointerDown: (e: PointerEvent) => void;
@@ -36,7 +35,7 @@ export interface HitTileProps {
   renameLabel?: string;
   offered?: string;
   /** The tile's grip is held: what the size under the pointer does, in words on its upper edge, aligned to its left edge or its right. */
-  sizing?: { tag: string; bad: boolean; leaves: boolean; left: boolean };
+  sizing?: { tag: string; leaves: boolean; left: boolean };
   /** The pointer or keyboard focus is over the tile (or left it). */
   onHover: (on: boolean, keyboard: boolean) => void;
 }
@@ -47,7 +46,7 @@ export function HitTile(p: HitTileProps) {
   const controls = p.selected && !sizing;
   return (
     <div
-      class={`tile hit${p.selected ? " sel" : ""}${sizing?.bad ? " refused" : sizing?.leaves ? " leaves" : ""}`}
+      class={`tile hit${p.selected ? " sel" : ""}${sizing?.leaves ? " leaves" : ""}`}
       data-index={p.index}
       data-offered={p.offered ? "true" : undefined}
       role="button"
@@ -65,8 +64,8 @@ export function HitTile(p: HitTileProps) {
       onFocus={(e) => p.onHover((e.currentTarget as HTMLElement).matches(":focus-visible"), true)}
       onBlur={() => p.onHover(false, true)}
     >
-      {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
-      {p.selected && (!p.clipped || sizing) && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+      {/* The renderer draws the grip on the corner; this is its hit area: 44 px, less on a small tile, which a drag that starts on it moves. */}
+      {p.selected && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
       {sizing && <span class={`size-note${sizing.left ? "" : " right"}`} role="status">{sizing.tag}</span>}
       {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
           button near it, so on a small key (a bedside one) a tap to select would remove. On a short tile it would cover the grip.

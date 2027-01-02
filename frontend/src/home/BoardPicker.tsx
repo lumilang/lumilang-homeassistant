@@ -3,13 +3,12 @@ import type { Board, Design, Panel } from "../api/types";
 import { statusLine, useIssueTitle } from "./PanelRow";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
-import type { CompilerInfo } from "../compile/index";
-import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { RenderedThumb } from "../setup/draw";
 import type { HassEntityState } from "../hass";
 import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardById, boardOfPanel as panelBoard, customBoard, customId, glassOf, glassWords, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
 import { newTile } from "../model/tiles";
 import { demoStates } from "../setup/demo";
-import { gridFor } from "../model/layout";
+import { roomOf } from "../model/layout";
 import { freeName } from "../model/names";
 import { STEP_COUNT } from "../setup/Setup";
 import { styleFor, type Start } from "../setup/model";
@@ -17,13 +16,13 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 export function boardFacts(b: Board, t: ReturnType<typeof useApp>["t"]): string[] {
-  const g = gridFor(b, undefined, undefined, false);
+  const g = roomOf(b);
   const [w, h] = mm(b);
   const cm = `${(w / 10).toFixed(1)} × ${(h / 10).toFixed(1)}`;
   return [
     t("board.glass", { cm, inch: inches(b).toFixed(1) }),
     t("board.px", { w: b.w, h: b.h }),
-    g.focus ? t("board.focus") : t("board.grid", { cols: g.columns, rows: g.rows }),
+    g.columns * g.rows === 1 ? t("board.focus") : t("board.grid", { cols: g.columns, rows: g.rows }),
     b.touch ? t("board.touch") : t("board.no_touch"),
   ];
 }
@@ -36,14 +35,16 @@ function sampleDesign(t: ReturnType<typeof useApp>["t"]): { design: Design; stat
 }
 
 /** One glass drawn with the sample screen by the panel's renderer, at its own pixels, page 1 as the board lays it. */
-function Sample({ board, info }: { board: Board; info: CompilerInfo | null | undefined }) {
+function Sample({ board }: { board: Board }) {
   const { hass, t, api } = useApp();
   const sample = useMemo(() => sampleDesign(t), [t]);
   const drawHass = useMemo(() => ({ ...hass, states: { ...sample.states, ...hass.states } }), [hass, sample]);
+  // Home Assistant draws it, and has none of them: they go along (HA-57).
+  const shown = useMemo(() => ({ states: Object.fromEntries(Object.entries(sample.states).map(([id, { state, attributes }]) => [id, { state, attributes }])) }), [sample]);
   // In the look a new display starts in (Setup's styleFor), so the sample is what Finish would show.
   const theme = styleFor(hass);
   const design = useMemo(() => ({ ...sample.design, board: board.id, theme }), [sample, board.id, theme]);
-  return <RenderedThumb api={api} board={board} design={design} hass={drawHass} info={info} px={thumbScale(board)} light={hass.themes?.darkMode === false} />;
+  return <RenderedThumb api={api} board={board} design={design} hass={drawHass} sample={shown} px={thumbScale(board)} light={hass.themes?.darkMode === false} />;
 }
 
 const CUSTOM = "custom";
@@ -56,8 +57,7 @@ const clampInt = (v: number, [lo, hi]: readonly [number, number]) => Math.max(lo
 export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [], designs = [] }: {
   onClose: () => void; onNext: (d: Start) => void; initial?: Partial<Start>; taken?: string[]; panels?: Panel[]; designs?: Design[];
 }) {
-  const { t, boards, hass, api } = useApp();
-  const info = useDrawInfo(api);
+  const { t, boards, hass } = useApp();
   const why = useIssueTitle();
   const list = productBoards(boards);
   const priced = allPriced(list);
@@ -166,7 +166,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
       <div class="bgrid thumbs" role="radiogroup" aria-label={t("board.title")} onKeyDown={key}>
         {list.map((b) => (
           <button class="bcard" role="radio" data-board={b.id} aria-checked={!panelId && pick === b.id} autoFocus={!panelId && pick === b.id} tabIndex={pick === b.id ? 0 : -1} onClick={() => pickModel(b.id)} onDblClick={() => next()}>
-            <span class="gl"><Sample board={b} info={info} /></span>
+            <span class="gl"><Sample board={b} /></span>
             <h4>{b.name}</h4>
             <span class="spec">{boardFacts(b, t).map((f) => <span>{f}</span>)}</span>
             {priced && <span class="spec">{t("board.price", { price: b.price_usd!.toFixed(2) })}</span>}
@@ -174,7 +174,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
           </button>
         ))}
         <button class="bcard" role="radio" data-board={CUSTOM} aria-checked={!panelId && pick === CUSTOM} tabIndex={pick === CUSTOM ? 0 : -1} onClick={() => pickModel(CUSTOM)}>
-          <span class="gl"><Sample board={custom} info={info} /></span>
+          <span class="gl"><Sample board={custom} /></span>
           <h4>{t("board.custom")}</h4>
           <span class="spec">{pick === CUSTOM ? boardFacts(custom, t).map((f) => <span>{f}</span>) : <span>{t("board.custom_hint")}</span>}</span>
         </button>

@@ -41,9 +41,9 @@ async def test_its_design_is_given_as_it_is(hass, kitchen, hass_ws_client):  # @
         {"title": "A", "tiles": [{"entity": "light.ceiling", "size": "2x2"}]},
         {"title": "B", "tiles": [{"tile": "clock"}]},
     ]
-    await kitchen.async_show_spec({"theme": "ha_light", "layout": "list", "pages": pages})
+    await kitchen.async_show_spec({"theme": "ha_light", "pages": pages})
     got = await shows(hass, hass_ws_client)
-    assert got["pages"] == pages and got["theme"] == "ha_light" and got["layout"] == "list"
+    assert got["pages"] == pages and got["theme"] == "ha_light"
 
 
 async def test_a_document_has_no_tiles_so_the_room_is_the_start(hass, kitchen, hass_ws_client):  # @req HA-299

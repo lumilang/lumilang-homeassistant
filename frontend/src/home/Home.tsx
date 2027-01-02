@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, ShareSource } from "../api/types";
+import type { Board, ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, ShareSource } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale, useCardThumb } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
-import { boardById, boardOfPanel, boardOfScreen } from "../model/boards";
-import type { CompilerInfo } from "../compile/index";
+import { boardById, boardOfPanel, boardOfScreen, hasGlass, shownOn, viewedOn } from "../model/boards";
 import { localCompile } from "../model/layout";
-import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { RenderedThumb } from "../setup/draw";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
@@ -39,14 +38,13 @@ function drawKey(design: Design, hass: ReturnType<typeof useApp>["hass"]): strin
 }
 
 /** A design's card: its first screen as the panel draws it (the renderer the integration ships). */
-function Thumb({ design, info }: { design: Design; info: CompilerInfo | null | undefined }) {
-  const { hass, api, boards } = useApp();
-  const board = boardById(boards, design.board);
+function Thumb({ design, board }: { design: Design; board: Board }) {
+  const { hass, api } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const box = useCardThumb(ref);
   return (
     <div class="dthumb" ref={ref}>
-      <RenderedThumb api={api} board={board} design={design} hass={hass} info={info} px={thumbScale(board, box)} label={design.name} light={lightGlass(design, board)} />
+      <RenderedThumb api={api} board={board} design={design} hass={hass} px={thumbScale(board, box)} label={design.name} light={lightGlass(design, board)} />
     </div>
   );
 }
@@ -58,7 +56,6 @@ const lightGlass = (d: Design, board: ReturnType<typeof boardById>): boolean => 
 /** The Designs page. `toPanels`: opened as /panels (a repair's link, a bookmark), so it starts at the Panels section. */
 export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; onAtPanels?: () => void; onUpdates?: (count: number) => void } = {}) {
   const { api, t, navigate, toast, hass, boards } = useApp();
-  const info = useDrawInfo(api);
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
   // What the broker shows that is not added: waiting ones are listed with the added ones, the rest below them.
@@ -106,15 +103,15 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   let remembered: string | null = null;
   try { remembered = localStorage.getItem(REMEMBERED); } catch { /* storage blocked */ }
 
-  /** A new design for `p`, from what it shows now: its devices step at once, in the panel's colours. The board step first
-   * where its glass is not known, or an earlier release does not say what it shows. */
+  /** A new design for `p`, from what it shows now: its devices step at once, in the panel's colours, or the
+   * layout step where it shows none. The board step first where its glass is not known. */
   const startFrom = async (p: Panel) => {
     setChange(null);
     const from = (await api.panelLook?.(p.panel_id).catch(() => null))?.shows;
     const start = { panel_id: p.panel_id, area_id: p.area_id ?? null };
-    if (!from || !p.display?.w || !p.display.h) return setPicker(start);
+    if (!hasGlass(p)) return setPicker(start);
     const name = freeName((p.area_id && hass.areas?.[p.area_id]?.name) || p.name, designs!.map((d) => d.name));
-    setSetup({ ...start, name, board: boardOfPanel(p, boards), from, panel_name: p.name });
+    setSetup({ ...start, name, board: boardOfPanel(p, boards), ...(from && { from }), panel_name: p.name });
   };
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */
@@ -191,7 +188,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
           <HomeUpdates panels={panels} onCount={onUpdates} />
           <div class="grid-d">
             {designs.map((d) => (
-              <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
+              <DesignCard design={d} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
                 onDashboard={api.kind === "mock" ? undefined : () => setOnDash(designCard(d))}
                 onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
                 onShare={api.sharePublish ? () => setSharing({ kind: "design", id: d.id }) : undefined}
@@ -199,7 +196,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
             ))}
             {files.map((f) => (
-              <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels} info={info}
+              <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels}
                 onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
                 onAsk={editor.canAsk(f.file, files) ? () => editor.ask(f.file) : undefined}
                 onDashboard={api.kind === "mock" ? undefined : () => setOnDash(fileCard(f))}
@@ -255,14 +252,14 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   );
 }
 
-function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
-  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
+function DesignCard({ design: d, panels, onInstall, onShowOn, onDashboard, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
+  design: Design; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDashboard?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
   const { off: shareOff } = useSharing();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
   const mine = panels.filter((p) => p.design_id === d.id);
-  const b = boardById(boards, d.board);
+  const made = boardById(boards, d.board), b = shownOn(made, panels, d.id, viewedOn(made, panels, d.id)); // as the editor draws it
   const key = drawKey(d, hass);
   // A panel on another board shows the design reflowed: say so when that splits it into pages.
   const adapted = useMemo(() => mine
@@ -272,7 +269,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDashboard,
   return (
     <div class="card dcard">
       <button class="open" onClick={() => navigate(`/design/${d.id}`)} aria-label={t("design.open_name", { name: d.name })}>
-        <Thumb design={d} info={info} />
+        <Thumb design={d} board={b} />
         <div class="dmeta">
           <b>{d.name}</b>
           <span class="muted">{b.name}</span>

@@ -49,8 +49,8 @@ class Slow:
         async_fire_time_changed(self.hass)
         await self.turn()
 
-    async def level(self, percent: int) -> None:
-        light(self.hass, percent)
+    async def level(self, level: int) -> None:
+        light(self.hass, level)
         await self.wait()
 
     async def answer(self) -> None:
@@ -59,8 +59,8 @@ class Slow:
         await self.hass.async_block_till_done()
 
 
-def light(hass, percent: int) -> None:
-    attributes = {"brightness": round(percent * 2.55), "supported_color_modes": ["brightness"]}
+def light(hass, level: int) -> None:
+    attributes = {"brightness": level, "supported_color_modes": ["brightness"]}
     hass.states.async_set("light.a", "on", attributes)
 
 
@@ -74,8 +74,8 @@ async def slow(hass, mqtt_mock, panel_entry, freezer, monkeypatch) -> Slow:
 
 @pytest.mark.parametrize("ends", [None, HomeAssistantError("No answer from the broker."), asyncio.CancelledError()])
 async def test_changes_leave_at_once_and_one_state_waits(slow, ends):  # @req HA-95
-    for percent in (10, 20, 30, 40, 50):
-        await slow.level(percent)
+    for level in (10, 20, 30, 40, 50):
+        await slow.level(level)
     assert [p["t0.lvl"] for p in slow.sent("patch")] == [10, 20, 30, 40, 50]
     assert [s["t0.lvl"] for s in slow.asked] == [10]
     slow.ends = ends
@@ -91,8 +91,8 @@ async def test_changes_leave_at_once_and_one_state_waits(slow, ends):  # @req HA
 async def test_a_state_carries_the_revision_of_the_changes_in_it(slow, panel_entry, monkeypatch):  # @req HA-95
     """So a panel never takes an older state over a newer change: it has the change with that revision already."""
     monkeypatch.setattr(type(panel_entry.runtime_data), "stamped", True)
-    for percent in (10, 20, 30):
-        await slow.level(percent)
+    for level in (10, 20, 30):
+        await slow.level(level)
     await slow.answer()
     patches, states = slow.sent("patch"), slow.sent("state")
     of = {p["~r"]: p["t0.lvl"] for p in patches}

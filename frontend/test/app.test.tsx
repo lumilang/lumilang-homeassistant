@@ -6,7 +6,7 @@ import { mockApi } from "../src/api/mock";
 import type { Api, Design, FoundPanel, Panel } from "../src/api/types";
 import { fakeHass, nativeApi } from "./fixtures";
 import { FALLBACK_BOARDS, glassOf as glassOfId } from "../src/model/boards";
-import { gridFor, localCompile } from "../src/model/layout";
+import { localCompile, roomOf } from "../src/model/layout";
 import { glassOf } from "../src/editor/PanelPreview";
 import { writeDraft } from "../src/editor/Editor";
 import { known, vouch } from "../src/editor/tryKnown";
@@ -30,6 +30,9 @@ const drawn = async (n: number) => {
   await waitFor(() => expect(tiles()).toHaveLength(n), { timeout: 10000 });
   await act(async () => {}); // the canvas's own effects (its hit testing) have run for what is on the glass
 };
+const MORE = "Add a device to this page";
+/** The page's tiles as the glass was sent them, without the editor's marks. */
+const unmarked = (doc: string) => JSON.parse(doc).root.children[0].children.filter((k: any) => !/^c\d/.test(k.id)).map((k: any) => ({ ...k, children: k.children.slice(0, 1) }));
 const entities = (api: Api) => api.getDesign("k1").then((d) => d.pages[0].tiles.map((t) => t.entity));
 
 beforeEach(() => {
@@ -375,7 +378,7 @@ describe("the editor", () => {
     await drawn(1);
     fireEvent.keyDown(screen.getByRole("listitem", { name: /Coffee machine/ }), { key: "Enter" });
     await drawn(2);
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    fireEvent.click(screen.getByTitle(MORE)); // the page's one line is full: the "+" is beside the glass
     await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
     const search = within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox");
     fireEvent.input(search, { target: { value: "coffee" } });
@@ -383,9 +386,28 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(async () => {
       const d = await api.getDesign("k1");
-      // The one added from a "+" cell keeps that cell (HA-50): the first free one, under the first two.
-      expect(d.pages.flatMap((p) => p.tiles)).toEqual([{ entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1", at: [0, 1] }]);
+      expect(d.pages.flatMap((p) => p.tiles)).toEqual([{ entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1" }, { entity: "switch.coffee", size: "1x1" }]);
     });
+  });
+
+  it("sets the design's header (HA-50)", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.change(screen.getByLabelText("Header"), { target: { value: "title" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(async () => expect((await api.getDesign("k1")).header).toBe("title"));
+  });
+
+  it("a palette search its filter hides shows every match and says so, never just nothing", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await screen.findByRole("listitem", { name: /Kitchen heating/ });
+    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "Temperature" } }); // a sensor, under Controllable
+    expect(await screen.findByRole("listitem", { name: /^Temperature,/ })).toBeTruthy();
+    expect(screen.getByText(/Nothing under “Controllable” matches/)).toBeTruthy();
+    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "no such thing" } });
+    expect(await screen.findByText(/Nothing matches “no such thing”/)).toBeTruthy();
   });
 
   it("sets the design's header, and places a selected tile in a free cell with Move here (HA-50)", async () => {
@@ -406,17 +428,6 @@ describe("the editor", () => {
     });
   });
 
-  it("a palette search its filter hides shows every match and says so, never just nothing", async () => {
-    const api = nativeApi({ designs: [kitchen] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByRole("listitem", { name: /Kitchen heating/ });
-    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "Temperature" } }); // a sensor, under Controllable
-    expect(await screen.findByRole("listitem", { name: /^Temperature,/ })).toBeTruthy();
-    expect(screen.getByText(/Nothing under “Controllable” matches/)).toBeTruthy();
-    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "no such thing" } });
-    expect(await screen.findByText(/Nothing matches “no such thing”/)).toBeTruthy();
-  });
-
   it("drags a palette row onto the canvas at the insertion point", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -434,12 +445,147 @@ describe("the editor", () => {
     await waitFor(async () => expect(await entities(api)).toEqual(["climate.kitchen", "light.kitchen_ceiling", "switch.coffee"]));
   });
 
+  it.each([["the key of the next page", "Next page"], ["the key to a new page", "Add page"]])("a tile dropped on %s goes to that page, its last", async (_, key) => {
+    const fresh = key === "Add page", extra = { title: "Extra", tiles: [{ entity: "lock.front_door" }] }, pages = fresh ? [extra, kitchen.pages[0]] : [kitchen.pages[0], extra];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages }] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(fresh ? 1 : 2);
+    if (fresh) { turnGlass(1); await drawn(2); }
+    const [moved, ...rest] = kitchen.pages[0].tiles.map((x) => x.entity), on = document.querySelector('.stage .page-key[data-turn="1"]')!;
+    expect(on.getAttribute("aria-label")).toBe(key);
+    for (const k of document.querySelectorAll(".stage .page-key")) {
+      const left = k === on ? 900 : 20;
+      k.getBoundingClientRect = () => ({ left, top: 300, right: left + 48, bottom: 348, width: 48, height: 48, x: left, y: 300, toJSON() {} }) as DOMRect;
+    }
+    await act(async () => {
+      fireEvent.pointerDown(tiles()[0], { pointerId: 1, button: 0, pointerType: "mouse", clientX: 110, clientY: 130 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400, clientY: 400 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 920, clientY: 320 });
+    });
+    expect(document.querySelector(".drop-note")?.textContent).toBe(`Goes on page ${fresh ? 3 : 2}`);
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, clientX: 920, clientY: 320 }); });
+    expect(pageAt()).toBe(fresh ? "Page 3 of 3: Page 3" : "Page 2 of 2: Extra");
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    const want = fresh ? [["lock.front_door"], rest, [moved]] : [rest, ["lock.front_door", moved]];
+    await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual(want));
+  });
+
+  it.each([["on the key of the next page", [[920, 320]]], ["just past the glass's side", [[780, 320]]], ["on the screen the key turned to", [[920, 320], "held"]]])("a tile dropped %s goes to the next screen of its page, and no other tile moves", async (_, way) => {
+    const e = (entity: string, size?: string) => ({ entity, ...(size ? { size } : {}) });
+    const five = ["light.kitchen_ceiling", "switch.coffee", "sensor.hallway_temp", "lock.front_door", "light.living_floor"];
+    const room = [...five.map((x) => e(x)), e("climate.kitchen", "2x1"), e("binary_sensor.window")]; // the last one fits before the wide one
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: room }, { title: "L", tiles: [e("light.living_floor")] }] } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: K"));
+    await drawn(6);
+    const on = document.querySelector('.stage .page-key[data-turn="1"]')!;
+    for (const k of document.querySelectorAll(".stage .page-key")) {
+      const left = k === on ? 900 : 20;
+      k.getBoundingClientRect = () => ({ left, top: 300, right: left + 48, bottom: 348, width: 48, height: 48, x: left, y: 300, toJSON() {} }) as DOMRect;
+    }
+    const glass = document.querySelector<HTMLElement>(".stage .glass")!;
+    glass.getBoundingClientRect = () => ({ left: 100, top: 100, right: 770, bottom: 500, width: 670, height: 400, x: 100, y: 100, toJSON() {} }) as DOMRect;
+    const [x, y] = way[0] as number[];
+    await act(async () => {
+      fireEvent.pointerDown(tiles()[3], { pointerId: 1, button: 0, pointerType: "mouse", clientX: 110, clientY: 130 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400, clientY: 400 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: x, clientY: y });
+      if (way[1]) await new Promise((r) => setTimeout(r, 600));
+    });
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, clientX: x, clientY: y }); });
+    expect(pageAt()).toBe("Page 2 of 3: K");
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    const moved = room[3].entity, wide = "climate.kitchen";
+    await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual(
+      [room.map((x) => x.entity).filter((x) => ![moved, wide].includes(x)), [wide, moved], ["light.living_floor"]]));
+  });
+
+  it("a page's second screen stays when a tile of the first one goes to another page", async () => {
+    const e = (entity: string) => ({ entity }), five = ["light.kitchen_ceiling", "switch.coffee", "sensor.hallway_temp", "lock.front_door", "light.living_floor", "binary_sensor.window"];
+    const pages = [{ title: "K", tiles: [...five, "switch.coffee"].map(e) }, { title: "L", tiles: [e("light.living_floor")] }];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: K"));
+    await drawn(6);
+    fireEvent.click(tiles()[0]);
+    await act(async () => { fireEvent.change(await screen.findByLabelText("On page"), { target: { value: "1" } }); });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(async () => expect((await api.getDesign("k1")).pages.map((p) => p.tiles.map((x) => x.entity))).toEqual([five.slice(1), ["switch.coffee"], ["light.living_floor", five[0]]]));
+  });
+
+  it("moves a tile to another page from its settings, and back", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.click(tiles()[0]);
+    const to = async (value: string) => { await act(async () => { fireEvent.change(await screen.findByLabelText("On page"), { target: { value } }); }); };
+    await screen.findByLabelText("On page");
+    expect([...(screen.getByLabelText("On page") as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(["Page 1: Kitchen", "New page"]);
+    await to("1");
+    expect(pageAt()).toBe("Page 2 of 2: Page 2");
+    await to("0");
+    expect(pageAt()).toBe("Page 1 of 2: Kitchen");
+    const named = () => document.querySelector(".glass .tile.sel")?.getAttribute("aria-label");
+    await waitFor(() => expect(named()).toContain("Ceiling"));
+    await act(async () => { fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)")); }); // to where it was before, its settings with it
+    expect(pageAt()).toBe("Page 2 of 2: Page 2");
+    await waitFor(() => expect(named()).toContain("Ceiling"));
+  });
+
+  it.each([["the tile beside it", 0, 1, 0.25], ["the tile before it", 1, 0, 0.75]])("a tile dropped on %s takes its place, on either half of it", async (_, from, onto, share) => {
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow" }] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    const was = await entities(api), at = (i: number, part: number) => {
+      const t = tiles()[i].style;
+      return { clientX: 100 + parseFloat(t.left) + parseFloat(t.width) * part, clientY: 100 + parseFloat(t.top) + parseFloat(t.height) / 2 };
+    };
+    const glass = document.querySelector<HTMLElement>(".stage .glass")!; // as large as its tiles here
+    glass.getBoundingClientRect = () => ({ left: 100, top: 100, right: 1300, bottom: 900, width: 1200, height: 800, x: 100, y: 100, toJSON() {} }) as DOMRect;
+    const held = tiles()[from], [l, t, width, height] = (["left", "top", "width", "height"] as const).map((k) => parseFloat(held.style[k]));
+    vi.spyOn(held, "getBoundingClientRect").mockReturnValue({ left: 100 + l, top: 100 + t, right: 100 + l + width, bottom: 100 + t + height, width, height, x: 100 + l, y: 100 + t, toJSON() {} } as DOMRect);
+    const to = at(onto, share);
+    await act(async () => {
+      fireEvent.pointerDown(tiles()[from], { pointerId: 1, button: 0, pointerType: "mouse", ...at(from, share) });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 400, clientY: 400 }); // the glass is tiny here: far enough to be a drag
+    });
+    await act(async () => { fireEvent.pointerMove(window, { pointerId: 1, ...to }); });
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, ...to }); });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    // Where the saved design shows them, whatever their order in it.
+    const shown = async () => { const d = await api.getDesign("k1"); return localCompile(d, FALLBACK_BOARDS.find((b) => b.id === d.board)!, fakeHass()).layout[0].tiles.map((x) => x.entity); };
+    await waitFor(async () => expect(await shown()).toEqual([...was].reverse()));
+  });
+
+  it("an edit that another takes back leaves the save bar where it is, so a click meant for it lands on nothing else", async () => {
+    const sized = { ...kitchen, pages: [{ title: "K", tiles: [{ entity: "light.kitchen_ceiling", size: "2x1" as const }] }] };
+    render(<Harness api={nativeApi({ designs: [sized] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(1);
+    fireEvent.click(tiles()[0]);
+    const sizes = () => screen.getAllByRole("button").filter((x) => /^[12]×[12]/.test(x.textContent ?? "") && x.hasAttribute("aria-pressed"));
+    const was = sizes().find((x) => x.getAttribute("aria-pressed") === "true")!, other = sizes().find((x) => x !== was)!;
+    fireEvent.click(other);
+    await screen.findByRole("button", { name: /^Save/ });
+    fireEvent.click(was);
+    await waitFor(() => expect(document.querySelector(".savebar")?.textContent).toContain("No unsaved changes"));
+    expect((screen.getByRole("button", { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("an undo keeps the tile it took back selected, also where the design has the same device again in that size", async () => {
+    const twice = { ...kitchen, pages: [{ title: "K", tiles: [{ entity: "light.kitchen_ceiling", size: "1x1" as const }] }, { title: "L", tiles: [{ entity: "light.kitchen_ceiling", size: "2x1" as const }] }] };
+    render(<Harness api={nativeApi({ designs: [twice] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(1);
+    fireEvent.click(tiles()[0]);
+    fireEvent.click(within(document.querySelector(".sizes") as HTMLElement).getByRole("button", { name: /2×1/ }));
+    await act(async () => { fireEvent.click(screen.getByTitle("Undo (Ctrl+Z)")); });
+    expect(pageAt()).toBe("Page 1 of 2: K");
+    await waitFor(() => expect(document.querySelector<HTMLElement>(".glass .tile.sel")?.dataset.index).toBe("0"));
+  });
+
   it("a tile held over the glass says which page it lands on, and the glass stays as it was (HA-61)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const api: Api = { ...mockApi({ designs: [kitchen] }), kind: "ws", compile: vi.fn(() => new Promise<never>(() => {})), previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-      compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
+    const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").length;
@@ -459,21 +605,18 @@ describe("the editor", () => {
     expect(document.querySelector(".drop-note")).toBeNull();
   }, 20000);
 
-  for (const [pointerType, browser] of [["mouse", true], ["touch", true], ["mouse", false]] as const) it(`draws the design at the size a held grip is at, whole, and letting go changes no tile of it (${pointerType}, ${browser ? "the browser's compile" : "the integration's"})`, async () => {
+  for (const pointerType of ["mouse", "touch"]) it(`draws the design at the size a held grip is at, whole, and letting go changes no tile of it (${pointerType})`, async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const { compileDesign } = await import("../src/compile/index");
-    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
-    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
-    const compile = vi.fn(async (d: any, id: any, opts: any = {}) => compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled);
-    const api: Api = { ...base, kind: "ws", compile: compile as any, compiler: browser ? async () => info : undefined, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }) };
+    const hass = fakeHass(), api = nativeApi({ designs: [kitchen], hass: () => hass }), compile = vi.spyOn(api, "compile");
     render(<Harness api={api} hass={hass} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(tiles()[0]);
     await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
     // What the renderer is sent: the compiled screen, and the marks laid over it.
-    const base0 = () => JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0];
+    // Each tile by its name and width: the browser draws its parts itself (HA-315), this fixture's answer is shorter.
+    const named = (doc: string) => unmarked(doc).map((k: any) => [k.children[0].text ?? k.children[0].name, k.width]);
+    const base0 = () => named(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]);
     const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
     await still();
     const before = base0(), w = parseFloat(tiles()[0].style.width);
@@ -496,7 +639,7 @@ describe("the editor", () => {
     const from = sent.length;
     await act(async () => { fireEvent.pointerUp(window, { pointerId: 3, pointerType, clientX: 300 + w, clientY: 300 }); });
     await still();
-    const docs = sent.slice(from).filter(([l]: [string]) => l === "lumilang/doc").map(([, x]: [string, string]) => JSON.parse(x).root.children[0]);
+    const docs = sent.slice(from).filter(([l]: [string]) => l === "lumilang/doc").map(([, x]: [string, string]) => named(x));
     expect(docs.length).toBeGreaterThan(0);
     for (const d of docs) expect(d).toEqual(wide); // no other picture between the drag's last and the edit's
     expect(document.querySelector(".size-note")).toBeNull();
@@ -513,18 +656,14 @@ describe("the editor", () => {
   it("a grip held while the integration's answer comes, or an edit is undone, never brings the older screen back", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const { compileDesign } = await import("../src/compile/index");
-    const info: any = { texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } };
-    const hass = fakeHass(), base = mockApi({ designs: [kitchen] });
+    const hass = fakeHass(), base = nativeApi({ designs: [kitchen] });
     let hold: Promise<void> | null = null;
-    const api: Api = { ...base, kind: "ws", previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }), compiler: undefined,
-      compile: (async (d: any, id: any, opts: any = {}) => { await hold; return compileDesign(d, (await base.listBoards()).find((b) => b.id === id)!, info, hass, opts.page ?? 0, opts.glass).compiled; }) as any };
+    const api: Api = { ...base, compile: async (...a) => { await hold; return base.compile(...a); } };
     render(<Harness api={api} hass={hass} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(tiles()[0]);
     await waitFor(() => expect(document.querySelector(".tile.sel .handle")).toBeTruthy());
-    const glass = () => JSON.stringify(JSON.parse(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]).root.children[0]);
+    const glass = () => JSON.stringify(unmarked(sent.filter(([l]: [string]) => l === "lumilang/doc").at(-1)[1]));
     const still = () => act(async () => { await new Promise((r) => setTimeout(r, 120)); });
     const grip = (type: "pointerDown" | "pointerUp") => act(async () => { fireEvent[type](type === "pointerDown" ? document.querySelector(".tile.sel .handle")! : window, { pointerId: 3, button: 0, pointerType: "mouse", clientX: 300, clientY: 300 }); });
     await still();
@@ -548,6 +687,33 @@ describe("the editor", () => {
     await still();
     expect(glass()).toBe(narrow);
   }, 20000);
+
+  it("moves a wide tile of a document at every step, past the small ones that fill its line", async () => {
+    const tiles_ = [{ entity: "light.kitchen_ceiling", size: "2x1" }, { entity: "switch.coffee" }, { entity: "sensor.hallway_temp" }, { entity: "light.living_floor", size: "2x1" }];
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: tiles_ }] } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(4);
+    const lamp = () => tiles().findIndex((t) => t.getAttribute("aria-label")!.includes("Ceiling"));
+    fireEvent.click(tiles()[0]);
+    for (const place of [2, 3]) {
+      fireEvent.click(await screen.findByRole("button", { name: "Move later" }));
+      await waitFor(() => expect(lamp()).toBe(place));
+    }
+  });
+
+  it.each([
+    [{ entity: "switch.coffee", at: [0, 0] }, { entity: "light.kitchen_ceiling", size: "2x1", at: [0, 1] }],
+    [{ entity: "light.kitchen_ceiling", size: "2x1", at: [0, 1] }, { entity: "switch.coffee" }],
+  ])("steps a tile over another where a cell was chosen before", async (...tiles_) => {
+    const api = nativeApi({ designs: [{ ...kitchen, layout: "flow", pages: [{ title: "K", tiles: tiles_ }] } as any] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    const lamp = () => tiles().findIndex((t) => t.getAttribute("aria-label")!.includes("Ceiling"));
+    fireEvent.click(tiles()[1]);
+    await waitFor(() => expect(tiles()[1].classList.contains("sel")).toBe(true));
+    fireEvent.keyDown(tiles()[1], { key: "ArrowLeft" });
+    await waitFor(() => expect(lamp()).toBe(0));
+  });
 
   it("moves, resizes, removes and undoes from the keyboard alone", async () => {
     const api = nativeApi({ designs: [kitchen] });
@@ -636,15 +802,6 @@ describe("the editor", () => {
     expect(boards.every((g) => g?.dpi === 168 && g.w === 480 && g.h === 320)).toBe(true); // the catalogue says 165
   });
 
-  it("says a size in a one-column layout is drawn one column wide, never that the tile's own size is too wide", async () => {
-    const api = nativeApi({ designs: [{ ...kitchen, layout: "list", pages: [{ title: "K", tiles: [{ entity: "light.kitchen_ceiling", size: "2x1" }] }] }] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await drawn(1);
-    fireEvent.click(tiles()[0]);
-    expect((await screen.findAllByText("Drawn one column wide here")).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Too wide for this panel")).toBeNull();
-  });
-
   it("Show on panels names the repair that makes a panel need attention", async () => {
     const api = nativeApi({
       designs: [kitchen],
@@ -699,7 +856,7 @@ describe("the editor", () => {
     const { HitTile, REMOVE_MIN, REMOVE_CLEAR_H } = await import("../src/editor/HitTile");
     const noop = () => {};
     const tile = (w: number, onRemove: () => void, h = w) => (
-      <HitTile index={0} box={{ x: 0, y: 0, w, h }} s={1} radius={0} label="Hall" selected tabbable clipped={false}
+      <HitTile index={0} box={{ x: 0, y: 0, w, h }} s={1} radius={0} label="Hall" selected tabbable
         onPointerDown={noop} onClick={noop} onKeyDown={noop} onHandleDown={noop} onHover={noop} onRemove={onRemove} removeLabel="Remove Hall" />
     ) as any;
     // A small key (a bedside one) has none: a finger's tap in its middle would be moved onto the control.
@@ -728,11 +885,6 @@ describe("the editor", () => {
     await drawn(1);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     await drawn(2);
-  });
-
-  it("with the bedside layout, says the big clock is the layout's and names the way out (HA-122)", async () => {
-    render(<Harness api={nativeApi({ designs: [{ ...kitchen, layout: "bedside" }] })} hass={fakeHass()} start="/design/k1" />);
-    expect(await screen.findByText(/The big clock belongs to this layout/)).toBeTruthy();
   });
 
   it("Ctrl+Z and Ctrl+Shift+Z work with nothing focused, as after a click on a bare part of the page", async () => {
@@ -780,7 +932,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add page" }));
     await waitFor(() => expect(document.querySelector("section.center")!.getAttribute("data-page")).toBe(String(kitchen.pages.length)));
-    expect(screen.getByRole("button", { name: "Previous screen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(async () => expect((await api.getDesign("k1")).pages).toHaveLength(kitchen.pages.length + 1));
   });
@@ -885,10 +1037,10 @@ describe("the editor", () => {
     // Light glass is a new compile of the same page, worn light.
     await menu("Preview in light mode");
     await waitFor(() => expect(compile).toHaveBeenLastCalledWith(expect.anything(), "dlc35010r", { page: 0, preview: true, glass: "light" }));
-    // The new page after the last (HA-3, HA-60) has no screen of its own: the editor draws it, with its hint.
+    // The new page after the last (HA-3, HA-60) is asked for as an empty one, and has the editor's hint.
     turnGlass(1);
     expect(await screen.findByText("A new page: drop a device here, or pick one with +.")).toBeTruthy();
-    expect(document.querySelector("canvas.render")).toBeNull();
+    await waitFor(() => expect((compile.mock.calls.at(-1) as unknown as [Design])[0].pages.map((p) => p.tiles.length)).toEqual([2, 0]));
   });
 
   it("an edit's compile goes out from its handler, before any timer or paint, and the glass and outlines change together", async () => {
@@ -919,12 +1071,11 @@ describe("the editor", () => {
     await waitFor(() => expect(sent.map(([, t]: [string, string]) => t)).toContain(doc));
   });
 
-  it("sends the glass one document per edit, with the marks the edit leaves (HA-1)", async () => {
+  it("sends the glass its own picture of an edit and the answer, each with the marks the edit leaves (HA-1)", async () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const api: Api = { ...mockApi({ designs: [kitchen] }), kind: "ws", compile: vi.fn(() => new Promise<never>(() => {})), previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-      compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
+    const base = nativeApi({ designs: [kitchen] });
+    const api: Api = { ...base, compile: async (...a) => { await new Promise((r) => setTimeout(r, 5)); return base.compile(...a); } }; // an answer takes a while
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, t]: [string, string]) => t);
@@ -937,40 +1088,17 @@ describe("the editor", () => {
     screen.getByRole("button", { name: /Remove tile/ }).dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await drawn(1);
     await act(() => new Promise((r) => setTimeout(r, 200)));
-    expect(docs().length - before).toBe(1);
-    expect(docs().at(-1)).not.toMatch(/"id":"t1"/);
+    // The browser's own picture at once, then the answer (HA-315): each has both changes, none goes between.
+    expect(docs().length - before).toBe(2);
+    for (const d of docs().slice(before)) expect(d).not.toMatch(/"id":"t1"/);
   });
 
-  it("draws an edit with the browser's own compile, the integration's still on its way", async () => {
-    const bundle = `file://${__dirname}/fake-bundle/`;
-    const { sent } = await import(/* @vite-ignore */ `${bundle}panel.js`);
-    const { D } = await import("../src/compile/data");
-    const base = mockApi({ designs: [kitchen] });
-    const compile = vi.fn(() => new Promise<never>(() => {})); // the integration never answers
-    const api: Api = { ...base, kind: "ws", compile, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-      compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await waitFor(() => expect(document.querySelectorAll(".glass .tile.hit")).toHaveLength(2), { timeout: 10000 });
-    const docs = () => sent.filter(([l]: [string]) => l === "lumilang/doc").map(([, t]: [string, string]) => JSON.parse(t));
-    expect(docs().at(-1).id).toBe("ha_kitchen");
-    fireEvent.click(tiles()[0]);
-    await waitFor(() => expect(tiles()[0].getAttribute("aria-pressed")).toBe("true"));
-    fireEvent.click(within(document.querySelector(".sizes") as HTMLElement).getByRole("button", { name: /2×1/ }));
-    // The 2x1 light is a dimmer across both columns, on the glass with no answer from the integration.
-    await waitFor(() => expect(JSON.stringify(docs().at(-1))).toMatch(/"type":"dimmer_more_row","id":"t0"/));
-    expect(compile).toHaveBeenCalled();
-  });
-
-  describe("the editor's compile against the integration's", () => {
-    const DRIFT = "LumiLang: the editor's compile differs from the integration's; drawing the integration's";
+  describe("the screen is the integration's", () => {
     const bundle = `file://${__dirname}/fake-bundle/`;
     const open = async (design: Design, compile: Api["compile"]) => {
-      const { D } = await import("../src/compile/data");
-      const api: Api = { ...mockApi({ designs: [design] }), kind: "ws", compile, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }),
-        compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: null, themes: { themes: {}, default: null, default_dark: null } }) };
+      const api: Api = { ...mockApi({ designs: [design] }), kind: "ws", compile, previewBundle: async () => ({ url: bundle, fw: "test", display: { w: 480, h: 320, dpi: 165, shape: "rect" } }) };
       render(<Harness api={api} hass={fakeHass()} start={`/design/${design.id}`} />);
     };
-    // The integration's document without `preview` has no look colours, so it is not the browser's (which wears the look).
     const answer = (id: string): Api["compile"] => vi.fn(async () => ({ ok: true, pages: 1, layout: [{ page: 0, title: null, tiles: [] }], findings: [], screen: { document: { lumilang: 1, id }, state: {}, values: {}, page: 0 } })) as any;
 
     for (const board of ["gc9a01", "dlc35010r"]) {
@@ -983,14 +1111,11 @@ describe("the editor", () => {
       });
     }
 
-    it("a design kept on an older tile library says so, is compiled by the integration only, and moves when asked (HA-10)", async () => {
-      const { D } = await import("../src/compile/data");
-      const lib = (sha: string, version: string) => ({ version, sha256: sha, components: {}, classes: {} });
+    it("a design kept on an older tile library says so, and moves when asked (HA-10)", async () => {
       const old: Design = { ...kitchen, library: { version: "1.0.0", sha256: "a".repeat(64) } };
       const base = nativeApi({ designs: [old] });
-      const api: Api = { ...base, compiler: async () => ({ texts: D.tiles.TEXTS, translations: {}, temp_unit: "°C", library: lib("b".repeat(64), "2.0.0"), themes: { themes: {}, default: null, default_dark: null } }) };
+      const api: Api = { ...base, compiler: async () => ({ library: { version: "2.0.0", sha256: "b".repeat(64) } }) };
       const update = vi.spyOn(api, "updateDesign");
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
       await drawn(2);
       fireEvent.click(screen.getByRole("listitem", { name: /Counter strip/ })); // any edit: the notice shows on the next render
@@ -998,21 +1123,12 @@ describe("the editor", () => {
       fireEvent.click(await screen.findByRole("button", { name: /^Save/ }));
       await waitFor(() => expect(update).toHaveBeenCalled());
       expect(update.mock.calls.at(-1)![2].library).toBeNull();
-      expect(warnSpy.mock.calls.filter(([m]) => m === DRIFT)).toHaveLength(0);
-    });
-
-    it("a page the renderer draws is still held to it: a different document warns", async () => {
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const compile = vi.fn(async () => ({ ok: true, pages: 1, layout: [{ page: 0, title: "Kitchen", tiles: [] }], findings: [], screen: { document: { lumilang: 1, id: "integration" }, state: {}, values: {}, page: 0 } })) as any;
-      await open(kitchen, compile);
-      await waitFor(() => expect(warn.mock.calls.filter(([m]) => m === DRIFT)).toHaveLength(1));
     });
   });
 
   for (const board of FALLBACK_BOARDS) {
     it(`offers a trailing new page when the last screen is full, and a pick there starts a page (HA-3, ${board.id})`, async () => {
-      const g = gridFor(board, undefined, undefined, false);
-      const n = g.focus ? 1 : g.columns * g.rows; // exactly one full screen
+      const { columns, rows } = roomOf(board), n = columns * rows; // exactly one full screen
       const full: Design = { id: "f1", name: "Full", board: board.id, rev: 1, panels: [], pages: [{ title: "Full", tiles: Array.from({ length: n }, () => ({ entity: "switch.coffee" })) }] };
       const api = nativeApi({ designs: [full] });
       const compile = vi.spyOn(api, "compile");
@@ -1021,14 +1137,14 @@ describe("the editor", () => {
       expect(localCompile(full, board).layout.every((p) => p.tiles.length)).toBe(true);
       turnGlass(1);
       expect(pageAt()).toBe("New page");
-      if (!g.focus) expect(await screen.findByText("A new page: drop a device here, or pick one with +.")).toBeTruthy();
+      expect(await screen.findByText("A new page: drop a device here, or pick one with +.")).toBeTruthy();
       fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
       fireEvent.click(within(await screen.findByRole("dialog", { name: "Add a device here" })).getAllByRole("option")[0]);
       // A real page now, holding the device; the editor shows it.
       await waitFor(() => expect(pageAt()).toBe("Page 2 of 2: Page 2"));
       await drawn(1);
-      // What is compiled never holds an empty page: the trailing one exists in the editor only.
-      for (const [d] of compile.mock.calls) expect((d as Design).pages.every((p) => p.tiles.length)).toBe(true);
+      // Only the trailing page is ever asked for empty: it is drawn, and not yet in the design.
+      for (const [d] of compile.mock.calls) expect((d as Design).pages.slice(0, -1).every((p) => p.tiles.length)).toBe(true);
     });
   }
 
@@ -1073,11 +1189,11 @@ describe("the editor", () => {
     expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
     // The keys go over the pages the glass has: from the first to the third, and there is none after it.
-    expect(screen.queryByRole("button", { name: "Previous screen" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Next screen" }));
+    expect(screen.queryByRole("button", { name: "Previous page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(pageAt()).toBe("Page 3 of 3: Hall"));
-    expect(screen.queryByRole("button", { name: "Next screen" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Previous screen" }));
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
@@ -1112,14 +1228,14 @@ describe("the editor", () => {
     expect(screen.getByText("“Hallway” was deleted.")).toBeTruthy();
   });
 
-  it("puts what most people set first, the layout and header among it, and folds the rest under More (HA-122, HA-143)", async () => {
+  it("puts what most people set first, the header among it, and folds the rest under More (HA-122, HA-143)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen], panels: [panel] })} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const more = document.querySelector("details.more") as HTMLDetailsElement;
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Layout of this page"]); // the header shows the time (HA-143)
+    expect(all.slice(0, 6)).toEqual(["Theme", "Header", "Page title", "Layout", "Room for new devices", "Tile style"]); // the header shows the time (HA-143)
     expect(labels(more)).toEqual(["Tile style"]);
   });
 
@@ -1226,19 +1342,16 @@ describe("the editor", () => {
     expect(leave.guard).toBeNull(); // else every later way out asks about a display no longer open
   });
 
-  it("warns when the model saved differs from every panel's own screen, draws the panel's, and one tap saves it", async () => {
+  it("draws the display as on its panel or as on the model it was made for, and looking changes nothing", async () => {
     const shown = { ...panel, design_id: "k1", display: { w: 480, h: 320, dpi: 165, shape: "rect" } };
     const api = nativeApi({ designs: [{ ...kitchen, board: "amoled_143", panels: ["p1"] }], panels: [shown] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await drawn(2); // on the panel's 480 × 320 glass, two to a screen, not the round model's one
-    const checks = await screen.findByRole("button", { name: /1 issue/ });
-    fireEvent.click(checks);
-    const listed = () => [...document.querySelectorAll(".findings .finding")].map((f) => f.textContent ?? "");
-    expect(listed().some((f) => /^Kitchen panel has a 480 × 320 px screen, but this design is planned for the/.test(f))).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Use the screen size of Kitchen panel" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
-    await waitFor(async () => expect((await api.getDesign("k1")).board).toBe("dlc35010r"));
-    await waitFor(() => expect(listed().some((f) => f.includes("480 × 320 px screen"))).toBe(false));
+    await drawn(2); // as on the panel that shows it: the editor counts the pages that hang on the wall
+    const [made, there] = (await screen.findAllByRole("group", { name: "See it as on" }))[0].querySelectorAll("button");
+    expect([made.getAttribute("aria-pressed"), there.getAttribute("aria-pressed"), there.textContent]).toEqual(["false", "true", "Kitchen panel"]);
+    fireEvent.click(made);
+    await drawn(1); // the round model it was made for shows one to a screen, and looking changes nothing
+    expect(document.querySelector(".savebar")).toBeNull();
   });
 
   it("names the panels a save updates, and flags a missing entity", async () => {
@@ -1269,18 +1382,11 @@ describe("the editor", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /^Save/ }).querySelector(".wcount")?.textContent).toBe("1"));
     expect(fresh()).toBe("");
     unmount();
-    // Reopened: what was shown stays quiet; a new one (a 2×1 tile on the 2.4" glass) is raised.
+    // Reopened: what was shown stays quiet.
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await screen.findByRole("button", { name: /1 issue/ });
     await new Promise((ok) => setTimeout(ok, 50));
     expect(fresh()).toBe("");
-    // The board is the Screen inspector's, shown while no tile is picked.
-    fireEvent.click(document.querySelector("#df-d-board")!);
-    fireEvent.click(await screen.findByDisplayValue("esp32_2432s024"));
-    fireEvent.click(screen.getByRole("button", { name: "Use this size" }));
-    fireEvent.click(screen.getByRole("listitem", { name: /Kitchen heating/ }));
-    await waitFor(() => expect(fresh()).toMatch(/^(New warning|\d new warnings)/));
-    expect(fresh()).toContain("Kitchen heating");
   });
 
   it("Try it runs a session of the design on the renderer, and a touch on the glass reaches it", async () => {
@@ -1452,7 +1558,7 @@ describe("the editor", () => {
     const sheet = await screen.findByRole("dialog", { name: "Compare panel models" });
     expect(within(sheet).getAllByText("Fits").length).toBeGreaterThan(0);
     expect(within(sheet).getByText("Splits into 2 pages")).toBeTruthy();
-    expect(within(sheet).getAllByText("One tile at a time").length).toBe(2);
+    expect(within(sheet).getAllByText(/Splits into 7 pages/).length).toBeGreaterThan(0);
     // The fallback boards have one price between them: none is shown.
     expect(within(sheet).queryByText("Price")).toBeNull();
   });
@@ -1468,9 +1574,9 @@ describe("the editor", () => {
   it("says a continuation screen is the page it continues", async () => {
     const d = { ...kitchen, pages: [{ title: "Kitchen", tiles: ["light.kitchen_ceiling", "switch.coffee", "light.kitchen_counter", "lock.front_door", "switch.coffee", "light.kitchen_ceiling", "switch.coffee"].map((entity) => ({ entity })) }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
-    await waitFor(() => expect(pageAt()).toBe("Kitchen, screen 1 of 2"));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 2: Kitchen"));
     turnGlass(1);
-    expect(pageAt()).toBe("Kitchen, screen 2 of 2");
+    expect(pageAt()).toBe("Page 2 of 2: Kitchen");
   });
 
   it("turns through as many screens as the design compiles to, then the new page, never round (HA-60)", async () => {
@@ -1480,17 +1586,17 @@ describe("the editor", () => {
     hass.states["fan.kitchen_hood"] = { ...hass.states["fan.kitchen_hood"], attributes: { friendly_name: "Cooker hood", percentage: 40 } };
     const d = { ...kitchen, pages: [{ title: "Kitchen", tiles: six.map((entity) => ({ entity })) }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={hass} start="/design/k1" />);
-    await waitFor(() => expect(pageAt()).toBe("Kitchen, screen 1 of 3"));
+    await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     turnGlass(1);
-    expect(pageAt()).toBe("Kitchen, screen 2 of 3");
+    expect(pageAt()).toBe("Page 2 of 3: Kitchen");
     turnGlass(1);
-    expect(pageAt()).toBe("Kitchen, screen 3 of 3");
+    expect(pageAt()).toBe("Page 3 of 3: Kitchen");
     turnGlass(1);
     expect(pageAt()).toBe("New page");
     turnGlass(1); // nothing after the new page: the glass stays
     expect(pageAt()).toBe("New page");
     turnGlass(-1);
-    expect(pageAt()).toBe("Kitchen, screen 3 of 3");
+    expect(pageAt()).toBe("Page 3 of 3: Kitchen");
   });
 
   it("unticking a light's brightness unticks its colour too, and the screen saves", async () => {
@@ -1774,50 +1880,6 @@ describe("the editor", () => {
     expect(await screen.findByRole("radiogroup", { name: "Screen size and type" })).toBeTruthy();
   });
 
-  it("chooses a layout for the screen or for one page, and names the ones this board can't show", async () => {
-    const api = mockApi({ designs: [kitchen] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect([...top.options].map((o) => [o.value, o.textContent])).toEqual([["", "Grid, in pages"], ["scroll", "Scrolling grid"], ["carousel", "Carousel"], ["hero", "A large first tile above a grid"], ["list", "A scrolling list"], ["split", "A tall first tile beside a grid"], ["sections", "Sections with headings"], ["bedside", "A bedside clock over round keys"]]);
-    fireEvent.change(top, { target: { value: "carousel" } });
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-d-layout")!.value).toBe("carousel"));
-    const page = document.querySelector<HTMLSelectElement>("#df-p-layout")!;
-    expect(page.options[0].textContent).toBe("As the screen: Carousel");
-    fireEvent.change(page, { target: { value: "list" } });
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-p-layout")!.value).toBe("list"));
-    fireEvent.change(document.querySelector<HTMLSelectElement>("#df-p-layout")!, { target: { value: "" } });
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-p-layout")!.value).toBe(""));
-  });
-
-  it("keeps one tile at a time on a display that chose it, said as no longer offered, and offers it nowhere else (HA-58)", async () => {
-    const api = mockApi({ designs: [{ ...kitchen, layout: "focus" }] });
-    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect(top.value).toBe("focus");
-    expect(top.selectedOptions[0].textContent).toBe("One tile at a time (no longer offered)");
-    fireEvent.change(top, { target: { value: "hero" } });
-    await waitFor(() => expect([...document.querySelector<HTMLSelectElement>("#df-d-layout")!.options].some((o) => o.value === "focus")).toBe(false));
-    expect((await api.getDesign("k1")).layout).toBe("focus"); // nothing changes until it is saved
-  });
-
-  it("says so in the option and the checks when the glass can't show a layout as asked", async () => {
-    render(<Harness api={mockApi({ designs: [{ ...kitchen, board: "gc9a01", layout: "scroll" }] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
-    expect(top.selectedOptions[0].textContent).toBe("Scrolling grid (not on this panel)");
-    fireEvent.click(document.querySelector(".checks")!);
-    expect((await screen.findAllByText("Scrolling grid needs a rectangular screen: this round one shows one tile at a time.")).length).toBeGreaterThan(0);
-  });
-
-  it("says in the option that a board without touch shows a carousel as pages", async () => {
-    const epd = { ...FALLBACK_BOARDS[0], id: "nm-epd-420", name: "NM-EPD-420", w: 400, h: 300, dpi: 119, color: "bwr", kind: "epaper" as const, touch: false };
-    render(<Harness api={mockApi({ designs: [{ ...kitchen, board: "nm-epd-420", layout: "carousel" }], boards: [...FALLBACK_BOARDS, epd] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename design");
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-d-layout")!.selectedOptions[0].textContent).toBe("Carousel (no touch here: shown as pages)"));
-  });
-
   it("puts a display on a panel from its card, and takes it off again", async () => {
     const api = mockApi({ designs: [kitchen], panels: [panel] });
     render(<Harness api={api} hass={fakeHass()} />);
@@ -1981,7 +2043,7 @@ describe("a name is changed where it stands (HA-213)", () => {
 
   it("the offer to rename belongs to the tile that was added, also after it moved", async () => {
     await open();
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    fireEvent.click(screen.getByTitle(MORE));
     await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
     fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
     fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));
@@ -2001,7 +2063,7 @@ describe("a name is changed where it stands (HA-213)", () => {
   }, 30000);
 
   const addHood = async (count: number) => {
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    fireEvent.click(screen.getByTitle(MORE));
     await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
     fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
     fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));

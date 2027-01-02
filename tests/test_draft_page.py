@@ -2,7 +2,6 @@
 locks and checks in code, short names.  @req HA-257"""
 
 import json
-import math
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,8 +12,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.display import BOARDS, Display
-from custom_components.lumilang.spec import HEADERS, Grid
 
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 
@@ -26,7 +23,7 @@ HERE = Path(draft.__file__).parent
 
 def test_the_room_is_the_one_the_panel_lays_a_page_out_in():
     room = draft.glass_room(DLC)
-    assert (room["w"], room["h"]) == (447, 266)  # edge, dots' band and the header every panel shows by default
+    assert (room["w"], room["h"]) == (447, 264)  # edge, dots' band and the header every panel shows by default
     assert room["touch"] == {6.5: 43, 9: 59, 10: 65}  # a touch size is never a pixel short
     wide = draft.glass_room(TAB)
     assert (wide["w"], wide["h"], wide["touch"][6.5]) == (773, 435, 35)  # 6.5 mm of another density
@@ -38,21 +35,7 @@ def test_a_design_with_a_header_leaves_its_pages_less_room():
     plain, headed = draft.glass_room(DLC), draft.glass_room({**DLC, "header": "status"})
     assert plain == headed  # a design that names none has the panel's default one, the status
     bare = draft.glass_room({**DLC, "header": "none"})
-    assert bare["h"] == 278 and plain["h"] == 266 and bare["w"] == plain["w"]  # the strip over the grid
-
-
-@pytest.mark.parametrize("header", [None, "status", "title", "none"])
-@pytest.mark.parametrize("name", sorted(BOARDS))
-def test_the_room_is_what_the_panels_own_grid_gives_on_every_supported_size(name, header):
-    """No second formula: what the AI is told is the same Grid the panel lays out with, from its own header default."""
-    board = BOARDS[name]
-    glass = {"w": board.w, "h": board.h, "dpi": board.dpi, "shape": board.shape} | (
-        {"header": header} if header else {}
-    )
-    grid = Grid.for_display(Display(board.w, board.h, board.dpi, board.shape), header or HEADERS[0]).focused()
-    room = draft.glass_room(glass)
-    assert room["h"] == math.floor(grid.room_mm * board.dpi / 25.4 + 1e-6)
-    assert room["w"] == math.floor(grid.width(grid.columns) * board.dpi / 25.4 + 1e-6)
+    assert bare["h"] == 277 and plain["h"] == 264 and bare["w"] == plain["w"]  # the strip over the grid
 
 
 async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811
@@ -69,7 +52,7 @@ async def test_a_page_is_asked_with_the_page_guide_and_a_card_with_the_card_guid
         return ai.asked[0]
 
     page, card = await sees(glass=DLC), await sees()
-    assert "drawing area is 447 x 266 px" in page and "The card is 400 px wide" in card
+    assert "drawing area is 447 x 264 px" in page and "The card is 400 px wide" in card
     assert page.startswith("# How to make a screen (style)") and card.startswith("# How to make a screen (style)")
     assert "Here: a page, the whole glass of one panel" in page and "Here: a card on a Home Assistant dashboard" in card
 
@@ -92,7 +75,7 @@ def test_the_page_guide_says_when_a_page_becomes_several_and_a_card_stays_one():
 
 async def test_pages_in_one_box_are_built_and_reckoned_one_at_a_time(home):  # noqa: F811
     def page(n):
-        key = {**KEY, "id": f"go{n}", "height": 180}
+        key = {**KEY, "id": f"go{n}", "height": 170}
         size = {"at": [50, 50], "width": "100%", "height": "100%"}
         return {"type": "col", **size, "hidden": f"{{page != {n}}}", "children": [LABEL, key]}
 
@@ -101,8 +84,8 @@ async def test_pages_in_one_box_are_built_and_reckoned_one_at_a_time(home):  # n
     bar = {"type": "row", "width": "fill", "children": keys}
     pages = answer(children=[box, bar], state={"page": 0})
     built = draft.build(home, pages, allowed(home), glass=DLC)
-    assert draft.overflow(tile_of(built)["node"], DLC) == 0  # two pages of 180 px: only one shows
-    both = answer(children=[{**KEY, "id": f"go{n}", "height": 180} for n in (0, 1)])
+    assert draft.overflow(tile_of(built)["node"], DLC) == 0  # two pages of 170 px: only one shows
+    both = answer(children=[{**KEY, "id": f"go{n}", "height": 170} for n in (0, 1)])
     assert draft.overflow(tile_of(draft.build(home, both, allowed(home), glass=DLC))["node"], DLC) > 0  # on one page
     text = json.dumps(built)
     assert '"{page != 1}"' in text and '"page": 1' in text  # the pages and their keys reach the document

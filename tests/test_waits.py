@@ -67,7 +67,7 @@ async def test_a_tap_waits_and_the_entitys_change_ends_it(hass, mqtt_mock, panel
     hass.states.async_set("light.kitchen", "on")
     await _idle(hass)
     # The clearing and the state it waited for leave in one patch: the tile never shows one without the other.
-    assert _patches(mqtt_mock)[-1] == {"t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.txt": "On"}
+    assert _patches(mqtt_mock)[-1] == {"t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.word": "On"}
     await _after(hass, 5)
     assert _busy(mqtt_mock) == [1, 0]  # its timeout finds nothing left to fail
 
@@ -192,18 +192,6 @@ async def test_a_tile_with_its_own_tap_has_no_wait(hass, mqtt_mock, panel_entry)
     own = {"entity": "light.kitchen", "tap": [{"action": "script.turn_on", "target": {"entity_id": "script.x"}}]}
     await _show(hass, panel_entry, own)
     assert "t0.busy" not in panel_entry.runtime_data.screen["state"]
-
-
-async def test_a_panel_without_the_while_look_gets_no_wait(hass, mqtt_mock, panel_entry, announce):
-    """No look to draw it: a wait would only cost patches."""
-    fire(hass, "up/announce", {**announce, "caps": []})
-    await _idle(hass)
-    hass.states.async_set("light.kitchen", "off")
-    async_mock_service(hass, "light", "turn_on")
-    await _show(hass, panel_entry)
-    await _tap(hass)
-    await _after(hass, 5)
-    assert _busy(mqtt_mock) == []
 
 
 VALUE_TILES = pytest.mark.parametrize(

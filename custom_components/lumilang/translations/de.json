@@ -709,6 +709,12 @@
     "design_conflict": {
       "message": "„{name}“ wurde anderswo gespeichert (Version {rev})."
     },
+    "design_older": {
+      "message": "„{name}“ wurde von einer älteren Version gespeichert. Aktualisiere LumiLang zuerst auf Version {version}, dann auf diese: Es geht nichts verloren."
+    },
+    "design_damaged": {
+      "message": "„{name}“ ist im Speicher von Home Assistant beschädigt und kann nicht angezeigt werden. Es bleibt unverändert erhalten. Mit einem Backup stellst du es wieder her."
+    },
     "design_newer": {
       "message": "„{name}“ wurde von einer neueren Version gespeichert (Format {format}). Aktualisiere die Integration, um es zu öffnen."
     },
@@ -1001,7 +1007,7 @@
       "message": "Die Liste dessen, was das Design braucht, ist ungültig: {reason}. Korrigiere sie in der Datei und füge sie erneut ein."
     },
     "connect_bad_mapping": {
-      "message": "Die Geräte lassen sich so nicht verbinden: {reason}. Wähle die Geräte im Blatt noch einmal."
+      "message": "Die Geräte lassen sich so nicht verbinden: {reason}. Wähle die Geräte noch einmal aus."
     },
     "timers_overlap": {
       "message": "Dimmen nach ({dim} Min.) muss kürzer sein als Ausschalten nach ({off} Min.): Das Panel schaltet den Bildschirm sonst zuerst aus und verwirft das Dimmen. Stelle Ausschalten nach auf 0 (nie) oder auf eine spätere Zeit."
@@ -1060,7 +1066,7 @@
     },
     "screen_refused": {
       "title": "{panel} hat seinen Bildschirm abgelehnt",
-      "description": "**Warum:** {panel} hat {what} abgelehnt und zeigt weiter seinen vorigen Bildschirm; als Grund nannte es `{why}`.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** {panel} konnte seinen Bildschirm nicht so zeigen, wie Home Assistant ihn geschickt hat. Es zeigt weiter seinen vorigen Bildschirm oder den Satz „This screen could not be shown“.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "ws_unavailable": {
       "title": "Die WebSocket-Verbindung ist nicht verfügbar",
@@ -1139,7 +1145,8 @@
           }
         },
         "error": {
-          "pick_one": "Wähle eine der Möglichkeiten."
+          "pick_one": "Wähle eine der Möglichkeiten.",
+          "by_hand": "Diese Kachel wurde in der Datei des Designs von Hand geändert, und diese Änderung geht verloren, wenn die Reparatur die Kachel neu macht. Die Fassung davor bleibt im Verlauf des Designs. Sende noch einmal ab, um fortzufahren."
         },
         "abort": {
           "fixed": "An diesem Design ist nichts mehr defekt."
@@ -1152,11 +1159,11 @@
     },
     "screen_refused_limit": {
       "title": "{panel} hat einen zu großen Bildschirm abgelehnt",
-      "description": "**Warum:** der Bildschirm ist größer oder tiefer verschachtelt, als {panel} annimmt, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** der Bildschirm ist größer oder tiefer verschachtelt, als {panel} annimmt. Es zeigt weiter seinen vorigen Bildschirm oder den Satz „This screen could not be shown“.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "screen_refused_memory": {
       "title": "{panel} hat zu wenig Speicher frei für seinen Bildschirm",
-      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Dieser Hinweis verschwindet von selbst, sobald das Panel wieder ein Design zeigt oder neu startet."
+      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat. Es zeigt weiter seinen vorigen Bildschirm oder den Satz „This screen could not be shown“.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Dieser Hinweis verschwindet von selbst, sobald das Panel wieder ein Design zeigt oder neu startet."
     },
     "screen_refused_settings": {
       "title": "{panel} konnte die Einstellungen nicht öffnen: zu wenig Speicher frei",
@@ -1168,7 +1175,7 @@
     },
     "screen_refused_unreadable": {
       "title": "{panel} konnte seinen Bildschirm nicht lesen",
-      "description": "**Warum:** der Bildschirm kam bei {panel} in einer Form an, die es nicht lesen kann, daher behält es seinen vorigen.\n\n**Lösung:** aktualisiere LumiLang und die Firmware des Panels auf zueinander passende Versionen. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+      "description": "**Warum:** der Bildschirm kam bei {panel} in einer Form an, die es nicht lesen kann. Es zeigt weiter seinen vorigen Bildschirm oder den Satz „This screen could not be shown“.\n\n**Lösung:** aktualisiere LumiLang und die Firmware des Panels auf zueinander passende Versionen. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
     "screen_refused_incomplete": {
       "title": "{panel} hat seinen Bildschirm unvollständig erhalten",
@@ -1227,6 +1234,7 @@
   "config_panel": {
     "panel": {
       "empty": "Noch nichts anzuzeigen",
+      "too_much": "Dieses Design braucht {percent} % von dem, was ein Panel halten kann. Verteile seine Kacheln auf zwei Designs.",
       "no_room": "Wähle auf der Geräteseite in Home Assistant einen Raum für dieses Panel oder unter Displays ein Design.",
       "empty_room": "{area} hat noch keine Geräte. Ordne dem Raum in Home Assistant Geräte zu oder wähle unter Displays ein Design für dieses Panel.",
       "position": "Position",
@@ -1323,6 +1331,7 @@
       "fp_deleted": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht.",
       "fp_deleted_pending": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht; {failed} waren noch nicht erreichbar und werden gelöscht, sobald der Dienst antwortet (Home Assistant versucht es jede Stunde).",
       "first_display": "Uhr (Beispiel)",
+      "panel_too_old": "{panel} braucht neuere Software, um dieses Design zu zeigen. Mit Internetverbindung aktualisiert es sich selbst, meist innerhalb einer Stunde; „Update installieren“ in LumiLang macht es sofort. Bis dahin zeigt es, was es vorher gezeigt hat.",
       "panel_sized": "{model} {n}\"",
       "panel_unnamed": "LumiLang-Panel",
       "panel_in_room": "Panel {area}",

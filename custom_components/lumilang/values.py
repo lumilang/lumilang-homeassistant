@@ -42,7 +42,7 @@ def _operand(x: Any) -> str:
     return quote(str(x))
 
 
-def _decimals(step: Any) -> int | None:
+def decimals(step: Any) -> int | None:
     """The decimals a `step` shows: the first of up to six that leaves it whole."""
     if isinstance(step, bool) or not isinstance(step, (int, float)) or step <= 0:
         return None
@@ -60,7 +60,7 @@ def _key(key: str) -> str:
 
 
 def _shown(text: str, step: Any, digits: Any) -> str:
-    if (n := _decimals(step)) is not None:
+    if (n := decimals(step)) is not None:
         text = f"fixed({text}, {n})"
     if isinstance(digits, int) and not isinstance(digits, bool) and digits > 0:
         text = f"pad({text}, {digits})"
@@ -75,7 +75,7 @@ def read(key: str, step: Any = None, digits: Any = None) -> str:
 def tenths(key: str, mark: str, step: Any = None) -> str:
     """`read` of a number the panel itself changes, with the language's decimal mark: its whole part, `mark`, its
     decimals. The panel writes a point, and no text from Home Assistant follows a tap at once.  @req HA-310"""
-    if mark == "." or not (n := _decimals(step)):
+    if mark == "." or not (n := decimals(step)):
         return read(key, step)
     ten = 10**n
     size = f"round(abs({_key(key)}) * {ten})"  # rounded before it is split: 20.9999 is 21,0

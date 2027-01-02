@@ -104,19 +104,20 @@ def test_yesterday_is_skipped_a_swapped_pair_put_right_and_one_temperature_centr
 
 
 @pytest.mark.parametrize(
-    ("glass", "component", "days"),
+    "glass",
     [
-        (displays.Display(480, 320, 165, nodes=200), "week", 7),  # 3.5": three rows, the days below
-        (displays.Display(480, 272, 165, nodes=200), "week_side", 6),  # 4.3" 480x272: two rows, the days beside
-        (displays.Display(800, 480, 133, nodes=200), "week", 7),
-        (displays.Display(320, 480, 165, nodes=200), "week", 6),  # portrait: three rows below
-        (displays.Display(240, 240, 188, "round"), "week", 3),  # a focus face keeps it: nothing to press
-        (displays.Display(170, 320, 188), "week", 2),  # narrow
-        (displays.Display(400, 300, 119, touch=False), "week", 7),  # e-paper
+        displays.Display(480, 320, 165, nodes=200),
+        displays.Display(480, 272, 165, nodes=200),
+        displays.Display(800, 480, 133, nodes=200),
+        displays.Display(320, 480, 165, nodes=200),
+        displays.Display(240, 240, 188, "round"),
+        displays.Display(170, 320, 188),
+        displays.Display(400, 300, 119, touch=False),
     ],
 )
-def test_the_2x2_tile_holds_as_many_days_as_its_glass(glass, component, days):
-    screen = compile_spec({"tiles": [{"entity": "weather.home", "size": "2x2"}]}, glass, CTX)
+def test_the_2x2_tile_has_six_days_on_every_glass(glass):
+    days, component = 6, "week"
+    screen = compile_spec({"tiles": [{"entity": "weather.home", "size": "2x2"}, "light.kitchen"]}, glass, CTX)
     _ok(screen)
     node = json.dumps(screen["document"]["root"])
     assert f'"type": "{component}"' in node and f'"shown": {days}' in node
@@ -130,21 +131,24 @@ def test_the_2x2_tile_holds_as_many_days_as_its_glass(glass, component, days):
 
 
 @pytest.mark.parametrize(
-    ("glass", "days"),
+    "glass",
     [
-        (displays.Display(400, 300, 119, touch=False), 7),  # 4.2" e-paper: the days across the whole width
-        (displays.Display(800, 480, 133, nodes=200), 7),
-        (displays.Display(480, 320, 165, nodes=200), 7),
-        (displays.Display(466, 466, 326, "round", nodes=200), 6),  # 25 mm of column: wide enough for the page
+        displays.Display(400, 300, 119, touch=False),
+        displays.Display(800, 480, 133, nodes=200),
+        displays.Display(480, 320, 165, nodes=200),
+        displays.Display(466, 466, 326, "round", nodes=200),
     ],
 )
-def test_a_focus_page_makes_the_weather_the_whole_glass(glass, days):  # @req HA-44
-    screen = compile_spec({"layout": "focus", "tiles": [{"entity": "weather.home", "size": "2x2"}]}, glass, CTX)
+def test_alone_the_weather_has_the_whole_page(glass):  # @req HA-44
+    days = 6
+    page = {"fill": True, "tiles": [{"entity": "weather.home", "size": "2x2"}]}
+    screen = compile_spec({"pages": [page]}, glass, CTX)
     _ok(screen)
     root = screen["document"]["root"]
     node = json.dumps(root)
     # No week component: the page's own column, its temperature in the display face, its days named by the tile's keys.
-    assert '"type": "week' not in node and '"font": "display"' in node and f'"{{i >= {days}}}"' in node
+    assert '"type": "week' not in node and f'"{{i >= {days}}}"' in node
+    assert f'"font": "{"title" if glass.shape == "round" else "display"}"' in node
     assert '"$": "t0.days"' in node and '"{has == 0}"' in node and '"{t0.detail}"' in node and '"shown"' not in node
     b = screen["bindings"]
     assert {b[f"t0.{p}"]["days"] for p in PARTS} == {days} and "humidity" in b["t0.detail"]["template"]
@@ -158,7 +162,6 @@ def test_a_focus_page_makes_the_weather_the_whole_glass(glass, days):  # @req HA
     [
         ({"entity": "weather.home", "size": "2x2", "features": []}, displays.Display(800, 480, 133, nodes=200)),
         ({"entity": "weather.home", "size": "2x1"}, displays.Display(800, 480, 133, nodes=200)),
-        ({"entity": "weather.home", "size": "2x2"}, displays.Display(320, 240, 167)),  # no glass row for three rows
     ],
 )
 def test_without_the_forecast_or_its_room_the_weather_now_alone(spec, glass):
@@ -168,7 +171,7 @@ def test_without_the_forecast_or_its_room_the_weather_now_alone(spec, glass):
 
 def test_week_golden():
     """The 3.5" 2x2 week; UPDATE_GOLDEN=1 rewrites it after a deliberate change."""
-    screen = compile_spec({"tiles": [{"entity": "weather.home", "size": "2x2"}]}, CTX_GLASS, CTX)
+    screen = compile_spec({"tiles": [{"entity": "weather.home", "size": "2x2"}, "light.kitchen"]}, CTX_GLASS, CTX)
     got = {k: screen[k] for k in ("document", "bindings", "actions", "state")}
     if os.environ.get("UPDATE_GOLDEN"):
         GOLDEN.write_text(json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n")

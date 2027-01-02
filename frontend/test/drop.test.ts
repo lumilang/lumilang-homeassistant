@@ -1,10 +1,10 @@
-// A tile dropped in a cell of a grid page (display-fleet HA-61): it takes the cell, the tiles there make room.
+// A tile dropped in a cell of a page (display-fleet HA-61): it takes the cell, the tiles there make room.
 import { describe, expect, it } from "vitest";
 import type { Design, LaidPage, LaidTile } from "../src/api/types";
 import { dropInCell, landingOf } from "../src/model/drop";
 import { FALLBACK_BOARDS } from "../src/model/boards";
 import { addTile } from "../src/model/design";
-import { gridFor, localCompile } from "../src/model/layout";
+import { localCompile, placesFreely, roomOf } from "../src/model/layout";
 
 const laidOf = (tiles: [number, number, number, number, number][]): LaidPage => ({
   page: 0, tiles: tiles.map(([index, col, row, span, rows]) => ({ index, page: 0, page_index: index, col, row, span, rows, size: span > 1 ? (rows > 1 ? "2x2" : "2x1") : "1x1", shown_size: "1x1" }) as LaidTile),
@@ -12,6 +12,10 @@ const laidOf = (tiles: [number, number, number, number, number][]): LaidPage => 
 const d = (n: number): Design => ({ id: "x", name: "X", board: "esp32_8048s070c", rev: 1, panels: [], pages: [{ title: "A", tiles: Array.from({ length: n }, (_, k) => ({ entity: `light.l${k}` })) }] });
 
 describe("dropInCell", () => {
+  it("is for a page of several cells: where a tile is the page, a drop gives it its place in the order", () => {
+    const on = (id: string) => placesFreely(laidOf([[0, 0, 0, 1, 1]]), FALLBACK_BOARDS.find((b) => b.id === id)!);
+    expect([on("dlc35010r"), on("gc9a01")]).toEqual([true, false]);
+  });
   it("moves a 2x2 tile one column over, onto cells it covers itself", () => {
     const design = d(1);
     design.pages[0].tiles[0] = { entity: "light.l0", size: "2x2", at: [0, 0] };
@@ -69,7 +73,7 @@ describe("landingOf", () => {
 
 describe("landingOf on the editor's own layout", () => {
   const board = FALLBACK_BOARDS.find((b) => b.id === "dlc35010r")!;
-  const n = gridFor(board, undefined, undefined, false).columns * gridFor(board, undefined, undefined, false).rows;
+  const n = roomOf(board).columns * roomOf(board).rows;
   const full = { ...d(n), board: board.id };
   it("a tile dropped first on a full screen pushes the last one on, and a tile dropped last goes on", () => {
     const before = localCompile(full, board).layout[0];

@@ -47,4 +47,12 @@ describe("a sideways drag on the browser panel", () => {
     expect(panel.receive).toHaveBeenCalledTimes(1);
     expect(JSON.parse(emit.mock.calls[1][0])).toEqual({ doc: "home", v: "page.prev" });
   });
+
+  it("turns round at the last page the state names", async () => {
+    const { swipeTurn } = await load();
+    const doc = { id: "home", on: { swipe: { left: { set: { page: "{floor(page) >= last ? 0 : floor(page) + 1}" } }, right: { set: { page: "{floor(page) <= 0 ? last : floor(page) - 1}" } } } } };
+    const session = { screen: { doc, page: 1, last: 2 } }, panel = { receive: vi.fn() };
+    for (const dir of ["left", "left", "right"]) swipeTurn(session, panel, dir, vi.fn());
+    expect(panel.receive.mock.calls.map(([, v]) => JSON.parse(v).page)).toEqual([2, 0, 2]);
+  });
 });

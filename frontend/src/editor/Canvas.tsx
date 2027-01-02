@@ -2,16 +2,16 @@
 import type { ComponentChildren } from "preact";
 import type { MutableRef } from "preact/hooks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SCROLLING, type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
+import { type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
-import { gridFor, gridOfRows, insertAt, placesFreely, tileBox, type Box } from "../model/layout";
+import { gridFor, headerOf, insertAt, placesFreely, tileBox, type Box } from "../model/layout";
 import { Icon } from "../ui/Icon";
 import { isDrawing } from "../model/drawing";
 import { consumeClickSuppression } from "./drag";
 import { Glass, fitScale } from "./Glass";
 import { isPaper, keepPaperLook, paperLook, wholePixels } from "./paper";
 import { HitTile } from "./HitTile";
-import { PAGER_SMALL, Pager, pagerRoom, type PagerProps } from "../ui/Pager";
+import { PAGER_SMALL, Pager, pagerRoom, UNDER_ROOM, type PagerProps } from "../ui/Pager";
 import { PageDots, PageDotsBelow } from "./PageDots";
 import { InlineName, nameless, offerKey } from "./InlineName";
 import { friendlyName } from "../hass";
@@ -55,9 +55,14 @@ function resolveColours(glass: HTMLElement): MarkColours {
   return out;
 }
 
+/** How many CSS px beside the glass still are its edge, for a dragged tile. */
+const PAST = 48;
+
 /** Where a drag would land: before position `i` of design page `page`, or onto tile `replace`. */
 export interface DropTarget {
   page: number;
+  /** The screen of that page, where it takes several. */
+  sub?: number;
   i: number;
   over?: number;
   /** A free cell ("col,row") the drop lands in. */
@@ -68,6 +73,8 @@ export interface CanvasApi {
   hit(x: number, y: number): DropTarget | null;
   /** During a drag: -1 or 1 where the pointer is held at the glass's left or right edge (a page turns there, HA-60). */
   edge(x: number, y: number): -1 | 0 | 1;
+  /** As `edge`, on a page key alone: a tile dropped there goes to that page. */
+  key(x: number, y: number): -1 | 0 | 1;
   /** A cell's size and the gap between cells on the glass, in CSS px (a dragged tile is drawn at its size, HA-61). */
   cellPx(): { w: number; h: number; gap: number };
 }
@@ -77,7 +84,6 @@ export interface CanvasProps {
   board: Board;
   laid: LaidPage;
   /** A page of the screen has a title: the grid keeps air around it (HA-212). Required: a grid of its own would lose it. */
-  titled: boolean;
   /** Every page the screen compiles to. */
   pages: number;
   /** The design page shown, and the flat index of its first tile. */
@@ -109,7 +115,7 @@ export interface CanvasProps {
   /** The page has no screen to draw (the trailing new page without the browser's compiler): the editor's hint, no renderer. */
   blank: boolean;
   /** Edit layout: the latest screen that compiled, with its page's layout. */
-  drawn: { screen: Screen; laid: LaidPage } | null;
+  drawn: { screen: Screen; laid: LaidPage; old?: boolean } | null;
   canvasRef: (api: CanvasApi | null) => void;
   /** Edit layout's renderer, for the editor to show a compiled screen from the edit's own handler. */
   previewRef?: (c: PreviewControl | null) => void;
@@ -192,21 +198,20 @@ export function Canvas(p: CanvasProps) {
     measure();
     return () => ro.disconnect();
   }, []);
-  const { layout: kind, rows: filled } = p.drawn?.laid ?? p.laid;
-  const scrolls = !!kind && SCROLLING.includes(kind);
-  const g = gridOfRows(gridFor(p.board, p.design.header, kind, p.titled), filled);
-  const free = placesFreely(kind, g.focus); // a grid page: any free cell is a place, its tiles keep their order
+  const g = gridFor(p.board, p.drawn?.laid ?? p.laid, headerOf(p.design)), free = !p.design.pages[p.page]?.form && placesFreely(p.drawn?.laid ?? p.laid, p.board);
   const paper = isPaper(p.board);
   // The page keys and the row under the glass keep their room, so the glass is one size on every page, in Edit layout and in Try it.
   const small = room.w < PAGER_SMALL, turns = p.pages > 1 || p.pager.at > 0, keys = pagerRoom(small, turns, true);
-  const fit = Math.min(fitScale(p.board, room.w - keys.w, room.h - keys.h), 14);
+  // Where the width is short and the height is not, the keys stand under the glass, which takes their room.  @req HA-60
+  const beside = fitScale(p.board, room.w - keys.w, room.h - keys.h), below = turns ? fitScale(p.board, room.w, room.h - UNDER_ROOM) : 0;
+  const under = below > beside * 1.1, fit = Math.min(under ? below : beside, 14);
   const px = paper && !p.oneToOne ? wholePixels(p.board, g.wMm, fit) : null; // CSS px per panel pixel; never below one device pixel (the stage scrolls)
   const s = p.oneToOne ? 96 / 25.4 : px ? (px * p.board.w) / g.wMm : fit;
   const [look, setLook] = useState(paperLook);
   const flat = p.design.pages.flatMap((pg) => pg.tiles);
   // Edit layout on the panel's renderer: the targets are where it drew the tiles and cells, for the screen it shows (so
   // they match the glass while the next edit compiles).
-  const [shown, setShown] = useState<{ laid: LaidPage; boxes: Map<number, Box>; names: Map<number, Box>; title: Box | null; cells: Map<string, Box>; clipped: Set<number>; dots: Box[]; level: number } | null>(null);
+  const [shown, setShown] = useState<{ laid: LaidPage; boxes: Map<number, Box>; names: Map<number, Box>; title: Box | null; cells: Map<string, Box>; dots: Box[]; level: number } | null>(null);
   useEffect(() => setShown(null), [p.blank, p.board.id]);
   const onDrawn = (_screen: Screen, drawnLaid: LaidPage, px: Boxes, level: number) => {
     // No boxes for tiles it drew: its tree dump is unusable, so there is nothing to hit.
@@ -217,24 +222,10 @@ export function Canvas(p: CanvasProps) {
     const mm = (b: Box) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky });
     // A cell is one the renderer drew inside its grid (a row past the last it holds scrolls out of it).
     const within = (b: Box, o: Box, e = 0.5) => b.x >= o.x - e && b.y >= o.y - e && b.x + b.w <= o.x + o.w + e && b.y + b.h <= o.y + o.h + e;
-    // A scroller's tiles sit in its own grid: what is scrolled out is no target, what is half out is only its visible part.
-    const view = drawnLaid.layout && SCROLLING.includes(drawnLaid.layout) ? px.grid : undefined;
-    const cut = (b: Box): Box | null => {
-      if (!view) return b;
-      const x = Math.max(b.x, view.x), y = Math.max(b.y, view.y), r = Math.min(b.x + b.w, view.x + view.w), d = Math.min(b.y + b.h, view.y + view.h);
-      return r - x > 0.5 && d - y > 0.5 ? { x, y, w: r - x, h: d - y } : null;
-    };
-    const clipped = new Set<number>();
-    const boxes = new Map<number, Box>();
-    for (const [i, b] of px.tiles) {
-      const c = cut(b);
-      if (!c) continue;
-      if (!within(b, view ?? b, p.board.dpi / 25.4)) clipped.add(i); // a millimetre out is in view: a relaid scroller rests a pixel or two off
-      boxes.set(i, mm(c));
-    }
-    const cells = new Map([...px.cells].filter(([, b]) => within(b, view ?? px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));
+    const boxes = new Map([...px.tiles].map(([i, b]) => [i, mm(b)] as [number, Box]));
+    const cells = new Map([...px.cells].filter(([, b]) => within(b, px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));
     const names = new Map([...px.names].filter(([i]) => boxes.has(i)).map(([i, b]) => [i, mm(b)] as [number, Box]));
-    setShown({ laid: drawnLaid, boxes, names, title: px.title ? mm(px.title) : null, cells, clipped, dots: px.dots.map(mm), level });
+    setShown({ laid: drawnLaid, boxes, names, title: px.title ? mm(px.title) : null, cells, dots: px.dots.map(mm), level });
   };
   // The renderer's boxes are for the screen it drew: while the next screen (another page) is still being drawn they are the
   // old screen's, and a tap there would select a tile of the page that is gone. They are kept only for the screen shown.
@@ -267,8 +258,7 @@ export function Canvas(p: CanvasProps) {
   // Kept (unseen) while the glass is tried, so that it does not move when Try it starts: a tap lands where the tile was.
   const more = !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
   const unseen = p.mode !== "edit";
-  // A scroller has one "+", after its last tile.
-  const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : scrolls ? pageLen : insertAt(laid, p.firstIndex, pageLen, cell));
+  const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : insertAt(laid, p.firstIndex, pageLen, cell));
   // Hit testing for drags: a free cell under the pointer, else the insertion point between tiles (order is what is
   // being chosen).
   const hit = (x: number, y: number): DropTarget | null => {
@@ -281,8 +271,8 @@ export function Canvas(p: CanvasProps) {
     const inCell = cells.find((c) => mx >= c.b.x && mx <= c.b.x + c.b.w && my >= c.b.y && my <= c.b.y + c.b.h && moves(insertOf(c)));
     if (inCell) return { page: p.page, i: insertOf(inCell), cell: `${inCell.col},${inCell.row}` };
     const under = placed.find(({ b }) => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
-    // A grid page (HA-61): every cell is a place, a taken one too (its tile makes room) and the dragged tile's own.
-    if (free && !scrolls && p.slots) {
+    // Every cell is a place (HA-61), a taken one too (its tile makes room) and the dragged tile's own.
+    if (free && p.slots) {
       for (let row = 0; row < g.rows; row++) for (let col = 0; col < g.columns; col++) {
         const b = tileBox(g, { col, row, span: 1, rows: 1 });
         if (mx >= b.x - 1 && mx <= b.x + b.w + 1 && my >= b.y - 1 && my <= b.y + b.h + 1)
@@ -290,6 +280,9 @@ export function Canvas(p: CanvasProps) {
       }
     }
     const local = (lt: LaidTile) => lt.index - p.firstIndex;
+    // Dropped on a tile of its own page, whichever half of it: it takes that tile's place, and the others close up.
+    const from = (p.slots?.from ?? -1) - p.firstIndex;
+    if (under && from >= 0 && from < (p.design.pages[p.page]?.tiles.length ?? 0)) return { page: p.page, i: local(under.lt) + (from < local(under.lt) ? 1 : 0), over: under.lt.index };
     if (!placed.length) return { page: p.page, i: p.design.pages[p.page]?.tiles.length ?? 0 };
     // The tile nearest the pointer, and which side of it.
     const near = under ?? placed.reduce((best, cur) => {
@@ -301,22 +294,29 @@ export function Canvas(p: CanvasProps) {
     return { page: p.page, i: local(near.lt) + (after ? 1 : 0), over: middle ? near.lt.index : undefined };
   };
   /** The strip at each side of the glass (and just past it) where a dragged tile turns the page. */
+  const key = (x: number, y: number): -1 | 0 | 1 => {
+    for (const el of stage.current?.querySelectorAll<HTMLElement>(".page-key") ?? []) {
+      const k = el.getBoundingClientRect();
+      if (x >= k.left && x <= k.right && y >= k.top && y <= k.bottom) return el.dataset.turn === "1" ? 1 : -1;
+    }
+    const r = glass.current?.getBoundingClientRect(); // just past the glass's side is as on the key there
+    if (!r || y < r.top || y > r.bottom) return 0;
+    return x < r.left && x > r.left - PAST ? -1 : x > r.right && x < r.right + PAST ? 1 : 0;
+  };
   const edge = (x: number, y: number): -1 | 0 | 1 => {
     const el = glass.current;
     if (!el) return 0;
     const r = el.getBoundingClientRect();
     const strip = Math.max(16, r.width * 0.08);
     // Held at a page key the page turns as at the glass's edge.
-    for (const key of stage.current?.querySelectorAll<HTMLElement>(".page-key") ?? []) {
-      const k = key.getBoundingClientRect();
-      if (x >= k.left && x <= k.right && y >= k.top && y <= k.bottom) return key.dataset.turn === "1" ? 1 : -1;
-    }
+    const on = key(x, y);
+    if (on) return on;
     if (y < r.top || y > r.bottom) return 0;
-    return x < r.left + strip && x > r.left - 48 ? -1 : x > r.right - strip && x < r.right + 48 ? 1 : 0;
+    return x < r.left + strip && x > r.left - PAST ? -1 : x > r.right - strip && x < r.right + PAST ? 1 : 0;
   };
-  const cellPx = () => ({ w: g.columnMm * s, h: g.rowMm * s, gap: 2 * s });
+  const cellPx = () => ({ w: g.columnMm * s, h: g.rowMm * s, gap: g.gapMm * s });
   useLayoutEffect(() => {
-    p.canvasRef({ hit, edge, cellPx });
+    p.canvasRef({ hit, edge, key, cellPx });
     return () => p.canvasRef(null);
   });
 
@@ -327,10 +327,9 @@ export function Canvas(p: CanvasProps) {
   const drawnTiles = p.drawn?.laid.tiles ?? [];
   const onDrawnPage = (i: number) => drawnTiles.some((lt) => lt.index === i);
   const marks: MarkSpec | null = p.mode !== "edit" || p.blank ? null : {
-    columns: g.columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 25.4 / p.board.dpi, free,
+    grid: g, free,
     ink: !/^rgb/.test(p.board.color),
-    focus: g.focus, layout: kind, first: p.firstIndex, n: pageLen, cells: true, selected: p.selected,
-    round: p.board.shape === "round",
+    first: p.firstIndex, n: pageLen, cells: true, selected: p.selected,
     severity: Object.fromEntries([...p.findings].filter(([i]) => onDrawnPage(i)).map(([i, f]) => [i, f.severity])),
     moved: [...p.moved].filter(onDrawnPage),
     grip: !(p.selected != null && isDrawing(flat[p.selected])),
@@ -348,30 +347,6 @@ export function Canvas(p: CanvasProps) {
   const from = !p.slots ? NO_DRAG : fromLocal != null && fromLocal >= 0 && fromLocal < pageLen ? fromLocal : -1;
   const lift = p.lifted ?? -1;
   useEffect(() => control.current?.mark({ mk_tile: overTile, mk_cell: overCell, mk_bar: litBar, mk_from: from, mk_lift: lift }), [overTile, overCell, litBar, from, lift]);
-
-  // The wheel over a scroller drags it on the renderer (a carousel follows either axis), one drag at a time.
-  const wheel = useRef({ busy: false, dx: 0, dy: 0 });
-  const onWheel = (e: WheelEvent) => {
-    const el = glass.current, c = control.current;
-    if (!scrolls || !el || !c || p.mode !== "edit") return;
-    e.preventDefault();
-    const r = el.getBoundingClientRect(), ppm = p.board.w / g.wMm; // panel px per mm
-    const toPx = (v: number) => (v / s) * ppm;
-    const w = wheel.current;
-    w.dx += kind === "carousel" ? toPx(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) : 0;
-    w.dy += kind === "carousel" ? 0 : toPx(e.deltaY);
-    if (w.busy) return;
-    const at = { x: ((e.clientX - r.left) / s) * ppm, y: ((e.clientY - r.top) / s) * ppm };
-    w.busy = true;
-    (async () => {
-      while (w.dx || w.dy) {
-        const [dx, dy] = [w.dx, w.dy];
-        w.dx = w.dy = 0;
-        await c.scroll(at.x, at.y, dx, dy);
-      }
-      w.busy = false;
-    })();
-  };
 
   // The new page after the last has no renderer, so no system layer: its glass is dragged and swiped here (HA-60).
   const blankStroke = useRef<{ edge: EdgeStroke; pan: PagePan; id: number } | null>(null);
@@ -440,14 +415,15 @@ export function Canvas(p: CanvasProps) {
   };
   const shownTitle = (): string => { const at = p.drawn?.laid.page; const ts = (p.drawn?.screen as { titles?: (string | null)[] } | undefined)?.titles; return p.pageTitle || (at != null ? ts?.[at] : null) || ""; };
   useEffect(() => { if (p.renameNow && p.mode === "edit") openTile(p.renameNow.index); }, [p.renameNow?.n]);
-  const gridW = g.columns * g.columnMm + (g.columns - 1) * 2;
+  const gridW = g.wMm - 2 * g.padMm;
   // The width of a text of `n` letters drawn in `mm`-high lines, by the average letter (compile NAME_EM).
   const textMm = (n: number, lineMm: number, lines = 1) => (lines > 1 ? Infinity : n * 0.5 * lineMm / 1.2);
-  const bandOn = p.mode === "edit" && !p.blank && p.design.header === "title" && p.page < p.design.pages.length && !!p.onPageTitle && !g.focus;
-  const radius = Math.min(3, g.rowMm * 0.2);
+  const bandOn = p.mode === "edit" && !p.blank && headerOf(p.design) === "title" && p.page < p.design.pages.length && !!p.onPageTitle;
+  const radius = g.round ? g.rowMm / 2 : Math.min(3, g.rowMm * 0.2);
   const plain = (live?.level ?? 0) >= LEVELS;
   // The page dots as targets: kept while the page they turned to is still being drawn, so the keyboard's focus stays.
-  const drawnDots = p.mode === "edit" && !p.blank && !p.slots && !p.sizing && p.onPage && shown ? shown.dots : [];
+  const row = p.mode === "edit" && !p.blank && !p.slots && !p.sizing && p.onPage && shown ? shown.dots : [], end = row.at(-1);
+  const drawnDots = end && row.length < p.pages ? [{ ...row[0], w: end.x + end.w - row[0].x }] : row; // fewer than the pages (a round glass): one target whose halves step
   const dots = p.pages > 1 && (drawnDots.length === p.pages || drawnDots.length === 1) ? {
     dots: drawnDots.map((b) => ({ x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s })), width: g.wMm * s, at: Math.max(0, p.laid.page), pages: p.pages,
     onPage: (value: number) => p.onPage!({ verb: "page.show", value }),
@@ -461,12 +437,12 @@ export function Canvas(p: CanvasProps) {
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
       {p.mode === "try" && <TrySay control={tried} />}
-      <Pager {...p.pager} small={small} room={turns} tall note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
-      <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
+      <Pager {...p.pager} small={small || under} under={under} room={turns} tall note={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
+      <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)}
         over={dots && <PageDotsBelow {...dots} height={g.hMm * s} />}>
         {!p.blank && (p.mode === "try"
           ? <PanelPreview key="try" session={tried.session(p.tryDesign ?? p.design, p.board, p.tryPage ?? 0, p.pager.at)} board={p.board} onWouldRun={tried.onWouldRun} onNote={tried.onNote} onPage={p.onPage} turner={p.tryTurn} onPictures={p.onPictures} pictures={p.pictures} />
-          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
+          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} old={p.drawn?.old} onDrawn={onDrawn} control={setControl} onPage={p.onPage} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {dots && <PageDots {...dots} name={t("editor.dots")} label={(k) => p.pageLabel?.(k) ?? t("editor.page_n", { n: k + 1 })} />}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
@@ -484,8 +460,7 @@ export function Canvas(p: CanvasProps) {
               label={t("editor.tile_label", { name, size: lt.size.replace("x", "×"), n: lt.index + 1, total })}
               selected={p.selected === lt.index}
               tabbable={p.focused === lt.index}
-              title={live?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
-              clipped={live?.clipped.has(lt.index)}
+              title={f?.message}
               fixed={isDrawing(tile)}
               sizing={p.sizing?.index === lt.index ? { ...p.sizing, left: b.x + b.w / 2 <= g.wMm / 2 } : undefined}
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}

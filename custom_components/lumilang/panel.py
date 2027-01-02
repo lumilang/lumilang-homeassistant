@@ -45,6 +45,7 @@ from . import (
     control,
     controls,
     display as displays,
+    document as documents,
     firmware,
     kept_screen,
     legacy,
@@ -124,10 +125,11 @@ from .const import (
     WAKE_ID,
 )
 from .cycle import Cycle
-from .designs import DESIGNS, pages_of, renamed
-from .files import FILES, templated
+from .designs import DESIGNS, FORMAT, READS_OLDER, DesignError, pages_of, renamed, unread
+from .files import FILES
+from .from_0_4_11 import panel_screen as older_screen  # MIGRATION(from 0.4.11, remove after 2027-07-01)
 from .health import kept
-from .lumilang import LumiLangError, check_document, declared_verbs, emit_verbs, parse_document, state_keys
+from .lumilang import LumiLangError, check_document, declared_verbs, emit_verbs, parse_document
 from .rotation import Rotation
 from .spec import (
     AREA_THIS,
@@ -136,6 +138,7 @@ from .spec import (
     ROTATE_S,
     SPEC_SCHEMA,
     SYSTEM_PREFIX,
+    PanelTooOld,
     SpecError,
     async_context,
     async_texts,
@@ -144,7 +147,6 @@ from .spec import (
     expand,
     pushed,
 )
-from .store_ports import missing_inputs
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
 from .transport import LEVEL, Transport, read_announce, read_message
@@ -294,6 +296,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._report_waiters: list[tuple[str | None, asyncio.Future[dict[str, Any]]]] = []
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.screen: dict[str, Any] | None = None  # document, bindings, state, actions[, spec, page, pages]
+        # A stored screen in a format no longer read, and its stand-in.
+        self._unread: tuple[dict[str, Any], dict[str, Any]] | None = None
         self.before_ai: dict[str, Any] | None = None  # the screen the last AI change replaced; {}: none
         # An alert up over every screen shown (alerts.Alert): `glass(doc)` puts its layer on each document sent,
         # `state` its keys; and the alert the store kept over a restart, until alerts.async_resume takes it.
@@ -416,6 +420,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._unsubs.append(custom.async_listen(self._on_custom_themes))
             self._unsubs.append(async_track_state_change_event(self.hass, [SUN], self._on_sun))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._on_core_config))
+        if stored.get("format", 1) < FORMAT:  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+            stored = older_screen(stored) | {"format": FORMAT}  # MIGRATION(from 0.4.11, remove after 2027-07-01)
+        if stored.pop("format", 1) < FORMAT and (stored.get("spec") or stored.get("document")):
+            err = DesignError("design_older", name=self.config_entry.title, version=READS_OLDER)
+            self._unread = (stored, await unread(self.hass, err))
+            stored = {**stored, "spec": self._unread[1]}
+            stored.pop("before_ai", None)
         self.before_ai = stored.pop("before_ai", None)
         self.alert_kept = stored.pop("alert", None)
         self._layered = bool(stored.pop("layered", False))
@@ -506,7 +517,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._update(announce=msg)
             self._heard_ident(msg.get("ident"))
             if self.display != before:
-                self._recompile()
+                if self.hass.data[DESIGNS].get(self.design or "") and not before.caps >= documents.CAPS:
+                    # Updated: the design as it is saved, which the panel may have been too old for.   @req HA-311
+                    job = self.async_show_design(self.design or "", (self.screen or {}).get("page", 0), automatic=True)
+                    self.hass.async_create_task(self._logged(job), eager_start=True)
+                else:
+                    self._recompile()
                 if (WHILE_CAP in before.caps) != (WHILE_CAP in self.display.caps):
                     self._reshow_document()
             if self.size_classes != classes:  # other `when` patches apply: the board pass sends it again
@@ -633,6 +649,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if spec := screen.get("spec"):
             state = self.hass.states.get(new)
             if state and new.split(".", 1)[0] != old.split(".", 1)[0]:  # its tile becomes what the other kind offers
+                if "document" in spec:
+                    spec["pages"] = pages_of(spec)
                 for page in pages_of(spec):
                     page["tiles"][:] = [
                         kept(t, Entity.of(state)) if isinstance(t, dict) and t.get("entity") == new else t
@@ -1184,8 +1202,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._short_of = None
             ir.async_delete_issue(self.hass, DOMAIN, f"{repairs.SCREEN_REFUSED}.{self.config_entry.entry_id}")
         elif report.get("t") == "refused":
-            _LOGGER.warning("%s refused a %s: %s", self.panel_id, report.get("what"), report.get("why"))
-            short = report.get("why") == "no_memory"
+            why = " ".join(str(report[k]) for k in ("why", "err") if report.get(k))
+            _LOGGER.warning("%s refused a %s: %s", self.panel_id, report.get("what"), why)
+            short = repairs.no_memory(report)
             self._short_of = (str(report.get("what")), time.monotonic()) if short else None
             repairs.async_screen_refused(self.hass, self.config_entry.entry_id, self.config_entry.title, report)
         self._update(**changes)
@@ -1598,9 +1617,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             extra["unconfirmed"] = True  # an assistant's: every re-show of it passes this on (HA-147)
         if "local" in screen:
             extra["local"] = screen["local"]
-        if why := screen.get("why"):
-            extra["why"] = why  # in the diagnostics: the pages are sent one at a time, and why
-            _LOGGER.info("%s: HA sends each of %d pages as it is turned to: %s", self.panel_id, screen["pages"], why)
         report = await self.async_show(
             screen["document"],
             screen["bindings"],
@@ -1662,7 +1678,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         colours = self._theme_colours(look, style) if self.data.theme is None else None
         mode = self.theme_mode(look, style)
         screen = compile_spec(full, self.display, ctx, look, page, colours, design_page, style, mode)
+        old = self.data.last_seen and not self.display.caps >= documents.CAPS  # one never heard may be new enough
+        if old:
+            name = self.config_entry.title
+            raise PanelTooOld(await messages.async_text(self.hass, "panel_too_old", panel=name))
         self._drawn_mode = mode
+        screen = documents.one_page(screen, self.display)
         return await picture_sources.async_held_screen(self.hass, spec, screen)
 
     async def _async_restore(
@@ -1678,6 +1699,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 if not screen.get("document") or needs_writing(screen["document"]):
                     raise
                 _LOGGER.warning("%s: the screen is shown as it was last written out: %s", self.panel_id, err)
+            except PanelTooOld as err:  # its old screen goes on, live, and keeps its design for when it is updated
+                if not screen.get("document"):
+                    raise
+                _LOGGER.warning("%s: the screen is shown as it was: %s", self.panel_id, err)  # @req HA-311
             rest = {k: v for k, v in screen.items() if k not in ("document", "bindings", "state", "actions", "file")}
             return await self._async_show_copy(screen, screen["document"], rest, previous, wait, automatic)
         except assistant_document.Refused:
@@ -1728,15 +1753,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
         marks = {k: screen[k] for k in (*_KEPT_MARKS, "store") if k in screen}
-        if "studio_version" in screen:  # a studio screen stored before its addresses were asked
-            marks.setdefault("pictures", [])
         state = screen.get("state") or {}
-        if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
-            own = {k: b for k, b in bindings.items() if not templated(b)}
-            marks = {"assistant": True, "stopped": bool(actions) or len(own) < len(bindings)}
-            bindings, actions = own, {}
-        if file and "store" not in marks:  # stored by 0.3.0, a store design's samples among its values: not told apart
-            state = {**state, **missing_inputs(screen["document"], state_keys(screen["document"]), bindings)}
         try:
             return await self.async_show(
                 document,
@@ -1778,6 +1795,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _save_data(self) -> dict[str, Any]:  # @req HA-200
         """What the store holds for this panel; also what the delayed save takes when its time comes."""
         self._seen_kept = False
+        if self._unread and (self.screen or {}).get("spec") == self._unread[1]:
+            return {**self._unread[0], "clock": self.clock.n}  # untouched, for the release that reads it
         data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}
         if self.alert_kept is not None:
             data["alert"] = self.alert_kept
@@ -1790,6 +1809,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.data.battery and self.interval is not None:
             data["battery"] = self.data.battery
         if data:
+            data["format"] = FORMAT
             data["clock"] = self.clock.n
             if DN_DOC in self.sent:
                 self._sent_doc = digest(self.sent[DN_DOC])

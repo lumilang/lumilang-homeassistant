@@ -1,7 +1,6 @@
 """A saved AI screen is a page of a design, and a drawing in it can be changed with AI: the page the editor adds, the
 design format that carries where a tile came from, and the answer that never opens, unlocks or disarms.  @req HA-174"""
 
-import copy
 import json
 import sys
 import types
@@ -12,7 +11,7 @@ import voluptuous as vol
 
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS, FORMAT, migrate
+from custom_components.lumilang.designs import DESIGNS, FORMAT, pages_of
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
 
 from .test_draft import Ai, answer, asking, dashboard, home, ws  # noqa: F401
@@ -27,7 +26,7 @@ async def _page(client, screen):
 async def test_a_drawn_screen_comes_as_a_page_whose_tiles_say_where_they_came_from(home, asking, ws):  # noqa: F811
     screen = (await asking(Ai(answer())))[-1]["made"]["screen"]
     got = (await _page(await ws(), screen))["page"]
-    assert got["title"] == "Sofa" and got["layout"] == "focus"
+    assert got["title"] == "Sofa" and "layout" not in got
     assert [t["tile"] for t in got["tiles"]] == ["lumilang"]
     assert all(t["made"]["draft"] == screen for t in got["tiles"])
     # It is a page like any other: the design takes it, with a page of the person's own before it, and compiles.
@@ -72,39 +71,10 @@ async def test_a_design_keeps_made_and_one_without_it_is_as_before(hass, home): 
     made = await store.async_create(
         {"name": "Made", "spec": {"pages": [{"tiles": ["light.sofa"]}, {"tiles": [drawn]}]}}
     )
-    assert (plain["format"], made["format"]) == (
-        3,
-        4,
-    )  # a design with no AI drawing stays where an older release opens it
+    assert plain["format"] == made["format"] == FORMAT  # a document, which an older release does not open
     again = await store.async_update(made["id"], {"name": "Made 2"}, made["rev"])
-    assert again["spec"]["pages"][1]["tiles"][0]["made"] == drawn["made"]
+    assert pages_of(again["spec"])[1]["tiles"][0]["made"] == drawn["made"]
     assert "made" not in json.dumps(plain["spec"])
-
-
-def test_every_older_design_is_taken_to_format_3_and_one_with_an_ai_drawing_to_4_without_a_change():
-    for old in (1, 2, 3):
-        design = {"name": "K", "format": old, "spec": {"pages": [{"tiles": [{"entity": "light.a", "uid": "p:1"}]}]}}
-        before = copy.deepcopy(design["spec"])
-        migrate(design, {}.get, lambda _d, _u: None)
-        assert (design["format"], design["spec"]) == (3, before)
-        drawn = {"tile": "lumilang", "node": {"type": "label", "text": "x"}, "made": {"draft": "d" + "b" * 16}}
-        design = {"name": "K", "format": old, "spec": {"pages": [{"tiles": [drawn]}]}}
-        migrate(design, {}.get, lambda _d, _u: None)
-        assert design["format"] == 4 and design["spec"]["pages"][0]["tiles"][0]["made"] == drawn["made"]
-    newer = {"name": "K", "format": FORMAT + 1, "spec": {"tiles": []}}
-    with pytest.raises(Exception, match="newer release"):
-        migrate(newer, {}.get, lambda _d, _u: None)
-
-
-async def test_a_design_goes_back_to_format_3_when_its_last_ai_drawing_is_taken_out(hass, home):  # noqa: F811
-    store = home.data[DESIGNS]
-    drawn = {"tile": "lumilang", "node": {"type": "label", "text": "x"}, "made": {"draft": "d" + "b" * 16}}
-    made = await store.async_create(
-        {"name": "Made", "spec": {"pages": [{"tiles": ["light.sofa"]}, {"tiles": [drawn]}]}}
-    )
-    assert made["format"] == 4
-    plain = await store.async_update(made["id"], {"spec": {"pages": [{"tiles": ["light.sofa"]}]}}, made["rev"])
-    assert plain["format"] == 3
 
 
 def _made_from(screen):

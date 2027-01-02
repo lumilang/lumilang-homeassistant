@@ -18,7 +18,6 @@ import voluptuous as vol
 from .bindings import SOURCES
 from .calls import MISMATCH, MISSING, as_sequences, problems
 from .tiles import (
-    _ARM,
     ALIASES,
     BUTTON_DOMAINS,
     OWN_KIND,
@@ -48,7 +47,8 @@ class Attr(NamedTuple):
 
 
 TEMP_UNIT = "temp_unit"  # the unit is HA's temperature unit
-ARM_MODES = "arm_modes"  # the options are the alarm modes the panel supports (tiles._ARM)
+ARM_MODES = "arm_modes"  # the options are the alarm modes the panel supports
+_ARM = ((1, "arm_home"), (2, "arm_away"), (4, "arm_night"))
 DIMMABLE = "dimmable"  # a light with a colour mode beyond on/off
 PCT = {"lo": 0, "hi": 100, "step": 1, "unit": "%"}
 
@@ -216,7 +216,7 @@ def _resolve(v: Any, attrs: dict[str, Any], bits: int, temp_unit: str) -> Any:
     if v == TEMP_UNIT:
         return temp_unit
     if v == ARM_MODES:
-        return ["disarm", *(name for bit, name, _ in _ARM if bits & bit)]
+        return ["disarm", *(name for bit, name in _ARM if bits & bit)]
     return v
 
 

@@ -7,9 +7,11 @@ import { PROPOSED } from "../setup/model";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
+import { devicesOf } from "../model/drawing";
 import { boardById, boardOfPanel } from "../model/boards";
+import { localCompile } from "../model/layout";
 import { reachable } from "../model/panels";
-import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { RenderedThumb } from "../setup/draw";
 
 /** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
 export function ago(iso: string, t: T, lang?: string, now = Date.now()): string {
@@ -121,15 +123,18 @@ const FROM = { assistant: "panel.pick_kept", store: "panel.pick_store", file: "p
 /** A panel may be removed while it isn't online; a browser's (virtual) panel always may (seen.py `removal_refusal`). */
 export const removable = (p: Panel) => Boolean(p.virtual) || p.status !== "online";
 
-/** What a design holds, in words: its first few tiles by name (an entity's own name, a widget's kind). */
-export function contents(d: Design, t: T, hass: { states: Record<string, { attributes?: { friendly_name?: string } }> }): string {
+/** What a design holds, in words: its first few tiles by name (an entity's own name, a widget's kind; of a drawing, what it
+ * reads) and, where it has several, its `pages` on the panel. */
+export function contents(d: Design, t: T, hass: { states: Record<string, { attributes?: { friendly_name?: string } }> }, pages = d.pages.length): string {
   const tiles = d.pages.flatMap((p) => p.tiles);
   if (!tiles.length) return t("panel.pick_empty");
   const widget = (k?: string) => k && (PROPOSED as readonly string[]).includes(k);
-  const name = (x: Tile) => x.name || (x.entity ? hass.states[x.entity]?.attributes?.friendly_name ?? x.entity : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile === "lumilang" ? t("drawing.name") : x.tile ?? "?");
+  const called = (id: string) => hass.states[id]?.attributes?.friendly_name ?? id;
+  const read = (x: Tile) => devicesOf(x, hass.states).map((v) => called(v.entity)).join(", ");
+  const name = (x: Tile) => x.name || (x.entity ? called(x.entity) : x.tile === "lumilang" && read(x) ? read(x) : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile === "lumilang" ? t("drawing.name") : x.tile ?? "?");
   const shown = tiles.slice(0, 3).map(name).join(", ");
   const more = tiles.length - 3;
-  return t(d.pages.length > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages: d.pages.length });
+  return t(pages > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages });
 }
 
 /**
@@ -140,9 +145,9 @@ export function contents(d: Design, t: T, hass: { states: Record<string, { attri
 /** `onConnect`: open a screen file's Connect sheet (HA-145), also for one that no panel shows now. */
 export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void; onConnect?: (file: string) => void }) {
   const { t, api, toast, hass, boards } = useApp();
-  const info = useDrawInfo(api);
   const title = t("panel.pick_title", { panel: panel.name });
   const [files, setFiles] = useState<ScreenFile[]>([]);
+  const [pages, setPages] = useState<Record<string, number>>({}); // as Home Assistant lays each out on this panel
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [room, setRoom] = useState(panel.area_id ?? "");
@@ -217,8 +222,8 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
         {designs.map((d) => (
           <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
             {mark(design === d.id, d.id)}
-            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass)}</small></span>
-            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
+            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass, pages[d.id] ?? (board && localCompile(d, board, hass).pages))}</small></span>
+            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} px={thumbScale(board, 96)} onPages={(n) => setPages((p) => (p[d.id] === n ? p : { ...p, [d.id]: n }))} /></span>}
           </button>
         ))}
         {files.map(({ file, origin, code }) => {

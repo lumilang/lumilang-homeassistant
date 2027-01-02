@@ -1,36 +1,22 @@
-/* Edit layout's marks, drawn by the renderer itself: `marked` lays a second grid over the compiled document, made of
- * the same lines as the tiles' (a box per tile, the same span and height; the free cells between them), so a mark
- * lands where the tile it marks is drawn and a "+" cell where a new tile would go: one layout engine, no second geometry.
+/* Edit layout's marks, drawn by the renderer itself: `marked` puts each tile of the compiled document in a box of its
+ * place, the marks over it, and a "+" cell after the last one: one layout engine, no second geometry.
  * What a pointer does (a tile or cell under it, the bar a drop would take) is state the page patches (`mk_*` keys);
  * what the editor knows (selection, findings, a drag under way) is in classes, and changes the document. */
-import { SCROLLING, type Layout, type LaidPage } from "../api/types";
+import type { LaidPage } from "../api/types";
 import { cmp, pick } from "../compile/value";
-import { GAP, GRID_ROWS, insertAt, landingCells, trailingCell } from "../model/layout";
+import { freeCells, insertAt, placeOf, tileBox, type Grid } from "../model/layout";
 
-type Obj = Record<string, any>;
+export type Obj = Record<string, any>;
 
 export interface MarkColours { primary: string; onPrimary: string; hover: string; warning: string; error: string; info: string; line: string; muted: string; bg: string }
 
 export interface MarkSpec {
-  /** Grid columns and the rows it shows (the cells' ranges). */
-  columns: number;
-  columnMm: number;
-  rows: number;
-  /** A row's height, and the room the rows share between the header's and the dots' bands (mm); a pixel (mm). */
-  rowMm: number;
-  roomMm: number;
-  pxMm: number;
-  /** A grid page: its tiles sit at their cells' centres in a box (spec.py `_content`), every free cell a place (HA-50). */
+  /** The page's cells (document.py `_box`), and whether its tiles are placed in them: then every free one is a place. */
+  grid: Grid;
   free: boolean;
   /** A glass of few inks (e-paper's black, white, red): a see-through fill comes out solid there, so places and bars
    * are drawn as outlines (HA-61: a see-through fill showed black spots there). */
   ink?: boolean;
-  /** A focus glass: one tile fills it, no grid. */
-  focus: boolean;
-  /** A round glass has no corners: what stands in one stands at the top. */
-  round?: boolean;
-  /** The page's layout: a scroller's marks sit in the tiles' own scroller (a second one would scroll on its own). */
-  layout?: Layout;
   /** The page's first tile (flat index) and how many it has, for the places a drag can go. */
   first: number;
   n: number;
@@ -42,10 +28,9 @@ export interface MarkSpec {
   tags: { replace: string };
   /** The selected tile's resize grip; false on a drawing (HA-171). */
   grip?: boolean;
-  /** A resize drag: the tile held, its words (the canvas says them on its edge), whether the glass refuses the size under
-   * the pointer, and whether the tile leaves the screen. The document drawn is the design as that size would leave it, so
+  /** A resize drag: the tile held, its words (the canvas says them on its edge), and whether the tile leaves the screen. The document drawn is the design as that size would leave it, so
    * the marks are those of the screen at rest, the held tile's apart. */
-  sizing: { index: number; tag: string; bad: boolean; leaves: boolean } | null;
+  sizing: { index: number; tag: string; leaves: boolean } | null;
   colours: MarkColours;
 }
 
@@ -66,10 +51,12 @@ export const cellKey = (col: number, row: number) => row * 10 + col;
 export const LEVELS = 3;
 
 const GRIP_MM = 4;
+/** A tile of a round glass has round ends, as its corners lie outside the circle: how far in from a corner its line runs, by its height. */
+const ROUND_IN = 0.17;
 const mm = (v: number) => `${+v.toFixed(2)}mm`;
-/** spec.py `_pct`: a centre, in % of the grid's box. */
-const pct = (v: number) => Math.floor(v * 100 + 0.5) / 100;
-const asList = (c: unknown): unknown[] => (Array.isArray(c) ? c : c == null ? [] : [c]);
+
+/** A round glass's tile is the whole glass: a line around its place would cross the clock and the texts, so the ring stands on the glass's own edge (styles.ts). */
+const ON_EDGE: Obj = Object.fromEntries(["mk_t", "mk_hot", "mk_sel", "mk_over", "mk_leaves"].map((k) => [k, { "border-width": 0 }]));
 
 function classes(c: MarkColours, radius: string, ink = false): Obj {
   const all: Obj = {
@@ -87,14 +74,12 @@ function classes(c: MarkColours, radius: string, ink = false): Obj {
     mk_bar_on: { "background-opacity": 100 },
     mk_grip: { "background-color": c.bg, "border-color": c.primary, "border-width": 2, "border-radius": "2.5mm" },
     mk_grip_on: { "background-color": c.primary },
-    mk_size_bad: { "border-color": c.error, "border-width": 3 },
     mk_leaves: { "border-color": c.warning, "border-width": 3 },
     mk_bad_error: { "background-color": c.error, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_bad_warning: { "background-color": c.warning, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_bad_info: { "background-color": c.info, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_moved: { "background-color": c.primary, color: c.onPrimary, font: "caption", "border-radius": "2mm", "text-align": "center" },
     mk_tag: { "background-color": c.primary, color: c.onPrimary, font: "caption", "border-radius": "1mm", "text-align": "center" },
-    mk_ghost: { opacity: 0 },
   };
   if (!ink) return all;
   // A few-ink glass dithers nothing: a 10-35 % fill is a solid block. Outlines carry the same meaning, in full contrast.
@@ -108,42 +93,51 @@ function classes(c: MarkColours, radius: string, ink = false): Obj {
   };
 }
 
-/** The rows a panel's grid of `columns` lays `kids` in: a child whose span does not fit the rest of a line starts the next. */
-export function gridLines(kids: Obj[], columns: number): number {
-  let lines = 0, free = 0;
-  for (const k of kids) {
-    const span = Math.min(k.span ?? 1, columns);
-    if (free < span) { lines++; free = columns; }
-    free -= span;
-  }
-  return lines;
+/** A node as the size class `shape` has it. Its direction stays the panel's to settle: written here, it would take a
+ * component's name away. */
+export function atShape(n: Obj, shape: string): Obj {
+  if (!n.when?.[shape]) return n;
+  const { type, ...at } = n.when[shape];
+  return { ...n, ...at, when: { ...n.when, [shape]: type && { type } } };
 }
 
-/** A node that takes the place of a root child of the compiled document and draws nothing. */
-function spacer(k: Obj): Obj {
-  if (typeof k.height === "string" && k.height !== "fill") return { type: "box", width: k.width ?? "fill", height: k.height };
-  const { type, width, text, "text-align": textAlign, font } = k;
-  return { type: type === "label" ? "label" : "box", width: width ?? "fill", text, "text-align": textAlign, font, class: [...asList(k.class), "mk_ghost"] };
-}
-
-const OTHER = /^\{floor\(page\) != (\d+)\}$/;
+const OTHER = /^\{floor\(page\) != (\d+)\}$/, BEYOND = /^\{(?:floor\(page\) < (\d+))?(?: \|\| )?(?:floor\(page\) >= (\d+))?\}$/;
 /**
  * A document of every page (spec.py `_paged_document`) as page `page` alone, the shape the marks are laid over: the
- * other pages' nodes gone, this page's grid named `grid` and its focus holder unwrapped. Any other document as it is.
+ * other pages' nodes gone, this page's grid named `grid` and its focus holder unwrapped, each node at its place for the
+ * size class `shape`. Any other document as it is.
  */
-export function onePage(doc: Obj, page: number): Obj {
-  const on = (n: Obj): number | null => { const m = OTHER.exec(typeof n?.hidden === "string" ? n.hidden : ""); return m ? +m[1] : null; };
+export function onePage(doc: Obj, page: number, shape = ""): Obj {
+  const on = (n: Obj): number | null => {
+    const hidden = typeof n?.hidden === "string" ? n.hidden : "", m = OTHER.exec(hidden), range = BEYOND.exec(hidden);
+    return m ? +m[1] : range ? (page >= +(range[1] ?? 0) && page < +(range[2] ?? Infinity) ? page : -1) : null; // a page of a document goes on over a range, the first and the last open to one side
+  };
   const walk = (n: Obj): Obj[] => {
     if (!n || typeof n !== "object" || Array.isArray(n)) return [n];
+    n = atShape(n, shape);
     const k = on(n);
     if (k !== null && k !== page) return [];
     const { hidden, ...rest } = n;
     const out: Obj = k === null ? n : rest;
     if (k !== null && out.type === "col" && out.id === undefined && Array.isArray(out.children)) return out.children;
-    if (k !== null && out.id === `grid${page}`) out.id = "grid";
-    return [out.children ? { ...out, children: out.children.flatMap(walk) } : out];
+    const named = /^grid\d\w*$/.test(out.id) ? { ...out, id: "grid" } : out;
+    return [out.children ? { ...named, children: out.children.flatMap(walk) } : named];
   };
   return doc?.root ? { ...doc, root: walk(doc.root)[0] } : doc;
+}
+
+/** The components `root` is made of, those they are made of included: what other pages and the option sheets need is only
+ * read and laid out again at every edit. @req HA-1 */
+function needed(root: Obj, all: Obj = {}): Obj {
+  const used: Obj = {};
+  const take = (v: any): void => {
+    if (!v || typeof v !== "object") return;
+    const own = typeof v.type === "string" && !used[v.type] && all[v.type];
+    if (own) take(used[v.type] = own);
+    Object.values(v).forEach(take);
+  };
+  take(root);
+  return used;
 }
 
 /**
@@ -153,50 +147,33 @@ export function onePage(doc: Obj, page: number): Obj {
  */
 export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Obj {
   if (!doc?.root || level >= 3) return doc;
-  doc = onePage(doc, laid.page);
+  doc = onePage(doc, laid.page, laid.shape);
   const root = doc.root;
   const kids: Obj[] = root.children ?? [];
-  const gi = kids.findIndex((k) => k.id === "grid");
-  const focus = s.focus;
-  const grid: Obj = gi >= 0 ? kids[gi] : {};
-  const wrap = !!s.layout && SCROLLING.includes(s.layout) && !!grid.children?.length;
-  // A mark that fills the box holding it: a focus glass's, or a wrapper's around a scroller's tile.
-  const fill = focus || wrap;
-  const extras = level < 1;
-  const tall = (rows: number) => mm(rows * s.rowMm + (rows - 1) * GAP);
-  const wide = s.columns * s.columnMm + (s.columns - 1) * GAP;
-  // A grid page's mark at a cell, as spec.py `_content` places a tile there: its centre and its size a pixel short.
-  const atCell = (col: number, row: number, span: number, rows: number, rowMm = s.rowMm): Obj => {
-    const w = span * s.columnMm + (span - 1) * GAP, h = rows * rowMm + (rows - 1) * GAP;
-    const x = col * (s.columnMm + GAP) + w / 2, y = row * (rowMm + GAP) + h / 2;
-    return { width: mm(w - s.pxMm), height: mm(h - s.pxMm), at: [pct((x / wide) * 100), pct((y / s.roomMm) * 100)] };
-  };
-  // An empty grid page has no box yet: its cells go where its text is, in a box as wide as the grid would be (its text's
-  // box is the glass's whole width, so it can wrap).
-  const empty = gi < 0 ? kids.find((k) => k.class === "state") : undefined;
-  const boxed = s.free && !focus && (grid.type === "box" || !!empty);
+  const gi = kids.findIndex((k) => k.id === "grid"), grid: Obj = kids[gi];
+  if (!grid?.children?.length) return doc;
+  const extras = level < 1, g = s.grid;
   const own = laid.tiles.filter((t) => t.index >= s.first && t.index < s.first + s.n).sort((a, b) => a.row - b.row || a.col - b.col);
   const last = own.at(-1)?.index;
 
   // The resize grip: a ring inside the tile's bottom-right corner (a child is clipped to its tile), filled while it is held.
   const grip = (held: boolean, lt: LaidPage["tiles"][number]): Obj => {
-    const w = focus ? s.columnMm : lt.span * s.columnMm + (lt.span - 1) * GAP, h = lt.rows * s.rowMm + (lt.rows - 1) * GAP;
-    const d = GRIP_MM, off = d / 2 + 0.8;
+    const { w, h } = tileBox(g, lt);
+    const d = GRIP_MM, off = g.round ? h * ROUND_IN : d / 2 + 0.8;
     return { type: "box", class: held ? ["mk_grip", "mk_grip_on"] : ["mk_grip"], at: [+(100 - (off / w) * 100).toFixed(1), +(100 - (off / h) * 100).toFixed(1)], width: mm(d), height: mm(d) };
   };
-  const tileMark = (lt: LaidPage["tiles"][number], node: Obj | undefined): Obj => {
+  const tileMark = (lt: LaidPage["tiles"][number]): Obj => {
     const i = lt.index;
-    // One tile alone needs no line around it: on a drawing it looked like the design's own frame, with no room inside.
-    const cls: unknown[] = [...(focus ? [] : ["mk_t"]), pick(cmp("mk_tile", "==", i), "mk_hot")];
+    const cls: unknown[] = ["mk_t", pick(cmp("mk_tile", "==", i), "mk_hot")];
     if (s.selected === i) cls.push("mk_sel");
     const z = s.sizing?.index === i ? s.sizing : null;
-    if (z?.bad || z?.leaves) cls.push(z.bad ? "mk_size_bad" : "mk_leaves");
+    if (z?.leaves) cls.push("mk_leaves");
     if (s.replacing === i) cls.push("mk_over");
     cls.push(pick(cmp("mk_lift", "==", i), "mk_lift"));
     const kids: Obj[] = [];
     if (extras) {
       const sev = s.severity[i];
-      if (sev && !focus) kids.push({ type: "label", text: "!", class: [`mk_bad_${sev}`], at: [92, 16], width: "4mm", height: "4mm" });
+      if (sev) kids.push({ type: "label", text: "!", class: [`mk_bad_${sev}`], at: [92, 16], width: "4mm", height: "4mm" });
       if (s.moved.includes(i)) kids.push({ type: "label", text: "^", class: ["mk_moved"], at: [8, 16], width: "4mm", height: "4mm" });
       if (s.replacing === i) kids.push({ type: "label", text: s.tags.replace, class: ["mk_tag"], at: [50, 50] });
       if (i >= s.first && i < s.first + s.n) {
@@ -206,84 +183,29 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
       }
     }
     if (level < 2 && s.selected === i && s.grip !== false) kids.push(grip(!!z, lt));
-    const size = fill ? { width: "fill", height: "fill" }
-      : boxed ? (node?.at ? { width: node.width, height: node.height, at: node.at } : atCell(lt.col, lt.row, lt.span, lt.rows))
-      : { ...(lt.span > 1 || node?.span > 1 ? { span: node?.span ?? lt.span } : {}), height: node?.height ?? tall(lt.rows) };
-    return { type: "box", ...size, class: cls, ...(kids.length ? { children: kids } : {}) };
+    return { type: "box", width: "fill", height: "fill", class: cls, ...(kids.length ? { children: kids } : {}) };
   };
 
   const cellMark = (c: { col: number; row: number }): Obj => {
-    // A grid page's free cell is a place whatever is moving; elsewhere a place in the order, not the moving tile's own.
-    const lit = boxed ? `mk_from == ${NO_DRAG} ? 0 : 1` : slot(wrap ? s.n : insertAt(laid, s.first, s.n, c));
-    // A strip's "+" is a card as wide as a column; an empty carousel page has no strip, its "+" is a grid cell like any page's.
-    const size = focus ? { width: "fill", height: "fill" } : boxed ? atCell(c.col, c.row, 1, 1)
-      : wrap && s.layout === "carousel" ? { width: mm(s.columnMm), height: tall(1) } : { span: 1, height: tall(1) };
+    // A free cell is a place whatever is moving; where it only says the order, not the moving tile's own.
+    const lit = s.free ? `mk_from == ${NO_DRAG} ? 0 : 1` : slot(insertAt(laid, s.first, s.n, c));
     return {
-      type: "box", id: `c${c.col}_${c.row}`, ...size,
+      type: "box", id: `c${c.col}_${c.row}`, ...placeOf(g, { ...c, span: 1, rows: 1 }),
       class: ["mk_cell", pick(lit, "mk_slot"), pick(cmp("mk_cell", "==", cellKey(c.col, c.row)), "mk_cell_on")],
       children: [{ type: "label", text: "+", class: ["mk_plus", pick(lit, "mk_plus_slot")], at: [50, 50] }],
     };
   };
-
-  if (wrap) {
-    const cards: Obj[] = grid.children;
-    const carousel = s.layout === "carousel";
-    // A tile in the scroller: a box of the span (or width) it had, holding the tile and the marks over it.
-    const around = (lt: LaidPage["tiles"][number], inner: Obj, ...over: Obj[]): Obj => {
-      const { span, ...rest } = inner;
-      const size = carousel ? { width: inner.width } : { ...(lt.span > 1 || span > 1 ? { span } : {}) };
-      return { type: "box", id: `w${lt.index}`, ...size, height: inner.height ?? tall(lt.rows), children: [{ ...rest, width: "fill", height: "fill" }, ...over] };
-    };
-    const laidOf = (k: Obj) => laid.tiles.find((lt) => `t${lt.index}` === k.id);
-    const wrapped: Obj[] = cards.map((k) => { const lt = laidOf(k); return lt ? around(lt, k, tileMark(lt, k)) : k; });
-    // The "+" after the last tile, on the screen that holds it, where the panel's grid has a row for it (a full screen
-    // takes one more tile on the next: the canvas's "+" beside the glass).
-    const plus = s.cells && level < 2 && (!s.n || laid.tiles.some((t) => t.index === s.first + s.n - 1)) ? cellMark(trailingCell(laid, s.columns, s.layout!)) : null;
-    if (plus && (carousel || gridLines([...wrapped, plus], grid.columns ?? s.columns) <= GRID_ROWS)) wrapped.push(plus);
-    const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-    return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, children: wrapped } : k)) } };
-  }
-
-  // A tile's node: in the grid, or in the grid beside a split page's first tile.
-  const nodeOf = (i: number): Obj | undefined => {
-    const own = (grid.children ?? kids) as Obj[];
-    return own.find((k) => k.id === `t${i}`) ?? own.flatMap((k) => (Array.isArray(k.children) ? k.children : [])).find((k: Obj) => k.id === `t${i}`);
-  };
-  const items: { col: number; row: number; node: Obj; lead?: boolean }[] = laid.tiles.map((lt) => ({ col: lt.col, row: lt.row, node: tileMark(lt, nodeOf(lt.index)), lead: lt.lead }));
-  if (s.cells && level < 2) for (const c of landingCells(laid, s.columns, s.rows, s.first, s.n, boxed)) items.push({ ...c, node: cellMark(c) });
-  items.sort((a, b) => a.row - b.row || a.col - b.col);
-  if (!items.length) return doc;
-
-  const nodes = items.map((x) => x.node);
-  // A split page's first tile holds the left of the page, as tall as it; the rest's marks and cells lie in the grid beside it.
-  const lead = focus ? undefined : items.find((x) => x.lead);
-  const marksGrid = (): Obj => {
-    if (boxed) return { type: "box", id: "cg", width: grid.width ?? (empty ? mm(wide) : "fill"), height: "fill", children: nodes };
-    if (!lead) return { type: "row", id: "cg", width: "fill", height: "fill", columns: grid.columns ?? s.columns, gap: grid.gap ?? mm(GAP), scroll: "y", children: nodes };
-    const lt = laid.tiles.find((t) => t.lead)!;
-    const { span: _, ...first } = lead.node;
-    const rest = items.filter((x) => x !== lead).map((x) => x.node);
-    return {
-      type: "row", id: "cg", width: "fill", height: "fill", gap: grid.gap ?? mm(GAP), children: [
-        { ...first, width: mm(lt.span * s.columnMm + (lt.span - 1) * GAP), height: "fill" },
-        ...(rest.length ? [{ type: "row", width: "fill", height: "fill", columns: s.columns - lt.span, gap: grid.gap ?? mm(GAP), scroll: "y", children: rest }] : []),
-      ],
-    };
-  };
-  // A focus page's marks fill the room between the header's and the dots' bands, as its tile does.
-  const band = (k: Obj) => k.id === "head" || k.id === "dots";
-  const flow = focus
-    ? kids.some(band) ? kids.map((k) => (band(k) ? spacer(k) : { type: "col", width: k.class === "state" ? mm(wide) : k.width ?? "fill", height: "fill", children: nodes })) : nodes
-    : kids.map((k, i) => (i === gi || (gi < 0 && k.class === "state") ? marksGrid() : spacer(k)));
-  if (gi < 0 && !focus && !kids.some((k) => k.class === "state")) return doc;
-  const radius = doc.classes?.tile?.["border-radius"] ?? "2.5mm";
-  // A finding on a tile that fills the glass stands in the glass's corner, off its values.
-  const sev = focus && extras && laid.tiles.length ? s.severity[laid.tiles[0].index] : undefined;
-  const corner = sev ? [{ type: "col", width: "fill", height: "fill", padding: "0.2mm", align: s.round ? "center" : "end", children: [{ type: "label", text: "!", class: [`mk_bad_${sev}`], width: "3mm", height: "3mm" }] }] : [];
-  const over = { type: "col", width: "fill", height: "fill", padding: root.padding, gap: root.gap, align: root.align, children: flow };
-  // An empty page's own text sits where the cells go: its room stays, or the dots under it would rise into the cells.
-  const base = gi < 0 && !focus ? { ...root, children: kids.map((k) => (k.class === "state" ? { type: "box", width: "fill", height: "fill" } : k)) } : root;
-  return { ...doc, classes: { ...doc.classes, ...classes(s.colours, radius, s.ink) }, root: { type: "box", width: "fill", height: "fill", children: [base, over, ...corner] } };
+  const empty = !laid.tiles.length; // its text makes way for the "+" cells
+  const wrapped: Obj[] = (empty ? [] : grid.children).map((k: Obj) => {
+    const lt = laid.tiles.find((x) => `t${x.index}` === k.id);
+    if (!lt) return k;
+    const { at, width, height, ...rest } = k;
+    return { type: "box", id: `w${lt.index}`, at, width, height, children: [{ ...rest, width: "fill", height: "fill" }, tileMark(lt)] };
+  });
+  if (s.cells && level < 2 && (empty || s.free)) wrapped.push(...freeCells(laid, g.columns, g.rows).map(cellMark));
+  const radius = g.round ? mm(g.rowMm / 2) : doc.classes?.tile?.["border-radius"] ?? "2.5mm";
+  const { layers: _, components, ...page } = doc; // no finger opens a sheet here
+  return { ...page, components: needed(root, components), classes: { ...doc.classes, ...classes(s.colours, radius, s.ink), ...(g.round ? ON_EDGE : {}) }, root: { ...root, children: kids.map((k, i) => (i === gi ? { ...grid, type: "box", children: wrapped } : k)) } };
 }
 
 /** The state a marked document is sent with: the pointer's marks. */

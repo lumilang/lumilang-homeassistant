@@ -59,9 +59,9 @@ def written_in(spec: Any, choice: bool = True) -> tuple[list[str], Any]:
         if not isinstance(node, dict):
             return node
         raw = node.get("tile") == "lumilang"
-        if raw:
+        if raw or isinstance(node.get("tile"), dict):  # a drawn tile, or a saved document's part
             bound(node.get("bindings"))
-        return {k: walk(v, drawn or (raw and k == "node")) for k, v in node.items()}
+        return {k: walk(v, drawn or (raw and k == "node") or k == "document") for k, v in node.items()}
 
     def bound(value: Any) -> None:
         if isinstance(value, str):
@@ -108,7 +108,8 @@ async def async_held_screen(hass: HomeAssistant, spec: dict[str, Any], screen: d
     document = await async_readable(hass, screen["document"])
     # Every drawn node of the design is read, whichever page is sent.
     pages = spec.get("pages") or [spec]
-    nodes = [t["node"] for p in pages for t in p.get("tiles") or [] if isinstance(t, dict) and "node" in t]
+    tiles = [t for p in pages for t in p.get("tiles") or []] + [p["tile"] for p in spec.get("parts", {}).values()]
+    nodes = [t["node"] for t in tiles if isinstance(t, dict) and "node" in t]
     side = {"bindings": screen["bindings"], "state": {**screen["state"], "": nodes}}
     kept = await hass.async_add_executor_job(held, document, side, spec["pictures"])
     return screen if kept is document else {**screen, "document": kept}

@@ -28,6 +28,7 @@ ANNOUNCE = {
     "lumilang": 1,
     "remote": True,
     "display": {"w": 480, "h": 320, "dpi": 165, "shape": "rect"},
+    "caps": ["mdi", "tint_state", "while"],  # what every panel released since 2026-12-28 says
 }
 
 

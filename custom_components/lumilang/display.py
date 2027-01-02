@@ -153,18 +153,18 @@ def from_dict(d: Any) -> Display | None:
 
 
 def resolve(announce: dict[str, Any], override: str | dict[str, Any] | None = None) -> Display:
-    """The glass (`_glass`), with the LumiLang features the panel announces whatever the glass came from."""
+    """The glass (`known`, else the bench), with the features the panel announces whatever the glass came from."""
     caps = announce.get("caps")
     caps = frozenset(c for c in caps if isinstance(c, str)) if isinstance(caps, list) else frozenset()
-    glass = _glass(announce, override)
+    glass = known(announce, override) or DEFAULT
     # A size stored without a budget is drawn with the one the panel names (a browser panel, HA-306).
     if isinstance(override, dict) and not override.get("nodes") and (shown := from_dict(announce.get("display"))):
         glass = replace(glass, nodes=shown.nodes)
     return replace(glass, caps=caps)
 
 
-def _glass(announce: dict[str, Any], override: str | dict[str, Any] | None) -> Display:
-    """The options' override, else what the panel announces, else its board's or model's entry, else the bench."""
+def known(announce: dict[str, Any], override: str | dict[str, Any] | None) -> Display | None:
+    """The options' override, else what the panel announces, else its board's or model's entry; None before any."""
     if isinstance(override, dict) and (d := from_dict(override)):
         # A device's own screen (HA-154): held upright, the browser announces it the other way round, which is the
         # same screen turned, not another size.
@@ -178,4 +178,4 @@ def _glass(announce: dict[str, Any], override: str | dict[str, Any] | None) -> D
     if d := from_dict(announce.get("display")):
         # The announce says the glass, the table what the board's RAM can take.
         return replace(d, nodes=board.nodes) if board else d
-    return board or DEFAULT
+    return board

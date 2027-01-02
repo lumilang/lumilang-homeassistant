@@ -54,6 +54,15 @@ describe("which display (HA-57)", () => {
     expect(w("dlc35010r")).toBeGreaterThan(150);
   }, 20000);
 
+  it("sends the samples' demo devices along: Home Assistant has none of them, and would say each is missing", async () => {
+    const api = nativeApi(), compile = vi.spyOn(api, "compile");
+    await open(api);
+    await waitFor(() => expect(compile.mock.calls.some(([d]) => d.id === "sample")).toBe(true), { timeout: 5000 });
+    for (const [d, , opts] of compile.mock.calls.filter(([d]) => d.id === "sample")) {
+      for (const tile of d.pages[0].tiles) expect((opts?.sample?.states as Record<string, { state: string }>)[tile.entity!]?.state).toBeTruthy();
+    }
+  });
+
   it("draws the samples in the look a new display starts in: light while Home Assistant is light", async () => {
     const api = nativeApi();
     const compile = vi.spyOn(api, "compile");
@@ -185,11 +194,11 @@ describe("start from (HA-58)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns())[0]?.rev).toBe(2));
     const [d] = await api.listDesigns();
-    expect(d.pages[0].layout).toBe("focus");
+    expect(d.layout).toBe("flow");
     expect(d.pages[0].tiles).toEqual([{ entity: "weather.home", size: "2x2" }]);
   });
 
-  it("a promoted design makes its pages in its own layout, then the devices added", async () => {
+  it("a promoted design makes its own pages, then the devices added", async () => {
     const api = nativeApi();
     await open(api);
     fireEvent.change(screen.getByLabelText("Room"), { target: { value: "kitchen" } });
@@ -200,8 +209,8 @@ describe("start from (HA-58)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns())[0]?.rev).toBe(2));
     const [d] = await api.listDesigns();
-    expect(d.pages[0].layout).toBe("bedside");
-    expect(d.pages[0].tiles.map((x) => x.entity)).toEqual(["light.kitchen_ceiling", "light.kitchen_counter", "switch.coffee"]);
+    expect(d.layout).toBe("flow");
+    expect(d.pages[0].tiles.map((x) => x.entity ?? `${x.tile} ${x.size}`)).toEqual(["clock 2x2", "light.kitchen_ceiling", "light.kitchen_counter", "switch.coffee"]);
   });
 
   it("AI makes the display at once and opens the editor asking the person's own assistant, which drafts it", async () => {

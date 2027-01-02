@@ -1,4 +1,4 @@
-import type { Design, Layout, Page, Size, Tile } from "../api/types";
+import type { Design, Form, Page, Size, Tile } from "../api/types";
 import { clone } from "../util";
 
 /* Every edit is a pure function of the design. Undo keeps only what the user edits (Content): the server owns
@@ -83,7 +83,7 @@ export const updateTile = (d: Design, at: Place, patch: Partial<Tile>): Design =
 
 export const resizeTile = (d: Design, at: Place, size: Size): Design => updateTile(d, at, { size });
 
-/** A tile given its cell on a grid page ([column, row], HA-50); `undefined` lets it take the first free one. */
+/** A tile given its cell ([column, row], HA-50); `undefined` lets it take the first free one. */
 export const placeTile = (d: Design, at: Place, cell: [number, number] | undefined): Design => updateTile(d, at, { at: cell });
 
 /** A placeholder filled: `tile` in its cell.  @req HA-292 */
@@ -93,13 +93,23 @@ export const fillPlaceholder = (d: Design, at: Place, tile: Tile): Design =>
 /** Swap the entity, keeping size, name override and actions (editor.md "Changing keeps size, name override and actions"). */
 export const replaceEntity = (d: Design, at: Place, entity: string): Design => updateTile(d, at, { entity, features: undefined });
 
-export const addPage = (d: Design, title: string): Design => withPages(d, (p) => p.push({ title, tiles: [] }));
+/** A page more, filled by its tiles where the page before it is: a lone tile is then as large on every page. */
+export const addPage = (d: Design, title: string): Design => withPages(d, (p) => p.push({ title, tiles: [], ...(p.at(-1)?.fill ? { fill: true } : {}) }));
 export const renamePage = (d: Design, page: number, title: string): Design => withPages(d, (p) => (p[page].title = title));
-/** A page's own layout over the design's; `undefined` gives it back to the design. */
-export const setPageLayout = (d: Design, page: number, layout: Layout | undefined): Design =>
+
+/** How a page's tiles stand (HA-311): in the grid, in one of the forms, or as keys under a large clock, which it then gets. */
+export type PageForm = Form | "grid" | "keys";
+export const formOf = (p: Page): PageForm => (p.keys ? "keys" : p.form ?? "grid");
+export const formPage = (d: Design, page: number, form: PageForm): Design =>
   withPages(d, (p) => {
-    if (layout) p[page].layout = layout;
-    else delete p[page].layout;
+    const at = p[page];
+    delete at.form; delete at.keys;
+    if (form !== "grid" && form !== "keys") at.form = form;
+    if ((form === "wide" || form === "tall") && at.tiles[0] && !at.tiles[0].node) at.tiles[0] = { ...at.tiles[0], size: "2x2" };
+    if (form !== "keys") return;
+    at.keys = true;
+    at.tiles = at.tiles.map((t) => (t.entity ? { ...t, size: "1x1" } : t));
+    if (!at.tiles.some((t) => t.tile === "clock")) at.tiles.unshift({ tile: "clock", size: "2x2" });
   });
 export const deletePage = (d: Design, page: number): Design =>
   withPages(d, (p) => {
@@ -112,13 +122,33 @@ const renumber = (n: number, removed: number[]) => {
   return removed.includes(n) ? Math.max(0, n - k - 1) : n - k;
 };
 
-/** A 1-based page number (as `hold: {page}`, a page tile and `lumilang.page` hold one) after `removed` went. */
-const renumber1 = (n: number, removed: number[]) => renumber(n - 1, removed) + 1;
-/** An action sequence with each `lumilang.page` step's page renumbered. */
-const renumberSteps = (v: unknown, removed: number[]) =>
-  Array.isArray(v)
-    ? v.map((st: any) => (st?.action === "lumilang.page" && typeof st.data?.page === "number" ? { ...st, data: { ...st.data, page: renumber1(st.data.page, removed) } } : st))
-    : v;
+/** What points at a page (`hold: {page}`, a page tile's `page`, a `lumilang.page` step: 1-based) after page n became `to(n)`. */
+function relink(pages: Page[], to: (n: number) => number): void {
+  const to1 = (n: number) => to(n - 1) + 1;
+  const steps = (v: unknown[]) => v.map((st: any) => (st?.action === "lumilang.page" && typeof st.data?.page === "number" ? { ...st, data: { ...st.data, page: to1(st.data.page) } } : st));
+  for (const p of pages)
+    p.tiles = p.tiles.map((t) => {
+      let x = t;
+      if (x.hold && typeof x.hold === "object" && !Array.isArray(x.hold) && "page" in x.hold) x = { ...x, hold: { page: to1(x.hold.page) } };
+      if (Array.isArray(x.hold)) x = { ...x, hold: steps(x.hold) as Tile["hold"] };
+      if (Array.isArray(x.tap)) x = { ...x, tap: steps(x.tap) as Tile["tap"] };
+      if (x.tile === "page" && typeof x.page === "number") x = { ...x, page: to1(x.page) };
+      return x;
+    });
+}
+
+/** Design page `page` as one page for each screen it takes, `screens` being the places in it of each one's tiles; and where
+ * the tile of a flat index is then. So a tile taken from one of them, or put on one, leaves the others as they are. @req HA-60 */
+export function partPage(d: Design, page: number, screens: number[][]): { design: Design; at: (flat: number) => number } {
+  const first = d.pages.slice(0, page).reduce((n, p) => n + p.tiles.length, 0), order = screens.map((s) => [...s].sort((a, b) => a - b));
+  const design = withPages(d, (pages) => {
+    const own = pages[page];
+    pages.splice(page, 1, ...order.map((s, k) => ({ ...(k && (own.form === "wide" || own.form === "tall") ? { ...own, form: undefined } : own), tiles: s.map((i) => (k ? { ...own.tiles[i], at: undefined } : own.tiles[i])) })));
+    relink(pages, (n) => (n > page ? n + screens.length - 1 : n));
+  });
+  const now = order.flat();
+  return { design, at: (flat) => (now.includes(flat - first) ? first + now.indexOf(flat - first) : flat) };
+}
 
 /**
  * Every page with no tiles removed (HA-60: an empty page disappears when the display is previewed), keeping at least
@@ -131,15 +161,7 @@ export function dropEmptyPages(d: Design): { design: Design; removed: number[] }
   if (!removed.length) return { design: d, removed };
   const next = withPages(d, (pages) => {
     for (const i of [...removed].reverse()) pages.splice(i, 1);
-    for (const p of pages)
-      p.tiles = p.tiles.map((t) => {
-        let x = t;
-        if (x.hold && typeof x.hold === "object" && !Array.isArray(x.hold) && "page" in x.hold) x = { ...x, hold: { page: renumber1(x.hold.page, removed) } };
-        if (Array.isArray(x.hold)) x = { ...x, hold: renumberSteps(x.hold, removed) as Tile["hold"] };
-        if (Array.isArray(x.tap)) x = { ...x, tap: renumberSteps(x.tap, removed) as Tile["tap"] };
-        if (x.tile === "page" && typeof x.page === "number") x = { ...x, page: renumber1(x.page, removed) };
-        return x;
-      });
+    relink(pages, (n) => renumber(n, removed));
   });
   return { design: next, removed };
 }

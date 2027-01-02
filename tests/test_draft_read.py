@@ -8,7 +8,8 @@ import time
 from homeassistant.setup import async_setup_component
 import pytest
 
-from custom_components.lumilang import draft, draft_read, spec
+from custom_components.lumilang import document, draft, draft_read, spec
+from custom_components.lumilang.tiles import Tile
 from custom_components.lumilang.values import texts_named
 
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
@@ -519,26 +520,20 @@ def test_the_time_over_a_drawing_is_in_a_colour_read_on_its_ground(colour, ink):
     assert spec._ink({"background-color": colour, "gradient-direction": "to-bottom"}) == ink
 
 
-def test_a_ground_of_the_drawings_own_is_the_whole_glass():
-    looks = {"background-color": "#123456", "gradient-to": "#345678"}
-    grounded = lambda node, header="none": spec._grounded(  # noqa: E731
-        [{"type": "col", "children": [node]}], spec.Lay(header=header)
-    )
-    content, ground = grounded(SKY)
-    assert ground == looks and content[0]["children"][0]["style"] == {}  # painted once, on the glass
+def test_a_screen_that_is_one_drawing_has_its_ground_to_the_edge():
+    def ground(node, header="none"):
+        return document._ground(Tile({"type": "col", "children": [node]}), header)
+
+    assert ground(SKY) == {"background-color": "#123456"}
     state = {"background-color": "{on==1?'#112233':'bg'}"}  # a ground that follows the house is the glass's too
-    assert grounded({**SKY, "style": state})[1] == state
-    assert grounded(SKY, "status")[1] == looks  # under the time too, which then takes the colour read on it
-    assert SKY["style"] == looks  # the answer itself is not touched
+    assert ground({**SKY, "style": state}) == state
     for node, header in (
-        ({**SKY, "style": {**looks, "gradient-to": "#ffffff"}}, "status"),  # no one colour of the time is read on it
-        ({**SKY, "style": {"background-color": "heat"}}, "title"),
-        ({**SKY, "style": {**looks, "border-radius": 12}}, "none"),  # a card, not a ground
+        (SKY, "status"),  # the time over it keeps the theme's own ground
+        ({**SKY, "style": {**SKY["style"], "border-radius": 12}}, "none"),  # a card, not a ground
         ({**SKY, "height": 100}, "none"),
         ({**SKY, "style": {"color": "fg"}}, "none"),
     ):
-        content, ground = grounded(node, header)
-        assert ground is None and content[0]["children"][0] is node
+        assert ground(node, header) is None
 
 
 ROW = {"type": "row", "width": "fill", "gap": 8, "children": [LABEL, {**LABEL, "text": "Bed"}]}

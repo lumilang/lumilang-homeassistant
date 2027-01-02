@@ -129,15 +129,16 @@ def test_a_history_card_draws_its_hours_as_the_chart_asked_for(chart, glass):
     screen = compile_spec({"tiles": [{"entity": "sensor.humidity", "size": "2x2", "chart": chart}]}, glass, CTX)
     _ok(screen)
     doc, bound = screen["document"], screen["bindings"]
-    assert f'"type": "history_{chart}"' in json.dumps(doc["root"]) and CHART_CLASSES.items() <= doc["classes"].items()
+    assert f'"type": "history_{chart}' in json.dumps(doc["root"]) and CHART_CLASSES.keys() & doc["classes"].keys()
     asked = (*histories.CARD, *histories.CHART_PARTS.get(chart, ()))
     assert all(
         bound[f"t0.{part}"] | {"default": None} == {**bound["t0.since"], "part": part, "default": None}
         for part in asked
     )
     bars = compile_spec({"tiles": [{"entity": "sensor.humidity", "size": "2x2"}]}, glass, CTX)["document"]
-    graph = _graph(doc["components"][f"history_{chart}"]["root"])
-    assert graph["drag"] == _graph(bars["components"]["history"]["root"])["drag"]  # the same scrub
+    (card,) = [c for k, c in doc["components"].items() if k.startswith(f"history_{chart}")]  # its larger one too
+    graph, (plain,) = _graph(card["root"]), bars["components"].values()
+    assert graph["drag"] == _graph(plain["root"])["drag"]  # the same scrub
     assert "hr" not in json.dumps(graph["children"][1:-1])  # the chart reads no finger key: a scrub patches in place
 
 

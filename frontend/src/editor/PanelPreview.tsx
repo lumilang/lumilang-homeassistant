@@ -179,6 +179,8 @@ export interface PreviewProps {
   onDrawn?: (screen: Screen, laid: LaidPage, boxes: Boxes, level: number) => void;
   /** Edit layout's marks (marks.ts), drawn over the screen by the renderer; `level` says how many of them it took. */
   marks?: MarkSpec | null;
+  /** The screen is of the design before an edit: new marks wait for the edit's own, so that one document has both. */
+  old?: boolean;
   control?: (c: PreviewControl | null) => void;
   /** Where every node is, whenever the glass has drawn something else (a scroll, a page, a value): at most every 120 ms,
    * and once more when it rests. In panel pixels, not clipped. */
@@ -296,6 +298,7 @@ export function PanelPreview(p: PreviewProps) {
   const stroke = useRef<(Press & { id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean }) | null>(null);
   const sessionRef = useRef<TrySession | null>(null);
   const pageNow = useRef(0); // Try it: the page key the panel holds, as HA's state and the glass's own swipes left it
+  const lastPage = useRef(0); // and the number of the last page, where the state says it
   const key = !p.session ? p.board.id : "start" in p.session ? `${p.session.name}${p.board.id}` : "entry" in p.session ? `${p.session.entry}${p.board.id}` : JSON.stringify([p.session.design.pages, p.session.design.theme, p.session.design.look, p.session.page, p.board.id]);
   const [phase, setPhase] = useState<Phase>({ s: "loading", step: "bundle" });
   // The 2x renderer was there and failed: the glass is the 1x one's, and says so in a corner.
@@ -362,7 +365,7 @@ export function PanelPreview(p: PreviewProps) {
       // A screen that is only looked at asks no address for its icons (the renderer's icon store is the page's, whoever drew first).
       if (leaf === "lumilang/doc" && !p.pictures && payload.includes('"provider"')) try { payload = JSON.stringify(withoutIconAddress(JSON.parse(payload))); } catch { /* the renderer reports it */ }
       if (leaf === "lumilang/state" || leaf === "lumilang/patch") {
-        try { const v = JSON.parse(payload)?.page; if (typeof v === "number") pageNow.current = Math.floor(v); } catch { /* the renderer reports it */ }
+        try { const v = JSON.parse(payload); if (typeof v?.page === "number") pageNow.current = Math.floor(v.page); if (typeof v?.last === "number") lastPage.current = v.last; } catch { /* the renderer reports it */ }
       }
       if (leaf === "lumilang/patch") patches.push(payload);
       else { kept.delete(leaf); kept.set(leaf, payload); if (leaf === "lumilang/state") patches = []; }
@@ -665,7 +668,7 @@ export function PanelPreview(p: PreviewProps) {
     const verb = typeof act === "string" ? act : act?.emit;
     if (typeof verb !== "string") return false; // not claimed: the system's own back, nothing the editor shows
     // Try it: the swipe's `set` is the panel's own write, and its emit reports it, as on the panel (no round trip).
-    const to = p.session ? turnedTo(act, pageNow.current) : null;
+    const to = p.session ? turnedTo(act, pageNow.current, lastPage.current) : null;
     if (to !== null) { pageNow.current = to; live.current?.send("lumilang/patch", JSON.stringify({ page: to })); }
     const said = to !== null ? { from: "page", value: to } : {};
     // A swipe that sets the page itself reports it as page.show: a step, by its direction. Before the emit: the session's answer names
@@ -687,7 +690,7 @@ export function PanelPreview(p: PreviewProps) {
   useEffect(() => { if (!p.session && p.screen && p.laid && p.screen !== shown.current?.s) show(p.screen, p.laid); }, [p.screen]);
   // The editor's marks changed: the document again, with them.
   const marksKey = JSON.stringify(p.marks ?? null);
-  useEffect(() => { const w = shown.current; if (!p.session && w && marksKey !== sentMarks.current) show(w.s, w.laid); }, [marksKey]);
+  useEffect(() => { const w = shown.current; if (!p.session && !p.old && w && marksKey !== sentMarks.current) show(w.s, w.laid); }, [marksKey, p.old]);
 
   useEffect(() => {
     const c = canvas.current;
@@ -727,7 +730,7 @@ export function PanelPreview(p: PreviewProps) {
       const [x, y] = at(e);
       const rec = new EdgeStroke(geometry.current);
       rec.feed(x, y, true, e.timeStamp);
-      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .cell, .handle, .part");
+      const onTarget = !!(e.target as Element | null)?.closest?.(".tile.hit, .name-hit, .cell, .handle, .part");
       // The page drag (UI-98): where the screen has a page to turn to. A mouse on a tile moves the tile, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;

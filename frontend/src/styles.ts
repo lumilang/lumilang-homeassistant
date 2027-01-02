@@ -172,6 +172,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .empty-p { padding: 20px 16px; color: var(--secondary-text-color); }
 .live-preview select { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color); padding: 0 10px; font: inherit; }
 .live-preview { flex-wrap: wrap; justify-content: center; }
+.live-preview .btn .lbl { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-preview select { max-width: 220px; text-overflow: ellipsis; }
 .live-preview .live-refused { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; text-align: left; }
 .checks-card .check { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
 .checks-card .check:first-child { border-top: 0; }
@@ -321,19 +323,20 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .prow .onp { font-size: 11px; color: var(--primary-color); white-space: nowrap; }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; background: var(--df-canvas); }
 .edbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--divider-color); background: var(--primary-background-color); flex-wrap: wrap; }
-.nm-in { font-size: 16px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: none; max-width: 220px; color: var(--primary-text-color); font-family: inherit; }
+.nm-in { font-size: 16px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: none; max-width: 220px; text-overflow: ellipsis; color: var(--primary-text-color); font-family: inherit; }
 .nm-in:hover { border-color: var(--divider-color); }
 .nm-in:focus { border-color: var(--primary-color); outline: none; }
 .nm-wrap { position: relative; display: inline-flex; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
 .stage { --pb: 24px; flex: 1; display: grid; place-items: safe center; padding: 24px 6px var(--pb); min-height: 150px; overflow: auto; position: relative; }
-.under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
+.under { position: relative; display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
 .seg button + button { border-left: 1px solid var(--divider-color); }
 .seg button[aria-pressed="true"] { background: var(--df-sel); color: var(--primary-color); }
 .seg button svg { width: 18px; height: 18px; }
+.seg.view { min-width: 0; max-width: 100%; } .seg.view button { min-width: 0; flex: 0 1 auto; } .seg.view span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
 .checks { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer; color: var(--secondary-text-color); font-size: 13px; height: 34px; padding: 0 10px; border-radius: 17px; }
 .checks:hover { background: var(--df-hover); }
 .checks svg { width: 18px; height: 18px; }
@@ -382,7 +385,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 }
 .pager.keys-under { min-width: 0; }
 .pager.keys-under > .pager-in { grid-template: "of of of" auto "back . on" 44px / 44px 1fr 44px; column-gap: 0; row-gap: 6px; }
-.pager.keys-under > .pager-at { margin-top: -34px; margin-bottom: 10px; }
+.pager.keys-under > .pager-at { margin-top: -34px; margin-bottom: 10px; } .pager.keys-under.small.adds > .pager-at { margin-top: -40px; }
 .pager.keys-under .pager-line { max-width: calc(100% - 104px); }
 .pager.lone > .pager-in { grid-template-columns: 0 auto 0; column-gap: 0; }
 .icb.sm { width: 32px; height: 32px; }
@@ -406,7 +409,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .insp .wired small { grid-column: 2; color: var(--secondary-text-color); }
 .freshslot { position: relative; height: 0; flex: none; z-index: 6; }
 .alert.fresh { position: absolute; left: 12px; right: 12px; bottom: 0; align-items: center; background: color-mix(in srgb, var(--warning-color) 13%, var(--card-background-color)); box-shadow: var(--df-shadow); }
-.alert.fresh .grow { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* two lines: a taller note would reach over the glass on a phone, and "Show all" has the words */
+.alert.fresh .grow { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+[data-tabs] .alert.fresh .grow { -webkit-line-clamp: 2; } /* on a phone a taller note would reach over the glass, and "Show all" has the words */
 .insp h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--secondary-text-color); margin: 24px 0 10px; }
 .insp h3:first-child { margin-top: 0; }
 .dev { display: flex; align-items: center; gap: 12px; }
@@ -421,10 +425,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .sizes button { flex: 1; border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: 10px; padding: 8px 4px 6px; cursor: pointer; display: grid; justify-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); position: relative; }
 .sizes button[aria-pressed="true"] { border-color: var(--primary-color); background: var(--df-sel); color: var(--primary-color); }
 .sizes button:disabled { opacity: .4; cursor: not-allowed; }
-.sizes button.off[aria-pressed="true"] { border-color: var(--warning-color); background: none; color: var(--secondary-text-color); cursor: default; }
 .sizes .rec { font-size: 10px; color: var(--primary-color); }
-.sizes .why { font-size: 10px; line-height: 1.25; text-align: center; color: var(--secondary-text-color); }
-.sizes button.off[aria-pressed="true"] .why { color: var(--warning-color); }
 .sizes i { display: grid; gap: 2px; }
 .sizes i b { display: block; background: currentColor; opacity: .55; border-radius: 2px; }
 .chk { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
@@ -552,9 +553,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .page-dots button { position: absolute; z-index: 3; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .page-dots button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
 .edit .tile.hit { background: none; border-color: transparent; cursor: grab; touch-action: none; }
+.glass.round:has(.tile.hit:is(:hover, .sel, .leaves))::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 2px solid var(--g-edit); border-radius: 50%; pointer-events: none; }
+.glass.round:has(.tile.hit.sel)::after { border: 3px solid var(--primary-color); } .glass.round:has(.tile.hit.leaves)::after { border-color: var(--warning-color); }
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.stage.plain .tile.hit.refused { outline-color: var(--error-color); }
 .stage.plain .tile.hit.leaves { outline-color: var(--warning-color); }
 /* What a resize does, on the held tile's upper edge, so that it is seen whole; the glass does not cut it. */
 .glass:has(.size-note) { overflow: visible; }
@@ -562,9 +564,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .size-note { position: absolute; top: -26px; left: 4px; z-index: 6; width: max-content; padding: 4px 10px; border-radius: 14px; pointer-events: none; font-size: 13px; line-height: 20px; white-space: nowrap;
   background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .size-note.right { left: auto; right: 4px; }
-.tile.hit.refused .size-note { background: var(--error-color); }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
+.handle { position: absolute; right: 0; bottom: 0; width: min(44px, 34%); height: min(44px, 50%); cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of
    the 44 px lies inside the tile: over the tile above only what is seen answers. */
 .tile-x { position: absolute; top: -16px; right: 0; width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; }
@@ -584,6 +585,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .name-hit:hover span, .name-hit:focus-visible span { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
 .inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+/* A tile on a round glass has round ends: its controls stand on them, inside the circle. */
+.glass.round .tile-x { top: calc(17% - 16px); right: calc(15% - 22px); }
+.glass.round .tile-pen { top: calc(17% - 16px); right: auto; left: calc(15% - 22px); }
+.glass.round .handle { bottom: calc(17% - 22px); right: calc(15% - 22px); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }
 .cell:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .cell.blank { border: 1px dashed var(--g-edit); border-radius: 8px; }
@@ -610,6 +615,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .under { gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
   .checks .lbl { display: none; }
+  .live-preview .btn { padding: 0 12px; } .live-preview .btn .lbl { max-width: 190px; } .live-preview select { max-width: 150px; }
   .under .chk .lbl { font-size: 13px; line-height: 1.15; width: min-content; }
   .under .seg { flex: none; } .under .seg button { white-space: nowrap; }
   /* "Go to page 2" beside them: the two keys give up their icons before the row takes a second line from the design. */
@@ -979,7 +985,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 [data-tabs] .mtabs button svg { width: 22px; height: 22px; }
 [data-tabs] .mtabs button[aria-selected="true"] { color: var(--primary-color); }
 [data-tabs] .stage { padding: 12px 2px; }
-[data-tabs] .hide-narrow { display: none !important; }
+[data-tabs] .hide-narrow, [data-tabs] .icb.redo:disabled { display: none !important; }
 [data-tabs] .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
 [data-tabs] .top .nm-wrap { min-width: 0; }
 [data-tabs] .top .sel-board, [data-tabs] .top .sel-layout { max-width: 24vw; padding: 0 6px; }

@@ -5,7 +5,7 @@ import type { Box } from "../model/layout";
 
 export interface Boxes { tiles: Map<number, Box>; /** The first text of each tile (its name) and of the header band (the page title), where the renderer drew them (HA-213). */ names: Map<number, Box>; title?: Box; grid?: Box; /** Cells by "col,row", and the grid they sit in. */ cells: Map<string, Box>; cellGrid?: Box; /** The page dots, left to right; of too many pages the count that stands for them, alone. */ dots: Box[] }
 
-const TILE = /^t(\d+)$/, CELL = /^c(\d+)_(\d+)$/, GRID = /^grid\d*$/;
+const TILE = /^t(\d+)$/, CELL = /^c(\d+)_(\d+)$/, GRID = /^grid\w*$/;
 
 /** The tiles', cells' and grids' boxes among a frame's laid-out nodes. */
 export function boxesOf(nodes: { name?: string; type?: string; hidden?: boolean; x: number; y: number; w: number; h: number; depth?: number }[]): Boxes {

@@ -27,6 +27,7 @@
       "max": 1
     },
     "config_panel.panel.weekdays": "Exactly seven short weekday names, Monday first, separated by single spaces.",
+    "config_panel.panel.too_much": "An error in the editor: the design has too many tiles for any small panel, and what to do.",
     "config_panel.panel.percent": "A percentage; {n} is the number. Keep the language's spacing before %.",
     "config_panel.panel.min_left": "A timer's remaining minutes.",
     "config_panel.panel.page": "A page's fallback title.",
@@ -57,6 +58,7 @@
     "config_panel.panel.printer_stop_no": "The answer that lets the print go on. A key half a phone wide."
   },
   "placeholders": {
+    "percent": "How much of what a panel can hold the design needs, in percent; above 100.",
     "time": "when the camera's last new picture came, as HH:MM, with day and month before it when that was not today",
     "device": "The path of this panel's device page in Home Assistant; keep it inside the Markdown link.",
     "displays": "The path of this panel in the Displays app; keep it inside the Markdown link.",

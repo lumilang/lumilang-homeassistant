@@ -13,6 +13,8 @@ export interface PaletteItem {
   domain: string;
   area: string | null;
   sub: string;
+  /** What its kind is called, for the search. */
+  kind?: string;
   /** The device and the entity's own name in its friendly name (model/rowNames.ts). */
   deviceId?: string | null;
   device?: string | null;
@@ -42,20 +44,21 @@ function buildItems(hass: Hass, t: ReturnType<typeof useApp>["t"]): PaletteItem[
     if (["zone", "sun", "update", "persistent_notification", "conversation", "tts", "stt", "event", "image", "todo", "calendar", "device_tracker", "input_text", "input_datetime", "tag", "lumilang"].includes(d)) continue;
     const o = offer(st);
     const name = friendlyName(hass, id);
-    out.push({ entityId: id, name, domain: d, area: areaOf(hass, id), sub: o.key ? t(o.key as any, o.args) : "", ...nameParts(hass, id, name) });
+    out.push({ entityId: id, name, domain: d, area: areaOf(hass, id), sub: o.key ? t(o.key as any, o.args) : "", kind: t("editor.kind_words", { kind: d }), ...nameParts(hass, id, name) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function matches(item: PaletteItem, q: string, areaName: string | null): boolean {
-  if (!q) return true;
-  const s = q.toLowerCase();
-  return item.name.toLowerCase().includes(s) || item.entityId.includes(s) || (areaName ?? "").toLowerCase().includes(s);
+  const said = `${item.name} ${item.entityId} ${areaName ?? ""} ${item.kind ?? ""}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((word) => said.includes(word));
 }
 
 export interface PaletteProps {
   areaFirst?: string | null;
   placed: Map<string, number[]>;
+  /** The number a page of the design has among all the panel turns through. */
+  pageNo: (entity: string, page: number) => number;
   onAdd: (entityId: string) => void;
   onDragStart: (entityId: string, e: PointerEvent) => void;
   dragging?: string | null;
@@ -136,7 +139,7 @@ export function Palette(p: PaletteProps) {
                     class={`prow${p.dragging === i.entityId ? " dragging" : ""}`}
                     role="listitem"
                     tabIndex={0}
-                    aria-label={`${i.name}, ${i.sub}${on ? `, ${t("editor.on_page", { n: on[0] + 1 })}` : ""}`}
+                    aria-label={`${i.name}, ${i.sub}${on ? `, ${t("editor.on_page", { n: p.pageNo(i.entityId, on[0]) })}` : ""}`}
                     aria-roledescription="draggable"
                     data-entity={i.entityId}
                     data-size={size}
@@ -151,7 +154,7 @@ export function Palette(p: PaletteProps) {
                       <div>{shownAs.title}</div>
                       <small>{[shownAs.device, i.sub].filter(Boolean).join(" · ")}</small>
                     </span>
-                    {on && <span class="onp">{t("editor.on_page", { n: on[0] + 1 })}</span>}
+                    {on && <span class="onp">{t("editor.on_page", { n: p.pageNo(i.entityId, on[0]) })}</span>}
                   </div>
                 );
               })}

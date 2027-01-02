@@ -51,7 +51,7 @@ async def test_page_numbers_are_the_specs_pages_when_a_page_splits(hass, mqtt_mo
     # Every page is on the panel already: the page key is set, no document sent.
     assert len(published(mqtt_mock, "dn/lumilang/doc")) == docs
     assert json.loads(published(mqtt_mock, "dn/lumilang/patch")[-1][0]) == {"page": 2.01}
-    header = shown(panel.screen["document"], 2)["root"]["children"][0]
+    header = shown(panel.screen, panel.display, 2)["root"]["children"][0]
     assert [c["text"] for c in header["children"]] == ["Lights"]
     await _call(hass, "page", device_id=panel.device_id, page=0)
     assert panel.screen["page"] == 0

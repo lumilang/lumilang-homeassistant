@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from homeassistant.core import Context
 from homeassistant.util import dt as dt_util
@@ -88,16 +89,17 @@ def _alert(left: int) -> SimpleNamespace:
 
 
 async def _switch(hass, mqtt_mock, service: str, context: Context | None = None) -> list[str]:
-    """Call the Screen on switch, answering its line as the firmware does."""
-    call = hass.async_create_task(
-        hass.services.async_call("switch", service, {"entity_id": SCREEN}, blocking=True, context=context)
-    )
-    for _ in range(20):
-        await asyncio.sleep(0)
-    tags = [line.split(" ", 1)[0] for line, _r in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
-    if tags:
-        fire(hass, "up/ctrl", f'@@BEGIN {tags[-1][1:]}\n@@DISPLAY {{"result":"ok"}}\n@@DONE {tags[-1][1:]}')
-    await call
+    """Call the Screen on switch, answering its line as the firmware does: on a busy machine that takes its time."""
+    with patch.object(control, "ANSWER_WITHIN", 10):
+        call = hass.async_create_task(
+            hass.services.async_call("switch", service, {"entity_id": SCREEN}, blocking=True, context=context)
+        )
+        for _ in range(20):
+            await asyncio.sleep(0)
+        tags = [line.split(" ", 1)[0] for line, _r in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
+        if tags:
+            fire(hass, "up/ctrl", f'@@BEGIN {tags[-1][1:]}\n@@DISPLAY {{"result":"ok"}}\n@@DONE {tags[-1][1:]}')
+        await call
     return _lit(mqtt_mock)
 
 

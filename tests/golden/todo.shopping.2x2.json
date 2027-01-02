@@ -163,80 +163,29 @@
  },
  "document": {
   "classes": {
-   "big": {
-    "color": "fg",
-    "font": "title"
-   },
    "chip": {
     "background-color": "surface-2",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
-   },
-   "dot": {
-    "background-color": "fg",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
-   },
-   "feature": {
-    "background-color": "surface-2",
-    "border-radius": "4.5mm",
-    "color": "fg",
-    "font": "icon",
-    "height": "9mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "9mm"
    },
    "fill": {
     "background-color": "accent",
     "border-radius": "2mm"
    },
-   "fill_light": {
-    "background-color": "light",
-    "border-radius": "2mm"
-   },
-   "fill_shade": {
-    "background-color": "shade",
-    "border-radius": "2mm"
-   },
    "glyph": {
     "color": "muted",
-    "font": "icon"
-   },
-   "glyph_key": {
-    "font": "icon"
+    "font": "icon",
+    "tint": "muted"
    },
    "head": {
     "border-radius": "2mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "key": {
-    "background-color": "surface-2",
-    "border-radius": "1.5mm",
-    "color": "fg",
-    "font": "label",
-    "height": "7mm",
-    "states": {
-     "checked": {
-      "background-color": "accent",
-      "background-opacity": 20
-     },
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    }
-   },
-   "lit": {
-    "color": "bg"
+    ]
    },
    "name": {
     "color": "fg",
@@ -254,62 +203,18 @@
     "color": "fg",
     "font": "title"
    },
-   "step": {
-    "background-color": "surface-2",
-    "border-radius": "3.5mm",
-    "color": "fg",
-    "font": "icon",
-    "height": "7mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "7mm"
-   },
    "tile": {
     "background-color": "surface-1",
     "border-color": "outline",
     "border-radius": "2.5mm",
     "border-width": 1,
     "padding": "1.5mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "title": {
-    "color": "fg",
-    "font": "title"
-   },
-   "tone_cool": {
-    "background-color": "cool"
-   },
-   "tone_danger": {
-    "background-color": "danger"
-   },
-   "tone_heat": {
-    "background-color": "heat"
-   },
-   "tone_light": {
-    "background-color": "light"
-   },
-   "tone_ok": {
-    "background-color": "ok"
-   },
-   "tone_shade": {
-    "background-color": "shade"
-   },
-   "tone_warn": {
-    "background-color": "warn"
-   },
-   "tone_water": {
-    "background-color": "water"
-   },
-   "trace": {
-    "stroke-color": "accent",
-    "stroke-width": 2
+    ]
    }
   },
   "components": {
@@ -317,7 +222,8 @@
     "params": {
      "icon": null,
      "lines": 1,
-     "name": null
+     "name": null,
+     "say": "{txt}"
     },
     "root": {
      "children": [
@@ -328,13 +234,14 @@
          "align": "center",
          "children": [
           {
+           "alt": "icon",
            "class": [
             "glyph"
            ],
-           "text": {
+           "src": {
             "param": "icon"
            },
-           "type": "label"
+           "type": "image"
           }
          ],
          "class": [
@@ -342,11 +249,20 @@
          ],
          "justify": "center",
          "type": "col",
-         "when": {
-          "round": {
-           "hidden": true
+         "while": [
+          {
+           "background-color": "accent",
+           "duration": 700,
+           "repeat": -1,
+           "state": "{busy == 1}",
+           "timing-function": "ease-in-out"
+          },
+          {
+           "background-color": "danger",
+           "duration": 150,
+           "state": "{busy == 2}"
           }
-         }
+         ]
         },
         {
          "children": [
@@ -407,12 +323,6 @@
                 ]
                },
                "type": "box",
-               "when": {
-                "round": {
-                 "height": 18,
-                 "width": 18
-                }
-               },
                "width": "4mm"
               },
               {
@@ -427,12 +337,7 @@
                "class": "state",
                "max-lines": 1,
                "text": "{due}",
-               "type": "label",
-               "when": {
-                "compact": {
-                 "hidden": true
-                }
-               }
+               "type": "label"
               }
              ],
              "gap": "2mm",
@@ -530,13 +435,13 @@
     }
    }
   },
-  "lumilang": 1,
   "globals": {
    "g.time.hour": 0,
    "g.time.minute": 0,
    "g.time.valid": 0
   },
   "id": "ha_screen",
+  "lumilang": 1,
   "root": {
    "align": "center",
    "children": [
@@ -578,37 +483,46 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "4.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
+     "min-height": 22,
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
        "at": [
-        50.0,
+        49.93,
         50.0
        ],
-       "height": "40.9mm",
-       "icon": "",
+       "height": "100.00%",
+       "hidden": false,
+       "icon": "mdi:information-outline",
        "id": "t0",
        "lines": 2,
        "name": "Shopping",
        "type": "todo_5t",
-       "width": "68.7mm"
+       "width": "99.29%"
       }
      ],
      "height": "fill",
-     "id": "grid",
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "box",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

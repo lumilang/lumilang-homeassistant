@@ -2226,13 +2226,16 @@
      "layout": "list",
      "tiles": [
       {
-       "entity": "light.kitchen_ceiling"
+       "entity": "light.kitchen_ceiling",
+       "size": "1x1"
       },
       {
-       "entity": "climate.kitchen"
+       "entity": "climate.kitchen",
+       "size": "1x1"
       },
       {
-       "entity": "switch.coffee"
+       "entity": "switch.coffee",
+       "size": "1x1"
       }
      ]
     },
@@ -2241,16 +2244,20 @@
      "layout": "split",
      "tiles": [
       {
-       "entity": "climate.living"
+       "entity": "climate.living",
+       "size": "1x1"
       },
       {
-       "entity": "light.desk"
+       "entity": "light.desk",
+       "size": "1x1"
       },
       {
-       "entity": "light.hall"
+       "entity": "light.hall",
+       "size": "1x1"
       },
       {
-       "entity": "sensor.power"
+       "entity": "sensor.power",
+       "size": "1x1"
       }
      ]
     },
@@ -2259,16 +2266,20 @@
      "layout": "sections",
      "tiles": [
       {
-       "entity": "sensor.humidity"
+       "entity": "sensor.humidity",
+       "size": "1x1"
       },
       {
-       "entity": "light.kitchen_counter"
+       "entity": "light.kitchen_counter",
+       "size": "1x1"
       },
       {
-       "entity": "sensor.status"
+       "entity": "sensor.status",
+       "size": "1x1"
       },
       {
-       "entity": "switch.heater"
+       "entity": "switch.heater",
+       "size": "1x1"
       }
      ]
     },
@@ -2277,10 +2288,12 @@
      "layout": "hero",
      "tiles": [
       {
-       "entity": "media_player.kitchen_radio"
+       "entity": "media_player.kitchen_radio",
+       "size": "2x2"
       },
       {
-       "entity": "light.hall"
+       "entity": "light.hall",
+       "size": "2x2"
       }
      ]
     }

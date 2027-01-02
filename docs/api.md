@@ -36,19 +36,12 @@ state for the live preview comes from HA's own `subscribe_entities`.
   order, not coordinates.
 - `area_id`: the room the design is for (the palette opens there); `null` for none.
 - `format`: the stored design's format (HA-10), migrated forward a step at a time on load: 1 (no `format`) had
-  tiles by entity id alone; 2 binds a tile's entity by its registry unique id too (HA-5, below).
+  tiles by entity id alone; 2 binds a tile's entity by its registry unique id too (HA-5, below); 5 is saved as one
+  LumiLang document (layout `flow`, HA-311), whose `pages` here are read from it.
 - `title`, `theme`: the screen's header and look (spec.py). `panels`: the panel ids showing the design.
-- `layout`: how the pages are shown: `grid` (paged; left out, the same), `scroll` (one scrolling grid, no pages
-  or dots), `carousel` (one horizontal strip that snaps to a tile), `focus` (one tile a screen, filling it: a
-  switch is one key, a thermostat its room temperature over its modes), `hero` (the page's first tile drawn 2x2
-  across every column, the rest a grid under it, paged), `list` (one scrolling column, each tile as wide as the
-  glass), `split` (the page's first tile as tall as the page on half the columns, the rest a grid beside it, paged),
-  `sections` (one scrolling grid in groups by the tiles' domains, each under a heading) or `bedside` (the panel's own
-  time over up to three tiles as round keys a screen; the document declares `globals` `g.time.*`).
-  docs/ux/layouts.md says what each is for. A page may carry its own `layout`, which wins over the design's;
-  switching keeps every tile and its order (HA-7). A board that cannot have it shows another and says so
-  (`layout_fallback`, below): scroll, carousel, list and sections need touch, split a second column, and every
-  layout but grid, focus and bedside a rectangular glass wide enough for a tile.
+- `layout`: `flow`, the one form a design has (HA-311). A design an older version stored
+  may hold another word, or a page one of its own: it is read, drawn in the one form, and written as `flow` by the next
+  save. Of those words `sections` keeps its groups' headings, and a `bedside` page gets the large clock over its tiles.
 - `pages`: always a list; a design made from a room screen instead has `"area": "this"` (or an area id) and
   `pages: []`: its tiles are the room's, read at every compile.
 - A tile is an entity id or `{entity, tile, size, name, icon, tap, hold, features, while, min, max, override,
@@ -117,7 +110,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `designs/delete` | `design_id` | null; panels showing it keep its last screen, unlinked |
 | `designs/duplicate` | `design_id`, `name`? (default "<name> copy") | the copy |
 | `designs/import` · `designs/export` | `name`, `yaml` (a screen file's text, plain YAML: no `!include`/`!secret`/`!env_var`, no anchors or aliases, at most 256 KB; error `controls` lists the security devices it controls until `controls: true`), `board`? · `design_id` | the design · `{yaml}` |
-| `designs/history` | `design_id` | `{versions: [{rev, saved, name, pages, tiles, room}], kept, saves, dropped, max}`: every save (and the create) is a version, newest first; the last `max` (50) are kept, and `dropped` counts the older saves no longer kept |
+| `designs/history` | `design_id` | `{versions: [{rev, saved, name, pages, tiles, room, changes: [{what, n, name}] against the version before (not on the oldest)}], kept, saves, dropped, max}`: every save (and the create) is a version, newest first; the last `max` (50) are kept, and `dropped` counts the older saves no longer kept |
 | `designs/restore` | `design_id`, `rev`, `base_rev`? | as `designs/update`: the version saved again as a new one, so the restore is in the history too; `not_found` (`no_version`) for a version not kept |
 | `designs/copy_layout` | `design_id`, `from_id`, `base_rev`? | as `designs/update`: the other design's `pages`/`tiles`/`area`, `layout`, `header` and `empty` saved over this one's, which keeps its name, board, room, title and look; `invalid_design` (`copy_layout_self`) for itself |
 | `designs/subscribe` | | result null, then events `{designs: [design]}` at once and after every save or delete |
@@ -144,7 +137,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `store/open_share` | `url` (a `…/v1/s/<token>` link, or the token) | `{item}` for the adopt sheet; its version is then read only under the link. `bad_link`, `other_store` (a link to a store this HA does not read), `not_found` |
 | `store/publish` | `entry_id`, `title`, `summary?`, `tags?`, `license?`, `changelog?`, `ports`, `target?` (`private` default, `unlisted`, `public`) | `{item_id, version_id, seq, created, submission?}`: a lineage's second share is a new version; a link or listing is a submission approved on the store website, and one the store's checks refuse answers the saved draft with `gate: {target, failed: [{id, status, what, fix}]}`; `leak` (with the path) when a byte would name this home |
 | `designs/preview_bundle` | `board`? | `{url, fw, display}`: the renderer a virtual panel runs (the bundle `virtual/bundle` serves), and the board's glass |
-| `designs/compiler` | | `{texts, translations, temp_unit, scripts, outlines, library, themes}`: what the editor's own compiler (`frontend/src/compile`) reads besides `hass.states` — the glass texts and entity state names in HA's language, the temperature unit, each script's own service and fields by entity id (`{service, fields}`, the fields as HA describes them, with their selectors), the outlines of the icons the entities wear and of the tiles' own (`{name: d}`, HA-280), the pinned `ha` library (`{version, sha256, components, classes}`, or null before it loads) and HA's themes with the custom ones (`{themes, default, default_dark, custom: {id: {mode: {message, shown}}}}`). The editor draws an edit with it at once; `designs/compile` stays the authority |
+| `designs/compiler` | | `{texts, translations, temp_unit, scripts, outlines, library, themes}`: what a design is compiled with besides `hass.states` — the glass texts and entity state names in HA's language, the temperature unit, each script's own service and fields by entity id (`{service, fields}`, the fields as HA describes them, with their selectors), the outlines of the icons the entities wear and of the tiles' own (`{name: d}`, HA-280), the pinned `ha` library (`{version, sha256, components, classes}`, or null before it loads) and HA's themes with the custom ones (`{themes, default, default_dark, custom: {id: {mode: {message, shown}}}}`). The editor draws an edit with it at once; `designs/compile` stays the authority |
 | `designs/outlines` | `names` (at most 64, without `mdi:`) | `{name: d}`: the outlines of icons picked while editing, those that exist |
 | `themes/list` · `themes/subscribe` | | `{themes: [theme]}` · result null, then events `{themes}` at once and after every save, derive, reload or delete. A theme is `{id, name, source (editor, yaml), variants: {mode: {seed, direction, overrides, message, shown}}, pin, rev, rederived}`: one variant (dark, light or night) or a dark and a light one, which a panel wears by HA's mode (the sun: light while it is up). `message` is a variant's `dn/lumilang/theme`, `shown` every token as the panel shows it (at night its own night colours), both derived by the editor with lumilang-theme at `pin`. A YAML theme (`y_<slug>`) is also `read_only` with its content's `key`; until derived its `message` is null and `pin` null. A design or panel wears one as `theme: "custom:<id>"` |
 | `themes/create` | `name`, `variants`, `pin` | the theme. Each variant's `message` is the editor's lumilang-theme derivation of it (`frontend/src/vendor/lumilang-theme`): `{seed, mode, colors}` with every lumilang-theme token plus the overrides of tokens a panel defines itself, or `{seed, mode}` at night. Refused (`invalid_theme`) when a panel would refuse any of it (theme.py `check_message`, the panel's own words), when its seed or mode is not the variant's, or when it lacks a token; the integration never derives colours itself |
@@ -158,7 +151,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `boards/list` | | `{boards, kinds, sizes, features, holds, types, inputs}`; `types` are the input types (HA-5: `onoff`, `number`, `value`, `run`, `options`, `page`, and the panel's own `time`, `date`, `nav`), `inputs` each kind's `[{name, type, part, size, domains}]` (`part`: only that part of an entity fits; `size`: drawn at that size or larger only; `domains`: the kind is for those alone); a board is `{id, name, vendor, diagonal_in, kind (lcd, amoled, epaper), price_usd, note, w, h, dpi, shape, touch, color, nodes, caps, mm: [w, h], recommended}`, largest glass first |
 | `designs/wire` | one of `entity_id` (an entity, script or scene), `device_id`, `area_id`; or `service` with the `entity_id` it acts on and its `data`? | `{tiles}` (HA-5): what was picked as tiles to add, each `{tile, kind, size, parts, unfilled?}`: `tile` as the spec takes it (`tile` set only where the kind is not the domain's default), `parts` each drawn input with the offer that fills it (`{input, type, part, service?, ...}` as the palette's `offers`), `unfilled` the required fields of a script or service with no value. A device's and a room's entities come in a room screen's order, hidden, disabled and config ones left out; `not_found` for an unknown entity, device, area or service |
 | `palette` | `area_id`?, `domain`?, `search`?, `controllable`? | `{items, areas}` (optional: the editor may build its palette from `hass` itself); an item is `{entity_id, name, domain, area_id, device_id, icon, device_class, unit, kind, controllable, features, supported_features, offers}`; `kind` is the tile it gets (wiring.kind_for), `offers` what it offers, each `{type, part, service?, field?, attribute?, lo?, hi?, step?, unit?, device_class?, options?, fields?}` (`fields`: a script's own, run by its own service) |
-| `panels/list` | | `{panels: [panel], found: [found], listening_since}`; a panel is `{panel_id, device_id, name, area_id, status (online, offline, attention: a repair is open for it), attention (each repair that makes it so: `{issue_id, key, placeholders}`, its translation key, so the page says why), since (when online last changed, or null), last_seen (its last live message, or null), design_id, screen, board, fw, virtual, display, broker_restart_on_delete}`; a found one is a panel a broker shows that is not added, or an added one that lost its login and shows a code: `{panel_id, name, board, fw, via, broker, state (waiting, connecting: heard but its announce not here yet, for up to 30 s; blocked), reason (no_remote, version, unreadable, no_announce, install_link, or null), ignored, again (it is added already: its code gives its entry a new login), disabled (and that entry is disabled in Home Assistant), code (it shows a code, which `panels/add` needs), both (Home Assistant is reached over HTTPS and HTTP, so `panels/add` takes a `connection`), heard (a live message since listening_since), last_seen, status}` |
+| `panels/list` | | `{panels: [panel], found: [found], listening_since}`; a panel is `{panel_id, device_id, name, area_id, status (online, offline, attention: a repair is open for it), attention (each repair that makes it so: `{issue_id, key, placeholders}`, its translation key, so the page says why), since (when online last changed, or null), last_seen (its last live message, or null), design_id, screen, board, fw, virtual, display (null while its glass is not known), broker_restart_on_delete}`; a found one is a panel a broker shows that is not added, or an added one that lost its login and shows a code: `{panel_id, name, board, fw, via, broker, state (waiting, connecting: heard but its announce not here yet, for up to 30 s; blocked), reason (no_remote, version, unreadable, no_announce, install_link, or null), ignored, again (it is added already: its code gives its entry a new login), disabled (and that entry is disabled in Home Assistant), code (it shows a code, which `panels/add` needs), both (Home Assistant is reached over HTTPS and HTTP, so `panels/add` takes a `connection`), heard (a live message since listening_since), last_seen, status}` |
 | `panels/subscribe` | | result null, then events like `panels/list`'s result at once and whenever a panel, its screen, a design, the set or a found panel changes |
 | `panels/add` | `panel_id`, `name?`, `area_id?`, `code?`, `connection?` | adds a waiting panel as its *Discovered* card would (undoing an ignore); one whose row has `code` needs the six digits on its glass; `connection` is `https` (the default where there is a choice) or `http`; `{entry_id}`, else error `not_added` with the reason. No name: the room's ("Kitchen panel"). One whose row has `again` keeps its entry, name, room and screen; `name` and `area_id` are ignored |
 | `panels/reach` | `opened?` | `{address, problem, others}`: what a person types on a panel that finds nothing (null when there is no address); `problem` is `off` (no panel is taken), `no_address`, `forwarded` (the page is open at `opened`, a home address Home Assistant does not have, as with a container network), `silent` (not announced) or null; `others` names the other Home Assistants announced here. Takes about 2 s |
@@ -213,7 +206,7 @@ define is left out, one of its own is sent as the theme gives it. `panels/list` 
 | `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, missing, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
 | `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; going back to the ready card it was made from: `{ready: {ready, entities, grid_options}}`; `null` for a screen made otherwise |
 | `draft/devices` | `wish`, `used` (the entities on the page shown) | an administrator only: `{devices: [{entity, name, room?, state?, unit?}], more, fits, everything}`: what the AI is told of for this wish. Devices the wish can mean that Assist may not see come first and without a state; `more` of them did not fit. `fits` (`{kind: [entity]}`, for the page and not for the AI): what each kind the wish names can be. `everything`: the setting `ai_everything` is on |
-| `draft/page` | `draft` | a drawn screen as one page of a design (HA-174): `{page: {title, layout?, fill?, tiles}}`, each tile with `made: {draft, at}` so "Change with AI" can go on from it, and `pages: {key, values, total}` where the drawing has several: the value that chooses, up to four of its numbers and how many there are; `{faults}` where a device it needs is gone or no longer shared; `null` where there is no such screen |
+| `draft/page` | `draft` | a drawn screen as one page of a design (HA-174): `{page: {title, tiles}}`, each tile with `made: {draft, at}` so "Change with AI" can go on from it, and `pages: {key, values, total}` where the drawing has several: the value that chooses, up to four of its numbers and how many there are; `{faults}` where a device it needs is gone or no longer shared; `null` where there is no such screen |
 | `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
 
 The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.
@@ -223,8 +216,8 @@ The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `
 ```json
 {
   "ok": false, "checked_by": "lumilang", "board": "dlc35010r",
-  "verdict": "fits", "columns": 2, "pages": 1, "dotted": false, "rows_fit": 2, "tall": {"3": {"2x2": 3}},
-  "layout": [{"page": 0, "title": "Kitchen", "tiles": [
+  "pages": 1,
+  "layout": [{"page": 0, "title": "Kitchen", "columns": 1, "tiles": [
     {"index": 0, "page": 0, "page_index": 0, "entity": "light.kitchen", "col": 0, "row": 0, "span": 1, "rows": 1,
      "size": "1x1", "shown_size": "1x1"}]}],
   "findings": [{"severity": "error", "code": "missing_entity", "message": "light.gone does not exist", "index": 2, "page": 0}],
@@ -234,36 +227,16 @@ The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `
 
 - `layout`: every compiled page (a design page too full for the board continues on the next), each tile where
   the panel puts it. `index` is the tile's place in the design's flat order (all pages' tiles in turn); `page`
-  and `page_index` its design page and place there. `col`, `row` in grid cells: rows fill left to right, a
-  tile that does not fit the rest of a row starts the next (and a later one that fits a gap moves up into it),
-  and a row is as tall as its tallest tile. `shown_size` is `size` clamped to the board's `columns`. A tile
-  shown smaller than asked (see `tall`) carries `short: true` and `fitted`, the size it's shown at. A split
-  page's first tile carries `lead: true`: it holds `span` columns of every row, and the rest are placed beside it.
-  A sections page's group starts a row of its own. A filled screen (its page's `fill`) carries `rows`, the rows its
-  tiles share the glass's height in; each tile's `span` and `rows` are the cells it grew to.
-- Paging: every glass pages by what it shows at once; a touch glass swipes between screens and draws page
-  dots under the grid when `dotted`. Tiles keep the design's order, except that a later tile moves up into
-  an earlier screen's gap when that takes fewer screens.
-- `rows_fit`: how many rows the board shows below a title. `tall`: by tile `index`, each size taller than
-  that and the rows it needs (`{"2x2": 3}`); the editor's size picker disables those sizes and says why.
-  Such a size still compiles: the tile is shown at the next size down (a `shortened` finding).
-- `verdict`: `fits` (every design page is one screen), `split` (pages were split to fit; `pages` says into
-  how many), `focus` (the glass is narrower than a tile: one tile per screen), `scrolls` (every design page is
-  one screen and some scroll or snap: `scroll`, `carousel`, `list`, `sections`). Beyond the node budget, or the
-  panel's 16 grid rows, a scrolling page is cut into more screens (`layout_budget`), which makes it `split`.
-- A `layout` entry carries `layout` (any of `designs/get`'s) only when a page is not the glass's
-  own natural layout, so a design that chooses nothing compiles as before. In a carousel every tile has `row` 0
-  and `col` counts along the strip, as do a bedside screen's keys.
-- When the design does not compile: `ok: false`, `verdict: null`, `pages: 0`, `layout: []`, `screen: null` and
+  and `page_index` its design page and place there. `columns`: the columns this page has on this board; `col`, `row`: the
+  tile's place, in lines filled left to right; a later tile that fits a gap moves up into it.
+- Paging: every glass pages by what it shows at once; a touch glass swipes between screens, one without touch turns them
+  by itself.
+- When the design does not compile: `ok: false`, `pages: 0`, `layout: []`, `screen: null` and
   one `compile` finding; `checked_by` and `board` as always.
 - `findings`: `{severity: error|warning|info, code, message, index?, page?}`; `ok` is false when any is an
   error. Codes: `compile` (error: the design does not compile, and there is no layout), `missing_entity`
-  (error), `narrowed` (warning: shown `columns` wide, narrower than its size), `shortened` (warning: shown at
-  `fitted`, its feature beside its name or a size down, because `size` is taller than the board), `hold_pending`,
-  `layout_fallback` (warning, with `page`, `layout` asked, `to` shown, `why`: `touch`, `round` or `narrow`),
-  `layout_budget` (warning, with `page`, `layout`, `tiles` that fit one screen, `pages` it was cut into: the
-  board's `nodes` are spent),
-  `while_pending`, `features_pending` (info: stored, not on the glass yet), `features_unmet` (warning: a light's
+  (error), `hold_pending`,
+  `while_pending` (info: stored, not on the glass yet), `features_unmet` (warning: a light's
   colour without brightness is shown as a plain toggle), `verify_unavailable` (info); with
   `verify` and a LumiLang MCP server set, lumilangcheck's findings too. The type check's findings (HA-5), each a
   warning with its `binding` (and `entity`, `service`, `fix`: the kind that fits): `binding_mismatch` (the entity

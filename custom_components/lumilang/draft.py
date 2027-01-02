@@ -37,6 +37,7 @@ import voluptuous as vol
 from . import (
     ai_limits,
     assistant_document,
+    document as documents,
     draft_camera,
     draft_icons,
     draft_look,
@@ -53,7 +54,7 @@ from .display import Display
 from .instructions import request_of, without_stamp
 from .lumilang import NODE_TYPES, LumiLangError, count_nodes, emit_verbs, state_keys
 from .outlines import async_outlines
-from .spec import HEADERS, PICKED, SPEC_SCHEMA, Grid, SpecError, _ink, _shown, drawn_size
+from .spec import HEADERS, PICKED, SPEC_SCHEMA, SpecError, _ink, _shown, drawn_size
 from .theme import TINT_OPACITY
 
 _LOGGER = logging.getLogger(__name__)
@@ -335,10 +336,11 @@ def _data(tag: str, value: Any) -> str:
 
 def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
-    what 6.5, 9, 10 mm are in px there. The same Grid as the panel lays its screens out with."""
+    what 6.5, 9, 10 mm are in px there."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
-    grid = Grid.for_display(display, glass.get("header") or HEADERS[0]).focused()
-    mm_w, mm_h = grid.width(grid.columns), grid.room_mm
+    mm_w, mm_h = documents.room(display, glass.get("header"))
+    if display.shape == "round":  # the square inside the circle
+        mm_w = mm_h = min(mm_h, display.mm[0] * 0.707)
     px = lambda mm: math.ceil(mm * glass["dpi"] / 25.4 - 1e-6)  # noqa: E731  a touch size is never a pixel short
     area = lambda mm: math.floor(mm * glass["dpi"] / 25.4 + 1e-6)  # noqa: E731  the room never a pixel over
     return {
@@ -1197,16 +1199,16 @@ def _between(
 
 async def async_rows(hass: HomeAssistant, spec: dict[str, Any]) -> int | None:
     """How many of Home Assistant's rows a card of whole devices takes; None for a drawing, which the page measures."""
-    if spec["pages"][0].get("layout") == "focus":
+    if (tiles := spec["pages"][0]["tiles"])[1:] == [] and tiles[0].get("tile") == "lumilang":
         return None
     from .card import DPI, FULL_CAPS
-    from .websocket import async_compile
+    from .websocket import async_compile, layout
 
     try:
         screen = await async_compile(hass, spec, {"w": 460, "h": 2400, "dpi": DPI}, caps=FULL_CAPS, card="one")
     except (SpecError, LumiLangError, vol.Invalid) as err:
         raise Faults([str(err)[:300]]) from err
-    rows = screen["filled"][0]
+    rows = max(t["row"] + t["rows"] for t in layout(screen, lambda _: True)["layout"][0]["tiles"])
     if screen["pages"] > 1 or rows > ROWS_MOST:
         raise Faults([f"root: the card is {rows} rows high; at most {ROWS_MOST}. Use fewer or smaller device nodes"])
     return rows
@@ -1404,9 +1406,9 @@ def build(
         ]
         raise Faults(faults)
     tile = {"tile": "lumilang", "node": root, "bindings": bindings, "actions": actions}
-    page: dict[str, Any] = {"layout": "focus", "tiles": [tile]}
+    page: dict[str, Any] = {"tiles": [tile]}
     if tiles:
-        page = {"fill": True, "tiles": _between(tiles, root["children"], gap, tile)}
+        page = {"tiles": _between(tiles, root["children"], gap, tile)}
     spec = {"header": "none", "theme": "ha", "pages": [page]}
     try:
         return SPEC_SCHEMA(spec)
@@ -1523,7 +1525,7 @@ class Drafts:
             built = self.spec(self._drafts[draft_id])["pages"][0]["tiles"]
         except Faults:  # a device is gone or no longer shared: the AI is told so when it answers
             return answer
-        pages = design["spec"].get("pages") or [{"tiles": design["spec"].get("tiles") or []}]
+        pages = pages_of(design["spec"])
         tiles = [t for p in pages for t in p.get("tiles") or []]
         if [_bare(t) for t in tiles] == [_bare(t) for t in built]:
             return answer

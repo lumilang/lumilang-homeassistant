@@ -26,10 +26,10 @@ from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
 import voluptuous as vol
 
-from . import display as displays, icons, theme as looks, vector_icons
+from . import display as displays, document as documents, icons, theme as looks, vector_icons
 from .assist_history import HISTORY
 from .assistant_document import async_refusal
-from .bindings import SHORT, SOURCES, Binding, convert, parse_bindings
+from .bindings import SHORT, SOURCES, Binding, convert, parse_bindings, read_out
 from .calls import CALL
 from .designs import DESIGN_SCHEMA, DESIGNS, board_display, board_ref, pages_of, renamed
 from .energy import Setup
@@ -529,6 +529,10 @@ def neutral(hass: HomeAssistant, shared: Shared) -> Neutral:
     spec, own_theme = _written(hass, shared)
     if own_theme:
         left.append("theme")
+    if "document" in (shared.spec or {}) and documents.by_hand(shared.spec):
+        left.append("by_hand")
+    if (shared.spec or {}).get("grouped"):
+        left.append("grouped")
     for page in spec["pages"]:
         page["tiles"] = [_sendable(hass, t, left) for t in page["tiles"]]
     tiles = [t["entity"] for p in spec["pages"] for t in p["tiles"] if t.get("entity")]
@@ -652,7 +656,8 @@ def _value(b: Binding, entities: dict[str, Entity], nowhere: Any) -> Any:
         except (TemplateError, AttributeError, TypeError, ValueError):
             return b.default
     if b.entity_id and (e := entities.get(b.entity_id)):
-        return convert(b, e.attributes.get(b.attribute) if b.attribute else e.state)
+        raw = e.attributes.get(b.attribute) if b.attribute else e.state
+        return read_out(b, raw, e.attributes, lambda: str(raw)) if b.as_type in ("reading", "unit") else convert(b, raw)
     return b.default
 
 

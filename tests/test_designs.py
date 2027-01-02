@@ -16,7 +16,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.setup import async_setup_component
-from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 import voluptuous as vol
@@ -24,12 +23,13 @@ import voluptuous as vol
 from custom_components.lumilang import websocket
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import (
-    BASE_FORMAT,
     DESIGNS,
     DesignConflict,
+    DesignError,
     DesignNotFound,
     DesignStore,
     VersionNotFound,
+    pages_of,
     spec_of,
     view,
 )
@@ -92,31 +92,13 @@ async def test_store_round_trip(hass, hass_storage):
     assert hass_storage[f"{DOMAIN}.designs"]["minor_version"] == 3
 
 
-async def test_a_store_from_before_keeps_every_design_byte_for_byte_and_is_never_seeded(hass, hass_storage):
-    """HA-55's migration: a 1.2 store's designs are the displays, unchanged, and no first display is added."""
-    design = {
-        "id": "d0000001", "format": 2, "name": "Kitchen", "board": {"w": 640, "h": 400, "dpi": 160, "shape": "rect",
-        "touch": True, "color": "rgb565"}, "area_id": None, "spec": {"pages": [{"title": "One", "tiles": []},
-        {"title": "Two", "tiles": [{"entity": "switch.fan"}]}]}, "rev": 7, "created": "2026-01-01T00:00:00+00:00",
-        "updated": "2026-01-02T00:00:00+00:00",
-    }  # fmt: skip
-    hass_storage[f"{DOMAIN}.designs"] = {"version": 1, "minor_version": 2, "key": f"{DOMAIN}.designs",
-                                         "data": {"designs": {"d0000001": copy.deepcopy(design)}}}  # fmt: skip
-    store = DesignStore(hass)
-    await store.async_load()
-    assert store.get("d0000001") == {**design, "format": BASE_FORMAT}  # a format step on load, nothing else
-    assert await store.async_seed() is None
-    assert [d["id"] for d in store.list()] == ["d0000001"]
-
-
 async def test_the_first_open_makes_one_display_once(hass, hass_storage):
     """HA-55: a store that never had a design gets one virtual display, and none again after it is deleted."""
     store = DesignStore(hass)
     await store.async_load()
     made = await store.async_seed()
-    assert (made["name"], made["board"], made["spec"]["pages"]) == (
-        "Clock (sample)", "dlc35010r", [{"tiles": [{"tile": "clock"}]}],
-    )  # fmt: skip
+    assert (made["name"], made["board"], made["spec"]["layout"]) == ("Clock (sample)", "dlc35010r", "flow")
+    assert pages_of(made["spec"]) == [{"tiles": [{"tile": "clock"}]}]
     assert await store.async_seed() is None
     await store.async_delete(made["id"])
     again = DesignStore(hass)
@@ -178,34 +160,6 @@ async def test_an_unchanged_save_is_no_version_and_one_design_is_written_alone(h
     assert list(_files(hass)) == [other]
 
 
-def _stored_as_0_4_10(hass_storage, revs, saves):
-    fields = {"name": "Kitchen", "board": None, "area_id": None, "spec": {"pages": PAGES}}
-    at = "2026-01-02T00:00:00+00:00"
-    design = {"id": "d0000001", "format": 3, **fields, "rev": revs[-1], "created": at, "updated": at}
-    versions = [{"rev": n, "saved": at, **fields, "name": f"Kitchen {n}"} for n in revs]
-    old = {"versions": versions, "saves": saves}
-    for key, data in (("designs", {"d0000001": design}), ("design_history", {"d0000001": old, "dgone": old})):
-        name = f"{DOMAIN}.{key}"
-        hass_storage[name] = {"version": 1, "minor_version": 1, "key": name, "data": {"designs": data}}
-
-
-async def test_the_history_of_0_4_10_is_taken_over_also_after_a_way_back(hass, hass_storage):
-    """@req HA-304 Planted: the old store not read, or its count lost. Watched: an empty history."""
-    _stored_as_0_4_10(hass_storage, range(11, 61), 60)
-    store = DesignStore(hass)
-    await store.async_load()
-    history = await store.async_history("d0000001")
-    assert (history["kept"], history["saves"], history["dropped"]) == (50, 60, 10)
-    assert f"{DOMAIN}.design_history" not in hass_storage
-    assert list(_files(hass)) == ["d0000001.json.xz"]
-    _stored_as_0_4_10(hass_storage, range(61, 64), 3)  # 0.4.10 again for three saves, then this release
-    store = DesignStore(hass)
-    await store.async_load()
-    history = await store.async_history("d0000001")
-    assert (history["kept"], history["saves"], history["dropped"]) == (53, 63, 10)
-    assert (await store.async_version("d0000001", 11))["name"] == "Kitchen 11"
-
-
 def _weight(hass) -> int:
     """What all saved versions take on the disk."""
     return sum(f.stat().st_size for f in Path(hass.config.path(*FOLDER)).iterdir())
@@ -228,30 +182,6 @@ async def test_a_start_reads_no_versions(hass):
     await DesignStore(hass).async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
     with patch.object(Versions, "_read", side_effect=AssertionError("read at start")):
         await DesignStore(hass).async_load()
-
-
-async def test_the_old_store_stays_while_its_versions_cannot_be_written(hass, hass_storage):
-    """@req HA-304 Planted: removed all the same. Watched: the versions gone."""
-    _stored_as_0_4_10(hass_storage, range(11, 14), 13)
-    with patch("custom_components.lumilang.versions.write_utf8_file", side_effect=WriteError("full")):
-        store = DesignStore(hass)
-        await store.async_load()
-        saved = await store.async_update("d0000001", {"name": "Hall"})
-    assert saved["name"] == "Hall" and f"{DOMAIN}.design_history" in hass_storage
-    store = DesignStore(hass)
-    await store.async_load()
-    history = await store.async_history("d0000001")
-    assert (history["kept"], history["dropped"]) == (3, 10)
-    # Saved once more before it worked: the count of the dropped ones is not lost with it.
-    _stored_as_0_4_10(hass_storage, range(11, 14), 13)
-    with patch.object(Versions, "async_take_over", return_value=False):
-        store = DesignStore(hass)
-        await store.async_load()
-        await store._versions.async_remove("d0000001")
-        await store.async_update("d0000001", {"name": "Attic"})
-    store = DesignStore(hass)
-    await store.async_load()
-    assert (await store.async_history("d0000001"))["dropped"] == 10
 
 
 async def test_a_damaged_file_is_put_aside_not_written_over(hass, caplog):
@@ -304,10 +234,10 @@ async def test_a_restore_is_a_new_save_and_can_itself_be_undone(hass):
     made = await store.async_create({"name": "Kitchen", "spec": {"pages": PAGES}})
     await store.async_update(made["id"], {"spec": {"pages": [{"tiles": []}]}})
     back = await store.async_restore(made["id"], 1, base_rev=2)
-    assert (back["rev"], back["spec"]["pages"][0]["tiles"][0]["entity"]) == (3, "light.kitchen")
+    assert (back["rev"], pages_of(back["spec"])[0]["tiles"][0]["entity"]) == (3, "light.kitchen")
     assert [v["rev"] for v in (await store.async_history(made["id"]))["versions"]] == [3, 2, 1]
     undone = await store.async_restore(made["id"], 2)
-    assert undone["spec"]["pages"] == [{"tiles": []}]
+    assert pages_of(undone["spec"]) == [{"tiles": []}]
     with pytest.raises(DesignConflict):
         await store.async_restore(made["id"], 1, base_rev=2)
 
@@ -332,18 +262,14 @@ async def test_a_design_saved_before_history_keeps_the_version_its_first_save_re
 async def test_copy_layout_takes_the_tiles_and_keeps_name_board_and_look(hass):
     store = DesignStore(hass)
     await store.async_load()
-    source = await store.async_create(
-        {"name": "Hall", "spec": {"pages": PAGES, "layout": "scroll", "theme": "ha_light", "title": "Hall"}}
-    )
+    source = await store.async_create({"name": "Hall", "spec": {"pages": PAGES, "theme": "ha_light", "title": "Hall"}})
     target = await store.async_create(
         {"name": "Kitchen", "board": "dlc35010r", "spec": {"pages": [{"tiles": []}], "theme": "ha_dark"}}
     )
     copied = await store.async_copy_layout(target["id"], source["id"], base_rev=1)
     assert (copied["name"], copied["board"], copied["rev"]) == ("Kitchen", "dlc35010r", 2)
-    assert copied["spec"]["pages"] == store.get(source["id"])["spec"]["pages"]
-    assert (copied["spec"]["layout"], copied["spec"]["theme"], copied["spec"].get("title")) == (
-        "scroll", "ha_dark", None,
-    )  # fmt: skip
+    assert pages_of(copied["spec"]) == pages_of(store.get(source["id"])["spec"])
+    assert (copied["spec"]["theme"], copied["spec"].get("title")) == ("ha_dark", None)
     assert store.get(source["id"])["rev"] == 1
 
 
@@ -454,30 +380,13 @@ async def test_compile_places_every_tile(hass, ws):
     design = {"name": "K", "pages": [{"title": "K", "tiles": [*PAGES[0]["tiles"], {"entity": "light.gone"}]}]}
     result = await ok(ws, type=f"{T}/compile", design=design, board="dlc35010r")
     assert result["ok"]  # a gone entity is a warning the editor badges (HA-13); it compiles
-    assert (result["verdict"], result["columns"], result["pages"]) == ("fits", 2, 1)
+    assert (result["layout"][0]["columns"], result["pages"]) == (2, 1)
     assert result["screen"]["document"]["lumilang"] == 1
     placed = [(t["index"], t["col"], t["row"], t["span"], t["shown_size"]) for t in result["layout"][0]["tiles"]]
     # 1x1 light, then the 2x1 fan does not fit its row and starts the next; the gone light fills the first gap.
     assert placed == [(0, 0, 0, 1, "1x1"), (2, 1, 0, 1, "1x1"), (1, 0, 1, 2, "2x1")]
     assert [(f["code"], f["index"]) for f in result["findings"]] == [("missing_entity", 2)]
     assert result["layout"][0]["title"] == "K"
-
-
-async def test_a_design_keeps_its_layout_and_a_page_may_choose_its_own(hass, ws):
-    pages = [
-        {"title": "A", "tiles": PAGES[0]["tiles"]},
-        {"title": "B", "layout": "carousel", "tiles": [{"entity": "light.kitchen"}]},
-    ]
-    made = await ok(ws, type=f"{T}/create", name="L", board="dlc35010r", pages=pages, layout="scroll")
-    assert (made["layout"], made["pages"]) == ("scroll", pages)
-    kept = await ok(ws, type=f"{T}/update", design_id=made["id"], design={"title": "T"})
-    assert kept["layout"] == "scroll"
-    cleared = await ok(ws, type=f"{T}/update", design_id=made["id"], design={"layout": None})
-    assert cleared["layout"] is None
-    result = await ok(ws, type=f"{T}/compile", design={"layout": "scroll", "pages": pages}, board="dlc35010r")
-    assert [p["layout"] for p in result["layout"]] == ["scroll", "carousel"] and result["verdict"] == "scrolls"
-    refused = await call(ws, type=f"{T}/create", name="Bad", pages=pages, layout="masonry")
-    assert not refused["success"]
 
 
 async def test_compile_on_a_board_with_no_touch(hass, ws):
@@ -487,57 +396,21 @@ async def test_compile_on_a_board_with_no_touch(hass, ws):
     assert not broken["ok"] and broken["findings"][0]["code"] == "compile"
 
 
-async def test_a_start_design_that_gives_one_tile_the_whole_glass_opens_without_a_warning(hass, ws):  # @req HA-240
-    """The Thermostat start design is one 2x2 tile on a page of layout focus: it fills the glass, nothing is narrowed;
-    a round glass that makes a page of tiles one at a time, unasked, still says what it narrows."""
-    hass.states.async_set("climate.heatpump", "heat", {"friendly_name": "HeatPump", "hvac_modes": ["heat", "off"]})
-    tile = {"entity": "climate.heatpump", "size": "2x2"}
-
-    async def narrowed(board, **design):
-        result = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [tile]}], **design}, board=board)
-        return [f for f in result["findings"] if f["code"] == "narrowed"]
-
-    assert await narrowed("gc9a01") != []
-    assert await narrowed("gc9a01", layout="focus") == []
-
-
 async def test_compile_says_how_a_board_takes_a_design(hass, ws):
     tiles = [{"entity": "switch.fan", "size": "2x1"}, *[{"entity": "light.kitchen"}] * 30]
     small = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": tiles}]}, board="esp32_2432s024")
-    assert small["columns"] == 1 and small["verdict"] == "split" and small["pages"] > 1
-    narrowed = [f for f in small["findings"] if f["code"] == "narrowed"]
-    assert narrowed == [
-        {"severity": "warning", "code": "narrowed", "index": 0, "page": 0, "columns": 1}
-        | {"message": "shown 1 column wide on this board"}
-    ]
+    assert small["pages"] > 1 and {p["columns"] for p in small["layout"]} == {1}
     assert sum(len(p["tiles"]) for p in small["layout"]) == 31  # every tile lands on exactly one page
     round_face = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": tiles}]}, board="gc9a01")
-    assert round_face["verdict"] == "focus"
+    assert round_face["pages"] == 31
 
 
 async def test_compile_says_what_is_not_shown_yet(hass, ws):
     tile = {"entity": "switch.fan", "hold": {"page": 1}, "features": [], "while": [{"state": "on", "color": "fg"}]}
     result = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [tile]}]}, board="dlc35010r")
-    assert {f["code"] for f in result["findings"]} == {"hold_pending", "features_pending", "while_pending"}
+    assert {f["code"] for f in result["findings"]} == {"hold_pending", "while_pending"}
     bad = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [{**tile, "while": [{}]}]}]})
     assert not bad["ok"]
-
-
-async def test_compile_says_which_sizes_a_board_cannot_show(hass, ws):
-    """A 2x2 shade (position and tilt, three rows) is taller than the 2.4"'s two grid rows: it's shown smaller,
-    both rails kept, with a finding; the size picker learns 2x2 needs 3 rows where 2 fit. The 3.5" has three."""
-    hass.states.async_set(
-        "cover.shade", "open", {"current_position": 40, "current_tilt_position": 50, "supported_features": 255}
-    )
-    design = {"pages": [{"tiles": [{"entity": "cover.shade", "size": "2x2"}]}]}
-    assert (await ok(ws, type=f"{T}/compile", design=design, board="dlc35010r"))["tall"] == {}
-    small = await ok(ws, type=f"{T}/compile", design=design, board="esp32_2432s024")
-    assert (small["rows_fit"], small["tall"]) == (2, {"0": {"2x2": 3}})
-    (short,) = (f for f in small["findings"] if f["code"] == "shortened")
-    assert (short["size"], short["fitted"], short["index"]) == ("2x2", "2x1", 0)
-    assert "t0.tilt" in small["screen"]["actions"]  # the tilt rail stays
-    big = await ok(ws, type=f"{T}/compile", design=design, board="esp32_8048s070c")
-    assert big["tall"] == {} and not [f for f in big["findings"] if f["code"] == "shortened"]
 
 
 async def test_compile_for_the_editors_renderer(hass, ws):
@@ -565,9 +438,8 @@ async def test_compile_for_the_editors_renderer(hass, ws):
 
 async def test_compile_with_a_panels_caps_draws_as_that_panel(hass, ws):
     """A catalogue board names no features; the panel a design is on does. `caps` compiles as for that panel (its mdi
-    icons), so the editor's glass shows what the panel shows; without them the board's own glyphs."""
+    icons), so the editor's glass shows what the panel shows."""
     board = await ok(ws, type=f"{T}/compile", design={"pages": PAGES}, board="dlc35010r", preview=True)
-    assert "mdi:" not in json.dumps(board["screen"]["document"])
     caps = ["mdi", "tint_state", "theme"]
     panel = await ok(ws, type=f"{T}/compile", design={"pages": PAGES}, board="dlc35010r", preview=True, caps=caps)
     assert "mdi:lightbulb" in json.dumps(panel["screen"]["document"])
@@ -582,13 +454,12 @@ async def test_compile_without_a_board_uses_the_recommended_one(hass, ws):
 async def test_light_features_choose_its_controls(hass, ws):
     async def kind(tile):
         result = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [tile]}]}, board="dlc35010r")
-        grid = next(c for c in result["screen"]["document"]["root"]["children"] if c.get("id") == "grid")
+        grid = next(c for c in result["screen"]["document"]["root"]["children"] if c.get("id") == "grid0")
         return grid["children"][0]["type"]
 
     light = {"entity": "light.kitchen", "size": "2x1"}
-    # The 3.5" has two columns: a 2x1 tile's control sits beside its name, one row tall.
-    assert await kind(light) == "dimmer_more_row"
-    assert await kind({**light, "features": ["brightness"]}) == "dimmer_row"
+    assert await kind(light) == "dimmer_more"
+    assert await kind({**light, "features": ["brightness"]}) == "dimmer"
     assert await kind({**light, "features": []}) == "tile"
 
 
@@ -1173,3 +1044,25 @@ async def test_the_full_check_reads_current_lumilang(hass, ws, aioclient_mock) -
         await ok(ws, type=f"{T}/compile", design=energy, board="dlc35010r", verify=True)
     state = aioclient_mock.mock_calls[-1][2]["params"]["arguments"]["state"]
     assert state["t0.hv"] == [0] * 12  # the history a tap fills, as the panel draws it until then
+
+
+# --- saved in another format ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("is_in", "says"), [(1, "Update LumiLang to version 0.4.13 first"), (99, "newer release")])
+async def test_a_design_of_another_format_says_what_to_do_and_stays_as_it_is(hass, hass_storage, is_in, says):
+    """This stays for good: the format number alone tells it.  @req HA-311"""
+    at = "2026-01-02T00:00:00+00:00"
+    design = {"id": "d0000001", "format": is_in, "name": "Kitchen", "board": None, "area_id": None,
+              "spec": {"pages": PAGES}, "rev": 3, "created": at, "updated": at}  # fmt: skip
+    key = f"{DOMAIN}.designs"
+    hass_storage[key] = {"version": 1, "minor_version": 3, "key": key, "data": {"designs": {"d0000001": design}}}
+    was = copy.deepcopy(design)
+    with patch("custom_components.lumilang.designs.older_design"):  # as once the reading of old formats is gone
+        store = DesignStore(hass)
+        await store.async_load()
+        with pytest.raises(DesignError):
+            await store.async_update("d0000001", {"name": "Hall"})
+    assert says in store.get("d0000001")["spec"]["empty"]
+    await store.async_create({"name": "Another"})  # which writes the file
+    assert hass_storage[key]["data"]["designs"]["d0000001"] == was

@@ -5,7 +5,6 @@ import type { Board, ConnectCheck, Panel, ScreenFile } from "../api/types";
 import { useApp } from "../context";
 import { useSharing } from "../store/sharing";
 import { thumbScale, useCardThumb } from "../editor/Glass";
-import type { CompilerInfo } from "../compile/index";
 import { boardOfScreen } from "../model/boards";
 import { GlassShot, useInView, useShot } from "../setup/draw";
 import { Icon } from "../ui/Icon";
@@ -38,7 +37,7 @@ export function FileThumb({ file, board, size }: { file: string; board: Board | 
 }
 
 export function ScreenCard({ screen, panels, onShowOn, onDashboard, onConnect, onEdit, onShare, onAsk }: {
-  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onDashboard?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void; onAsk?: () => void;
+  screen: ScreenFile; panels: Panel[]; onShowOn?: () => void; onDashboard?: () => void; onConnect?: () => void; onEdit?: () => void; onShare?: () => void; onAsk?: () => void;
 }) {
   const { t, boards } = useApp();
   const { off: shareOff } = useSharing();

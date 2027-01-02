@@ -1,10 +1,9 @@
 /// <reference types="vite/client" />
 /* The editor as HA runs it, for perf/run.mjs: the real Edit layout on the pinned renderer (served at /bundle/), a design
  * of tests/fixtures/browser_compiler.json on its board (or ?board=, in ?layout=), and an integration whose compile answers after `?rtt=` ms with
- * what designs/compile answers (the browser compiler's, equal to it by CI's parity job). ?design=stress30|kitchen.
+ * what designs/compile answers: the integration itself, which tests/perf_house.py serves (perf/part.mjs starts it). ?design=stress30|kitchen.
  * ?store=1 starts on the home with no designs (with &first=1: the first open's one display, HA-55), keeps them in localStorage (a reload finds them) and exposes window.__api,
- * for perf/layouts.mjs; ?path=/design/<id> reopens one. ?lib=1: the pinned `ha` library (custom_components/lumilang/vendor) on boards
- * that announce what it needs, for perf/libtile.mjs. ?light: HA in light mode (else dark); window.__setDark(b) switches it live.
+ * for perf/layouts.mjs; ?path=/design/<id> reopens one. ?light: HA in light mode (else dark); window.__setDark(b) switches it live.
  * ?ones: every tile 1×1, the densest page. ?lang=<code>: HA's language; en-XA is the pseudo-locale (perf/pseudo.mjs), window.__t the page's translator. */
 import { render } from "preact";
 import catalogue from "../../tests/fixtures/board_catalogue.json";
@@ -13,11 +12,9 @@ import { DisplaysApp } from "../src/App";
 import { mockApi } from "../src/api/mock";
 import type { Api, Board, CustomTheme, Design, Panel } from "../src/api/types";
 import { TOKENS } from "../src/vendor/lumilang-theme/theme.js";
-import { D } from "../src/compile/data";
 import { glassOf } from "../src/model/boards";
-import { compileDesign, type CompilerInfo } from "../src/compile/index";
+import { compiledBy } from "./house";
 import { css } from "../src/styles";
-import { byMode } from "../src/theme/custom";
 import { STRINGS, addCatalogue, translator } from "../src/i18n";
 import { pseudo } from "../src/i18n/pseudo";
 
@@ -70,30 +67,29 @@ const hass: any = {
   },
   callService: async () => {},
 };
-// Loaded only for ?lib=1, so the other perf runs load what they always did.
-const pinned: any = q.has("lib") ? await Object.values(import.meta.glob("../../custom_components/lumilang/vendor/ha-*.lib.json", { import: "default" }))[0]() : null;
-const library = pinned && { version: pinned.version, sha256: "", components: pinned.components, classes: pinned.classes };
-const info: CompilerInfo = { texts: D.tiles.TEXTS, translations: f.translations, temp_unit: f.temp_unit, library, themes: { themes: {}, default: null, default_dark: null } };
-// ?board=, ?layout= and ?theme= put the fixture design on another board or in another layout (perf/edges.mjs).
+// ?board= and ?theme= put the fixture design on another board or in another theme.
 const design: Design = {
   id: name, rev: 1, panels: [], area_id: "kitchen", ...f.designs[name],
-  ...(q.get("board") ? { board: q.get("board")! } : {}), ...(q.get("layout") ? { layout: q.get("layout") as Design["layout"] } : {}), ...(q.get("theme") ? { theme: q.get("theme")! } : {}), ...(q.get("look") ? { look: q.get("look")! } : {}),
+  ...(q.get("board") ? { board: q.get("board")! } : {}), ...(q.get("theme") ? { theme: q.get("theme")! } : {}), ...(q.get("look") ? { look: q.get("look")! } : {}),
 };
 // ?ones: every tile 1×1, so a screen holds as many as its glass takes (perf/resize.mjs: 24 on a 7").
 if (q.has("ones")) design.pages = design.pages.map((pg) => ({ ...pg, tiles: pg.tiles.map(({ at: _, ...x }) => ({ ...x, size: "1x1" as const })) }));
+// ?kinds: 30 tiles of the kinds the browser makes by itself (tile_kinds.json), ?late=<ms>|gone: what Home Assistant does after the first picture.
+if (q.has("kinds")) design.pages = [{ tiles: Array.from({ length: 30 }, (_, i) => [
+  { entity: "light.kitchen_ceiling", size: "2x1" as const }, { entity: "sensor.hallway_temp" }, { entity: "light.hall" }, { entity: "climate.kitchen", size: "2x1" as const }, { entity: "sensor.humidity" }, { entity: "sensor.power" }][i % 6]) }];
+let answered = 0;
 const store = q.has("store");
 if (q.get("lang") === "en-XA") addCatalogue("en-XA", pseudo(STRINGS.en as Record<string, string>));
 (window as any).__t = translator(hass.language);
 // What the page shows that is the home's own data, not the integration's words (perf/pseudo.mjs).
 (window as any).__data = [...Object.values(states).map((s: any) => s.attributes.friendly_name), ...Object.values(hass.areas).map((a: any) => a.name), ...catalogue.map((b: any) => b.name),
   ...Object.values(f.designs).flatMap((d: any) => [d.name, d.title, ...(d.pages ?? []).map((pg: any) => pg.title)])];
-const boards = catalogue.map((b) => ({ product: true, ...b, ...(library ? { caps: [...D.library.CAPS, "mdi"] } : {}) })) as unknown as Board[];
+const boards = catalogue.map((b) => ({ product: true, ...b })) as unknown as Board[];
 // ?epd=800x480: one more e-paper board of that size, 124 dpi (a 7.5" one), beside the catalogue's (perf/epaper.mjs).
 const epd = /^(\d+)x(\d+)$/.exec(q.get("epd") ?? "");
 if (epd) {
   const [w, h] = [Number(epd[1]), Number(epd[2])];
   boards.push({ ...boards.find((b) => b.kind === "epaper")!, id: "epd-custom", name: `Custom e-paper ${w}x${h}`, w, h, dpi: 124, mm: undefined });
-  (D.boards as Record<string, unknown>)["epd-custom"] = { ...(D.boards as any)["nm-epd-420"], w, h, dpi: 124 };
 }
 // ?themes=1 (perf/themes.mjs): a theme registered in YAML, and a panel showing the design whose system names its own
 // colours (one more, one fewer than lumilang-theme's).
@@ -109,25 +105,29 @@ const created: Api["createDesign"] = async (input) => {
   return (await base.updateDesign(d.id, d.rev, { ...d, pages: [{ tiles: [] }] })).design;
 };
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-// Custom themes as designs/compile wears them: each one's saved message, by id (perf/themes.mjs).
-void base.subscribeThemes((themes) => { info.themes = { ...info.themes, custom: byMode(themes) }; });
+let worn: CustomTheme[] = []; // the custom themes, which the integration wears (perf/themes.mjs)
+void base.subscribeThemes((themes) => { worn = themes; });
+const asked = compiledBy(hass, boards, () => worn);
 const api: Api = {
   ...base,
   kind: "ws",
   linkStatus: async () => ({}) as never,
   createDesign: created,
   compile: async (d, board, opts = {}) => {
-    const b = (await base.listBoards()).find((x) => x.id === (board ?? d.board))!;
+    const late = q.get("late");
+    if (late && answered >= 3) {
+      if (late === "gone") throw new Error("connection lost");
+      await wait(Number(late));
+    }
     await wait(rtt);
-    const compiled = compileDesign(d, b, info, hass, opts.page ?? 0, opts.glass).compiled;
-    (window as any).__compiled = compiled; // perf/libtile.mjs: the document the glass is sent
-    return compiled;
+    const c = await asked(d, board, opts);
+    answered += 1;
+    return c;
   },
-  compiler: async () => info,
   previewBundle: async (board) => {
-    const b = D.boards[board] ?? glassOf(board) ?? D.boards.dlc35010r;
+    const b = boards.find((x) => x.id === board) ?? glassOf(board) ?? boards.find((x) => x.id === "dlc35010r")!;
     // ?x2: the bundle carries a render-2x.wasm (perf/firstpicture.mjs's stand-in), as HA says of one that has it.
-    return { url: "/bundle/", fw: "perf", display: { w: b.w, h: b.h, dpi: b.dpi, shape: b.shape }, x2: new URLSearchParams(location.search).has("x2") };
+    return { url: "/bundle/", fw: "perf", display: { w: b.w, h: b.h, dpi: b.dpi, shape: b.shape ?? "rect" }, x2: new URLSearchParams(location.search).has("x2") };
   },
 };
 
@@ -137,29 +137,28 @@ const api: Api = {
 hass.callService = async () => { (window as any).__calls += 1; };
 api.tryIt = async (input, onMessage) => {
   (window as any).__tries = ((window as any).__tries ?? 0) + 1; // sessions started: a page the glass turned to starts none
-  const b = (await base.listBoards()).find((x) => x.id === input.board)!;
   let at = input.page, pages = 1, laid: any[] = [];
-  const lay = (page: number) => {
-    const c = compileDesign(input.design, b, info, hass, page, null).compiled as any;
+  const lay = async (page: number) => {
+    const c = (await asked(input.design, input.board as string, { page, preview: true })) as any;
     pages = c.pages ?? 1;
     (window as any).__pages = pages;
     laid = c.layout?.find((l: any) => l.page === c.screen.page)?.tiles ?? [];
     return c;
   };
-  const show = (page: number) => {
-    const c = lay(page);
+  const show = async (page: number) => {
+    const c = await lay(page);
     onMessage("dn/lumilang/doc", JSON.stringify(c.screen.document));
     onMessage("dn/lumilang/state", JSON.stringify({ ...c.screen.state, ...c.screen.values }));
   };
   (window as any).__trySend = onMessage; // what a session sends by itself, as after a tap on a page tile
-  show(at);
+  await show(at);
   return {
     stop() {},
     emit: async (leaf, payload) => {
       const verb = leaf === "up/lumilang/emit" ? JSON.parse(payload).v : null;
       ((window as any).__emits ??= []).push(verb ?? leaf);
       if (verb === "page.next" || verb === "page.prev") return show((at = (at + (verb === "page.next" ? 1 : pages - 1)) % pages));
-      if (verb === "page.show") { const v = JSON.parse(payload).value; if (typeof v === "number") lay((at = v)); return; }
+      if (verb === "page.show") { const v = JSON.parse(payload).value; if (typeof v === "number") await lay((at = v)); return; }
       const n = /^t(\d+)\./.exec(verb ?? "");
       const tile = laid.find((t) => verb?.startsWith(`${t.tid}.`)) ?? (n ? laid[Number(n[1])] : undefined);
       if (verb) onMessage("would_run", JSON.stringify([tile?.entity ? `${tile.entity.split(".")[0]}.toggle · ${hass.states[tile.entity]?.attributes?.friendly_name ?? tile.entity}` : verb]));

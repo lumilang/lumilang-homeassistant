@@ -26,6 +26,7 @@
     "tests/e2e/test_rename.py",
     "tests/e2e/test_soak.py",
     "tests/e2e/test_theme.py",
+    "tests/e2e/test_upgrade_designs.py",
     "tests/e2e/test_virtual.py",
     "tests/e2e/test_virtual_panel.py",
     "tests/e2e/test_write_out.py"

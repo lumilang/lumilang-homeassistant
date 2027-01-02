@@ -1,26 +1,25 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
 import { PROPOSED } from "../setup/model";
-import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Layout, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
-import { SIZES } from "../api/types";
+import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
 import { D } from "../compile/data";
 import { lookOf } from "../compile/looks";
 import { check } from "../compile/value";
 import { useApp } from "../context";
 import type { Key } from "../i18n";
-import type { Content } from "../model/design";
+import { formOf, type Content, type PageForm } from "../model/design";
 import { friendlyName } from "../hass";
 import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
-import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
-import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
+import { roomOf } from "../model/layout";
+import { defaultLooks, domainOf, features, newTile, sizeSpan, sizedAs, sizesOf, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import { useKeyboard } from "../ui/useKeyboard";
 import type { Obj } from "../compile/py";
 import { toneVar } from "./Glass";
 import { isDrawing } from "../model/drawing";
 import { DrawingInspector } from "./Drawing";
-import { LayoutSelect } from "./LayoutSelect";
 import { ScriptControl } from "./ScriptControl";
 import type { Wired } from "../model/wiring";
 /** How a history card may draw its hours, the default first (history.py `CHARTS`). */
@@ -93,7 +92,7 @@ function ActionPicker({ label, hold, value, entity, widget, pages, onChange, id 
       )}
       {cur.kind === "page" && (
         <select aria-label={t("inspector.pick_page")} value={String(cur.page ?? 1)} onChange={(e) => set("page", { page: Number((e.target as HTMLSelectElement).value) })}>
-          {pages.map((title, i) => <option value={String(i + 1)}>{title || t("editor.page_n", { n: i + 1 })}</option>)}
+          {pages.map((title, i) => <option value={String(i + 1)}>{title}</option>)}
         </select>
       )}
       {cur.kind === "service" && (
@@ -190,28 +189,37 @@ export interface InspectorProps {
   /** The last clock tile was just removed while the header shows the time: say where the time comes from (HA-143). */
   clockGone?: boolean;
   board: Board;
+  /** The number of a design's page among all the panel turns through, and the one shown there. */
+  pageNo: (page: number) => number;
+  shown: { n: number; of: number };
   /** The layout drawn: the sizes each tile's board can't show (`tall`) come from it. */
   compiled: Compiled | null;
   panels: Panel[];
+  /** The panel whose glass is drawn, where that is another size than the design was made for. */
+  /** The choice to see it on a panel of another size. */
+  viewAs?: ComponentChildren;
   selected: { index: number; tile: Tile; finding?: Finding } | null;
   /** The selected tile's bindings as the integration checked them (HA-5). */
   wired?: Wired[];
   onTile: (patch: Partial<Tile>) => void;
   onChangeEntity: (anchor: DOMRect) => void;
   onRemove: () => void;
+  /** Moves the tile one place on in its page's order. */
+  onMove?: (step: 1 | -1) => void;
+  /** Moves the tile to the end of another page; past the last, to a new one. */
+  onMovePage?: (page: number) => void;
   /** "Change with AI" on the selected drawing an AI drew (HA-174). */
   onChangeAi?: () => void;
   onDesign: (patch: Partial<Content>) => void;
-  /** The page shown, and its own layout choice (unset: the screen's). */
+  /** The page shown. */
   page: number;
-  onPageLayout: (layout: Layout | undefined) => void;
   /** The page shown is the glass's (HA-60): its title and its deletion are here, not on a tab. */
   onPageTitle?: (title: string) => void;
   onPageDelete?: () => void;
+  /** How the page's tiles stand. */
+  onPageForm?: (form: PageForm) => void;
   /** Counts the presses on the page's name under the panel: each brings the page's settings into view. */
   pageAsked?: number;
-  /** The glass as the page shown lays it out: sizes a tile can take follow it. */
-  grid?: Grid;
   onPanels: (ids: string[]) => void;
   /** Each script's own service and fields (designs/compiler), for a script tile's control. */
   scripts?: Record<string, Obj>;
@@ -220,6 +228,27 @@ export interface InspectorProps {
   onThemes?: () => void;
   /** Opens the size and type of the glass (SizeDialog). */
   onSize?: () => void;
+}
+
+function MoveKeys({ onMove, onMovePage, design, page, pageNo }: Pick<InspectorProps, "onMovePage" | "design" | "page" | "pageNo"> & { onMove: (step: 1 | -1) => void }) {
+  const { t } = useApp(), { pages } = design;
+  const alone = page === pages.length - 1 && pages[page]?.tiles.length === 1; // onto a new page it would leave this one empty
+  return (<>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+      <button class="btn out" onClick={() => onMove(-1)}><Icon name="chevron-left" />{t("inspector.move_forward")}</button>
+      <button class="btn out" onClick={() => onMove(1)}><Icon name="chevron-right" />{t("inspector.move_back")}</button>
+    </div>
+    {onMovePage && !(pages.length === 1 && alone) && (
+      <div class="fld" style={{ marginTop: 12 }}>
+        <label for="df-t-page">{t("inspector.move_page")}</label>
+        <select id="df-t-page" value={String(page)} onChange={(e) => onMovePage(Number((e.target as HTMLSelectElement).value))}>
+          {pages.map((pg, i) => <option value={String(i)}>{t("editor.page_n", { n: pageNo(i) })}{pg.title && pg.title !== t("editor.page_n", { n: pageNo(i) }) ? `: ${pg.title}` : ""}</option>)}
+          {!alone && <option value={String(pages.length)}>{t("editor.page_new")}</option>}
+        </select>
+      </div>
+    )}
+  </>
+  );
 }
 
 /** The widgets a tile can be without an entity (setup/model.ts PROPOSED), named by `setup.tile.<kind>`. */
@@ -231,12 +260,12 @@ export function Inspector(p: InspectorProps) {
   useEffect(() => { if (p.pageAsked) { pageHead.current?.focus(); pageHead.current?.scrollIntoView?.({ block: "start" }); } }, [p.pageAsked]);
   const keys = useKeyboard();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
-  const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
     const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
     return (
       <div>
         <h3>{t("inspector.design")}</h3>
+        {p.design.older && <p class="fine">{t("layout.flow_hint")}</p> /* MIGRATION(from 0.4.11, remove after 2027-07-01) */}
         {p.onSize && (
           <div class="fld">
             <span class="lbl">{t("size.title")}</span>
@@ -244,6 +273,7 @@ export function Inspector(p: InspectorProps) {
               <span class="grow">{p.board.name.includes(`${p.board.w} × ${p.board.h}`) ? p.board.name : `${p.board.name} · ${p.board.w} × ${p.board.h}`}</span>
               <button class="btn out" id="df-d-board" onClick={p.onSize}>{t("size.change")}</button>
             </div>
+            {p.viewAs}
           </div>
         )}
         <div class="fld">
@@ -262,12 +292,6 @@ export function Inspector(p: InspectorProps) {
             </button>
           )}
         </div>
-        {/* The layout decides what a page holds (a bedside clock is the layout's, not a tile): never folded away. */}
-        <div class="fld">
-          <label for="df-d-layout">{t("layout.title")}</label>
-          <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
-          {p.design.layout === "bedside" && <span class="fine">{t("layout.bedside_hint", { layout: t("layout.grid") })}</span>}
-        </div>
         {/* The time at the top is the header, not a tile: its setting stands beside the layout, never folded (HA-143). */}
         <div class="fld">
           <label for="df-d-header">{t("inspector.header")}</label>
@@ -284,18 +308,22 @@ export function Inspector(p: InspectorProps) {
         </div>
         {p.page < p.design.pages.length && (
           <section class="pg-sect" aria-labelledby="df-p-head">
-            <h3 id="df-p-head" tabIndex={-1} ref={pageHead}>{p.design.pages.length > 1 ? t("inspector.this_page", { n: p.page + 1, of: p.design.pages.length }) : t("inspector.this_page_only")}</h3>
+            <h3 id="df-p-head" tabIndex={-1} ref={pageHead}>{p.shown.of > 1 ? t("inspector.this_page", p.shown) : t("inspector.this_page_only")}</h3>
             {p.onPageTitle && (
               <div class="fld">
-                <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.page + 1 })}</label>
-                <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.page + 1 })}
+                <label for="df-p-title">{t(p.design.pages.length > 1 ? "inspector.page_title_n" : "inspector.page_title", { n: p.shown.n })}</label>
+                <input id="df-p-title" value={p.design.pages[p.page]?.title ?? ""} placeholder={t("editor.page_n", { n: p.shown.n })}
                   onChange={(e) => p.onPageTitle!((e.target as HTMLInputElement).value.trim())} />
               </div>
             )}
-            <div class="fld">
-              <label for="df-p-layout">{t("layout.page")}</label>
-              <LayoutSelect id="df-p-layout" board={p.board} value={p.design.pages[p.page]?.layout} inherited={p.design.layout ?? "grid"} onChange={p.onPageLayout} />
-            </div>
+            {p.onPageForm && (
+              <div class="fld">
+                <label for="df-p-form">{t("layout.title")}</label>
+                <select id="df-p-form" value={formOf(p.design.pages[p.page])} onChange={(e) => p.onPageForm!((e.target as HTMLSelectElement).value as PageForm)}>
+                  {(["grid", "wide", "tall", "list", "one", "keys"] as const).map((x) => <option value={x}>{t(`layout.${x}`)}</option>)}
+                </select>
+              </div>
+            )}
             {p.onPageDelete && p.design.pages.length > 1 && (
               <button class="btn text danger" style={{ justifySelf: "start" }} onClick={p.onPageDelete}><Icon name="delete-outline" />{t("inspector.page_delete")}</button>
             )}
@@ -336,25 +364,12 @@ export function Inspector(p: InspectorProps) {
     );
   }
   const { tile } = p.selected;
-  if (isDrawing(tile)) return <DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
-    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />;
+  if (isDrawing(tile)) return <><DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
+    room={roomOf(p.board)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} onChoose={p.onChangeEntity} />{p.onMove && <MoveKeys {...p} onMove={p.onMove} />}</>;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it
   const size = tileSize(tile, st);
-  const sizes = sizesGrid(p.design, p.board, g);
-  const fit = (s: Size) => sizeFits(p.compiled, sizes, p.selected!.index, s);
-  const fits = (s: Size) => fit(s).ok;
-  const why = (s: Size): string | undefined => {
-    const f = fit(s);
-    if (f.ok) return undefined;
-    // "wide" is a layout or glass of one column: the tile is drawn there, one column wide (or one at a time), never cut.
-    if (f.why === "wide") return oneColumn!;
-    return t("inspector.too_tall", { rows: String(f.rows), fit: String(f.fit) });
-  };
-  // The layout's own reason holds for every size it rules out: said once above them, not in each.
-  const wide = (s: Size) => { const f = fit(s); return !f.ok && f.why === "wide"; };
-  const oneColumn = SIZES.some(wide) ? (sizes.focus ? t("inspector.one_size") : t("inspector.too_wide")) : null;
   const feats = features(st);
   const on = tile.features ?? feats.map((f) => f.key);
   const tn = tone(st);
@@ -364,7 +379,7 @@ export function Inspector(p: InspectorProps) {
   // The sensible names, one tap each, where the short and the whole differ (HA-213). A tapped one is a name the person chose.
   const parts = tile.entity ? nameParts(hass, tile.entity, name) : null;
   const choices = parts?.own && parts.own !== name ? [{ key: "short", text: parts.own }, { key: "full", text: name }] as const : [];
-  const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
+  const pageTitles = p.design.pages.map((pg, i) => pg.title || t("editor.page_n", { n: p.pageNo(i) }));
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
   const setFeature = (key: string, need: Size, checked: boolean) => {
@@ -395,18 +410,16 @@ export function Inspector(p: InspectorProps) {
         </div>
       )}
       <h3>{t("inspector.size")}</h3>
-      {oneColumn && <p class="fine" id="df-why-wide">{oneColumn}</p>}
       <div class="sizes" role="group" aria-label={t("inspector.size")}>
-        {SIZES.map((s) => (
-          <button aria-pressed={size === s} disabled={!fits(s) && size !== s} class={fits(s) ? undefined : "off"} title={why(s)}
-            aria-describedby={fits(s) ? undefined : wide(s) ? "df-why-wide" : `df-why-${s}`} onClick={() => fits(s) && p.onTile({ size: s })}>
+        {sizesOf(tile, st).map((s) => (
+          <button aria-pressed={size === s} onClick={() => p.onTile(sizedAs(tile, s, st))}>
             <SizePicto size={s} />
             {s.replace("x", "×")}
-            {s === rec && fits(s) && <span class="rec">{t("inspector.recommended")}</span>}
-            {!fits(s) && !wide(s) && <span class="why" id={`df-why-${s}`}>{why(s)}</span>}
+            {s === rec && <span class="rec">{t("inspector.recommended")}</span>}
           </button>
         ))}
       </div>
+      {p.onMove && <MoveKeys {...p} onMove={p.onMove} />}
       <h3>{t("inspector.name")}</h3>
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>
@@ -435,8 +448,8 @@ export function Inspector(p: InspectorProps) {
         const sz = f.needs.replace("x", "×");
         return (
           <label class="chk">
-            <input type="checkbox" checked={on.includes(f.key) && !need} disabled={need && !fits(f.needs)} onChange={(e) => setFeature(f.key, f.needs, (e.target as HTMLInputElement).checked)} />
-            <span>{t(f.label as any)}{need && <small>{fits(f.needs) ? t("inspector.needs_size", { size: sz }) : t("inspector.needs_board", { size: sz })}</small>}</span>
+            <input type="checkbox" checked={on.includes(f.key) && !need} onChange={(e) => setFeature(f.key, f.needs, (e.target as HTMLInputElement).checked)} />
+            <span>{t(f.label as any)}{need && <small>{t("inspector.needs_size", { size: sz })}</small>}</span>
           </label>
         );
       })}

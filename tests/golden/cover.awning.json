@@ -4,7 +4,7 @@
    {
     "action": "cover.set_cover_position",
     "data": {
-     "position": "{{ value | int((state_attr('cover.awning', 'current_position') | float(0)) | round | int) }}"
+     "position": "{{ [[(((value | int(state_attr('cover.awning', 'current_position') | float(0) | round | int)) / 1) | round * 1) | round | int, 0 | int] | max, 100 | int] | min }}"
     },
     "target": {
      "entity_id": "cover.awning"
@@ -22,7 +22,10 @@
  },
  "bindings": {
   "t0.lvl": {
-   "template": "{{ (state_attr('cover.awning', 'current_position') | float(0)) | round | int }}"
+   "as": "number",
+   "attribute": "current_position",
+   "default": 0,
+   "entity_id": "cover.awning"
   },
   "t0.on": {
    "as": "number",
@@ -42,47 +45,26 @@
     "opening": 7
    }
   },
-  "t0.txt": {
-   "template": "{% if has_value('cover.awning') %}{% set s = states('cover.awning') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.awning', 'current_position') is not none %} · {{ state_attr('cover.awning', 'current_position') }}%{% endif %}{% elif is_state('cover.awning', 'unavailable') %}Unavailable{% elif is_state('cover.awning', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  "t0.word": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "cover.awning",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
   }
  },
  "document": {
   "classes": {
-   "big": {
-    "color": "fg",
-    "font": "title"
-   },
    "chip": {
     "background-color": "surface-2",
-    "border-radius": "3.75mm",
+    "border-radius": "12mm",
     "height": "7.5mm",
     "width": "7.5mm"
    },
-   "dot": {
-    "background-color": "fg",
-    "border-radius": "1.25mm",
-    "height": "2.5mm",
-    "width": "2.5mm"
-   },
-   "feature": {
-    "background-color": "surface-2",
-    "border-radius": "4.5mm",
-    "color": "fg",
-    "font": "icon",
-    "height": "9mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    },
-    "width": "9mm"
-   },
    "fill": {
     "background-color": "accent",
-    "border-radius": "2mm"
-   },
-   "fill_light": {
-    "background-color": "light",
     "border-radius": "2mm"
    },
    "fill_shade": {
@@ -91,37 +73,21 @@
    },
    "glyph": {
     "color": "muted",
-    "font": "icon"
-   },
-   "glyph_key": {
-    "font": "icon"
+    "font": "icon",
+    "tint": "muted"
    },
    "head": {
     "border-radius": "2mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "key": {
-    "background-color": "surface-2",
-    "border-radius": "1.5mm",
-    "color": "fg",
-    "font": "label",
-    "height": "7mm",
-    "states": {
-     "checked": {
-      "background-color": "accent",
-      "background-opacity": 20
-     },
-     "pressed": {
-      "background-color": "surface-3"
-     }
-    }
+    ]
    },
    "lit": {
-    "color": "bg"
+    "color": "bg",
+    "tint": "bg"
    },
    "name": {
     "color": "fg",
@@ -145,11 +111,12 @@
     "color": "fg",
     "font": "icon",
     "height": "7mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-3"
+    "while": [
+     {
+      "background-color": "surface-3",
+      "state": "pressed"
      }
-    },
+    ],
     "width": "7mm"
    },
    "tile": {
@@ -158,15 +125,12 @@
     "border-radius": "2.5mm",
     "border-width": 1,
     "padding": "1.5mm",
-    "states": {
-     "pressed": {
-      "background-color": "surface-2"
+    "while": [
+     {
+      "background-color": "surface-2",
+      "state": "pressed"
      }
-    }
-   },
-   "title": {
-    "color": "fg",
-    "font": "title"
+    ]
    },
    "tone_cool": {
     "background-color": "cool"
@@ -191,14 +155,10 @@
    },
    "tone_water": {
     "background-color": "water"
-   },
-   "trace": {
-    "stroke-color": "accent",
-    "stroke-width": 2
    }
   },
   "components": {
-   "dimmer_row": {
+   "dimmer": {
     "params": {
      "fill": "fill",
      "hi": 100,
@@ -206,10 +166,10 @@
      "lines": 1,
      "lo": 0,
      "name": null,
+     "say": "{txt}",
      "step": 1
     },
     "root": {
-     "align": "center",
      "children": [
       {
        "align": "center",
@@ -219,14 +179,15 @@
          "align": "center",
          "children": [
           {
+           "alt": "icon",
            "class": [
             "glyph",
             "{tone > 0 ? 'lit' : ''}"
            ],
-           "text": {
+           "src": {
             "param": "icon"
            },
-           "type": "label"
+           "type": "image"
           }
          ],
          "class": [
@@ -234,7 +195,21 @@
           "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
          ],
          "justify": "center",
-         "type": "col"
+         "type": "col",
+         "while": [
+          {
+           "background-color": "accent",
+           "duration": 700,
+           "repeat": -1,
+           "state": "{busy == 1}",
+           "timing-function": "ease-in-out"
+          },
+          {
+           "background-color": "danger",
+           "duration": 150,
+           "state": "{busy == 2}"
+          }
+         ]
         },
         {
          "children": [
@@ -252,7 +227,9 @@
           },
           {
            "class": "state",
-           "text": "{txt}",
+           "text": {
+            "param": "say"
+           },
            "type": "label",
            "width": "fill"
           }
@@ -304,12 +281,13 @@
         "drag-end": "lvl"
        },
        "type": "box",
-       "width": "45%"
+       "width": "fill"
       }
      ],
      "class": "tile",
      "gap": "2mm",
-     "type": "row"
+     "justify": "center",
+     "type": "col"
     }
    }
   },
@@ -361,38 +339,56 @@
        "type": "row"
       }
      ],
-     "height": "4.3mm",
+     "height": "4.5mm",
      "id": "head",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
+     "min-height": 22,
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
      "children": [
       {
        "at": [
-        50.0,
-        15.04
+        49.93,
+        15.12
        ],
        "fill": "fill_shade",
-       "height": "12.1mm",
-       "icon": "",
+       "height": "29.75%",
+       "hidden": false,
+       "icon": "mdi:window-shutter",
        "id": "t0",
        "lines": 2,
        "name": "Awning",
-       "type": "dimmer_row",
-       "width": "68.7mm"
+       "say": "{t0.word}{t0.tone > 0 ? ' · {round(t0.lvl)}%' : ''}",
+       "type": "dimmer",
+       "when": {
+        "landscape": {
+         "type": "row"
+        },
+        "portrait": {
+         "type": "row"
+        }
+       },
+       "width": "99.29%"
       }
      ],
      "height": "fill",
-     "id": "grid",
+     "id": "grid0",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "box",
-     "width": "68.8mm"
+     "width": "fill"
     },
     {
-     "height": "3.9mm",
+     "align": "center",
+     "height": "3.5mm",
      "id": "dots",
+     "margin-left": "2.5mm",
+     "margin-right": "2.5mm",
      "type": "row",
-     "width": "68.8mm"
+     "width": "fill"
     }
    ],
    "gap": 0,

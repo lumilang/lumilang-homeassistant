@@ -78,6 +78,8 @@ def setup_of(prefs: dict[str, Any] | None, names: dict[str, str] | None = None) 
 
 async def async_setup_of(hass: HomeAssistant) -> Setup:
     """The tile's sensors from the energy manager, as HA has them now (a dashboard never set up: none)."""
+    if sample := getattr(hass, "sample_energy", None):  # a picture's (samples.py)
+        return Setup(*(tuple(sample[k]) for k in SOURCES), tuple(tuple(d) for d in sample["devices"]))
     prefs = (await async_get_manager(hass)).data
     if not prefs:
         return Setup()

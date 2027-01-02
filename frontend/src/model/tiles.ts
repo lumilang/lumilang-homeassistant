@@ -1,7 +1,7 @@
 import type { Size, Tile, WhileEntry } from "../api/types";
 import type { HassEntityState } from "../hass";
+import { SIZES } from "../api/types";
 import { D } from "../compile/data";
-import { besideFits, gridWidth } from "../compile/spec";
 import { PARTS, partOffered } from "../compile/tiles";
 import { check } from "../compile/value";
 
@@ -45,9 +45,6 @@ export interface Feature {
   requires?: string;
 }
 
-// Light's supported colour modes that mean colour, and temperature.
-const COLOUR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
-
 /** The "Shows" options an entity's tile can offer: the parts tiles.py OPTIONAL_PARTS lets a spec name that the
  * entity can have on its largest tile (part_offered), each a key the server's spec takes. A tile whose parts follow
  * its size alone offers none. */
@@ -83,6 +80,8 @@ export function offer(st?: HassEntityState): { key: string; args?: Record<string
     case "button": case "input_button": return { key: "offer.button" };
     case "alarm_control_panel": return { key: "offer.alarm" };
     case "calendar": return { key: "offer.agenda" };
+    case "camera": return { key: "offer.camera" };
+    case "weather": return { key: "offer.weather" };
     case "person": return { key: "offer.presence" };
     case "sun": return { key: "offer.arc" };
     case "todo": return { key: "offer.list" };
@@ -163,111 +162,42 @@ export function newTile(entityId: string, st?: HassEntityState): Tile {
   return { entity: entityId, ...(kind !== own ? { tile: kind } : {}), size: defaultSize(kind, st) };
 }
 
+/** What changes as a tile takes `size`: a sensor made large draws no chart before it is asked for. */
+export const sizedAs = (t: Tile, size: Size, st: HassEntityState | undefined): Partial<Tile> => {
+  const parts = features(st).map((f) => f.key);
+  return size === "2x2" && t.size !== size && !t.features && parts.includes("history") ? { size, features: parts.filter((k) => k !== "history") } : { size };
+};
+
+/** The sizes a tile is offered at: a lamp that only switches has nothing to show in a larger one. */
+export const sizesOf = (t: Tile, st: HassEntityState | undefined): Size[] => {
+  const only = st && defaultKind(domainOf(st.entity_id)) === "light" && (t.tile ?? "light") === "light" && !partOffered("brightness", { entity_id: st.entity_id, name: "", attributes: st.attributes }, "2x2");
+  return SIZES.filter((s) => !only || s === "1x1" || s === t.size);
+};
+
 export const sizeSpan = (s: Size): [number, number] => (s === "1x1" ? [1, 1] : s === "2x1" ? [2, 1] : [2, 2]);
 
-/** tiles.py's components that have a one-row twin (ROWS): their feature beside the name. */
-const ROW_VARIANTS = new Set(["climate", "dimmer", "dimmer_more", "media", "media_tall", "setting", "timer", "vacuum"]);
-
-interface Built { rows: number; comp: string; sheets: number }
-
-/** What tiles.py's builder makes of `t` at `size`: its rows, component and sheets (the compile is the authority). */
-function build(t: Tile, st: HassEntityState | undefined, size: Size, touch: boolean, rowsFit: number, plain = false): Built {
-  const kind = t.tile ?? defaultKind(t.entity ? domainOf(t.entity) : "");
-  const a = st?.attributes ?? {};
-  const tap = t.tap ?? "toggle";
-  const wide = size !== "1x1";
-  const controls = wide && tap === "toggle" && touch;
-  const one: Built = { rows: 1, comp: "tile", sheets: 0 };
-  switch (kind) {
-    case "light": {
-      if (!wide || tap === "none" || !touch) return one;
-      if (t.features && !t.features.includes("brightness")) return one;
-      const modes: string[] = a.supported_color_modes ?? [];
-      const colour = (!t.features || t.features.includes("color")) && (modes.includes("color_temp") || modes.some((m) => COLOUR_MODES.includes(m)));
-      return colour ? { rows: 2, comp: "dimmer_more", sheets: 1 } : { rows: 2, comp: "dimmer", sheets: 0 };
-    }
-    case "fan": return controls && "percentage" in a ? { rows: 2, comp: "dimmer", sheets: 0 } : one;
-    case "cover": {
-      const rails = ["current_position", "current_tilt_position"].filter((k) => a[k] != null).length;
-      if (!rails || !controls) return one;
-      if (rails === 1 || rowsFit < 2) return { rows: 2, comp: "dimmer", sheets: 0 };
-      return size === "2x1" ? { rows: 2, comp: "blind_pair", sheets: 0 } : { rows: 3, comp: "blind", sheets: 0 };
-    }
-    case "number": return tap === "toggle" && touch && !plain && (a.max ?? 100) > (a.min ?? 0) ? { rows: 2, comp: "setting", sheets: 0 } : one;
-    case "climate":
-      if (plain && touch) return { rows: 1, comp: "thermostat_more", sheets: 1 }; // its setpoint keys in its sheet
-      return { rows: touch ? 2 : 1, comp: "climate", sheets: (a.hvac_modes ?? []).length >= 2 ? 1 : 0 };
-    case "media": return !touch || !wide ? one : size === "2x2" ? { rows: 3, comp: "media_tall", sheets: 0 } : { rows: 2, comp: "media", sheets: 0 };
-    case "vacuum": case "timer": return controls ? { rows: 2, comp: kind, sheets: 0 } : one;
-    case "select": return tap === "toggle" && (a.options ?? []).length ? { ...one, sheets: 1 } : one;
-    case "alarm": case "lock": return tap === "toggle" ? { ...one, sheets: 1 } : one;
-    default: return one;
+/** A tile's rows at its size, as tiles.py builds it (the compile is the authority), and whether it may be a row lower, its
+ * controls beside its name, where a page is short of room. */
+export function shape(t: Tile, st: HassEntityState | undefined): { rows: number; low?: boolean } {
+  const kind = t.tile ?? defaultKind(t.entity ? domainOf(t.entity) : ""), size = tileSize(t, st);
+  const a = st?.attributes ?? {}, tap = t.tap ?? "toggle", controls = size !== "1x1" && tap === "toggle", two = { rows: 2, low: true };
+  const entity = { entity_id: t.entity ?? "", name: "", attributes: a }, sets = tap === "toggle" && (a.max ?? 100) > (a.min ?? 0);
+  const shows = (part: string) => partOffered(part, entity, size) && (t.features ? t.features.includes(part) : PARTS[part].unasked ?? true);
+  if (kind === "clock" || kind === "energy") return { rows: size === "2x2" ? 2 : 1 };
+  // A card of its own (a history, a forecast, a list, a camera's picture) takes the page's height where that is three rows.
+  if (size === "2x2" && (kind === "camera" || kind === "energy_today" || Object.keys(PARTS).some((part) => PARTS[part].size === "2x2" && (part !== "history" || kind === "sensor" || (kind === "number" && !sets)) && shows(part)))) return { rows: 3 };
+  if (kind === "light") return size === "1x1" || tap === "none" || !shows("brightness") ? { rows: 1 } : two;
+  if (kind === "fan") return controls && "percentage" in a ? two : { rows: 1 };
+  if (kind === "cover") {
+    const rails = ["current_position", "current_tilt_position"].filter((k) => a[k] != null).length;
+    return !rails || !controls ? { rows: 1 } : rails === 1 ? two : { rows: size === "2x1" ? 2 : 3 };
   }
+  if (kind === "number") return sets ? two : { rows: 1 };
+  if (kind === "climate") return two;
+  if (kind === "media") return size === "1x1" ? { rows: 1 } : size === "2x2" ? { rows: 3 } : two;
+  return (kind === "vacuum" || kind === "timer") && controls ? two : { rows: 1 };
 }
-
-export interface Shape {
-  rows: number;
-  sheets: number;
-  /** The size it's shown at; smaller than asked when `short`. */
-  fitted: Size;
-  /** Shown smaller than asked (a size down, or its feature beside its name), as the glass doesn't hold it. */
-  short: boolean;
-}
-
-/**
- * spec.py `_tile`: a tile's rows on a grid of `columns` showing `rowsFit` rows. On two columns a 2x1 featured
- * tile is one row, its feature beside its name; a two-row tile goes one row before it's made smaller where the
- * glass shows fewer rows than it needs; a glass without touch shows every tile one row, with no sheets.
- */
-export function shape(t: Tile, st: HassEntityState | undefined, g: { columns: number; focus: boolean; columnMm?: number }, touch: boolean, rowsFit: number): Shape {
-  const kind = t.tile ?? defaultKind(t.entity ? domainOf(t.entity) : "");
-  let size = tileSize(t, st);
-  if (g.focus && (kind === "climate" || kind === "media")) size = "2x2";
-  if (g.focus && (D.spec.KEYS as string[]).includes(D.tiles.ALIASES[kind] ?? kind)) size = "1x1"; // a focus page's key (HA-46)
-  const span = Math.min(sizeSpan(size)[0], g.columns);
-  const width = gridWidth({ column_mm: g.columnMm ?? Infinity }, span);
-  let b = build(t, st, size, touch, rowsFit);
-  let short = false, plain = false;
-  if (g.focus && (g.columnMm ?? Infinity) < D.spec.FOCUS_W && b.rows > 1) { // spec.py `_tile`: a round face, nothing fits below the name
-    [size, plain, short] = ["1x1", true, true];
-    b = build(t, st, size, touch, rowsFit, plain);
-  }
-  while (!g.focus) {
-    const oneRow = touch && g.columns === 2 && size === "2x1";
-    if ((oneRow || b.rows > rowsFit) && b.rows === 2 && ROW_VARIANTS.has(b.comp)) {
-      if (!besideFits(b.comp, width) && !plain) { // its keys would leave no name
-        [size, plain, short] = ["1x1", true, true];
-        b = build(t, st, size, touch, rowsFit, plain);
-        continue;
-      }
-      b = { ...b, rows: 1, comp: `${b.comp}_row` };
-      short = short || !oneRow;
-    }
-    if (b.rows <= rowsFit || size === "1x1") break;
-    size = size === "2x2" ? "2x1" : "1x1";
-    b = build(t, st, size, touch, rowsFit, plain);
-    short = true;
-  }
-  if (!touch) return { rows: 1, sheets: 0, fitted: size, short };
-  return { rows: b.rows, sheets: b.sheets, fitted: size, short };
-}
-
-/**
- * spec.py `size_fits` (the compile's `tall`): the sizes of `t` taller than a glass showing `rowsFit` rows, and
- * the rows each needs, as asked (a two-column glass's 2x1 one-row rule applies; nothing is made smaller).
- */
-export function tallSizes(t: Tile, st: HassEntityState | undefined, g: { columns: number; focus: boolean }, touch: boolean, rowsFit: number): Partial<Record<Size, number>> {
-  if (!touch || g.focus || t.tile === "page" || t.tile === "clock" || t.tile === "lumilang") return {};
-  const out: Partial<Record<Size, number>> = {};
-  for (const size of ["1x1", "2x1", "2x2"] as Size[]) {
-    const b = build({ ...t, size }, st, size, touch, 99);
-    const oneRow = g.columns === 2 && size === "2x1" && b.rows === 2 && ROW_VARIANTS.has(b.comp);
-    const rows = oneRow ? 1 : b.rows;
-    if (rows > rowsFit) out[size] = rows;
-  }
-  return out;
-}
-export const tileSize = (t: Tile, st?: HassEntityState): Size => t.size ?? (t.entity ? defaultSize(defaultKind(domainOf(t.entity)), st) : "1x1");
+export const tileSize = (t: Tile, st?: HassEntityState): Size => t.size ?? (t.entity ? defaultSize(defaultKind(domainOf(t.entity)), st) : /^energy/.test(t.tile ?? "") ? "2x2" : "1x1");
 
 /** HA's state colours as tones (tiles.py TONE): the icon circle's colour for a state. */
 export function tone(st?: HassEntityState): string | null {

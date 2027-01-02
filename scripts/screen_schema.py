@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from custom_components.lumilang.camera_feed import FITS  # noqa: E402
 from custom_components.lumilang.energy import SIZES as ENERGY_SIZES  # noqa: E402
 from custom_components.lumilang.history import CHARTS  # noqa: E402
-from custom_components.lumilang.spec import FEATURES, HOLDS, LAYOUTS, TAPS, WHILE_CONDITIONS  # noqa: E402
+from custom_components.lumilang.spec import FEATURES, HOLDS, TAPS, WHILE_CONDITIONS  # noqa: E402
 from custom_components.lumilang.styles import STYLES  # noqa: E402
 from custom_components.lumilang.theme import CUSTOM_LOOK, THEMES  # noqa: E402
 from custom_components.lumilang.tiles import ALIASES, KINDS, SIZES  # noqa: E402
@@ -96,12 +96,7 @@ def schema() -> dict:
         ]
     }
     tiles = {"type": "array", "items": tile}
-    layout = {
-        "enum": list(LAYOUTS),
-        "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile"
-        " across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or"
-        " sections (one scrolling grid in groups under headings); a page's own wins",
-    }
+    layout = {"const": "flow", "description": "Every screen is laid out alike: leave it out"}
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "LumiLang screen spec",
@@ -130,6 +125,10 @@ def schema() -> dict:
                         "fill": {
                             "type": "boolean",
                             "description": "a grid page's tiles grow over the cells it leaves free",
+                        },
+                        "keys": {
+                            "type": "boolean",
+                            "description": "its 1x1 tiles are keys in a row, as under a bedside page's clock",
                         },
                         "tiles": tiles,
                     },

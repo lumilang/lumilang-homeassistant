@@ -33,7 +33,7 @@ export function changedPage(pages: Page[], from: string, next: Page, page: numbe
     if (n !== where.page) return p;
     const old = p.tiles[i];
     const keep = (t: Tile): Tile => (t.tile === "lumilang" && old.tile === "lumilang"
-      ? { ...t, ...(old.name ? { name: old.name } : {}), ...(old.at ? { at: old.at } : {}), ...(old.size ? { size: old.size } : {}) } : t);
+      ? { ...t, ...(old.name ? { name: old.name } : {}), ...(old.size ? { size: old.size } : {}) } : t);
     const rest = p.tiles.filter((t) => madeOf(t) !== from);
     const before = p.tiles.slice(0, where.at).filter((t) => madeOf(t) !== from).length;
     return { ...p, tiles: [...rest.slice(0, before), ...next.tiles.map(keep), ...rest.slice(before)] };

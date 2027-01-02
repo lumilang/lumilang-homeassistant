@@ -64,19 +64,18 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
 
   // The design the picks make, and what the compile makes of each page.
   // Colours lay nothing out: a remix picked keeps the design, its compile and the page's fill as they are.
-  const design = useMemo(() => designOf({ ...choice, theme: look }, draft(choice), hass, board), [choice.name, choice.area_id, choice.layout, choice.picked, look, hass.states]);
+  const design = useMemo(() => designOf({ ...choice, theme: look }, draft(choice), hass, board), [choice.name, choice.area_id, choice.picked, look, hass.states]);
   const fill = useMemo(() => (choice.picked.length ? fillOf(design, compiler.layout) : []), [design, compiler]);
   const add = (id: string) => {
     const next = { ...choice, picked: [...choice.picked, id] };
     const d = designOf(next, draft(next), hass, board);
     const kind = tileKind(id);
     const page = kind ? 0 : d.pages.findIndex((p) => p.tiles.some((x) => x.entity === id));
-    const screens = pagesOf(compiler.layout(d), d, page);
+    const laid = compiler.layout(d), screens = pagesOf(laid, d, page);
     const index = kind ? d.pages[0].tiles.length - 1 : -1; // a widget goes last on the first page
     const screen = Math.max(0, screens.findIndex((s) => s.tiles.some((x) => (kind ? x.index === index : x.entity === id))));
     setShownAt({ page, screen });
-    const title = d.pages[page]?.title ?? "";
-    setSaid(screen > 0 && (kind ? screens[screen].tiles[0]?.index === index : screens[screen].tiles[0]?.entity === id) ? t("setup.overflow", { name: nameOf(id), page: title, n: screen + 1, prev: screen }) : "");
+    setSaid(screen > 0 && (kind ? screens[screen].tiles[0]?.index === index : screens[screen].tiles[0]?.entity === id) ? t("setup.overflow", { name: nameOf(id), n: screens[screen].page + 1, prev: screens[screen].page }) : "");
     onChoice(next);
   };
   const remove = (id: string) => toggle([id], false);
@@ -92,7 +91,7 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   const isOpen = (k: string) => (q.trim() ? true : open[k] ?? (!many || (roomHas ? k === choice.area_id : false)));
   // A tile at its own pixels: the grid's cell is one column wide at 1x, a wider tile spans cells.
   const tileK = naturalScale();
-  const g = gridFor(board, undefined, undefined, false);
+  const g = gridFor(board);
   const cell = Math.max(104, Math.ceil(((g.columnMm * board.w) / g.wMm) * tileK));
   const pvw = frameSize(board, previewScale(board))[0];
   // The page beside the catalogue is drawn light where the design wears a light look: an empty page is not black.
@@ -223,7 +222,7 @@ function PagePreview({ light, board, design, fill, at, onAt, said, snaps, compil
   const screens = pagesOf(compiled, design, page);
   const screen = Math.min(at?.screen ?? 0, screens.length - 1);
   const laid = screens[screen];
-  const key = JSON.stringify([design.pages, design.layout, design.theme, design.look, laid?.page, liveKey]);
+  const key = JSON.stringify([design.pages, design.theme, design.look, laid?.page, liveKey]);
   const inView = useInView(ref);
   const drawn = useShot(snaps, key, async () => ({ screen: laid && laid.page >= 0 ? worn(await compiler.screen(design, laid.page), live) : null, crop: "glass" }), inView);
   useWarmPanelLook(compiler, design, laid?.page ?? -1, inView && drawn.fresh && (laid?.page ?? -1) >= 0);
@@ -231,6 +230,7 @@ function PagePreview({ light, board, design, fill, at, onAt, said, snaps, compil
   const empty = !design.pages.some((p) => p.tiles.length);
   // Every screen of every page in a row, as a swipe walks them on the panel.
   const all = design.pages.flatMap((_, i) => pagesOf(compiled, design, i).map((__, k) => ({ page: i, screen: k })));
+  const before = all.findIndex((x) => x.page === page); // counted as the dots on the panel are
   const index = Math.max(0, all.findIndex((x) => x.page === page && x.screen === screen));
   const turn = (step: number) => { const to = all[index + step]; if (to) onAt(to); };
   const swipe = useRef<number | null>(null);
@@ -246,7 +246,7 @@ function PagePreview({ light, board, design, fill, at, onAt, said, snaps, compil
         onKeyDown={(e) => { const k = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (k) { e.preventDefault(); turn(k); } }}>
         <GlassShot board={board} px={previewScale(board)} light={light} drawn={empty ? { shot: null, fresh: true } : drawn} label={laid?.title ?? design.name} />
       </div>
-      {all.length > 1 && <p id="df-pv-at" class="fine pvat" role="status">{t("setup.screen_of", { n: index + 1, of: all.length, page: design.pages[page]?.title ?? "" })}</p>}
+      {all.length > 1 && <p id="df-pv-at" class="fine pvat" role="status">{t("editor.where.pages", { n: index + 1, of: all.length, page: design.pages[page]?.title ?? "" })}</p>}
       {sheet}
       {!sheet && <div role="status" class="fill">
         {empty ? <>
@@ -255,7 +255,7 @@ function PagePreview({ light, board, design, fill, at, onAt, said, snaps, compil
         </> : f && (
           <>
             <p>{f.screens > 1 ? t("setup.fill.many", { page: f.title, n: f.tiles, screens: f.screens }) : t("setup.fill.one", { page: f.title, n: f.tiles })}</p>
-            {f.full && <p class="chip warn">{t("setup.full", { page: f.title, n: f.screens, next: f.screens + 1 })}</p>}
+            {f.full && <p class="chip warn">{t("setup.full", { page: f.title, n: before + f.screens, next: before + f.screens + 1 })}</p>}
             {said && <p class="muted">{said}</p>}
           </>
         )}

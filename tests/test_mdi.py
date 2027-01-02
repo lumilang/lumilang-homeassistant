@@ -67,14 +67,6 @@ def test_an_entity_gets_its_mdi_name(icon, domain, device_class, want):
     assert icons.pick_mdi(icon, domain, device_class) == want
 
 
-@pytest.mark.parametrize(("caps", "mdi"), [(MDI, True), (frozenset({"mdi"}), False), (frozenset(), False)])
-def test_only_a_panel_announcing_both_gets_mdi(caps, mdi):
-    doc = compile_spec({"tiles": ["light.kitchen"]}, replace(GLASS, caps=caps), CTX)["document"]
-    assert bool(_images(doc)) == mdi
-    params = json.dumps(doc)
-    assert ("mdi:lightbulb" in params) == mdi
-
-
 def test_an_mdi_icon_is_tinted_as_the_glyph_was_coloured():
     doc = compile_spec({"tiles": list(ENTITIES)}, replace(GLASS, caps=MDI), CTX, page=0)["document"]
     classes = doc["classes"]
@@ -82,7 +74,10 @@ def test_an_mdi_icon_is_tinted_as_the_glyph_was_coloured():
     assert classes["lit"]["tint"] == "bg"  # a lit glyph: the ground's colour on the state's circle
     chips = [i for i in _images(doc) if "glyph" in (i.get("class") or [])]
     assert chips and all(i["alt"] for i in chips)
-    assert not any(n.get("type") == "label" and "glyph" in (n.get("class") or []) for n in _nodes(doc))
+    assert not any(
+        n.get("type") == "label" and "glyph" in ((isinstance(n.get("class"), list) and n["class"]) or [])
+        for n in _nodes(doc)
+    )
 
 
 def test_weather_maps_its_condition_to_mdi():

@@ -1,10 +1,5 @@
-"""The editor's own compiler (frontend/src/compile, display-fleet HA-1) against this integration's.
-
-The browser reads the Python compiler's tables from data.json, so that must be this tree's. A templated binding's
-value in the browser is the tile builder's own reading of it, shown until HA's values arrive: values.json records what
-HA renders each template to for the fixture states (the clock's and a running timer's depend on the time: left out),
-and frontend/test/compile.test.ts holds the browser's readings to it. The documents themselves are held to the Python
-compiler by CI's `parity` job (scripts/browser_compiler.py --parity)."""
+"""What the editor takes from this integration as files: the tables it lays tiles out by, and the compiled screens its
+page tests read (frontend/test/drawn.json), so those tests see what `designs/compile` answers."""
 
 from __future__ import annotations
 
@@ -14,17 +9,19 @@ from pathlib import Path
 import subprocess
 import sys
 
-from custom_components.lumilang import display as displays, spec as specs
-from custom_components.lumilang.bindings import async_values, parse_bindings
-from custom_components.lumilang.designs import spec_of
+from custom_components.lumilang import display as displays, theme as looks
+from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
+from custom_components.lumilang.websocket import layout
+
+from .documents import FX, context
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts/browser_compiler.py"
-VALUES = ROOT / "frontend/test/values.json"
-TIMED = ("now()",)
+DRAWN = ROOT / "frontend/test/drawn.json"
+STATES = [s["entity_id"] for s in FX["states"]]
 
 
-def test_data_json_is_this_trees_compiler() -> None:
+def test_data_json_is_this_trees_tables() -> None:
     run = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, check=False)
     assert run.returncode == 0, run.stderr
 
@@ -34,34 +31,46 @@ def test_board_catalogue_fixture_is_the_boards_a_design_can_target() -> None:
     assert json.loads((ROOT / "tests/fixtures/board_catalogue.json").read_text("utf-8")) == displays.catalogue()
 
 
-async def test_template_values_as_ha_renders_them(hass) -> None:
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from browser_compiler import FIXTURES, _context
+def _answer(spec: dict, glass: displays.Display, page: int = 0) -> dict:
+    full, ctx = SPEC_SCHEMA(spec), context(None)
+    screen = compile_spec(full, glass, ctx, None, page, looks.message(None, "dark"))
+    return layout(screen | {"full": full, "ctx": ctx, "display": glass}, STATES.__contains__)
 
-    fx = json.loads(FIXTURES.read_text("utf-8"))
-    for s in fx["states"]:
-        hass.states.async_set(s["entity_id"], s["state"], s["attributes"])
-    ctx = _context(fx, None)
-    out: dict[str, dict[str, object]] = {}
-    for board, design in (
-        ("dlc35010r", "every_kind"),
-        ("esp32_8048s070c", "every_kind"),
-        ("dlc35010r", "camera_tiles"),
-    ):
-        display = displays.BOARDS[board]
-        full = specs.SPEC_SCHEMA(spec_of(fx["designs"][design]))
-        page, pages, got = 0, 1, {}
-        while page < pages:
-            screen = specs.compile_spec(full, display, ctx, None, page)
-            templated = {
-                k: b
-                for k, b in screen["bindings"].items()
-                if "template" in b and not any(t in b["template"] for t in TIMED)
-            }
-            got |= async_values(hass, parse_bindings(hass, templated))
-            pages, page = screen["pages"], page + 1
-        out[board if design == "every_kind" else f"{design}:{board}"] = dict(sorted(got.items()))
-    text = json.dumps(out, ensure_ascii=False, indent=1) + "\n"
-    if os.environ.get("UPDATE_VALUES"):
-        VALUES.write_text(text, "utf-8")
-    assert VALUES.read_text("utf-8") == text, "stale: UPDATE_VALUES=1 python -m pytest tests/test_browser_compiler.py"
+
+def test_the_page_tests_read_what_the_integration_answers() -> None:
+    lights = [{"entity": e} for e in STATES if e.startswith("light.")][:2]
+    many = [e for e in STATES if e.split(".")[0] in ("switch", "light", "script", "scene")]
+    one = {"pages": [{"tiles": [{"entity": "light.kitchen"}]}]}
+    five = "light.kitchen_ceiling light.kitchen switch.coffee lock.front_door fan.ceiling"
+    screens = {
+        "one": ("dlc35010r", one, 0),
+        "one small": ("esp32_2432s024", one, 0),
+        "empty": ("dlc35010r", {"pages": [{"tiles": []}]}, 0),
+        "two": ("dlc35010r", {"pages": [{"tiles": [{"entity": "light.kitchen"}, {"entity": "switch.coffee"}]}]}, 0),
+        "many": (
+            "esp32_8048s070c",
+            {"pages": [{"tiles": [{"entity": many[i % len(many)], "size": "1x1"} for i in range(30)]}]},
+            0,
+        ),
+        "two pages": (
+            "dlc35010r",
+            {"header": "title", "pages": [{"title": "A", "tiles": lights}, {"title": "B", "tiles": lights}]},
+            1,
+        ),
+        "five": ("dlc35010r", {"pages": [{"tiles": [{"entity": e} for e in five.split()]}]}, 0),
+    }
+    docs = {}
+    for name, (board, spec, page) in screens.items():
+        got = _answer(spec, displays.BOARDS[board], page)
+        screen = got["screen"]
+        docs[name] = {
+            "board": board,
+            "tiles": spec["pages"][0]["tiles"],
+            "laid": next(p for p in got["layout"] if p["page"] == screen["page"]),
+            "state": screen["state"],
+            "document": screen["document"],
+        }
+    text = json.dumps({"screens": docs}, ensure_ascii=False, separators=(",", ":")) + "\n"
+    if os.environ.get("UPDATE_DRAWN"):
+        DRAWN.write_text(text, "utf-8")
+    assert DRAWN.read_text("utf-8") == text, "stale: UPDATE_DRAWN=1 python -m pytest tests/test_browser_compiler.py"

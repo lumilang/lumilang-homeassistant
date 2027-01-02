@@ -1,0 +1,1 @@
+- The example screens beside each screen size show their demo devices with values again, not "Entity not available".

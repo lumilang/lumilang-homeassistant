@@ -33,18 +33,8 @@
       "description": "How every tile, sheet and alert is drawn: standard, material or glass"
     },
     "layout": {
-      "enum": [
-        "grid",
-        "scroll",
-        "carousel",
-        "focus",
-        "hero",
-        "list",
-        "split",
-        "sections",
-        "bedside"
-      ],
-      "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or sections (one scrolling grid in groups under headings); a page's own wins"
+      "const": "flow",
+      "description": "Every screen is laid out alike: leave it out"
     },
     "tiles": {
       "type": "array",
@@ -299,22 +289,16 @@
             "type": "string"
           },
           "layout": {
-            "enum": [
-              "grid",
-              "scroll",
-              "carousel",
-              "focus",
-              "hero",
-              "list",
-              "split",
-              "sections",
-              "bedside"
-            ],
-            "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or sections (one scrolling grid in groups under headings); a page's own wins"
+            "const": "flow",
+            "description": "Every screen is laid out alike: leave it out"
           },
           "fill": {
             "type": "boolean",
             "description": "a grid page's tiles grow over the cells it leaves free"
+          },
+          "keys": {
+            "type": "boolean",
+            "description": "its 1x1 tiles are keys in a row, as under a bedside page's clock"
           },
           "tiles": {
             "type": "array",
