@@ -20,7 +20,9 @@ python3 -m venv "$tmp/venv"
 "$tmp/venv/bin/pip" install -q -r .github/ci-requirements.txt
 export PATH="$tmp/venv/bin:$PATH"
 if [ -z "${CJSON_DIR:-}" ]; then
-  CJSON_DIR=$(python3 tools/fetchdep.py plugin/plugins/samsung-proto/deps/cjson.json)
+  pin=plugin/test/deps/cjson.json
+  [ -f "$pin" ] || pin=plugin/plugins/samsung-proto/deps/cjson.json   # firmware before 2027-01-02
+  CJSON_DIR=$(python3 tools/fetchdep.py "$pin")
   export CJSON_DIR
 fi
 bash tools/npm_ci.sh

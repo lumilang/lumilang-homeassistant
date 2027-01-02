@@ -99,9 +99,10 @@ panel_of() { # a released firmware's panel for Linux, built once; it loads a lib
 clone() { rm -rf "$2"; git -c advice.detachedHead=false clone -q --depth 1 -b "$1" "$site/lumilang-firmware.git" "$2"; }
 pinned() { (cd "$1" && FETCHDEP_CACHE=$cache/sources again "$builder" tools/fetchdep.py "$2"); }
 build() { # FIRMWARE OUT LOG
-  local lvgl cjson
+  local lvgl cjson pin=plugin/test/deps/cjson.json
+  [ -f "$1/$pin" ] || pin=plugin/plugins/samsung-proto/deps/cjson.json   # firmware before 2027-01-02
   lvgl=$(pinned "$1" lumilang-engine/host/deps/lvgl.json)
-  cjson=$(pinned "$1" plugin/plugins/samsung-proto/deps/cjson.json)
+  cjson=$(pinned "$1" "$pin")
   (cd "$1" && env -u IDF_PATH LVGL_DIR="$lvgl" CJSON_DIR="$cjson" FETCHDEP_CACHE="$cache/sources" PATH="${builder%/*}:$PATH" \
     python3 plugin/host/live_panel.py --out "$2") > "$3" 2>&1 || { tail -40 "$3"; exit 1; }
 }
