@@ -47,10 +47,10 @@ requirements:
   - id: HA-7
     title: "A screen is composed from a layout template filled with widgets"
     status: obsolete
-    superseded_by: [HA-311]
     kind: capability
     projects: [ha]
     depends_on: [HA-5, HA-10]
+    superseded_by: [HA-311]
     text: requirements/HA-7.md
 
   - id: HA-8
@@ -167,10 +167,10 @@ requirements:
   - id: HA-24
     title: "A design chooses how its pages are laid out (grid, scroll, carousel, focus) in the editor, and a board that cannot have the choice says so"
     status: obsolete
-    superseded_by: [HA-311]
     kind: capability
     projects: [ha]
     depends_on: [HA-3, HA-4, HA-22]
+    superseded_by: [HA-311]
     text: requirements/HA-24.md
 
   - id: HA-25
@@ -264,10 +264,10 @@ requirements:
   - id: HA-46
     title: "Any tile can take a whole page: a switch is one key the size of the glass, a thermostat its room temperature with its modes"
     status: obsolete
-    superseded_by: [HA-311]
     kind: capability
     projects: [ha]
     depends_on: [HA-7]
+    superseded_by: [HA-311]
     text: requirements/HA-46.md
 
   - id: HA-47
@@ -848,9 +848,9 @@ requirements:
   - id: HA-137
     title: "A size choice the layout does not allow is disabled, with the reason given once above the choices"
     status: obsolete
-    superseded_by: [HA-311]
     kind: capability
     projects: [ha]
+    superseded_by: [HA-311]
     text: requirements/HA-137.md
 
   - id: HA-138
@@ -1200,10 +1200,10 @@ requirements:
   - id: HA-212
     title: "A page title has air around it, taken from what the rows leave over, and the rows stay"
     status: obsolete
-    superseded_by: [HA-311]
     kind: capability
     projects: [ha]
     depends_on: [HA-211]
+    superseded_by: [HA-311]
     text: requirements/HA-212.md
 
   - id: HA-213
@@ -1469,13 +1469,6 @@ requirements:
     projects: [ha]
     depends_on: [HA-46, HA-110]
     text: requirements/HA-310.md
-  - id: HA-312
-    title: "The editor says what changed, finds a device by its kind, and draws on the panel that was ticked"
-    status: done
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-17, HA-211]
-    text: requirements/HA-312.md
 
   - id: HA-311
     title: "A design is one document that every screen draws"
@@ -1484,6 +1477,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-1, HA-50, HA-110, HA-310]
     text: requirements/HA-311.md
+
+  - id: HA-312
+    title: "The editor says what changed, finds a device by its kind, and draws on the panel that was ticked"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-17, HA-211]
+    text: requirements/HA-312.md
 
   - id: HA-313
     title: "A change is tried with the last released version of the other side before it is merged, from nothing and over an update"
