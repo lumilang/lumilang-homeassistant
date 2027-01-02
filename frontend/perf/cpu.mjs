@@ -77,6 +77,8 @@ export async function idleWork(page, seconds = 2) {
   // The last edit's toast closes on its own timer up to 6 s later: an idle page is one without it.
   const toast = () => !document.querySelector("lumilang-displays").shadowRoot.querySelector(".toast");
   await page.waitForFunction(toast, null, { timeout: 10_000, polling: 50 }).catch(() => {});
+  // And one the integration has answered (perf/house.ts): a slow machine's answer to the last edit draws the page again.
+  await page.waitForFunction(() => !window.__asking, null, { timeout: 30_000, polling: 50 });
   const { settle_ms, settled } = await waitUntilParked(page);
   const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);

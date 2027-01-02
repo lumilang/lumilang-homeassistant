@@ -11,6 +11,8 @@ const ref = (id: string, boards: Board[]) => {
 export const compiledBy = (hass: Hass, boards: Board[], themes: () => CustomTheme[] = () => []): Api["compile"] => async (d, id, opts = {}) => {
   const board = ref(id ?? d.board, boards);
   const states = Object.values(hass.states).map(({ entity_id, state, attributes }) => ({ entity_id, state, attributes }));
-  const r = await fetch("http://127.0.0.1:8765", { method: "POST", body: JSON.stringify({ states, themes: themes(), message: { design: { ...d, board }, board, ...opts } }) });
+  const page = window as { __asking?: number };
+  page.__asking = (page.__asking ?? 0) + 1; // an idle page waits for none (perf/cpu.mjs)
+  const r = await fetch("http://127.0.0.1:8765", { method: "POST", body: JSON.stringify({ states, themes: themes(), message: { design: { ...d, board }, board, ...opts } }) }).finally(() => { page.__asking!--; });
   return r.json();
 };
